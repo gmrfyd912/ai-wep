@@ -1967,6 +1967,8 @@ const en: Translation = {
   gm_layoutSomeFail: "{{n}} buildings overlapped and were left in place.",
   gm_fxOn: "Sound & vibration on (tap to turn off)",
   gm_fxOff: "Sound & vibration off (tap to turn on)",
+  gm_bgmOn: "Sea sound & music: on (tap to turn off)",
+  gm_bgmOff: "Sea sound & music: off (tap to turn on)",
   gm_namesOn: "Show all building names: on",
   gm_namesOff: "Show all building names: off",
   gm_artOn: "New graphics (trial): on",

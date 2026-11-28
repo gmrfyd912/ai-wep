@@ -91,7 +91,7 @@ import { GAME_BUILD } from "@/game/build";
 import { BuildingIcon, hotBtn, hudBtn, panelBox, ResIcon, resOfColor, UI } from "@/components/GameUi";
 import { YardCanvas } from "@/game/YardCanvas";
 import type { YardFxItem, YardFxKind } from "@/game/YardFx";
-import { fx, fxOn, setFxOn } from "@/lib/fx";
+import { bgmOn, fx, fxOn, music, musicHold, setBgmOn, setFxOn, type Fx } from "@/lib/fx";
 import { colors, radius, space } from "@/theme";
 
 type Mode = "home" | "build" | "place" | "ship" | "earn" | "exam" | "supply" | "arms" | "battle" | "typhoon" | "todo" | "layout" | "contest" | "season";
@@ -208,24 +208,30 @@ export default function GameScreen() {
     prevData.current = data;
     if (!was || !data) return;
     const out: Parameters<typeof addFx>[0] = [];
+    const snd = new Set<Fx>();   // 이번에 바뀐 것에 맞는 소리 (같은 소리는 한 번만)
     const old = new Map(was.buildings.map((b) => [b.id, b]));
     for (const b of data.buildings) {
       if (b.type === "wall" || b.type === "mine") continue;
       const o = old.get(b.id), at = { x: b.x + b.w / 2, y: b.y + b.h / 2, size: Math.max(b.w, b.h), h: artH(artName(b)) };
-      if (!o) out.push({ kind: "dust", ...at });                                                    // 새로 놓음
-      else if (o.x !== b.x || o.y !== b.y) out.push({ kind: "dust", ...at });                         // 옮김
-      else if (b.level > o.level || (b.just_done && !o.just_done)) out.push({ kind: "done", ...at }); // 공사 끝
-      else if (b.busy_until && !o.busy_until) out.push({ kind: "dust", ...at });                      // 레벨 올리기 시작
+      if (!o) { out.push({ kind: "dust", ...at }); snd.add("hammer"); }                                                     // 새로 놓음
+      else if (o.x !== b.x || o.y !== b.y) { out.push({ kind: "dust", ...at }); snd.add("build"); }                           // 옮김
+      else if (b.level > o.level || (b.just_done && !o.just_done)) { out.push({ kind: "done", ...at }); snd.add("done"); }    // 공사 끝
+      else if (b.busy_until && !o.busy_until) { out.push({ kind: "dust", ...at }); snd.add("hammer"); }                       // 레벨 올리기 시작
       else if (o.pending > 0 && b.pending === 0) out.push({ kind: "collect", ...at });                // 생산분 받음
     }
     const left = new Set((data.scraps ?? []).map((p) => p.id));
-    for (const p of was.scraps ?? []) if (!left.has(p.id)) out.push({ kind: "clear", x: p.x + 0.5, y: p.y + 0.5, size: 1 });
+    for (const p of was.scraps ?? []) if (!left.has(p.id)) { out.push({ kind: "clear", x: p.x + 0.5, y: p.y + 0.5, size: 1 }); snd.add("sweep"); }
     const dock = data.buildings.find((b) => b.type === "dock");
     if (dock && was.ship) {
       const at = { x: dock.x + dock.w / 2, y: dock.y + dock.h / 2, size: 3, h: 0.6 };
-      if (!data.ship || data.delivered_now) out.push({ kind: "launch", ...at, x: dock.x + dock.w + 1 });   // 진수: 도크 앞바다
-      else if (data.ship.stage > was.ship.stage) out.push({ kind: "done", ...at });                        // 배 한 단계 완성
+      if (!data.ship || data.delivered_now) { out.push({ kind: "launch", ...at, x: dock.x + dock.w + 1 }); snd.add("launch"); }   // 진수: 도크 앞바다
+      else if (data.ship.stage > was.ship.stage) { out.push({ kind: "done", ...at }); snd.add("done"); }                          // 배 한 단계 완성
     }
+    // 대원 훈련 끝 (다친 대원이 나은 것은 빼고, 대원 수가 늘었을 때)
+    const crewN = (d: GameState) => Object.values(d.crews?.have ?? {}).reduce((a, n) => a + n, 0);
+    if (was.crews && data.crews && crewN(data) > crewN(was) && data.crews.hurt >= was.crews.hurt) snd.add("whistle");
+    if (snd.has("launch")) snd.delete("done");
+    snd.forEach((k) => fx(k));
     addFx(out);
   }, [data, addFx]);
   useEffect(() => {
@@ -251,6 +257,7 @@ export default function GameScreen() {
   const [layout, setLayout] = useState<Record<string, { x: number; y: number }>>({});
   const [layoutSel, setLayoutSel] = useState<string | null>(null);
   const [fxState, setFxState] = useState(true);   // 소리·진동
+  const [bgmState, setBgmState] = useState(true); // 바다 소리·배경 음악
   const [newArt, setNewArt] = useState(true);     // 새 그림(시험판): 끄면 옛 도형 지도
   // 새 그림을 다 불러왔나: 그 전에는 불러오기 화면으로 덮어 둠 (옛 도형이나 빈 바다가 잠깐 보이지 않게)
   const [artReady, setArtReady] = useState(false);
@@ -263,6 +270,7 @@ export default function GameScreen() {
   const [rallyShut, setRallyShut] = useState<string | null>(null);   // X로 닫은 집결장 인원 창
   useEffect(() => {
     void fxOn().then(setFxState);
+    void bgmOn().then(setBgmState);
     void AsyncStorage.getItem("game_art").then((v) => setNewArt(v !== "off"));
     // 웹: 지도를 끄는 동안 페이지 자체가 밀려 올라가지 않게
     if (Platform.OS !== "web" || typeof document === "undefined") return;
@@ -367,6 +375,7 @@ export default function GameScreen() {
   }, [msg]);
   useEffect(() => {
     if (!rewards) return;
+    fx("notify");
     const id = setTimeout(() => setRewards(null), 7000);
     return () => clearTimeout(id);
   }, [rewards]);
@@ -389,6 +398,26 @@ export default function GameScreen() {
     return () => clearInterval(id);
   }, [data, load]);
 
+  // 바다 소리·배경 음악: 게임 화면에 있는 동안만, 전투 중에는 전투 음악. 앱이 뒤로 가면 멈춤
+  const inBattle = !!battle;
+  useFocusEffect(
+    useCallback(() => {
+      music(inBattle ? "battle" : "yard");
+      const sub = AppState.addEventListener("change", (st) => musicHold(st !== "active"));
+      return () => {
+        sub.remove();
+        music(null);
+      };
+    }, [inBattle]),
+  );
+  // 오른쪽 창이 열리고 닫힐 때 소리
+  const sheetOpen = mode !== "home" || (!!selected && detail);
+  const sheetWas = useRef(false);
+  useEffect(() => {
+    if (sheetOpen !== sheetWas.current) fx(sheetOpen ? "open" : "close");
+    sheetWas.current = sheetOpen;
+  }, [sheetOpen]);
+
   const run = async (fn: () => Promise<GameState>, after?: (d: GameState) => void) => {
     if (busy) return;
     setBusy(true);
@@ -398,6 +427,7 @@ export default function GameScreen() {
       apply(d);
       after?.(d);
     } catch (e) {
+      fx("error");
       setMsg(gameError(t, e));
     } finally {
       setBusy(false);
@@ -594,7 +624,7 @@ export default function GameScreen() {
       setSelected(moveId);
     });
     else run(() => gameBuild(placeType, pick.x, pick.y), () => {
-      fx("build");
+      fx("build");   // 이어서 망치 소리는 지도에 새 건물이 생길 때
       setMode("home");
     });
   };
@@ -687,6 +717,11 @@ export default function GameScreen() {
     setFxState(v);
     void setFxOn(v);
     if (v) fx("tap");
+  };
+  const toggleBgm = () => {
+    const v = !bgmState;
+    setBgmState(v);
+    void setBgmOn(v);
   };
   const toggleArt = () => {
     const v = !newArt;
@@ -1129,7 +1164,8 @@ export default function GameScreen() {
       if (!tapOk()) return;
       if (mode === "layout") return id ? pickLayout(id) : undefined;
       if (!id) return tapEmpty();
-      fx("tap");
+      const picked = data.buildings.find((b) => b.id === id)?.type;
+      fx(picked === "welding" ? "weld" : picked === "cutting" ? "cut" : "tap");
       setSelected(id);
       setRallyShut(null);
       setDetail(false);
@@ -1596,6 +1632,7 @@ export default function GameScreen() {
                   <AppButton label={names ? t("gm_namesOn") : t("gm_namesOff")} icon={names ? "pricetags" : "pricetags-outline"} variant="secondary" onPress={() => setNames((v) => !v)} />
                   <AppButton label={t("gm_layoutStart")} icon="move" variant="secondary" onPress={startLayout} />
                   <AppButton label={fxState ? t("gm_fxOn") : t("gm_fxOff")} icon={fxState ? "volume-high" : "volume-mute"} variant="secondary" onPress={toggleFx} />
+                  <AppButton label={bgmState ? t("gm_bgmOn") : t("gm_bgmOff")} icon={bgmState ? "musical-notes" : "musical-notes-outline"} variant="secondary" onPress={toggleBgm} />
                   <AppButton label={newArt ? t("gm_artOn") : t("gm_artOff")} icon={newArt ? "color-palette" : "color-palette-outline"} variant="secondary" onPress={toggleArt} />
                 </Card>
                 <EarnPanel data={data} onClose={() => setMode("home")} />

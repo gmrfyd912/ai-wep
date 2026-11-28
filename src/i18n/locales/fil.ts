@@ -1967,6 +1967,8 @@ const fil: Translation = {
   gm_layoutSomeFail: "{{n}} gusali ang nagpatong kaya iniwan sa dati.",
   gm_fxOn: "Tunog at vibrate: on (i-tap para i-off)",
   gm_fxOff: "Tunog at vibrate: off (i-tap para i-on)",
+  gm_bgmOn: "Tunog ng dagat at musika: on (i-tap para i-off)",
+  gm_bgmOff: "Tunog ng dagat at musika: off (i-tap para i-on)",
   gm_namesOn: "Ipakita lahat ng pangalan ng gusali: on",
   gm_namesOff: "Ipakita lahat ng pangalan ng gusali: off",
   gm_artOn: "Bagong graphics (pagsubok): on",

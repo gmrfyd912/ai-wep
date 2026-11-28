@@ -12,6 +12,7 @@ import { CrewGlyph, CREW_COLOR } from "@/components/CrewFigure";
 import { BattleCanvas } from "@/game/BattleCanvas";
 import { battleGeom } from "@/game/battleGeom";
 import { CREW_KINDS, type GameBattle } from "@/lib/api";
+import { fx, type Fx } from "@/lib/fx";
 import { BUILDING_COLOR, RES_COLOR, WAR_COLOR } from "@/screens/GameMap";
 import { colors, radius, space } from "@/theme";
 
@@ -107,8 +108,13 @@ export function BattleReplay({ battle: first, onClose, defense = false, live, ne
     setLerr("");
     const r = await live.deploy(i, sel, Math.max(0.3, Math.min(battle.map.h - 0.3, y)));
     setSending(false);
-    if (r) setBattle(r);
-    else setLerr(t("gm_lv_err"));
+    if (r) {
+      fx("deploy");
+      setBattle(r);
+    } else {
+      fx("error");
+      setLerr(t("gm_lv_err"));
+    }
   };
   const left = Math.max(0, Math.ceil(((battle.max_ticks ?? n) - i - 1) * battle.tick_sec));
 
@@ -134,6 +140,45 @@ export function BattleReplay({ battle: first, onClose, defense = false, live, ne
     return () => clearInterval(id);
   }, [done, willCheer]);
   const showCard = done && (!willCheer || cheer >= 12);
+
+  // 전투 소리: 장면이 한 칸 넘어갈 때 그 칸에서 일어난 일만 (건너뛰기·다시 보기로 훌쩍 넘어가면 안 냄)
+  const sndAt = useRef(0);
+  useEffect(() => {
+    const was = sndAt.current;
+    sndAt.current = i;
+    if (i !== was + 1 || done) return;
+    const f = battle.frames[i], p = battle.frames[was];
+    if (!f || !p) return;
+    const snd = new Set<Fx>();
+    for (const [who, a] of f.f) {
+      if (who === "s") snd.add("cannon");
+      else if (who === "d" || who === "dc") snd.add(battle.base[a]?.type === "missile" ? "missile" : "coastal");
+      else snd.add("zap");
+    }
+    if (snd.has("cannon") || snd.has("coastal")) snd.add("hit");
+    for (const e of battle.events) {
+      if (e.t !== i) continue;
+      if (e.down !== undefined || e.boom !== undefined) snd.add("boom");
+      if (e.retreat !== undefined) snd.add("splash");
+    }
+    // 다시 보기: 기다리던 배가 출동 (직접 보낼 때는 누르는 순간 소리를 냄)
+    if (!liveOn && f.s.some((v, k) => !v[4] && p.s[k]?.[4])) snd.add("deploy");
+    if (f.c?.length && !p.c?.length) snd.add("landing");
+    // 포 소리와 맞는 소리가 겹치지 않게, 맞는 소리는 조금 뒤에
+    const late = snd.delete("hit");
+    snd.forEach((k) => fx(k));
+    if (late) setTimeout(() => fx("hit"), 250);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [i]);
+  // 결과 창: 별 하나씩 '띵' → 이겼으면 밝은 음악, 졌으면 낮은 음악 (방어 기록은 별 1개 이하가 막아 낸 것)
+  useEffect(() => {
+    if (!showCard) return;
+    const won = defense ? battle.stars <= 1 : battle.stars > 0;
+    const ids = Array.from({ length: battle.stars }, (_, k) => setTimeout(() => fx("star"), 150 + k * 300));
+    ids.push(setTimeout(() => fx(won ? "victory" : "defeat"), 250 + battle.stars * 300));
+    return () => ids.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showCard]);
 
   const fr = battle.frames[Math.min(i, n - 1)];
   const { w: MW, h: MH, land } = battle.map;

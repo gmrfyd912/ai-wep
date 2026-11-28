@@ -1967,6 +1967,8 @@ const id: Translation = {
   gm_layoutSomeFail: "{{n}} bangunan bertumpuk sehingga dibiarkan di tempat.",
   gm_fxOn: "Suara & getar aktif (ketuk untuk mematikan)",
   gm_fxOff: "Suara & getar mati (ketuk untuk menyalakan)",
+  gm_bgmOn: "Suara laut & musik: nyala (ketuk untuk mematikan)",
+  gm_bgmOff: "Suara laut & musik: mati (ketuk untuk menyalakan)",
   gm_namesOn: "Tampilkan semua nama bangunan: aktif",
   gm_namesOff: "Tampilkan semua nama bangunan: mati",
   gm_artOn: "Grafik baru (uji coba): aktif",
