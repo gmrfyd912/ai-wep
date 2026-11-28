@@ -1,15 +1,15 @@
 import {
   Canvas, Circle, DashPathEffect, Fill, Group, Image, Line, LinearGradient, Oval, Path, Rect, RoundedRect,
-  useImage, vec, type SkImage,
+  vec, type SkImage,
 } from "@shopify/react-native-skia";
-import { memo, useMemo, useRef, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useDerivedValue, useFrameCallback, useSharedValue, type SharedValue } from "react-native-reanimated";
 
 import { GameMap, origin, type MapKit } from "@/screens/GameMap";
 
 import META from "./yardArt.json";
 import { YardFx, type YardFxItem } from "./YardFx";
-import { YARD_IMAGES } from "./yardImages";
+import { loadYardImages, onYardImagesReady, yardImages, yardImagesReady } from "./yardImageCache";
 
 /**
  * 내 조선소 지도의 새 그림 (Skia 로 그림 — 1초에 60장, Expo Go·웹 모두 됨).
@@ -272,12 +272,14 @@ function Mover({ path, P, W, clock, images }: { path: [number, number][]; P: (x:
 }
 
 /** 지도에 쓰는 그림 파일 (assets/yard) — 목록이 바뀌지 않으므로 차례대로 불러도 됨 */
-const IMAGE_NAMES = Object.keys(YARD_IMAGES);
-function useYardImages(): Record<string, SkImage | null> {
-  const out: Record<string, SkImage | null> = {};
-  // eslint-disable-next-line react-hooks/rules-of-hooks
-  for (const n of IMAGE_NAMES) out[n] = useImage(YARD_IMAGES[n]);
-  return out;
+/** 그림 보관함에서 그림을 받음. 아직 다 안 왔으면 ready=false (그동안 지도는 그리지 않음) */
+function useYardImages(): { images: Record<string, SkImage>; ready: boolean } {
+  const [ready, setReady] = useState(yardImagesReady());
+  useEffect(() => {
+    loadYardImages().catch(() => null);
+    return onYardImagesReady(() => setReady(true));
+  }, []);
+  return { images: yardImages(), ready };
 }
 
 export type YardCanvasProps = {
@@ -288,6 +290,8 @@ export type YardCanvasProps = {
   map: Omit<React.ComponentProps<typeof GameMap>, "kit" | "layer">;
   /** 순간 효과 (공사 끝·자원 받기 등). 새 번호가 들어오면 그때부터 한 번 보여 줌 */
   fx?: YardFxItem[];
+  /** 그림을 다 불러와 지도를 그리기 시작하면 한 번 부름 */
+  onReady?: () => void;
 };
 
 /** 움직임용 시계 (ms). 1초에 약 30번만 바뀌어, 큰 그림판을 그만큼만 다시 그린다 */
@@ -303,15 +307,17 @@ function useSlowClock() {
   return clock;
 }
 
-function YardCanvasImpl({ width, height, map, fx = [] }: YardCanvasProps) {
-  const images = useYardImages();
+function YardCanvasImpl({ width, height, map, fx = [], onReady }: YardCanvasProps) {
+  const { images, ready } = useYardImages();
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
+  useEffect(() => { if (ready) onReadyRef.current?.(); }, [ready]);
   const clock = useSlowClock();
   // 효과마다 시작 시각 (처음 본 때의 시계 값)
   const fxStart = useRef(new Map<number, number>());
   for (const f of fx) if (!fxStart.current.has(f.id)) fxStart.current.set(f.id, clock.value);
   const { ox, oy } = origin(map.grid, map.W);
   const P = (x: number, y: number): Pt => [ox + ((x - y) * map.W) / 2, oy + ((x + y) * map.W) / 4];
-  const ready = Object.values(images).every(Boolean);
   const kit = useMemo<MapKit>(() => ({
     G: KG, Polygon: KPolygon, Line: KLine, Circle: KCircle, Ellipse: KEllipse, Rect: KRect, SvgText: KText,
     sprite: (name, x, y, P, W, key, scale = 1): ReactNode => {
@@ -334,8 +340,9 @@ function YardCanvasImpl({ width, height, map, fx = [] }: YardCanvasProps) {
   return (
     <Canvas style={{ width, height }} pointerEvents="none">
       <Fill color="#2487CC" />
-      <GameMap {...map} kit={kit} layer="art" />
-      {fx.map((f) => <YardFx key={f.id} item={f} P={P} W={map.W} start={fxStart.current.get(f.id) ?? 0} clock={clock} />)}
+      {/* 그림을 다 불러오기 전에는 바다만 (옛 도형이 잠깐 보이지 않게). 그동안 화면은 불러오기 화면이 덮음 */}
+      {ready ? <GameMap {...map} kit={kit} layer="art" /> : null}
+      {ready && fx.map((f) => <YardFx key={f.id} item={f} P={P} W={map.W} start={fxStart.current.get(f.id) ?? 0} clock={clock} />)}
     </Canvas>
   );
 }

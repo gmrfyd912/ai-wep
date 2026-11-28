@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as NavigationBar from "expo-navigation-bar";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { StatusBar } from "expo-status-bar";
-import { ActivityIndicator, Animated, AppState, Easing, PixelRatio, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Animated, AppState, Easing, Image, PixelRatio, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -251,6 +251,14 @@ export default function GameScreen() {
   const [layoutSel, setLayoutSel] = useState<string | null>(null);
   const [fxState, setFxState] = useState(true);   // 소리·진동
   const [newArt, setNewArt] = useState(true);     // 새 그림(시험판): 끄면 옛 도형 지도
+  // 새 그림을 다 불러왔나: 그 전에는 불러오기 화면으로 덮어 둠 (옛 도형이나 빈 바다가 잠깐 보이지 않게)
+  const [artReady, setArtReady] = useState(false);
+  const onArtReady = useCallback(() => setArtReady(true), []);
+  useEffect(() => {
+    // 그림판이 끝내 안 뜨는 경우(PC 웹에서 그리기 파일을 못 받음 등)에도 화면은 열어 줌
+    const id = setTimeout(() => setArtReady(true), 20000);
+    return () => clearTimeout(id);
+  }, []);
   const [rallyShut, setRallyShut] = useState<string | null>(null);   // X로 닫은 집결장 인원 창
   useEffect(() => {
     void fxOn().then(setFxState);
@@ -1155,7 +1163,7 @@ export default function GameScreen() {
             {newArt ? (
               <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: artDim.width, height: artDim.height,
                 transform: [{ translateX: (mapDim.width - artDim.width) / 2 }, { translateY: (mapDim.height - artDim.height) / 2 }, { scale: mapDim.width / artDim.width }] }}>
-                <YardCanvas width={artDim.width} height={artDim.height} map={{ ...mapProps, W: artW }} fx={mapFx} />
+                <YardCanvas width={artDim.width} height={artDim.height} map={{ ...mapProps, W: artW }} fx={mapFx} onReady={onArtReady} />
               </View>
             ) : null}
             <GameMap {...mapProps} layer={newArt ? "touch" : "all"} />
@@ -1731,6 +1739,18 @@ export default function GameScreen() {
             ))}
             <AppButton label={t("gm_giftOk")} icon="checkmark" disabled={busy} onPress={() => run(() => gameGiftsSeen(data.gifts!.map((g) => g.id)))} />
           </View>
+        </View>
+      ) : null}
+
+      {/* 새 그림을 다 불러올 때까지 덮어 두는 불러오기 화면 */}
+      {newArt && !artReady ? (
+        <View style={styles.artLoading}>
+          <Pressable onPress={() => router.back()} style={[styles.round, { position: "absolute", top: 12 + insets.top, left: 12 + insets.left }]} hitSlop={8} accessibilityLabel={t("common_back")}>
+            <Ionicons name="arrow-back" size={20} color="#fff" />
+          </Pressable>
+          <Image source={require("../../assets/buddy/m0.png")} style={{ width: 84, height: Math.round(84 * 364 / 240) }} resizeMode="contain" />
+          <Text style={styles.artLoadingText}>{t("gm_artLoading")}</Text>
+          <ActivityIndicator color="#fff" />
         </View>
       ) : null}
     </View>
@@ -3235,6 +3255,8 @@ const styles = StyleSheet.create({
   center: { alignItems: "center", justifyContent: "center", backgroundColor: colors.bg },
   trainCard: { backgroundColor: "#0F2236", borderRadius: radius.md, borderWidth: 1, borderColor: "#FFFFFF22", padding: space.sm, gap: space.sm, width: 520, maxWidth: "100%" },
   hudTL: { position: "absolute", gap: 4 },
+  artLoading: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, zIndex: 50, backgroundColor: "#1F6FA8", alignItems: "center", justifyContent: "center", gap: 12 },
+  artLoadingText: { color: "#fff", fontSize: 16, fontWeight: "700" },
   hudTR: { position: "absolute", gap: 2, alignItems: "flex-end" },
   hudTC: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   hudBL: { position: "absolute", flexDirection: "row", gap: 8, alignItems: "flex-end" },

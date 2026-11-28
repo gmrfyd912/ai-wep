@@ -1231,6 +1231,7 @@ const fil: Translation = {
   gm_entryDesc: "Habang nag-aaral ka, dumarami ang resources. Palakihin ang shipyard at gumawa ng barko.",
   gm_adminPlayDesc: "Game screen (puwedeng pumasok ang admin para mag-test)",
   gm_loading: "Nilo-load ang shipyard… (mga 1 minuto kung natutulog ang server)",
+  gm_artLoading: "Nilo-load ang graphics ng shipyard…",
   gm_retry: "I-reload",
   gm_steel: "Bakal na plato",
   gm_rods: "Welding rod",

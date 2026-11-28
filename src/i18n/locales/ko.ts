@@ -1246,6 +1246,7 @@ const ko = {
   gm_entryDesc: "공부한 만큼 자원이 들어와요. 내 조선소를 키우고 배를 만들어요.",
   gm_adminPlayDesc: "게임 화면 (관리자는 시험용으로 들어갈 수 있음)",
   gm_loading: "조선소를 불러오는 중… (서버가 자고 있으면 1분쯤 걸려요)",
+  gm_artLoading: "조선소 그림을 불러오는 중이에요…",
   gm_retry: "다시 불러오기",
   gm_steel: "강판",
   gm_rods: "용접봉",
