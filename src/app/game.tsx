@@ -88,9 +88,10 @@ import { giftLine } from "@/components/LiveOxPopup";
 import { artH, artName, autoSpot, BUILDING_COLOR, canPlace, cellAt, cellBox, centerOf, GameMap, mapSize, RES_COLOR, scrapBlocks, WAR_COLOR, type PlaceRule } from "@/screens/GameMap";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GAME_BUILD } from "@/game/build";
+import { BuildingIcon, hotBtn, hudBtn, panelBox, ResIcon, resOfColor, UI } from "@/components/GameUi";
 import { YardCanvas } from "@/game/YardCanvas";
 import type { YardFxItem, YardFxKind } from "@/game/YardFx";
-import { fx, fxOn, setFxOn } from "@/lib/fx";
+import { bgmOn, fx, fxOn, music, musicHold, setBgmOn, setFxOn, type Fx } from "@/lib/fx";
 import { colors, radius, space } from "@/theme";
 
 type Mode = "home" | "build" | "place" | "ship" | "earn" | "exam" | "supply" | "arms" | "battle" | "typhoon" | "todo" | "layout" | "contest" | "season";
@@ -207,24 +208,30 @@ export default function GameScreen() {
     prevData.current = data;
     if (!was || !data) return;
     const out: Parameters<typeof addFx>[0] = [];
+    const snd = new Set<Fx>();   // 이번에 바뀐 것에 맞는 소리 (같은 소리는 한 번만)
     const old = new Map(was.buildings.map((b) => [b.id, b]));
     for (const b of data.buildings) {
       if (b.type === "wall" || b.type === "mine") continue;
       const o = old.get(b.id), at = { x: b.x + b.w / 2, y: b.y + b.h / 2, size: Math.max(b.w, b.h), h: artH(artName(b)) };
-      if (!o) out.push({ kind: "dust", ...at });                                                    // 새로 놓음
-      else if (o.x !== b.x || o.y !== b.y) out.push({ kind: "dust", ...at });                         // 옮김
-      else if (b.level > o.level || (b.just_done && !o.just_done)) out.push({ kind: "done", ...at }); // 공사 끝
-      else if (b.busy_until && !o.busy_until) out.push({ kind: "dust", ...at });                      // 레벨 올리기 시작
+      if (!o) { out.push({ kind: "dust", ...at }); snd.add("hammer"); }                                                     // 새로 놓음
+      else if (o.x !== b.x || o.y !== b.y) { out.push({ kind: "dust", ...at }); snd.add("build"); }                           // 옮김
+      else if (b.level > o.level || (b.just_done && !o.just_done)) { out.push({ kind: "done", ...at }); snd.add("done"); }    // 공사 끝
+      else if (b.busy_until && !o.busy_until) { out.push({ kind: "dust", ...at }); snd.add("hammer"); }                       // 레벨 올리기 시작
       else if (o.pending > 0 && b.pending === 0) out.push({ kind: "collect", ...at });                // 생산분 받음
     }
     const left = new Set((data.scraps ?? []).map((p) => p.id));
-    for (const p of was.scraps ?? []) if (!left.has(p.id)) out.push({ kind: "clear", x: p.x + 0.5, y: p.y + 0.5, size: 1 });
+    for (const p of was.scraps ?? []) if (!left.has(p.id)) { out.push({ kind: "clear", x: p.x + 0.5, y: p.y + 0.5, size: 1 }); snd.add("sweep"); }
     const dock = data.buildings.find((b) => b.type === "dock");
     if (dock && was.ship) {
       const at = { x: dock.x + dock.w / 2, y: dock.y + dock.h / 2, size: 3, h: 0.6 };
-      if (!data.ship || data.delivered_now) out.push({ kind: "launch", ...at, x: dock.x + dock.w + 1 });   // 진수: 도크 앞바다
-      else if (data.ship.stage > was.ship.stage) out.push({ kind: "done", ...at });                        // 배 한 단계 완성
+      if (!data.ship || data.delivered_now) { out.push({ kind: "launch", ...at, x: dock.x + dock.w + 1 }); snd.add("launch"); }   // 진수: 도크 앞바다
+      else if (data.ship.stage > was.ship.stage) { out.push({ kind: "done", ...at }); snd.add("done"); }                          // 배 한 단계 완성
     }
+    // 대원 훈련 끝 (다친 대원이 나은 것은 빼고, 대원 수가 늘었을 때)
+    const crewN = (d: GameState) => Object.values(d.crews?.have ?? {}).reduce((a, n) => a + n, 0);
+    if (was.crews && data.crews && crewN(data) > crewN(was) && data.crews.hurt >= was.crews.hurt) snd.add("whistle");
+    if (snd.has("launch")) snd.delete("done");
+    snd.forEach((k) => fx(k));
     addFx(out);
   }, [data, addFx]);
   useEffect(() => {
@@ -250,6 +257,7 @@ export default function GameScreen() {
   const [layout, setLayout] = useState<Record<string, { x: number; y: number }>>({});
   const [layoutSel, setLayoutSel] = useState<string | null>(null);
   const [fxState, setFxState] = useState(true);   // 소리·진동
+  const [bgmState, setBgmState] = useState(true); // 바다 소리·배경 음악
   const [newArt, setNewArt] = useState(true);     // 새 그림(시험판): 끄면 옛 도형 지도
   // 새 그림을 다 불러왔나: 그 전에는 불러오기 화면으로 덮어 둠 (옛 도형이나 빈 바다가 잠깐 보이지 않게)
   const [artReady, setArtReady] = useState(false);
@@ -262,6 +270,7 @@ export default function GameScreen() {
   const [rallyShut, setRallyShut] = useState<string | null>(null);   // X로 닫은 집결장 인원 창
   useEffect(() => {
     void fxOn().then(setFxState);
+    void bgmOn().then(setBgmState);
     void AsyncStorage.getItem("game_art").then((v) => setNewArt(v !== "off"));
     // 웹: 지도를 끄는 동안 페이지 자체가 밀려 올라가지 않게
     if (Platform.OS !== "web" || typeof document === "undefined") return;
@@ -366,6 +375,7 @@ export default function GameScreen() {
   }, [msg]);
   useEffect(() => {
     if (!rewards) return;
+    fx("notify");
     const id = setTimeout(() => setRewards(null), 7000);
     return () => clearTimeout(id);
   }, [rewards]);
@@ -388,6 +398,26 @@ export default function GameScreen() {
     return () => clearInterval(id);
   }, [data, load]);
 
+  // 바다 소리·배경 음악: 게임 화면에 있는 동안만, 전투 중에는 전투 음악. 앱이 뒤로 가면 멈춤
+  const inBattle = !!battle;
+  useFocusEffect(
+    useCallback(() => {
+      music(inBattle ? "battle" : "yard");
+      const sub = AppState.addEventListener("change", (st) => musicHold(st !== "active"));
+      return () => {
+        sub.remove();
+        music(null);
+      };
+    }, [inBattle]),
+  );
+  // 오른쪽 창이 열리고 닫힐 때 소리
+  const sheetOpen = mode !== "home" || (!!selected && detail);
+  const sheetWas = useRef(false);
+  useEffect(() => {
+    if (sheetOpen !== sheetWas.current) fx(sheetOpen ? "open" : "close");
+    sheetWas.current = sheetOpen;
+  }, [sheetOpen]);
+
   const run = async (fn: () => Promise<GameState>, after?: (d: GameState) => void) => {
     if (busy) return;
     setBusy(true);
@@ -397,6 +427,7 @@ export default function GameScreen() {
       apply(d);
       after?.(d);
     } catch (e) {
+      fx("error");
       setMsg(gameError(t, e));
     } finally {
       setBusy(false);
@@ -593,7 +624,7 @@ export default function GameScreen() {
       setSelected(moveId);
     });
     else run(() => gameBuild(placeType, pick.x, pick.y), () => {
-      fx("build");
+      fx("build");   // 이어서 망치 소리는 지도에 새 건물이 생길 때
       setMode("home");
     });
   };
@@ -686,6 +717,11 @@ export default function GameScreen() {
     setFxState(v);
     void setFxOn(v);
     if (v) fx("tap");
+  };
+  const toggleBgm = () => {
+    const v = !bgmState;
+    setBgmState(v);
+    void setBgmOn(v);
   };
   const toggleArt = () => {
     const v = !newArt;
@@ -1128,7 +1164,8 @@ export default function GameScreen() {
       if (!tapOk()) return;
       if (mode === "layout") return id ? pickLayout(id) : undefined;
       if (!id) return tapEmpty();
-      fx("tap");
+      const picked = data.buildings.find((b) => b.id === id)?.type;
+      fx(picked === "welding" ? "weld" : picked === "cutting" ? "cut" : "tap");
       setSelected(id);
       setRallyShut(null);
       setDetail(false);
@@ -1232,7 +1269,7 @@ export default function GameScreen() {
             <View style={styles.infoCard}>
               <View style={styles.rowBetween}>
                 <View style={styles.rowStart}>
-                  <View style={[styles.dot, { backgroundColor: RES_COLOR[info], width: 10, height: 10 }]} />
+                  <ResIcon kind={info} size={14} />
                   <Text style={styles.infoTitle}>
                     {t(`gm_${info}`)} {res[info]}
                   </Text>
@@ -1595,6 +1632,7 @@ export default function GameScreen() {
                   <AppButton label={names ? t("gm_namesOn") : t("gm_namesOff")} icon={names ? "pricetags" : "pricetags-outline"} variant="secondary" onPress={() => setNames((v) => !v)} />
                   <AppButton label={t("gm_layoutStart")} icon="move" variant="secondary" onPress={startLayout} />
                   <AppButton label={fxState ? t("gm_fxOn") : t("gm_fxOff")} icon={fxState ? "volume-high" : "volume-mute"} variant="secondary" onPress={toggleFx} />
+                  <AppButton label={bgmState ? t("gm_bgmOn") : t("gm_bgmOff")} icon={bgmState ? "musical-notes" : "musical-notes-outline"} variant="secondary" onPress={toggleBgm} />
                   <AppButton label={newArt ? t("gm_artOn") : t("gm_artOff")} icon={newArt ? "color-palette" : "color-palette-outline"} variant="secondary" onPress={toggleArt} />
                 </Card>
                 <EarnPanel data={data} onClose={() => setMode("home")} />
@@ -1865,7 +1903,8 @@ function BuildList({
   const working = data.buildings.filter((b) => leftOf(b) !== null && b.busy_until);
   const Row = ({ r }: { r: BuildRow }) => (
     <Pressable onPress={r.onPress} disabled={r.off} style={({ pressed }) => [styles.blRow, r.off && { opacity: 0.5 }, pressed && { opacity: 0.7 }]}>
-      <View style={[styles.blIcon, { backgroundColor: BUILDING_COLOR[r.type] }]}>
+      <View style={styles.blIcon}>
+        <BuildingIcon type={r.type} level={r.level || 1} />
         {r.level ? <Text style={styles.blLv}>{r.level}</Text> : null}
       </View>
       <View style={{ flex: 1, gap: 2 }}>
@@ -1902,7 +1941,8 @@ function BuildList({
           return (
             <View key={k} style={{ gap: 6 }}>
               <Pressable onPress={() => setOpen((o) => ({ ...o, [k]: !o[k] }))} style={({ pressed }) => [styles.blRow, pressed && { opacity: 0.7 }]}>
-                <View style={[styles.blIcon, { backgroundColor: BUILDING_COLOR[k] }]}>
+                <View style={styles.blIcon}>
+                  <BuildingIcon type={k} />
                   <Text style={styles.blLv}>{have || g.length}</Text>
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
@@ -2056,7 +2096,7 @@ function ResBar({ color, label, value, cap, on, onPress }: { color: string; labe
   return (
     <Pressable onPress={onPress} style={[styles.resBar, on && styles.resOn, !cap && { width: 82 }]} accessibilityLabel={label}>
       {cap ? <View style={[styles.resFill, { width: `${pct * 100}%`, backgroundColor: color + (pct >= 1 ? "" : "AA") }]} /> : null}
-      <View style={[styles.dot, { backgroundColor: color, width: 5, height: 5, borderRadius: 1 }]} />
+      {resOfColor(color) ? <ResIcon kind={resOfColor(color)!} size={13} /> : <View style={[styles.dot, { backgroundColor: color, width: 5, height: 5, borderRadius: 1 }]} />}
       <Text style={styles.resLabel} numberOfLines={1}>
         {label}
       </Text>
@@ -2169,7 +2209,7 @@ function LaunchParty({ info, onClose }: { info: NonNullable<GameState["delivered
         <View style={styles.partyItems}>
           {items.map(([c, l, n]) => (
             <View key={l} style={styles.partyItem}>
-              <View style={[styles.dot, { backgroundColor: c, width: 10, height: 10 }]} />
+              {resOfColor(c) ? <ResIcon kind={resOfColor(c)!} size={16} /> : <View style={[styles.dot, { backgroundColor: c, width: 10, height: 10 }]} />}
               <Text style={styles.partyItemText}>
                 {l} +{n}
               </Text>
@@ -2254,7 +2294,7 @@ function CostIcons({
       {lead ? <Text style={styles.small}>{lead}</Text> : null}
       {items.map((it) => (
         <View key={it.k} style={styles.costItem} accessibilityLabel={`${it.label} ${it.text}`}>
-          {it.color ? <View style={[styles.dot, { backgroundColor: it.color }]} /> : <Ionicons name={it.icon!} size={12} color={colors.muted} />}
+          {it.color ? (resOfColor(it.color) ? <ResIcon kind={resOfColor(it.color)!} size={14} /> : <View style={[styles.dot, { backgroundColor: it.color }]} />) : <Ionicons name={it.icon!} size={12} color={colors.muted} />}
           <Text style={[styles.costText, plus && it.color && { color: "#7FD18F" }, it.low && { color: "#FF8A80" }]}>{it.text}</Text>
         </View>
       ))}
@@ -2308,12 +2348,13 @@ function Fab({ icon, label, onPress, badge }: { icon: React.ComponentProps<typeo
   );
 }
 
-function PanelHead({ title, info, onClose }: { title: string; info?: string; onClose: () => void }) {
+function PanelHead({ title, info, onClose, icon }: { title: string; info?: string; onClose: () => void; /** 건물 창: 제목 앞 건물 그림 */ icon?: { type: string; level: number } }) {
   const [open, setOpen] = useState(false);
   return (
     <View style={{ gap: 4 }}>
       <View style={styles.rowBetween}>
-        <View style={[styles.rowStart, { flexShrink: 1 }]}>
+        <View style={[styles.rowStart, { flexShrink: 1, gap: icon ? 8 : 4 }]}>
+          {icon ? <BuildingIcon type={icon.type} level={icon.level} size={44} /> : null}
           <Text style={styles.cardTitle}>{title}</Text>
           {info ? <InfoBtn open={open} onPress={() => setOpen((o) => !o)} /> : null}
         </View>
@@ -2386,7 +2427,7 @@ function BuildingPanel({
   const workers = !b.instant && data.builders.busy >= data.builders.total;
   return (
     <Card style={{ gap: space.sm }}>
-      <PanelHead title={b.level === 0 ? t("gm_building", { name }) : `${name} · ${t("gm_level", { n: b.level })}`} info={t(`gm_desc_${b.type}`)} onClose={onClose} />
+      <PanelHead title={b.level === 0 ? t("gm_building", { name }) : `${name} · ${t("gm_level", { n: b.level })}`} info={t(`gm_desc_${b.type}`)} onClose={onClose} icon={{ type: b.type, level: b.level }} />
       {lines.map((l) => (
         <Text key={l} style={styles.text}>
           {l}
@@ -3174,9 +3215,9 @@ function SupplyPanel({
             {t("gm_supplyScore", { right: result.right, total: result.total })}
           </Text>
           <View style={styles.rowStart}>
-            <View style={[styles.dot, { backgroundColor: RES_COLOR.steel }]} />
+            <ResIcon kind="steel" size={13} />
             <Text style={styles.text}>{t("gm_steel")} +{result.got.steel}</Text>
-            <View style={[styles.dot, { backgroundColor: RES_COLOR.rods, marginLeft: 10 }]} />
+            <View style={{ marginLeft: 10 }}><ResIcon kind="rods" size={13} /></View>
             <Text style={styles.text}>{t("gm_rods")} +{result.got.rods}</Text>
           </View>
           {result.full ? <Text style={[styles.small, { color: "#FFD166" }]}>{t("gm_supplyFull")}</Text> : null}
@@ -3262,14 +3303,14 @@ const styles = StyleSheet.create({
   hudTC: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   hudBL: { position: "absolute", flexDirection: "row", gap: 8, alignItems: "flex-end" },
   hudBR: { position: "absolute", gap: 6, alignItems: "flex-end" },
-  lvBadge: { width: 40, height: 40, borderRadius: 10, backgroundColor: "#2F5F9E", borderWidth: 2, borderColor: "#fff", alignItems: "center", justifyContent: "center" },
+  lvBadge: { width: 40, height: 42, borderRadius: 10, backgroundColor: "#2F6FC0", borderWidth: 2, borderColor: "#fff", borderBottomWidth: 4, borderBottomColor: "#173F78", alignItems: "center", justifyContent: "center" },
   lvNum: { color: "#fff", fontSize: 20, fontWeight: "800" },
   lvName: { color: "#fff", fontSize: 13, fontWeight: "700", textShadowColor: "#000", textShadowRadius: 3 },
   lvSub: { fontSize: 11, fontWeight: "700", textShadowColor: "#000", textShadowRadius: 3 },
   sideCol: { gap: 6, marginTop: 4 },
   todoRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
-  side: { width: 35, height: 35, borderRadius: 8, backgroundColor: HUD, alignItems: "center", justifyContent: "center", gap: 1, borderWidth: 1, borderColor: "#FFFFFF22" },
-  resBar: { width: 95, height: 15, borderRadius: 8, backgroundColor: HUD, flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 5, overflow: "hidden" },
+  side: { width: 36, height: 37, borderRadius: 9, alignItems: "center", justifyContent: "center", gap: 1, ...hudBtn },
+  resBar: { width: 100, height: 17, borderRadius: 9, backgroundColor: UI.hud, borderWidth: 1, borderColor: "#7FB2E688", flexDirection: "row", alignItems: "center", gap: 3, paddingLeft: 1, paddingRight: 6, overflow: "hidden" },
   resFill: { position: "absolute", left: 0, top: 0, bottom: 0, opacity: 0.55 },
   tray: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: HUD, borderRadius: 12, padding: 3 },
   trayArrow: { width: 20, height: 39, alignItems: "center", justifyContent: "center" },
@@ -3279,16 +3320,16 @@ const styles = StyleSheet.create({
   big: { width: 48, height: 48, borderRadius: 10, alignItems: "center", justifyContent: "center", gap: 0, borderBottomWidth: 3 },
   bigText: { color: "#fff", fontSize: 9, fontWeight: "800" },
   abWrap: { position: "absolute", left: 0, right: 0, alignItems: "center", gap: 6 },
-  abTitle: { color: "#fff", fontSize: 14, fontWeight: "800", backgroundColor: HUD, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4, overflow: "hidden" },
+  abTitle: { color: "#12304D", fontSize: 14, fontWeight: "800", backgroundColor: "#FFFFFFF2", borderRadius: 12, paddingHorizontal: 14, paddingVertical: 4, overflow: "hidden", borderWidth: 1.5, borderColor: "#12304D", borderBottomWidth: 3 },
   abRow: { flexDirection: "row", gap: 8, flexWrap: "wrap", justifyContent: "center", paddingHorizontal: 8 },
-  abBtn: { width: 84, height: 72, borderRadius: 16, backgroundColor: "#0B2033EE", alignItems: "center", justifyContent: "center", gap: 1, borderWidth: 1, borderColor: "#FFFFFF33" },
-  abHot: { backgroundColor: "#E07B1FEE", borderColor: "#FFD166" },
+  abBtn: { width: 84, height: 72, borderRadius: 16, alignItems: "center", justifyContent: "center", gap: 1, ...hudBtn, borderBottomWidth: 5 },
+  abHot: hotBtn,
   abText: { color: "#fff", fontSize: 12, fontWeight: "700" },
   abSub: { color: "#FFE7C2", fontSize: 10 },
-  blSec: { color: "#C9D6EE", fontSize: 12, fontWeight: "700", textAlign: "center", backgroundColor: "#26324A", borderRadius: 8, paddingVertical: 4, overflow: "hidden", marginTop: 4 },
-  blRow: { flexDirection: "row", alignItems: "center", gap: space.sm, backgroundColor: "#1C2A42", borderRadius: 12, padding: 8 },
-  blIcon: { width: 38, height: 38, borderRadius: 8, justifyContent: "flex-end" },
-  blLv: { position: "absolute", left: -4, bottom: -4, color: "#fff", backgroundColor: "#111", borderRadius: 6, paddingHorizontal: 4, fontSize: 11, overflow: "hidden" },
+  blSec: { color: "#FFE9B0", fontSize: 12, fontWeight: "800", textAlign: "center", backgroundColor: "#24466C", borderRadius: 8, paddingVertical: 4, overflow: "hidden", marginTop: 4 },
+  blRow: { flexDirection: "row", alignItems: "center", gap: space.sm, backgroundColor: "#1B2E4A", borderRadius: 12, padding: 8, borderWidth: 1, borderColor: "#FFFFFF1F", borderBottomWidth: 3, borderBottomColor: "#0A1626" },
+  blIcon: { width: 38, height: 38 },
+  blLv: { position: "absolute", left: -4, bottom: -4, color: "#12304D", backgroundColor: UI.gold, borderRadius: 7, paddingHorizontal: 4, fontSize: 11, fontWeight: "800", overflow: "hidden", borderWidth: 1, borderColor: "#12304D" },
   blWorkers: { flexDirection: "row", gap: 6, marginTop: 4 },
   blWorker: { flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 6 },
   rallyCard: { position: "absolute", backgroundColor: "#0B2033F0", borderRadius: radius.md, padding: 10, gap: 6, width: 300, borderWidth: 1, borderColor: "#FFFFFF33" },
@@ -3314,13 +3355,13 @@ const styles = StyleSheet.create({
   resSub: { color: "#FFFFFF88", fontSize: 7 },
   pageTag: { position: "absolute", right: 8, bottom: 2, color: "#FFD166", fontSize: 10, fontWeight: "700" },
   dot: { width: 8, height: 8, borderRadius: 2 },
-  round: { width: 40, height: 40, borderRadius: 20, backgroundColor: HUD, alignItems: "center", justifyContent: "center" },
-  roundSm: { width: 32, height: 32, borderRadius: 16, backgroundColor: HUD, alignItems: "center", justifyContent: "center" },
+  round: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", ...hudBtn },
+  roundSm: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", ...hudBtn, borderBottomWidth: 2.5 },
   rowStart: { flexDirection: "row", alignItems: "center", gap: 4 },
   rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
   row2: { flexDirection: "row", gap: space.sm },
   badge: { color: "#fff", fontSize: 11, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, overflow: "hidden", backgroundColor: "#0B2033CC" },
-  cardTitle: { color: colors.text, fontSize: 15, fontWeight: "700", flexShrink: 1 },
+  cardTitle: { color: colors.text, fontSize: 16, fontWeight: "800", flexShrink: 1 },
   text: { color: colors.text, fontSize: 14 },
   small: { color: colors.muted, fontSize: 12, lineHeight: 17 },
   hint: { color: "#FFFFFFAA", fontSize: 11, marginLeft: 52 },
@@ -3350,10 +3391,10 @@ const styles = StyleSheet.create({
   buddyCol: { flexDirection: "column", alignItems: "flex-start" },
   actBtn: { flexDirection: "row", alignItems: "center", gap: 2, backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, maxWidth: 170 },
   actText: { color: "#fff", fontWeight: "700", fontSize: 13, flexShrink: 1 },
-  fab: { width: 39, height: 39, borderRadius: 10, backgroundColor: HUD, alignItems: "center", justifyContent: "center", gap: 2, borderWidth: 1, borderColor: "#FFFFFF22" },
+  fab: { width: 40, height: 41, borderRadius: 10, alignItems: "center", justifyContent: "center", gap: 2, ...hudBtn },
   fabText: { color: "#fff", fontSize: 7 },
   fabBadge: { position: "absolute", top: -5, right: -5, color: "#fff", backgroundColor: colors.danger, borderRadius: 7, paddingHorizontal: 3, minWidth: 13, textAlign: "center", fontSize: 8, overflow: "hidden" },
-  sheet: { position: "absolute", backgroundColor: "#0E1624EE", borderRadius: radius.md, borderWidth: 1, borderColor: colors.border },
+  sheet: { position: "absolute", ...panelBox },
   busy: { position: "absolute", alignSelf: "center" },
   legendDot: { width: 10, height: 10 },
   item: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.border },
@@ -3376,7 +3417,7 @@ const styles = StyleSheet.create({
   linkRow: { flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 2 },
   linkText: { color: colors.primary, fontSize: 12 },
   partyBg: { backgroundColor: "#000000AA", alignItems: "center", justifyContent: "center" },
-  partyCard: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md, gap: space.sm, width: 420, maxWidth: "90%", borderWidth: 2, borderColor: "#FFD166", alignItems: "stretch" },
+  partyCard: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md, gap: space.sm, width: 420, maxWidth: "90%", borderWidth: 2.5, borderColor: "#FFD166", borderBottomWidth: 6, borderBottomColor: "#B8860B", alignItems: "stretch" },
   partyTitle: { color: "#FFD166", fontSize: 22, fontWeight: "800", textAlign: "center" },
   partyShip: { color: colors.text, fontSize: 15, textAlign: "center" },
   partyItems: { flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "center" },

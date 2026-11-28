@@ -1967,6 +1967,8 @@ const uz: Translation = {
   gm_layoutSomeFail: "{{n}} ta bino joyi to‘qnashgani uchun o‘z joyida qoldi.",
   gm_fxOn: "Ovoz va tebranish yoqilgan (o‘chirish uchun bosing)",
   gm_fxOff: "Ovoz va tebranish o‘chirilgan (yoqish uchun bosing)",
+  gm_bgmOn: "Dengiz ovozi va musiqa: yoqilgan (o‘chirish uchun bosing)",
+  gm_bgmOff: "Dengiz ovozi va musiqa: o‘chirilgan (yoqish uchun bosing)",
   gm_namesOn: "Barcha bino nomlari: yoqilgan",
   gm_namesOff: "Barcha bino nomlari: o‘chirilgan",
   gm_artOn: "Yangi grafika (sinov): yoqilgan",

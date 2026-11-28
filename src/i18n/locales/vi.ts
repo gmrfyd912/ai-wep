@@ -1967,6 +1967,8 @@ const vi: Translation = {
   gm_layoutSomeFail: "{{n}} công trình bị trùng chỗ nên giữ nguyên.",
   gm_fxOn: "Âm thanh & rung: bật (chạm để tắt)",
   gm_fxOff: "Âm thanh & rung: tắt (chạm để bật)",
+  gm_bgmOn: "Tiếng biển & nhạc nền: bật (chạm để tắt)",
+  gm_bgmOff: "Tiếng biển & nhạc nền: tắt (chạm để bật)",
   gm_namesOn: "Hiện tên mọi công trình: bật",
   gm_namesOff: "Hiện tên mọi công trình: tắt",
   gm_artOn: "Đồ họa mới (thử nghiệm): bật",

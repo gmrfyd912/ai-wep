@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 
 import { PanZoom } from "@/components/PanZoom";
+import { hudBtn, panelBox, ResIcon } from "@/components/GameUi";
 import { StudyBuddy } from "@/components/StudyBuddy";
 import { AppButton } from "@/components/ui";
 import { SeaCanvas } from "@/game/SeaCanvas";
@@ -118,7 +119,7 @@ export function SeaMap({
               <SeaCanvas width={artW} height={artH} k={artK} sea={sea} r={ISLAND_R} />
             </View>
           ) : null}
-          <Svg width={cw} height={ch}>
+          <Svg width={cw} height={ch} style={{ position: "relative" }}>
             <Rect x={0} y={0} width={cw} height={ch} fill={newArt ? "transparent" : "#1B5E8F"} onPress={() => tapOk() && closeCard()} />
             {/* 물결 무늬 */}
             {newArt ? null : Array.from({ length: 24 }).map((_, i) => (
@@ -311,7 +312,7 @@ function ScoutCard({ s, sea, onPlan, onRaid, onOther }: {
         {(["steel", "rods", "tech", "fame"] as const).map((key) =>
           s.loot[key] ? (
             <View key={key} style={styles.legItem}>
-              <View style={[styles.dot, { backgroundColor: RES_COLOR[key] }]} />
+              <ResIcon kind={key} size={15} />
               <Text style={styles.textB}>{s.loot[key]}</Text>
             </View>
           ) : null,
@@ -383,14 +384,14 @@ function MiniBase({ s }: { s: GameScout }) {
 
 const HUD = "#0B2033D9";
 const styles = StyleSheet.create({
-  bg: { backgroundColor: "#1B5E8F" },
+  bg: { backgroundColor: "#2280C6" },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   hud: { position: "absolute", gap: 6, maxWidth: 560 },
   hudBL: { position: "absolute" },
   zoomCol: { position: "absolute", gap: 8 },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
   rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  round: { width: 34, height: 34, borderRadius: 17, backgroundColor: HUD, alignItems: "center", justifyContent: "center" },
+  round: { width: 34, height: 35, borderRadius: 17, alignItems: "center", justifyContent: "center", ...hudBtn, borderBottomWidth: 3 },
   title: { color: "#fff", fontSize: 16, fontWeight: "700", backgroundColor: HUD, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5, overflow: "hidden" },
   badge: { color: "#fff", fontSize: 12, backgroundColor: HUD, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4, overflow: "hidden" },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: 8, backgroundColor: HUD, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5, alignSelf: "flex-start" },
@@ -398,9 +399,9 @@ const styles = StyleSheet.create({
   legText: { color: "#fff", fontSize: 11 },
   dot: { width: 11, height: 11, borderRadius: 6 },
   infoBox: { color: "#fff", fontSize: 12, lineHeight: 17, backgroundColor: "#0B2033F2", borderRadius: radius.sm, padding: 8, maxWidth: 420 },
-  pill: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: HUD, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 8 },
+  pill: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 8, ...hudBtn },
   pillText: { color: "#fff", fontSize: 13, fontWeight: "600" },
-  sheet: { position: "absolute", backgroundColor: "#0F2236F2", borderRadius: radius.md, borderWidth: 1, borderColor: "#FFFFFF22" },
+  sheet: { position: "absolute", ...panelBox },
   cardTitle: { color: "#fff", fontSize: 17, fontWeight: "700", flex: 1 },
   tag: { color: "#fff", fontSize: 12, backgroundColor: "#FFFFFF1F", borderRadius: 8, paddingHorizontal: 7, paddingVertical: 3, overflow: "hidden" },
   text: { color: "#fff", fontSize: 14 },

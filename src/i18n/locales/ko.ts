@@ -1982,6 +1982,8 @@ const ko = {
   gm_layoutSomeFail: "건물 {{n}}개는 자리가 겹쳐 그대로 두었어요.",
   gm_fxOn: "소리·진동 켜짐 (누르면 끔)",
   gm_fxOff: "소리·진동 꺼짐 (누르면 켬)",
+  gm_bgmOn: "바다 소리·배경 음악 켜짐 (누르면 끔)",
+  gm_bgmOff: "바다 소리·배경 음악 꺼짐 (누르면 켬)",
   gm_namesOn: "건물 이름 모두 보기: 켜짐",
   gm_namesOff: "건물 이름 모두 보기: 꺼짐",
   gm_artOn: "새 그림(시험판): 켜짐",

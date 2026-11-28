@@ -1967,6 +1967,8 @@ const es: Translation = {
   gm_layoutSomeFail: "{{n}} edificios se solapaban y se dejaron donde estaban.",
   gm_fxOn: "Sonido y vibración activados (toca para apagar)",
   gm_fxOff: "Sonido y vibración apagados (toca para activar)",
+  gm_bgmOn: "Sonido del mar y música: activado (toca para apagar)",
+  gm_bgmOff: "Sonido del mar y música: apagado (toca para encender)",
   gm_namesOn: "Mostrar nombres de edificios: sí",
   gm_namesOff: "Mostrar nombres de edificios: no",
   gm_artOn: "Gráficos nuevos (prueba): sí",
