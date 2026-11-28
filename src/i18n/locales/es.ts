@@ -1231,6 +1231,7 @@ const es: Translation = {
   gm_entryDesc: "Cuanto más estudias, más recursos ganas. Haz crecer tu astillero y construye barcos.",
   gm_adminPlayDesc: "Pantalla del juego (los administradores pueden entrar para probar)",
   gm_loading: "Cargando tu astillero… (cerca de 1 minuto si el servidor está dormido)",
+  gm_artLoading: "Cargando los gráficos del astillero…",
   gm_retry: "Recargar",
   gm_steel: "Chapa de acero",
   gm_rods: "Electrodos",

@@ -1231,6 +1231,7 @@ const vi: Translation = {
   gm_entryDesc: "Học càng nhiều, tài nguyên càng nhiều. Phát triển xưởng và đóng tàu.",
   gm_adminPlayDesc: "Màn hình trò chơi (quản trị viên có thể vào để thử)",
   gm_loading: "Đang tải xưởng đóng tàu… (khoảng 1 phút nếu máy chủ đang ngủ)",
+  gm_artLoading: "Đang tải hình ảnh xưởng đóng tàu…",
   gm_retry: "Tải lại",
   gm_steel: "Thép tấm",
   gm_rods: "Que hàn",

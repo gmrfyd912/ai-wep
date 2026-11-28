@@ -1231,6 +1231,7 @@ const en: Translation = {
   gm_entryDesc: "Study to earn resources. Grow your shipyard and build ships.",
   gm_adminPlayDesc: "Game screen (admins can enter for testing)",
   gm_loading: "Loading your shipyard… (about 1 minute if the server is asleep)",
+  gm_artLoading: "Loading the shipyard graphics…",
   gm_retry: "Reload",
   gm_steel: "Steel",
   gm_rods: "Rods",

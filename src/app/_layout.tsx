@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 
 import { LiveOxPopup } from "@/components/LiveOxPopup";
 import { headerOptions } from "@/components/ui";
+import { preloadYard } from "@/game/yardPreload";
 import { loadSavedLanguage } from "@/i18n";
 import { SessionProvider, useSession } from "@/state/session";
 import { colors } from "@/theme";
@@ -45,7 +46,14 @@ export default function RootLayout() {
 
 function RootStack() {
   const { t } = useTranslation();
-  const { ready } = useSession();
+  const { ready, user } = useSession();
+  // 로그인한 뒤 뒤에서 조선소 그림을 미리 불러 둠 (조선소에 들어갈 때 기다리지 않게). 첫 화면이 뜬 다음에 시작
+  const signedIn = !!user;
+  useEffect(() => {
+    if (!signedIn) return;
+    const id = setTimeout(preloadYard, 2500);
+    return () => clearTimeout(id);
+  }, [signedIn]);
   // 저장된 로그인 정보를 읽기 전에는 화면을 그리지 않는다
   if (!ready) {
     return (

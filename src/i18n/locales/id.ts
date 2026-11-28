@@ -1231,6 +1231,7 @@ const id: Translation = {
   gm_entryDesc: "Makin banyak belajar, makin banyak sumber daya. Kembangkan galanganmu dan bangun kapal.",
   gm_adminPlayDesc: "Layar game (admin bisa masuk untuk uji coba)",
   gm_loading: "Memuat galangan… (sekitar 1 menit jika server sedang tidur)",
+  gm_artLoading: "Memuat gambar galangan…",
   gm_retry: "Muat ulang",
   gm_steel: "Pelat baja",
   gm_rods: "Kawat las",

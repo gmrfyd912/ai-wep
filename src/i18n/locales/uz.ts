@@ -1231,6 +1231,7 @@ const uz: Translation = {
   gm_entryDesc: "Qancha o'qisangiz, shuncha resurs olasiz. Zavodingizni kengaytiring va kema quring.",
   gm_adminPlayDesc: "O'yin ekrani (administrator sinov uchun kira oladi)",
   gm_loading: "Zavod yuklanmoqda… (server uxlayotgan bo'lsa taxminan 1 daqiqa)",
+  gm_artLoading: "Zavod rasmlari yuklanmoqda…",
   gm_retry: "Qayta yuklash",
   gm_steel: "Po'lat list",
   gm_rods: "Payvand elektrodi",
