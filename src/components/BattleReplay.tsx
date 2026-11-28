@@ -5,6 +5,7 @@ import Svg, { Circle, G, Line, Polygon, Rect, Text as SvgText } from "react-nati
 import { useTranslation } from "react-i18next";
 
 import { PanZoom } from "@/components/PanZoom";
+import { hudBtn, ResIcon } from "@/components/GameUi";
 import { StudyBuddy } from "@/components/StudyBuddy";
 import { AppButton } from "@/components/ui";
 import { CrewGlyph, CREW_COLOR } from "@/components/CrewFigure";
@@ -395,7 +396,7 @@ export function BattleReplay({ battle: first, onClose, defense = false, live, ne
                     {(["steel", "rods"] as const).map((k) =>
                       battle.lost?.[k] ? (
                         <View key={k} style={styles.item}>
-                          <View style={[styles.dot, { backgroundColor: RES_COLOR[k] }]} />
+                          <ResIcon kind={k} size={16} />
                           <Text style={styles.itemText}>{t(`gm_${k}`)} −{battle.lost[k]}</Text>
                         </View>
                       ) : null,
@@ -403,7 +404,7 @@ export function BattleReplay({ battle: first, onClose, defense = false, live, ne
                     {(["rods", "fame"] as const).map((k) =>
                       battle.defend?.[k] ? (
                         <View key={`d${k}`} style={styles.item}>
-                          <View style={[styles.dot, { backgroundColor: RES_COLOR[k] }]} />
+                          <ResIcon kind={k} size={16} />
                           <Text style={styles.itemText}>{t(`gm_${k}`)} +{battle.defend[k]}</Text>
                         </View>
                       ) : null,
@@ -422,7 +423,7 @@ export function BattleReplay({ battle: first, onClose, defense = false, live, ne
                   {(["steel", "rods", "tech", "fame"] as const).map((k) =>
                     battle.got![k] ? (
                       <View key={k} style={styles.item}>
-                        <View style={[styles.dot, { backgroundColor: RES_COLOR[k] }]} />
+                        <ResIcon kind={k} size={16} />
                         <Text style={styles.itemText}>
                           {t(`gm_${k}`)} +{battle.got![k]}
                         </Text>
@@ -489,7 +490,7 @@ const styles = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", gap: 8, width: "94%" },
   title: { color: "#FFD166", fontSize: 16, fontWeight: "800" },
   small: { color: "#FFFFFFAA", fontSize: 12 },
-  ctl: { backgroundColor: "#FFFFFF22", borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, minWidth: 34, alignItems: "center" },
+  ctl: { borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, minWidth: 34, alignItems: "center", ...hudBtn, borderBottomWidth: 3 },
   ctlText: { color: "#fff", fontSize: 12, fontWeight: "700" },
   bar: { width: "94%", height: 4, backgroundColor: "#FFFFFF22", borderRadius: 2, marginVertical: 6 },
   barFill: { height: 4, backgroundColor: colors.primary, borderRadius: 2 },
@@ -499,7 +500,7 @@ const styles = StyleSheet.create({
   dot: { width: 10, height: 10, borderRadius: 3 },
   resBg: { backgroundColor: "#000000AA" },
   resWrap: { flexGrow: 1, alignItems: "center", justifyContent: "center", padding: space.md },
-  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md, gap: space.sm, width: 440, maxWidth: "94%", borderWidth: 2, borderColor: "#FFD166" },
+  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md, gap: space.sm, width: 440, maxWidth: "94%", borderWidth: 2.5, borderColor: "#FFD166", borderBottomWidth: 6, borderBottomColor: "#B8860B" },
   stars: { color: "#FFD166", fontSize: 30, textAlign: "center", letterSpacing: 4 },
   resTitle: { color: colors.text, fontSize: 18, fontWeight: "800", textAlign: "center" },
   items: { flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "center" },
