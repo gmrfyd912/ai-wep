@@ -195,9 +195,11 @@ export function StudyBuddy({
       </Pressable>
       {compact ? (
         <View style={[styles.bubble, styles.bubbleSmall]}>
+          {/* 말풍선 꼬리: 웰디 쪽을 가리키는 작은 세모 (흰 네모를 돌려 반만 보이게) */}
+          <View style={styles.tail} />
           <Text style={[styles.textSmall, boxLines ? { height: boxLines * 18 + 12 } : null]} numberOfLines={lines}>{shown || " "}</Text>
           <Pressable onPress={toggleSound} hitSlop={10} style={styles.soundSmall} accessibilityLabel={sound ? t("buddy_soundOn") : t("buddy_soundOff")}>
-            <Ionicons name={sound ? "volume-high-outline" : "volume-mute-outline"} size={15} color={colors.muted} />
+            <Ionicons name={sound ? "volume-high-outline" : "volume-mute-outline"} size={15} color="#6B7C93" />
           </Pressable>
         </View>
       ) : (
@@ -222,8 +224,16 @@ export function StudyBuddy({
 const styles = StyleSheet.create({
   wrap: { flexDirection: "row", alignItems: "flex-end", gap: space.sm },
   img: { position: "absolute" },
-  bubbleSmall: { flex: 1, flexDirection: "row", alignItems: "flex-start", gap: 6, paddingVertical: 6, paddingHorizontal: 10, minHeight: 0 },
-  textSmall: { flex: 1, color: colors.text, fontSize: 13, lineHeight: 18 },
+  // 게임 화면: 꼬리 달린 흰 말풍선
+  bubbleSmall: {
+    flex: 1, flexDirection: "row", alignItems: "flex-start", gap: 6, paddingVertical: 6, paddingHorizontal: 10, minHeight: 0, marginLeft: 4,
+    backgroundColor: "#FFFFFF", borderRadius: 14, borderBottomLeftRadius: 14, borderWidth: 2, borderColor: "#C9D9EA", borderBottomWidth: 4,
+  },
+  tail: {
+    position: "absolute", left: -8, bottom: 10, width: 12, height: 12, backgroundColor: "#FFFFFF",
+    borderLeftWidth: 2, borderBottomWidth: 2, borderColor: "#C9D9EA", transform: [{ rotate: "45deg" }],
+  },
+  textSmall: { flex: 1, color: "#17263A", fontSize: 13, lineHeight: 18, fontWeight: "600" },
   soundSmall: { paddingTop: 1 },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   name: { color: colors.primary, fontSize: 13, fontWeight: "700" },

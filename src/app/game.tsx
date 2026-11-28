@@ -3237,7 +3237,7 @@ const HUD = "#0B2033D9";
 const BL_W = 48 + 8 + 3 * 43 + 24 + 16;   // 아래 왼쪽 [바다 지도] + 서랍 자리
 const BR_W = 120 + 16;                     // 아래 오른쪽 [짓기]·작업 반장 자리
 const BUBBLE_LINES = 3;                    // 웰디 말풍선 고정 줄 수
-const BUBBLE_PAD = 42 + 8 + 20 + 21 + 4;   // 얼굴·간격·말풍선 안쪽·소리 단추 (글 자리 = 너비 - 이만큼)
+const BUBBLE_PAD = 42 + 8 + 20 + 21 + 4 + 8;   // 얼굴·간격·말풍선 안쪽·소리 단추 (글 자리 = 너비 - 이만큼)
 
 /** 말을 말풍선 장으로 나눔: 한 장 = lines 줄. 문장 단위로만 끊음 (한 문장이 두 장에 걸치지 않게).
  *  한 문장이 혼자서도 lines 줄을 넘을 때만 쉼표·띄어쓰기에서 나눔. 글자 너비는 어림값. */
@@ -3353,7 +3353,7 @@ const styles = StyleSheet.create({
   choiceBig: { color: colors.text, fontSize: 18, fontWeight: "800" },
   input: { backgroundColor: colors.cardAlt, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, color: colors.text, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14 },
   resSub: { color: "#FFFFFF88", fontSize: 7 },
-  pageTag: { position: "absolute", right: 8, bottom: 2, color: "#FFD166", fontSize: 10, fontWeight: "700" },
+  pageTag: { position: "absolute", right: 10, bottom: 5, color: "#1B6FD0", fontSize: 10, fontWeight: "700" },
   dot: { width: 8, height: 8, borderRadius: 2 },
   round: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", ...hudBtn },
   roundSm: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", ...hudBtn, borderBottomWidth: 2.5 },
