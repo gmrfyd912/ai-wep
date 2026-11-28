@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import artlib as A
 from artlib import box, cyl, ball, wedge, hazard, worker
 import units as U
+import battle as B
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "assets", "yard")
@@ -451,6 +452,7 @@ SPRITES = {
     "cont_x1": containers(11, True), "cont_x2": containers(12, True),
     "cont_y1": containers(21, False), "cont_y2": containers(22, False),
     **U.SPRITES,
+    **B.SPRITES,
 }
 
 if __name__ == "__main__":
