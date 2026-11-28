@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, PixelRatio, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Svg, { Circle, Ellipse, G, Polygon, Rect, Text as SvgText } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { PanZoom } from "@/components/PanZoom";
 import { StudyBuddy } from "@/components/StudyBuddy";
 import { AppButton } from "@/components/ui";
+import { SeaCanvas } from "@/game/SeaCanvas";
 import { gameScout, getSea, type GameScout, type GameSea, type SeaTier } from "@/lib/api";
 import { BUILDING_COLOR, RES_COLOR } from "@/screens/GameMap";
 import { colors, radius, space } from "@/theme";
@@ -36,7 +37,10 @@ export function SeaMap({
   defenseNew = 0,
   onPractice,
   errorText,
+  newArt = true,
 }: {
+  /** 새 그림 (섬·바다 그림). 끄면 옛 도형 지도 */
+  newArt?: boolean;
   onClose: () => void;
   /** 해적 섬 '작전 짜기' → 해적 연습 전투 창을 그 단계로 */
   onPlan: (stage: number) => void;
@@ -97,6 +101,9 @@ export function SeaMap({
   const ch = (sea?.size.h ?? 1) * k;
   const r = Math.max(7, ISLAND_R * k);
   const fs = Math.max(10, 11 * Math.min(k, 1.4));
+  // 새 그림: 그림판은 정해진 크기로 한 번 그리고, 끌기·확대는 화면 변환으로만 옮김 (내 조선소 지도와 같은 방법)
+  const artK = sea ? Math.max(fit, Math.min(fit * 2.5, Math.floor(3072 / PixelRatio.get()) / Math.max(sea.size.w, sea.size.h))) : 1;
+  const artW = (sea?.size.w ?? 1) * artK, artH = (sea?.size.h ?? 1) * artK;
   const tierName = (x: SeaTier) => t(`gm_sea_${x}`);
 
   return (
@@ -105,10 +112,16 @@ export function SeaMap({
         <PanZoom width={width} height={height} contentW={cw} contentH={ch} zoom={zoom} minZoom={1} maxZoom={4} onZoom={setZoom} zoomNonce={zoomNonce}
           onMove={(on) => { moving.current = { on, at: Date.now() }; }}
           onTapEmpty={() => tapOk() && closeCard()}>
+          {newArt ? (
+            <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: artW, height: artH,
+              transform: [{ translateX: (cw - artW) / 2 }, { translateY: (ch - artH) / 2 }, { scale: cw / artW }] }}>
+              <SeaCanvas width={artW} height={artH} k={artK} sea={sea} r={ISLAND_R} />
+            </View>
+          ) : null}
           <Svg width={cw} height={ch}>
-            <Rect x={0} y={0} width={cw} height={ch} fill="#1B5E8F" onPress={() => tapOk() && closeCard()} />
+            <Rect x={0} y={0} width={cw} height={ch} fill={newArt ? "transparent" : "#1B5E8F"} onPress={() => tapOk() && closeCard()} />
             {/* 물결 무늬 */}
-            {Array.from({ length: 24 }).map((_, i) => (
+            {newArt ? null : Array.from({ length: 24 }).map((_, i) => (
               <Ellipse key={`w${i}`} cx={((i * 197) % sea.size.w) * k} cy={((i * 131) % sea.size.h) * k} rx={18 * k} ry={3 * k} fill="#2A6FA3" />
             ))}
             {/* 과정별 만 */}
@@ -116,7 +129,7 @@ export function SeaMap({
               const mine = b.id === sea.me.course;
               return (
                 <G key={`bay${b.id}`}>
-                  <Circle cx={b.x * k} cy={b.y * k} r={b.r * k} fill={mine ? "#2B7FBF55" : "#2B7FBF33"} stroke={mine ? SAME : "#9CC9E8"}
+                  <Circle cx={b.x * k} cy={b.y * k} r={b.r * k} fill={newArt ? "transparent" : mine ? "#2B7FBF55" : "#2B7FBF33"} stroke={newArt ? "none" : mine ? SAME : "#9CC9E8"}
                     strokeWidth={mine ? 2 : 1} strokeDasharray={mine ? undefined : "6,5"} onPress={() => tapOk() && closeCard()} />
                   <SvgText x={b.lx * k} y={b.ly * k + fs / 2} fill="#fff" fontSize={fs + 2} fontWeight="700" textAnchor="middle">
                     {b.name || t("gm_sea_noCourse")}{b.done ? ` · ${t("gm_sea_doneCourse")}` : ""}
@@ -128,8 +141,12 @@ export function SeaMap({
             {sea.pirates.map((p) => (
               <G key={`p${p.stage}`} onPress={() => open({ kind: "pirate", id: String(p.stage) })} opacity={p.open ? 1 : 0.5}>
                 <Circle cx={p.x * k} cy={p.y * k} r={r * 2} fill="transparent" />
+                {newArt ? null : (
+                  <>
                 <Ellipse cx={p.x * k} cy={p.y * k} rx={r * 1.4} ry={r} fill="#5A4632" stroke={TIER_COLOR[p.tier]} strokeWidth={2.5} />
                 <SvgText x={p.x * k} y={p.y * k + r * 0.4} fill="#fff" fontSize={r * 1.1} textAnchor="middle">☠</SvgText>
+                  </>
+                )}
                 <SvgText x={p.x * k} y={p.y * k + r + fs + 1} fill="#fff" fontSize={fs} fontWeight="700" textAnchor="middle">
                   {`${p.open ? "" : "🔒"}${p.stage} ${[0, 1, 2].map((i) => (i < p.stars ? "★" : "☆")).join("")}`}
                 </SvgText>
@@ -141,10 +158,14 @@ export function SeaMap({
               return (
                 <G key={s.id} onPress={() => (s.me ? closeCard() : open({ kind: "user", id: s.id }))}>
                   <Circle cx={x} cy={y} r={r * 1.6} fill="transparent" />
+                  {newArt ? null : (
+                    <>
                   {s.same && !s.me ? <Circle cx={x} cy={y} r={r + 3} fill="none" stroke={SAME} strokeWidth={2} /> : null}
                   <Circle cx={x} cy={y} r={r} fill="#D8C08A" stroke={s.me ? ME : s.shield || s.protect ? SHIELD : TIER_COLOR[s.tier]} strokeWidth={s.me ? 3 : 2.5} />
                   <Rect x={x - r * 0.35} y={y - r * 0.55} width={r * 0.7} height={r * 0.7} fill={s.me ? "#2F5F9E" : s.shield || s.protect ? SHIELD : TIER_COLOR[s.tier]} />
                   {s.shield || s.protect ? <Circle cx={x} cy={y} r={r + 6} fill="#FFFFFF22" stroke="#FFFFFFAA" strokeWidth={1.5} strokeDasharray="3 3" /> : null}
+                    </>
+                  )}
                   {s.me || zoom >= NAME_ZOOM ? (
                     <SvgText x={x} y={y + r + fs} fill="#fff" fontSize={fs} fontWeight={s.me ? "700" : "400"} textAnchor="middle">
                       {s.me ? `★ ${t("gm_sea_me")}` : s.name}

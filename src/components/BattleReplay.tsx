@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { PixelRatio, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Svg, { Circle, G, Line, Polygon, Rect, Text as SvgText } from "react-native-svg";
 import { useTranslation } from "react-i18next";
 
@@ -8,6 +8,8 @@ import { PanZoom } from "@/components/PanZoom";
 import { StudyBuddy } from "@/components/StudyBuddy";
 import { AppButton } from "@/components/ui";
 import { CrewGlyph, CREW_COLOR } from "@/components/CrewFigure";
+import { BattleCanvas } from "@/game/BattleCanvas";
+import { battleGeom } from "@/game/battleGeom";
 import { CREW_KINDS, type GameBattle } from "@/lib/api";
 import { BUILDING_COLOR, RES_COLOR, WAR_COLOR } from "@/screens/GameMap";
 import { colors, radius, space } from "@/theme";
@@ -27,8 +29,10 @@ export type LiveCtl = {
   end: (t?: number) => Promise<GameBattle | null>;
 };
 
-export function BattleReplay({ battle: first, onClose, defense = false, live }: {
+export function BattleReplay({ battle: first, onClose, defense = false, live, newArt = true }: {
   battle: GameBattle; onClose: () => void; /** 내 조선소가 공격받은 전투 */ defense?: boolean;
+  /** 새 그림 (비스듬히 내려다본 지도). 끄면 옛 도형 지도 */
+  newArt?: boolean;
   /** 시간차 출동 전투: 시계대로 흐르고, 바다를 눌러 배를 하나씩 보냄 */
   live?: LiveCtl;
 }) {
@@ -138,7 +142,14 @@ export function BattleReplay({ battle: first, onClose, defense = false, live }: 
   const [zoom, setZoom] = useState(1);
   const moving = useRef({ on: false, at: 0 });
   const cell = fit * zoom;
-  const W = cell * MW, H = cell * MH;
+  // 새 그림: 비스듬한 지도. 그림판은 정해진 크기로 한 번 그리고, 끌기·확대는 화면 변환으로만 옮김 (내 조선소 지도와 같은 방법)
+  const geo = useMemo(() => battleGeom(MW, MH, areaW / areaH), [MW, MH, areaW, areaH]);
+  const isoFit = areaW / geo.one.width;
+  const iso = geo.size(isoFit * zoom);
+  const artCell = Math.max(isoFit, Math.min(isoFit * 2.5, Math.floor(3072 / PixelRatio.get() / Math.max(geo.one.width, geo.one.height))));
+  const art = geo.size(artCell);
+  const maxZoom = newArt ? 5 : 3;
+  const W = newArt ? iso.width : cell * MW, H = newArt ? iso.height : cell * MH;
   const C = (o: { x: number; y: number; w: number; h: number }): [number, number] => [(o.x + o.w / 2) * cell, (o.y + o.h / 2) * cell];
   const booms = useMemo(() => battle.events.filter((e) => e.boom !== undefined), [battle.events]);
 
@@ -195,9 +206,15 @@ export function BattleReplay({ battle: first, onClose, defense = false, live }: 
         <View style={[styles.barFill, { width: `${((i + 1) / (liveOn ? battle.max_ticks ?? n : n)) * 100}%` }]} />
       </View>
       <View style={{ width: areaW, height: areaH, overflow: "hidden" }}>
-      <PanZoom width={areaW} height={areaH} contentW={W} contentH={H} zoom={zoom} minZoom={1} maxZoom={3} edge={0}
-        onZoom={(z) => setZoom(Math.min(3, Math.max(1, z)))} onMove={(on) => { moving.current = { on, at: Date.now() }; }}>
+      <PanZoom width={areaW} height={areaH} contentW={W} contentH={H} zoom={zoom} minZoom={1} maxZoom={maxZoom} edge={0}
+        onZoom={(z) => setZoom(Math.min(maxZoom, Math.max(1, z)))} onMove={(on) => { moving.current = { on, at: Date.now() }; }}>
       <View style={{ width: W, height: H }}>
+      {newArt ? (
+        <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: art.width, height: art.height,
+          transform: [{ translateX: (W - art.width) / 2 }, { translateY: (H - art.height) / 2 }, { scale: W / art.width }] }}>
+          <BattleCanvas width={art.width} height={art.height} W={artCell} battle={battle} i={i} cheer={cheer} tickMs={(battle.tick_sec * 1000) / (liveOn ? 1 : speed)} />
+        </View>
+      ) : (
       <Svg width={W} height={H}>
         <Rect x={0} y={0} width={land * cell} height={H} fill="#C9B98F" />
         <Rect x={land * cell} y={0} width={(MW - land) * cell} height={H} fill="#1F6FA8" />
@@ -303,16 +320,22 @@ export function BattleReplay({ battle: first, onClose, defense = false, live }: 
           return <CrewGlyph key={`d${k}`} kind={CREW_KINDS[ki]} x={x * cell + dx} y={y * cell + cell * 0.35 + dy} s={cell * 0.8} dim={down} ring="#FF5252" />;
         })}
       </Svg>
+      )}
         {liveOn ? (
           <Pressable
-            style={{ position: "absolute", left: land * cell, top: 0, width: (MW - land) * cell, height: H }}
+            style={newArt ? { position: "absolute", left: 0, top: 0, width: W, height: H } : { position: "absolute", left: land * cell, top: 0, width: (MW - land) * cell, height: H }}
             onPress={(e) => {
               // 지도를 끌거나 확대한 직후의 '톡'은 배 보내기로 보지 않음
               if (moving.current.on || Date.now() - moving.current.at < 250) return;
-              // 휴대폰은 locationY, 웹은 offsetY (누른 칸 안에서의 높이)
-              const ne = e.nativeEvent as { locationY?: number; offsetY?: number };
-              const py = ne.locationY ?? ne.offsetY;
-              if (typeof py === "number" && !Number.isNaN(py)) void send(py / cell);
+              // 휴대폰은 locationX·Y, 웹은 offsetX·Y (누른 칸 안에서의 자리)
+              const ne = e.nativeEvent as { locationX?: number; locationY?: number; offsetX?: number; offsetY?: number };
+              const px = ne.locationX ?? ne.offsetX, py = ne.locationY ?? ne.offsetY;
+              if (typeof py !== "number" || Number.isNaN(py)) return;
+              if (!newArt) { void send(py / cell); return; }
+              if (typeof px !== "number" || Number.isNaN(px)) return;
+              // 비스듬한 지도: 누른 곳이 바다(해안 오른쪽)일 때만, 그 줄의 해안으로 보냄
+              const c = geo.cell(isoFit * zoom, px, py);
+              if (c.x >= land - 0.5 && c.y > -1 && c.y < MH + 1) void send(c.y);
             }}
             disabled={sel === null || sending}
             accessibilityLabel={t("gm_lv_tapSea")}
@@ -341,15 +364,19 @@ export function BattleReplay({ battle: first, onClose, defense = false, live }: 
       ) : null}
       {cheer > 0 && !showCard ? <Text style={styles.cheer}>{t("gm_pl_cheer")}</Text> : null}
       <View style={styles.legend}>
+        {newArt ? null : (
+          <>
         <Leg color={WAR_COLOR} label={t(defense ? "gm_rd_legEnemyShip" : "gm_bt_legShip")} />
         <Leg color={BUILDING_COLOR.battery} label={`B ${t("gm_b_battery")}`} />
         <Leg color={BUILDING_COLOR.missile} label={`M ${t("gm_b_missile")}`} />
         <Leg color={BUILDING_COLOR.mine} label={t("gm_b_mine")} />
         <Leg color={BUILDING_COLOR.wall} label={t("gm_b_wall")} />
         {pvp ? <Leg color={BUILDING_COLOR.hq} label={`⚑ ${t("gm_b_hq")}`} /> : <Leg color={PIRATE_COLOR.hq} label={`☠ ${t("gm_bt_hq")}`} />}
+          </>
+        )}
         <Leg color="#FFD166" label={t(defense ? "gm_rd_legEnemyShots" : "gm_bt_legMine")} />
         <Leg color="#FF5252" label={t(defense ? "gm_rd_legMyShots" : pvp ? "gm_rd_legTheirShots" : "gm_bt_legTheirs")} />
-        {battle.raid
+        {battle.raid && !newArt
           ? CREW_KINDS.filter((k) => battle.crew_sent?.[k] || battle.guard_sent?.[k]).map((k) => <Leg key={k} color={CREW_COLOR[k]} label={t(`gm_crew_${k}`)} />)
           : null}
         {battle.guards?.length ? <Leg color="#FF5252" label={t(defense ? "gm_rd_legMyGuards" : "gm_rd_legGuards")} ring /> : null}

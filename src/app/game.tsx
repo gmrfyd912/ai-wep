@@ -1627,6 +1627,7 @@ export default function GameScreen() {
           defenseNew={defense?.unseen ?? 0}
           onPractice={() => { setSeaOpen(false); setBattleStage(null); openBattle(); }}
           errorText={seaError}
+          newArt={newArt}
         />
       ) : null}
       {trainOpen ? (
@@ -1720,7 +1721,7 @@ export default function GameScreen() {
         </View>
       ) : null}
       {battle ? (
-        <BattleReplay key={liveId ?? battle.id} battle={battle} defense={battleDef} live={liveCtl}
+        <BattleReplay key={liveId ?? battle.id} battle={battle} defense={battleDef} live={liveCtl} newArt={newArt}
           onClose={() => { setBattle(null); setLiveId(null); }} />
       ) : null}
       {!party && data.gifts?.length ? (

@@ -271,9 +271,8 @@ function Mover({ path, P, W, clock, images }: { path: [number, number][]; P: (x:
   );
 }
 
-/** 지도에 쓰는 그림 파일 (assets/yard) — 목록이 바뀌지 않으므로 차례대로 불러도 됨 */
 /** 그림 보관함에서 그림을 받음. 아직 다 안 왔으면 ready=false (그동안 지도는 그리지 않음) */
-function useYardImages(): { images: Record<string, SkImage>; ready: boolean } {
+export function useYardImages(): { images: Record<string, SkImage>; ready: boolean } {
   const [ready, setReady] = useState(yardImagesReady());
   useEffect(() => {
     loadYardImages().catch(() => null);
@@ -295,7 +294,7 @@ export type YardCanvasProps = {
 };
 
 /** 움직임용 시계 (ms). 1초에 약 30번만 바뀌어, 큰 그림판을 그만큼만 다시 그린다 */
-function useSlowClock() {
+export function useSlowClock() {
   const clock = useSharedValue(0);
   const acc = useSharedValue(0);
   useFrameCallback((f) => {

@@ -1,0 +1,314 @@
+import { Canvas, Circle, DashPathEffect, Fill, Group, Image, Line, LinearGradient, Oval, Path, Rect, vec, type SkImage } from "@shopify/react-native-skia";
+import { useEffect, useMemo, useRef } from "react";
+import { useDerivedValue, type SharedValue } from "react-native-reanimated";
+
+import { CREW_KINDS, type GameBattle } from "@/lib/api";
+import { artH, artName } from "@/screens/GameMap";
+
+import { battleGeom } from "./battleGeom";
+import META from "./yardArt.json";
+import { useSlowClock, useYardImages } from "./YardCanvasImpl";
+import { YardFx } from "./YardFx";
+
+/**
+ * 전투 지도의 새 그림 (Skia). 내 조선소와 같은 비스듬한 지도에 건물·배·대원 그림을 놓고,
+ * 서버가 0.5초마다 계산한 장면 사이를 부드럽게 이어 움직인다. 포탄은 날아가는 빛, 부서지면 폭발 + 잔해.
+ */
+type Pt = [number, number];
+type SpriteMeta = { w: number; h: number; pw: number; ph: number; ax: number; ay: number; z?: number };
+const SPRITES = META.sprites as Record<string, SpriteMeta>;
+const CELL = META.cellPx;
+
+export type BattleCanvasProps = {
+  width: number;
+  height: number;
+  /** 칸 너비(px) */
+  W: number;
+  battle: GameBattle;
+  /** 지금 장면 번호 */
+  i: number;
+  /** 이긴 뒤 환호 중 (0 = 아님) */
+  cheer: number;
+  /** 장면 하나가 지나가는 시간(ms) */
+  tickMs: number;
+  onReady?: () => void;
+};
+
+/** 건물 그림 이름 (해적 기지는 따로) */
+function baseArt(o: { type: string; level: number; w: number; h: number }, pvp: boolean) {
+  if (!pvp && o.type === "hq") return "pirate_hq";
+  if (o.type === "hut") return "pirate_hut";
+  return artName({ ...o, level: Math.max(1, o.level) });
+}
+const rubbleArt = (o: { w: number; h: number }) => {
+  const a = Math.min(o.w, o.h), b = Math.max(o.w, o.h);
+  const n = `rubble_${a}x${b}`;
+  return SPRITES[n] ? n : a >= 3 ? "rubble_3x3" : a >= 2 ? "rubble_2x2" : "rubble_1x1";
+};
+
+/** 발자국 가운데가 (0, 0) 에 오게 놓은 그림 */
+function Sprite({ images, name, W, scale = 1, opacity = 1, flip = false }: { images: Record<string, SkImage>; name: string; W: number; scale?: number; opacity?: number; flip?: boolean }) {
+  const m = SPRITES[name], img = images[name];
+  if (!m || !img) return null;
+  const k = (W / CELL) * scale;
+  const cx = m.ax + ((m.w - m.h) * CELL) / 4, cy = m.ay + ((m.w + m.h) * CELL) / 8;
+  const im = <Image image={img} x={-cx * k} y={-cy * k} width={m.pw * k} height={m.ph * k} fit="fill" opacity={opacity} />;
+  return flip ? <Group transform={[{ scaleX: -1 }]}>{im}</Group> : im;
+}
+
+/** 체력 막대 (가운데 위) */
+function Hp({ y, w, v, color, W }: { y: number; w: number; v: number; color: string; W: number }) {
+  const h = Math.max(2.5, W * 0.09);
+  return (
+    <Group>
+      <Rect x={-w / 2 - 1} y={y - 1} width={w + 2} height={h + 2} color="#0B1A2ACC" />
+      <Rect x={-w / 2} y={y} width={w * Math.max(0, Math.min(1, v))} height={h} color={color} />
+    </Group>
+  );
+}
+
+/** 앞 장면 자리에서 지금 장면 자리로 미끄러지듯 옮김 (+ 물 위 출렁임, 환호 깡충) */
+function Mover({ from, to, t0, dur, clock, bob = 0, hop = 0, phase = 0, children }: {
+  from: Pt; to: Pt; t0: number; dur: number; clock: SharedValue<number>; bob?: number; hop?: number; phase?: number; children: React.ReactNode;
+}) {
+  const fx = from[0], fy = from[1], tx = to[0], ty = to[1];
+  const tf = useDerivedValue(() => {
+    const p = Math.min(1, Math.max(0, (clock.value - t0) / dur));
+    const b = bob ? Math.sin(clock.value / 600 + phase) * bob : 0;
+    const h = hop ? -Math.abs(Math.sin(clock.value / 170 + phase)) * hop : 0;
+    return [{ translateX: fx + (tx - fx) * p }, { translateY: fy + (ty - fy) * p + b + h }];
+  }, [fx, fy, tx, ty, t0, dur, bob, hop, phase]);
+  return <Group transform={tf}>{children}</Group>;
+}
+
+/** 날아가는 포탄: 쏜 곳의 불빛 → 꼬리 달린 빛이 날아감 → 맞은 곳의 작은 불꽃 */
+function Shot({ a, b, t0, dur, clock, color, r, arc }: { a: Pt; b: Pt; t0: number; dur: number; clock: SharedValue<number>; color: string; r: number; arc: number }) {
+  const ax = a[0], ay = a[1], bx = b[0], by = b[1];
+  const fly = dur * 0.75;
+  const at = (p: number): Pt => {
+    "worklet";
+    const q = Math.min(1, Math.max(0, p));
+    return [ax + (bx - ax) * q, ay + (by - ay) * q - Math.sin(q * Math.PI) * arc];
+  };
+  const head = useDerivedValue(() => { const p = at((clock.value - t0) / fly); return vec(p[0], p[1]); }, [ax, ay, bx, by, t0, fly, arc]);
+  const tail = useDerivedValue(() => { const p = at((clock.value - t0) / fly - 0.22); return vec(p[0], p[1]); }, [ax, ay, bx, by, t0, fly, arc]);
+  const hx = useDerivedValue(() => head.value.x);
+  const hy = useDerivedValue(() => head.value.y);
+  const o = useDerivedValue(() => { const p = (clock.value - t0) / fly; return p >= 0 && p < 1 ? 1 : 0; }, [t0, fly]);
+  const flashR = useDerivedValue(() => { const p = (clock.value - t0) / (dur * 0.3); return p >= 0 && p < 1 ? r * 2.6 * (1 - p) : 0; }, [t0, dur, r]);
+  const hitR = useDerivedValue(() => { const p = (clock.value - t0 - fly) / (dur * 0.35); return p >= 0 && p < 1 ? r * (1.2 + 2.4 * p) : 0; }, [t0, dur, fly, r]);
+  const hitO = useDerivedValue(() => { const p = (clock.value - t0 - fly) / (dur * 0.35); return p >= 0 && p < 1 ? 0.9 * (1 - p) : 0; }, [t0, dur, fly]);
+  return (
+    <Group>
+      <Circle cx={ax} cy={ay} r={flashR} color="#FFF3C4" opacity={0.9} />
+      <Group opacity={o}>
+        <Line p1={tail} p2={head} color={color} strokeWidth={r * 1.1} strokeCap="round" style="stroke" opacity={0.55} />
+        <Circle cx={hx} cy={hy} r={r} color="#FFFFFF" />
+        <Circle cx={hx} cy={hy} r={r * 1.8} color={color} opacity={0.45} />
+      </Group>
+      <Circle cx={bx} cy={by} r={hitR} color="#FFB347" opacity={hitO} />
+    </Group>
+  );
+}
+
+/** 땅·바다 바탕 */
+function Ground({ mw, mh, land, W, pvp, clock, P, width, height }: { mw: number; mh: number; land: number; W: number; pvp: boolean; clock: SharedValue<number>; P: (x: number, y: number) => Pt; width: number; height: number }) {
+  const st = useMemo(() => {
+    const poly = (a: Pt[]) => "M" + a.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" L") + " Z";
+    const M = (mw + mh) * 2;
+    const outer = poly([P(-M, -M), P(land, -M), P(land, mh + M), P(-M, mh + M)]);
+    const ground = poly([P(0, 0), P(land, 0), P(land, mh), P(0, mh)]);
+    const fence = poly([P(land, 0), P(0, 0), P(0, mh), P(land, mh)]).replace(" Z", "");
+    const quay = poly([P(land - 0.3, 0), P(land + 0.12, 0), P(land + 0.12, mh), P(land - 0.3, mh)]);
+    const q0 = P(land + 0.12, 0), q1 = P(land + 0.12, mh);
+    const quaySide = poly([q0, q1, [q1[0], q1[1] + W * 0.14], [q0[0], q0[1] + W * 0.14]]);
+    const shore = poly([P(land - 0.2, -M), P(land + 0.5, -M), P(land + 0.5, mh + M), P(land - 0.2, mh + M)]);
+    const foam = `M${P(land + (pvp ? 0.3 : 0.6), -2).join(" ")} L${P(land + (pvp ? 0.3 : 0.6), mh + 2).join(" ")}`;
+    let lines = "";
+    const step = land > 12 ? 4 : 2;
+    for (let k = step; k < Math.max(land, mh); k += step) {
+      if (k < land) lines += `M${P(k, 0).join(" ")} L${P(k, mh).join(" ")} `;
+      if (k < mh) lines += `M${P(0, k).join(" ")} L${P(land, k).join(" ")} `;
+    }
+    const waves = ["", ""];
+    let r = 11;
+    const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+    const n = Math.min(160, Math.round((mw - land + 6) * (mh + 8) * 0.5));
+    for (let k = 0; k < n; k++) {
+      const c = P(land + 0.9 + rnd() * (mw - land + 6), -4 + rnd() * (mh + 8));
+      const len = W * (0.25 + rnd() * 0.45);
+      waves[k % 2] += `M${(c[0] - len).toFixed(1)} ${c[1].toFixed(1)} Q${c[0].toFixed(1)} ${(c[1] - W * 0.06).toFixed(1)} ${(c[0] + len).toFixed(1)} ${c[1].toFixed(1)} `;
+    }
+    return { outer, ground, fence, quay, quaySide, shore, foam, lines, waves };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mw, mh, land, W, pvp, width, height]);
+  const o1 = useDerivedValue(() => 0.5 + 0.25 * Math.sin(clock.value / 570));
+  const o2 = useDerivedValue(() => 0.5 + 0.25 * Math.sin(clock.value / 750 + 2.1));
+  const t1 = useDerivedValue(() => [{ translateX: Math.sin(clock.value / 570) * W * 0.25 }, { translateY: Math.sin(clock.value / 570) * W * 0.12 }]);
+  const t2 = useDerivedValue(() => [{ translateX: -Math.sin(clock.value / 750 + 2.1) * W * 0.2 }, { translateY: -Math.sin(clock.value / 750 + 2.1) * W * 0.1 }]);
+  const foamO = useDerivedValue(() => 0.55 + 0.2 * Math.sin(clock.value / 750 + 2.1));
+  const g0 = P(land, 0), g1 = P(mw + 4, mh);
+  return (
+    <Group>
+      <Fill color="#2487CC" />
+      <Rect x={0} y={0} width={width} height={height}>
+        <LinearGradient start={vec(g0[0], g0[1])} end={vec(g1[0], g1[1])} colors={["#3BA3E0", "#2487CC", "#1B6FB4"]} />
+      </Rect>
+      <Group opacity={o1} transform={t1}><Path path={st.waves[0]} color="#BFE6FF" style="stroke" strokeWidth={Math.max(1, W * 0.045)} strokeCap="round" /></Group>
+      <Group opacity={o2} transform={t2}><Path path={st.waves[1]} color="#FFFFFF" style="stroke" strokeWidth={Math.max(1, W * 0.035)} strokeCap="round" /></Group>
+      {pvp ? (
+        <>
+          <Path path={st.outer} color="#7DB85A" />
+          <Path path={st.ground} color="#CFCABD" />
+          <Path path={st.lines} color="#0000001A" style="stroke" strokeWidth={Math.max(0.6, W * 0.02)} />
+          <Path path={st.fence} color="#F4B81F" style="stroke" strokeWidth={Math.max(1.2, W * 0.06)}>
+            <DashPathEffect intervals={[W * 0.3, W * 0.2]} />
+          </Path>
+          <Path path={st.quaySide} color="#6F7780" />
+          <Path path={st.quay} color="#A9B0B6" />
+        </>
+      ) : (
+        <>
+          {/* 해적 섬: 모래밭 + 물가의 젖은 모래 */}
+          <Path path={st.shore} color="#CDB67C" />
+          <Path path={st.outer} color="#DCC68C" />
+          <Path path={st.ground} color="#E6D29A" />
+          <Path path={st.lines} color="#0000000F" style="stroke" strokeWidth={Math.max(0.6, W * 0.02)} />
+        </>
+      )}
+      <Path path={st.foam} color="#FFFFFF" style="stroke" strokeWidth={W * 0.12} opacity={foamO} strokeCap="round" />
+    </Group>
+  );
+}
+
+const SHIP_SCALE: Record<string, number> = { patrol: 0.95, frigate: 1.05, destroyer: 1.15, submarine: 1.05, landing: 1.15 };
+
+export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, tickMs, onReady }: BattleCanvasProps) {
+  const { images, ready } = useYardImages();
+  const clock = useSlowClock();
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
+  useEffect(() => { if (ready) onReadyRef.current?.(); }, [ready]);
+
+  const { w: MW, h: MH, land } = battle.map;
+  const pvp = battle.kind === "raid";
+  const P = useMemo(() => battleGeom(MW, MH, width / height).P(W), [MW, MH, W, width, height]);
+  const n = battle.frames.length;
+  const cur = Math.min(i, n - 1);
+  // 장면이 바뀐 때의 시계 값 (그때부터 다음 자리로 옮겨 감). 건너뛰었으면 바로 그 자리에
+  const tick = useRef({ i: cur, t0: -1e9, prev: cur });
+  if (tick.current.i !== cur) tick.current = { i: cur, t0: clock.value, prev: cur - tick.current.i === 1 ? cur - 1 : cur };
+  const { t0, prev } = tick.current;
+  const fr = battle.frames[cur], pf = battle.frames[prev];
+  const C = (o: { x: number; y: number; w: number; h: number }): Pt => P(o.x + o.w / 2, o.y + o.h / 2);
+
+  // 폭발: 처음 본 때부터 한 번
+  const fxStart = useRef(new Map<string, number>());
+  // down = 건물이 부서짐, boom = 기뢰가 터짐, retreat = 배가 물러남
+  const booms = battle.events.filter((e) => (e.boom !== undefined || e.down !== undefined) && e.t <= cur && cur - e.t < 4)
+    .map((e) => ({ id: (e.down ?? e.boom)!, key: `${e.down !== undefined ? "d" : "m"}${e.down ?? e.boom}` }));
+  const outs = battle.events.filter((e) => e.retreat !== undefined && e.t <= cur && cur - e.t < 3);
+  for (const e of booms) if (!fxStart.current.has(e.key)) fxStart.current.set(e.key, clock.value);
+  for (const e of outs) if (!fxStart.current.has(`o${e.retreat}`)) fxStart.current.set(`o${e.retreat}`, clock.value);
+  if (cur === 0) fxStart.current.clear();
+
+  if (!ready) return <Canvas style={{ width, height }} pointerEvents="none"><Fill color="#2487CC" /></Canvas>;
+
+  // 깊이 순서대로 그릴 것들 (뒤 → 앞)
+  const items: { z: number; el: React.ReactNode }[] = [];
+  for (const o of battle.base) {
+    const hp = fr.b[o.id], alive = hp > 0;
+    const c = C(o);
+    if (!alive && o.type === "mine") continue;
+    const name = alive ? baseArt(o, pvp) : o.type === "wall" ? null : rubbleArt(o);
+    if (!name) continue;
+    const top = artH(name) * W;
+    items.push({
+      z: o.x + o.w + o.y + o.h - (alive ? 0 : 0.5),
+      el: (
+        <Group key={`b${o.id}`} transform={[{ translateX: c[0] }, { translateY: c[1] }]}>
+          <Sprite images={images} name={name} W={W} />
+          {alive && o.type !== "wall" && o.type !== "mine" && hp < o.max ? <Hp y={-top - W * 0.55} w={Math.max(W * 0.7, o.w * W * 0.55)} v={hp / o.max} color="#E0483A" W={W} /> : null}
+        </Group>
+      ),
+    });
+  }
+  fr.s.forEach((sv, k) => {
+    if (sv[4] === 1) return;   // 아직 안 보낸 배
+    const sh = battle.ships[k], ps = pf.s[k] && pf.s[k][4] !== 1 ? pf.s[k] : sv;
+    const out = !!sv[3];
+    items.push({
+      z: sv[0] + sv[1] + 1,
+      el: (
+        <Mover key={`s${k}`} from={P(ps[0], ps[1])} to={P(sv[0], sv[1])} t0={t0} dur={tickMs} clock={clock} bob={W * 0.035} phase={k * 1.7}>
+          <Oval x={-W * 0.7} y={-W * 0.12} width={W * 1.4} height={W * 0.5} color="#FFFFFF" opacity={out ? 0.08 : 0.22} />
+          <Sprite images={images} name={`atk_${sh.kind}`} W={W} scale={SHIP_SCALE[sh.kind] ?? 1} opacity={out ? 0.4 : 1} flip={out} />
+          {!out ? <Hp y={-W * 0.85} w={W * 0.9} v={sv[2] / sh.max_hp} color="#5FD07A" W={W} /> : null}
+        </Mover>
+      ),
+    });
+  });
+  const crew = (list: [number, number, number, number][] | undefined, before: [number, number, number, number][] | undefined, guard: boolean) =>
+    (list ?? []).forEach(([x, y, hp, ki], k) => {
+      const down = hp <= 0;
+      // 같은 길로 가서 겹치지 않게 조금씩 비켜 그림
+      const dx = ((k % 3) - 1) * 0.26, dy = ((Math.floor(k / 3) % 3) - 1) * 0.26;
+      const b = before?.[k] ?? [x, y, hp, ki];
+      const kind = CREW_KINDS[ki];
+      const big = kind === "forklift" || kind === "transporter" || kind === "crane";
+      items.push({
+        z: x + dx + y + dy + 0.6,
+        el: (
+          <Mover key={`${guard ? "d" : "c"}${k}`} from={P(b[0] + dx, b[1] + dy)} to={P(x + dx, y + dy)} t0={t0} dur={tickMs} clock={clock}
+            hop={!guard && cheer > 0 && !down ? W * 0.28 : 0} phase={k * 0.9}>
+            {guard ? <Oval x={-W * 0.3} y={-W * 0.13} width={W * 0.6} height={W * 0.3} color="#FF5252" style="stroke" strokeWidth={Math.max(1.5, W * 0.05)} opacity={down ? 0.35 : 1} />
+              : <Oval x={-W * 0.26} y={-W * 0.11} width={W * 0.52} height={W * 0.26} color="#00000030" />}
+            <Sprite images={images} name={`crew_${kind}`} W={W} scale={big ? 1.05 : 1.25} opacity={down ? 0.3 : 1} />
+          </Mover>
+        ),
+      });
+    });
+  crew(fr.c, pf.c, false);
+  crew(fr.d, pf.d, true);
+  items.sort((a, b) => a.z - b.z);
+
+  // 쏜 것 (환호 중에는 안 그림)
+  const shots = (cheer ? [] : fr.f).map(([who, a, b], k) => {
+    let from: Pt | null = null, to: Pt | null = null, color = "#FFD166", r = W * 0.09, arc = W * 0.5;
+    const lift = (p: Pt, h: number): Pt => [p[0], p[1] - h * W];
+    if (who === "c") {
+      const m = fr.c?.[a];
+      if (m) { from = lift(P(m[0], m[1]), 0.3); to = lift(C(battle.base[b]), 0.3); color = "#9EE6FF"; r = W * 0.05; arc = W * 0.1; }
+    } else if (who === "cg" || who === "gc") {
+      const m = who === "cg" ? fr.c?.[a] : fr.d?.[a], g = who === "cg" ? fr.d?.[b] : fr.c?.[b];
+      if (m && g) { from = lift(P(m[0], m[1]), 0.3); to = lift(P(g[0], g[1]), 0.3); color = who === "cg" ? "#9EE6FF" : "#FF6B6B"; r = W * 0.05; arc = W * 0.1; }
+    } else if (who === "dc") {
+      const m = fr.c?.[b];
+      if (m) { from = lift(C(battle.base[a]), 0.5); to = lift(P(m[0], m[1]), 0.2); color = "#FF6B6B"; r = W * 0.07; arc = W * 0.3; }
+    } else if (who === "s") {
+      const s = fr.s[a];
+      if (s) { from = lift(P(s[0], s[1]), 0.35); to = lift(C(battle.base[b]), 0.3); }
+    } else {
+      const s = fr.s[b];
+      if (s) { from = lift(C(battle.base[a]), 0.5); to = lift(P(s[0], s[1]), 0.3); color = "#FF6B6B"; }
+    }
+    return from && to ? <Shot key={`f${k}`} a={from} b={to} t0={t0} dur={tickMs} clock={clock} color={color} r={Math.max(1.5, r)} arc={arc} /> : null;
+  });
+
+  return (
+    <Canvas style={{ width, height }} pointerEvents="none">
+      <Ground mw={MW} mh={MH} land={land} W={W} pvp={pvp} clock={clock} P={P} width={width} height={height} />
+      {items.map((it) => it.el)}
+      {shots}
+      {booms.map((e) => {
+        const o = battle.base[e.id];
+        return o ? <YardFx key={e.key} item={{ id: e.id, kind: "boom", x: o.x + o.w / 2, y: o.y + o.h / 2, h: 0.8, size: Math.max(1.2, (o.w + o.h) / 2) }} P={P} W={W}
+          start={fxStart.current.get(e.key) ?? 0} clock={clock} /> : null;
+      })}
+      {outs.map((e) => {
+        const s = fr.s[e.retreat!];
+        return s ? <YardFx key={`o${e.retreat}`} item={{ id: e.retreat!, kind: "splash", x: s[0], y: s[1], size: 1.6 }} P={P} W={W} start={fxStart.current.get(`o${e.retreat}`) ?? 0} clock={clock} /> : null;
+      })}
+    </Canvas>
+  );
+}

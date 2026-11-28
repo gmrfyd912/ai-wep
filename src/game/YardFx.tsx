@@ -4,13 +4,14 @@ import { useDerivedValue, type SharedValue } from "react-native-reanimated";
 /**
  * 조선소 지도의 순간 효과 (Skia, 시계 값으로만 움직임 — 리액트가 다시 그리지 않음).
  * done = 공사 끝(금빛 터짐), collect = 자원 받기(조각이 솟음), dust = 짓기 시작·옮기기(먼지),
- * clear = 폐자재 치움(먼지+반짝), tap = 건물 고름(흰 고리), launch = 진수(물보라+색종이).
+ * clear = 폐자재 치움(먼지+반짝), tap = 건물 고름(흰 고리), launch = 진수(물보라+색종이),
+ * boom = 전투에서 건물이 부서짐(불꽃+파편+연기), splash = 배가 물러남(물보라).
  */
-export type YardFxKind = "done" | "collect" | "dust" | "clear" | "tap" | "launch";
+export type YardFxKind = "done" | "collect" | "dust" | "clear" | "tap" | "launch" | "boom" | "splash";
 /** x·y = 지도 칸(가운데), h = 높이(칸 너비 배수), size = 발자국 크기(칸) */
 export type YardFxItem = { id: number; kind: YardFxKind; x: number; y: number; h?: number; size?: number };
 
-const DUR: Record<YardFxKind, number> = { done: 1500, collect: 1100, dust: 800, clear: 900, tap: 420, launch: 2200 };
+const DUR: Record<YardFxKind, number> = { done: 1500, collect: 1100, dust: 800, clear: 900, tap: 420, launch: 2200, boom: 1500, splash: 900 };
 
 /** 정해진 흩뿌림 (같은 번호는 늘 같은 값 0..1) */
 const rnd = (i: number, k: number) => {
@@ -113,6 +114,22 @@ export function YardFx({ item, P, W, start, clock }: { item: YardFxItem; P: (x: 
       );
     case "tap":
       return <Ring b={ground} dur={d} r0={R * 0.6} r1={R * 1.25} color="#FFFFFF" width={W * 0.07} />;
+    case "boom":
+      return (
+        <Group>
+          <Ring b={ground} dur={d * 0.45} r0={R * 0.3} r1={R * 2.0} color="#FFE9A8" width={W * 0.12} />
+          {N(7).map((i) => <Puff key={`f${i}`} b={{ ...ground, cy: g[1] - top * 0.4 }} i={i} dur={d * 0.45} spread={R * 0.9} r={R * 0.55} color={i % 2 ? "#FF8A1F" : "#FFD23F"} />)}
+          {N(8).map((i) => <Puff key={`s${i}`} b={{ ...ground, cy: g[1] - top * 0.5, start: start + 180 }} i={i + 30} dur={d * 0.85} spread={R * 1.2} r={R * 0.6} color="#4A4A4A" />)}
+          {N(14).map((i) => <Bit key={i} b={{ ...ground, cy: g[1] - top * 0.4 }} i={i} dur={d * 0.7} speed={R * 2.4} up={W * 2.0} grav={W * 3.0} r={W * (0.05 + rnd(i, 9) * 0.06)} color={i % 3 ? "#5A5F68" : "#FFA62B"} square />)}
+        </Group>
+      );
+    case "splash":
+      return (
+        <Group>
+          {N(2).map((i) => <Ring key={`r${i}`} b={ground} dur={d * 0.8} r0={R * 0.2} r1={R * 1.5} color="#DDF3FF" width={W * 0.07} delay={i * 200} />)}
+          {N(10).map((i) => <Bit key={i} b={ground} i={i} dur={d} speed={R * 1.0} up={W * 1.6} grav={W * 2.2} r={W * 0.05} color="#FFFFFF" />)}
+        </Group>
+      );
     case "launch":
       return (
         <Group>
