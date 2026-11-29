@@ -2449,6 +2449,8 @@ export const editExamQuestion = (eid: string, qid: string, body: QuestionBody) =
 export const deleteExamQuestion = (eid: string, qid: string) => request<{ ok: boolean }>(`/exams/${eid}/questions/${qid}`, { method: "DELETE" });
 export const checkExamQuestion = (eid: string, qid: string, checked: boolean) =>
   request<{ ok: boolean }>(`/exams/${eid}/questions/${qid}/check`, jsonInit("POST", { checked }));
+export const checkExamQuestions = (eid: string, ids: string[], checked = true) =>
+  request<{ done: number; skipped: string[] }>(`/exams/${eid}/questions/check-many`, jsonInit("POST", { ids, checked }));
 export const regenExamQuestion = (eid: string, qid: string) =>
   request<{ ok: boolean }>(`/exams/${eid}/questions/${qid}/regenerate`, { method: "POST" }, 260000);
 export const bankExamQuestion = (eid: string, qid: string) => request<{ ok: boolean }>(`/exams/${eid}/questions/${qid}/bank`, { method: "POST" }, BOARD_TIMEOUT);
