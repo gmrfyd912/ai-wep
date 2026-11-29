@@ -12,8 +12,10 @@ export default function StaffLayout() {
   return (
     <Tabs screenOptions={tabScreenOptions}>
       <Tabs.Screen name="index" options={{ title: t("tab_courseBoard"), tabBarIcon: tabIcon("apps-outline") }} />
-      <Tabs.Screen name="gallery" options={{ title: t("tab_gallery"), tabBarIcon: tabIcon("images-outline") }} />
-      <Tabs.Screen name="ranking" options={{ title: t("tab_ranking"), tabBarIcon: tabIcon("trophy-outline") }} />
+      <Tabs.Screen name="community" options={{ title: t("tab_community"), tabBarIcon: tabIcon("images-outline") }} />
+      {/* 예전 주소는 남겨 두되 탭에는 안 보임 */}
+      <Tabs.Screen name="gallery" options={{ href: null, title: t("tab_gallery") }} />
+      <Tabs.Screen name="ranking" options={{ href: null, title: t("tab_ranking") }} />
     </Tabs>
   );
 }

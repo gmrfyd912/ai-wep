@@ -3,8 +3,9 @@ import { useTranslation } from "react-i18next";
 
 import { useRoleRedirect } from "@/components/guard";
 
-import { tabIcon, tabScreenOptions } from "@/components/tabs";
+import { CenterTabButton, tabIcon, tabScreenOptions } from "@/components/tabs";
 
+/** 교사 탭 5개 (디자인 7단계): 반 보드 · 이론 · 가운데 큰 사진 분석 · 모두의 작품(갤러리|랭킹) · 내 기록 */
 export default function TeacherLayout() {
   const { t } = useTranslation();
   const redirect = useRoleRedirect("teacher");
@@ -13,10 +14,15 @@ export default function TeacherLayout() {
     <Tabs screenOptions={tabScreenOptions}>
       <Tabs.Screen name="index" options={{ title: t("tab_teacherBoard"), tabBarIcon: tabIcon("grid-outline") }} />
       <Tabs.Screen name="theory" options={{ title: t("tab_theory"), tabBarIcon: tabIcon("book-outline") }} />
-      <Tabs.Screen name="gallery" options={{ title: t("tab_gallery"), tabBarIcon: tabIcon("images-outline") }} />
-      <Tabs.Screen name="upload" options={{ title: t("tab_upload"), tabBarIcon: tabIcon("camera-outline") }} />
-      <Tabs.Screen name="ranking" options={{ title: t("tab_ranking"), tabBarIcon: tabIcon("trophy-outline") }} />
+      <Tabs.Screen
+        name="upload"
+        options={{ title: t("tab_upload"), tabBarIcon: tabIcon("camera"), tabBarButton: (p) => <CenterTabButton {...p} label={t("tab_upload")} /> }}
+      />
+      <Tabs.Screen name="community" options={{ title: t("tab_community"), tabBarIcon: tabIcon("images-outline") }} />
       <Tabs.Screen name="records" options={{ title: t("tab_records"), tabBarIcon: tabIcon("document-text-outline") }} />
+      {/* 예전 주소는 남겨 두되 탭에는 안 보임 */}
+      <Tabs.Screen name="gallery" options={{ href: null, title: t("tab_gallery") }} />
+      <Tabs.Screen name="ranking" options={{ href: null, title: t("tab_ranking") }} />
     </Tabs>
   );
 }

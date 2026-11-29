@@ -9,7 +9,7 @@ export default function CourseBoardDetail() {
   return (
     <Screen>
       <Stack.Screen options={{ title: name ?? "" }} />
-      <TeacherBoard courseId={id} />
+      <TeacherBoard courseId={id} quick={false} />
     </Screen>
   );
 }

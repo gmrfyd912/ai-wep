@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 
 import { StudyBuddy } from "@/components/StudyBuddy";
+import { MiniCard, Tile, TINT } from "@/components/tiles";
 import { AppButton, Body, Card, Screen, SectionTitle } from "@/components/ui";
 import { getLastWeek, getMyDaily, getMyTextbookAfterSave, type LastWeek, type MyDaily, type MyTextbook, type TocPart } from "@/lib/api";
 import { ProgressBar, textbookError } from "@/screens/TextbookParts";
@@ -207,33 +208,6 @@ export function TheoryHome() {
   );
 }
 
-type Tint = [string, string];
-/** 카드 왼쪽 색 아이콘 칸 (홈 화면과 같은 색) */
-const TINT: Record<"blue" | "orange" | "navy", Tint> = {
-  blue: ["#E8F0FE", "#2F6FDB"],
-  orange: [colors.primaryDim, colors.primary],
-  navy: ["#E6EBF5", colors.header],
-};
-
-function Tile({ icon, tint }: { icon: keyof typeof Ionicons.glyphMap; tint: Tint }) {
-  return (
-    <View style={[styles.tile, { backgroundColor: tint[0] }]}>
-      <Ionicons name={icon} size={22} color={tint[1]} />
-    </View>
-  );
-}
-
-/** 나란히 놓는 작은 카드: 아이콘 + 이름 + 한 줄 설명 */
-function MiniCard({ icon, tint, title, desc, onPress }: { icon: keyof typeof Ionicons.glyphMap; tint: Tint; title: string; desc: string; onPress: () => void }) {
-  return (
-    <Card onPress={onPress} style={styles.mini}>
-      <Tile icon={icon} tint={tint} />
-      <Text style={styles.miniTitle} numberOfLines={1}>{title}</Text>
-      <Text style={styles.small} numberOfLines={2}>{desc}</Text>
-    </Card>
-  );
-}
-
 function UnitBar({ done, total }: { done: number; total: number }) {
   const full = total > 0 && done >= total;
   return (
@@ -302,7 +276,6 @@ const styles = StyleSheet.create({
   error: { color: colors.danger },
   card: { gap: space.md },
   headRow: { flexDirection: "row", alignItems: "center", gap: space.md },
-  tile: { width: 40, height: 40, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
   cardTitle: { color: colors.text, fontSize: font.title, fontWeight: "800" },
   streak: { color: colors.primaryText, fontSize: font.min, fontWeight: "700" },
   askRow: { flexDirection: "row", alignItems: "center", alignSelf: "flex-end", gap: 6, marginTop: -space.xs, paddingVertical: 4 },
@@ -310,8 +283,6 @@ const styles = StyleSheet.create({
   linkRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, marginTop: -space.xs },
   link: { color: colors.muted, fontSize: font.sub, fontWeight: "600" },
   pair: { flexDirection: "row", gap: space.md },
-  mini: { flex: 1, gap: 6 },
-  miniTitle: { color: colors.text, fontSize: font.body, fontWeight: "800", marginTop: 2 },
   part: { gap: 6, paddingVertical: space.sm },
   partLine: { borderTopWidth: 1, borderTopColor: colors.border },
   partTitle: { color: colors.text, fontSize: 15, fontWeight: "700", flex: 1 },
