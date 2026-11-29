@@ -48,14 +48,19 @@
       "reactCompiler": true
     },
     "extra": {
-      "apiUrl": "https://ai-wep-server.onrender.com"
+      "apiUrl": "https://ai-wep-server.onrender.com",
+      "eas": {
+        "projectId": "032c3bf0-325c-4572-b605-1deefdef499d"
+      }
     },
     "runtimeVersion": {
       "policy": "appVersion"
     },
     "updates": {
       "checkAutomatically": "ON_LOAD",
-      "fallbackToCacheTimeout": 0
-    }
+      "fallbackToCacheTimeout": 0,
+      "url": "https://u.expo.dev/032c3bf0-325c-4572-b605-1deefdef499d"
+    },
+    "owner": "gmrfyd912"
   }
 }
