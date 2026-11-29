@@ -18,6 +18,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 
@@ -53,6 +54,17 @@ export default function BookViewer() {
   const [done, setDone] = useState<Set<number>>(new Set());
 
   const list = useRef<FlatList<number>>(null);
+  // 사용법 안내 줄은 처음 3번 열 때만 (익숙해지면 화면을 넓게)
+  const [showHint, setShowHint] = useState(false);
+  useEffect(() => {
+    AsyncStorage.getItem(HINT_KEY).then((v) => {
+      const n = Number(v) || 0;
+      if (n < 3) {
+        setShowHint(true);
+        AsyncStorage.setItem(HINT_KEY, String(n + 1));
+      }
+    });
+  }, []);
   const cur = useRef(1); // 지금 보는 쪽 (1부터)
   const asked = useRef(new Set<number>());
   const pending = useRef(new Set<number>());
@@ -243,7 +255,7 @@ export default function BookViewer() {
                 </Pressable>
               )}
               <Pressable onPress={() => setTocOpen(true)} hitSlop={12} style={{ paddingHorizontal: space.sm }}>
-                <Ionicons name="list-outline" size={24} color={colors.text} />
+                <Ionicons name="list-outline" size={24} color={colors.headerText} />
               </Pressable>
             </View>
           ),
@@ -294,6 +306,11 @@ export default function BookViewer() {
       </View>
 
       {full ? null : (
+        <View style={styles.track}>
+          <View style={[styles.trackFill, { width: `${Math.round((pageNo / Math.max(1, meta.pages)) * 100)}%` }]} />
+        </View>
+      )}
+      {full ? null : (
         <SafeAreaView edges={["bottom", "left", "right"]} style={styles.bar}>
           <Pressable onPress={() => step(-1)} hitSlop={10} disabled={pageNo <= 1} style={styles.arrow}>
             <Ionicons name="chevron-back" size={26} color={pageNo <= 1 ? colors.faint : colors.text} />
@@ -316,7 +333,7 @@ export default function BookViewer() {
           </Pressable>
         </SafeAreaView>
       )}
-      {fitWidth || full ? null : <Text style={styles.hint}>{t("viewer_hint")}</Text>}
+      {fitWidth || full || !showHint ? null : <Text style={styles.hint}>{t("viewer_hint")}</Text>}
 
       <TocSheet visible={tocOpen} meta={meta} current={pageNo} onJump={jump} onClose={() => setTocOpen(false)} />
     </View>
@@ -422,11 +439,15 @@ function TocRow({
   );
 }
 
+const HINT_KEY = "aiwep.viewerHintSeen";
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg, padding: space.lg },
   error: { color: colors.danger, textAlign: "center" },
   previewBar: { color: colors.warning, fontSize: 13, textAlign: "center", paddingVertical: 4, backgroundColor: colors.primaryDim },
+  track: { height: 3, backgroundColor: colors.border },
+  trackFill: { height: 3, backgroundColor: colors.primary },
   bar: { flexDirection: "row", alignItems: "center", backgroundColor: colors.card, paddingHorizontal: space.md, paddingTop: space.sm },
   arrow: { padding: space.sm },
   pageText: { color: colors.text, fontSize: 15, fontWeight: "700" },

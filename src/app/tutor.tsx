@@ -72,6 +72,7 @@ export default function TutorScreen() {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [line, setLine] = useState(t("tutor_hello", { name: user?.name ?? "" }));
   const [nonce, setNonce] = useState(0);
+  const [howTo, setHowTo] = useState(false);
   const [text, setText] = useState("");
   const [phase, setPhase] = useState<Phase>("speaking");
   const [auto, setAuto] = useState(true);
@@ -509,11 +510,11 @@ export default function TutorScreen() {
   return (
     <SafeAreaView edges={["left", "right", "bottom"]} style={[styles.root, kb ? { paddingBottom: kb } : null]}>
       <View style={styles.top}>
-        <StudyBuddy text={line} nonce={nonce} onPress={tapBuddy} onDone={onSpoken} hint={t("tutor_tapHint")} size={kb ? 64 : 92} />
+        <StudyBuddy text={line} nonce={nonce} onPress={tapBuddy} onDone={onSpoken} hint={t("tutor_tapHint")} size={kb ? 56 : 72} />
       </View>
 
       <ScrollView ref={list} style={{ flex: 1 }} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
-        {msgs.length === 0 ? <Text style={styles.examples}>{t("tutor_examples")}</Text> : null}
+        {msgs.length === 0 ? <Examples text={t("tutor_examples")} onPick={(q) => send(q)} /> : null}
         {msgs.map((m) =>
           m.who === "me" ? (
             <View key={m.n} style={styles.meRow}>
@@ -608,16 +609,47 @@ export default function TutorScreen() {
             </Pressable>
           )}
         </View>
-        <Text style={styles.micHint}>{ANDROID && !noVoice ? t("tutor_micHintAndroid") : t(noVoice ? "tutor_noVoice" : "tutor_micHint")}</Text>
         <View style={styles.toggles}>
           {ANDROID && !noVoice ? null : (
             <Toggle label={t("tutor_autoSend")} on={auto} onPress={() => toggle(AUTO_KEY, !auto, setAuto)} />
           )}
           <Toggle label={t("tutor_followOn")} on={follow} onPress={() => toggle(FOLLOW_KEY, !follow, setFollow)} />
         </View>
-        {kb ? null : <Text style={styles.legend}>{t("tutor_legend")}</Text>}
+        {kb ? null : (
+          <Pressable onPress={() => setHowTo(!howTo)} hitSlop={8} style={styles.howTo}>
+            <Ionicons name="information-circle-outline" size={15} color={colors.muted} />
+            <Text style={styles.small}>{t("tutor_howTo")}</Text>
+            <Ionicons name={howTo ? "chevron-up" : "chevron-down"} size={13} color={colors.muted} />
+          </Pressable>
+        )}
+        {howTo && !kb ? (
+          <>
+            <Text style={styles.micHint}>{ANDROID && !noVoice ? t("tutor_micHintAndroid") : t(noVoice ? "tutor_noVoice" : "tutor_micHint")}</Text>
+            <Text style={styles.legend}>{t("tutor_legend")}</Text>
+          </>
+        ) : null}
       </View>
     </SafeAreaView>
+  );
+}
+
+/** 처음 화면: "이렇게 말해 보세요" 예시를 누르면 바로 물어보는 단추로 (따옴표 안 글을 단추로) */
+function Examples({ text, onPick }: { text: string; onPick: (q: string) => void }) {
+  const qs = [...text.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  if (!qs.length) return <Text style={styles.examples}>{text}</Text>;
+  const head = text.slice(0, text.indexOf('"')).replace(/[:：\s]+$/, "");
+  return (
+    <View style={{ gap: space.sm }}>
+      <Text style={styles.examplesHead}>{head}</Text>
+      <View style={styles.exRow}>
+        {qs.map((q) => (
+          <Pressable key={q} onPress={() => onPick(q)} style={({ pressed }) => [styles.exChip, pressed && { opacity: 0.6 }]}>
+            <Ionicons name="chatbubble-outline" size={14} color={colors.primary} />
+            <Text style={styles.exText}>{q}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
   );
 }
 
@@ -750,6 +782,21 @@ const styles = StyleSheet.create({
   top: { paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.xs, backgroundColor: colors.card },
   list: { padding: space.lg, gap: space.sm },
   examples: { color: colors.muted, fontSize: 13, lineHeight: 20 },
+  examplesHead: { color: colors.muted, fontSize: 14, fontWeight: "700" },
+  exRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+  exChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 999,
+    paddingHorizontal: space.md,
+    paddingVertical: 8,
+  },
+  exText: { color: colors.text, fontSize: 14 },
+  howTo: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start" },
   meRow: { alignSelf: "flex-end", maxWidth: "85%", backgroundColor: colors.primaryDim, borderRadius: radius.md, borderBottomRightRadius: 2, padding: space.md },
   meText: { color: colors.text, fontSize: 15 },
   buddyBox: { alignSelf: "flex-start", maxWidth: "92%", backgroundColor: colors.cardAlt, borderRadius: radius.md, borderBottomLeftRadius: 2, padding: space.md, gap: space.sm },
