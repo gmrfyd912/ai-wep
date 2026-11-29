@@ -180,6 +180,18 @@ def select(table, params):
     return r.json()
 
 
+def select_all(table, params, page=1000, cap=200000):
+    """끝까지 읽기: Supabase 는 한 번에 1000행까지만 주므로 1000행씩 나눠 읽는다.
+    (order 를 꼭 넣을 것: 순서가 없으면 쪽마다 겹치거나 빠질 수 있음)"""
+    out, off = [], 0
+    while True:
+        rows = select(table, {**params, "limit": str(page), "offset": str(off)})
+        out += rows
+        if len(rows) < page or len(out) >= cap:
+            return out
+        off += page
+
+
 def insert_rows(table, rows, returning=True):
     url, h = _base()
     prefer = "return=representation" if returning else "return=minimal"

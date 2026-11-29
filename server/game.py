@@ -471,8 +471,9 @@ def _prep(uid, now):
 # ---- 장부 ----
 
 def ledger(uid):
-    return store.select("game_ledger", {"user_id": f"eq.{uid}", "select": "key,steel,rods,tech,passes,fame,note,created_at",
-                                        "order": "created_at.asc", "limit": "20000"})
+    # 1000행이 넘어도 끝까지 (Supabase 는 한 번에 1000행까지만 줌: 넘으면 새 기록이 빠져 자원·낸 문제 장부가 틀어짐)
+    return store.select_all("game_ledger", {"user_id": f"eq.{uid}", "select": "key,steel,rods,tech,passes,fame,note,created_at",
+                                            "order": "created_at.asc"})
 
 
 def balance(rows):
@@ -2351,7 +2352,7 @@ def game_seen(uid, rows):
             for q in note[7:].split(","):
                 mark(q, str(r.get("created_at") or "1"))
     try:
-        for r in store.select("game_answers", {"user_id": f"eq.{uid}", "select": "question_id,created_at", "limit": "20000"}):
+        for r in store.select_all("game_answers", {"user_id": f"eq.{uid}", "select": "question_id,created_at", "order": "id.asc"}):
             mark(r.get("question_id"), str(r.get("created_at") or "1"))
     except Exception as e:  # noqa: BLE001  (step17 전)
         print("[game] game_answers 못 읽음", str(e)[:120], flush=True)
@@ -2372,7 +2373,7 @@ def pick_supply(book, counts, seen, unit="", kinds=None, swap=True):
     1) 아직 안 낸 문제만, 종류별로 정한 수만큼 (글이 같은 문제는 하나로 봄)
     2) 그 종류의 새 문제가 바닥나면 객관식 새 문제로 채움 (단답형은 관리자가 단답형 수를 1 이상으로 했을 때만:
        답이 조금 달라도 AI 채점이 들 수 있어서)
-    3) 전부 다 냈으면 가장 오래전에 낸 문제부터 다시 (방금 낸 문제가 연달아 나오지 않게)
+    3) 전부 다 냈으면(한 바퀴) 종류를 가리지 않고 가장 오래전에 낸 문제부터 다시 (방금 낸 문제가 연달아 나오지 않게)
     서술형은 절대 안 냄."""
     import random
     kinds = tuple(kinds or SUPPLY_FALLBACK)
@@ -2430,11 +2431,19 @@ def pick_supply(book, counts, seen, unit="", kinds=None, swap=True):
         before = short
         short = take(k, short, True)
         swapped = swapped or short < before
-    order = [k for k in allowed if counts.get(k, 0) > 0] + [k for k in allowed if counts.get(k, 0) <= 0]
-    for k in order:                    # 그래도 모자라면 오래전에 낸 문제부터 다시
-        if short <= 0:
-            break
-        short = take(k, short, False)
+    if short > 0:
+        # 그래도 모자라면(문제 은행을 한 바퀴 다 돎) 종류를 가리지 않고 가장 오래전에 낸 문제부터 다시.
+        # (예전엔 OX 부터 채워서, 한 바퀴 돈 뒤로는 OX 만 계속 돌고 객관식·단답형은 다시 안 나왔음: 박사 확인 2026-11-29)
+        old = sorted((q for k in allowed for q in pools[k] if when(q) != ""), key=when)
+        for q in old:
+            if short <= 0:
+                break
+            t = _norm(q.get("question"))
+            if t in used_text or any(q["id"] == x["id"] for x in picked):
+                continue
+            used_text.add(t)
+            picked.append(q)
+            short -= 1
     rank = {k: i for i, k in enumerate(kinds)}
     picked.sort(key=lambda q: rank.get(q["kind"], 9))
     return picked, swapped
