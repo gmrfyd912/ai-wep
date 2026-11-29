@@ -1,0 +1,41 @@
+# 새 설치본(안드로이드 APK) 만들기 — 앱을 새로 깔아야 하는 변경 때만 (휴대폰 기능 추가, 권한 등).
+# EAS 에서 APK 를 만들고 GitHub Releases 에 ai-wep.apk 로 올린다 → 내려받기 페이지 단추가 자동으로 최신을 가리킴.
+# 실행 뒤: 관리자 > 앱 버전 관리 에서 최신(필요하면 최소) 설치본 번호를 올린다.
+name: 새 설치본 만들기 (안드로이드)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "만들 코드 (보통 main)"
+        required: true
+        default: main
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.ref }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: EAS 에서 APK 만들기 (끝날 때까지 기다림)
+        run: npx eas-cli@latest build -p android --profile production --non-interactive --wait --json > build.json
+      - name: GitHub Releases 에 올리기
+        run: |
+          URL=$(node -e "const b=require('./build.json');const x=Array.isArray(b)?b[0]:b;console.log(x.artifacts.buildUrl||x.artifacts.applicationArchiveUrl)")
+          CODE=$(node -e "const b=require('./build.json');const x=Array.isArray(b)?b[0]:b;console.log(x.appBuildVersion)")
+          VER=$(node -e "const b=require('./build.json');const x=Array.isArray(b)?b[0]:b;console.log(x.appVersion)")
+          curl -fsSL "$URL" -o ai-wep.apk
+          gh release create "build-$CODE" ai-wep.apk --latest --target "$(git rev-parse HEAD)" \
+            --title "AI W.E.P $VER (설치본 $CODE)" \
+            --notes "안드로이드 설치본 $CODE (앱 $VER). 내려받기 페이지: https://gmrfyd912.github.io/ai-wep/"
+          echo "### 설치본 $CODE 완료 — 관리자 > 앱 버전 관리에서 최신 설치본 번호를 $CODE 로 올려 주세요" >> "$GITHUB_STEP_SUMMARY"

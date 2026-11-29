@@ -8,6 +8,7 @@ import { ActivityIndicator, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useTranslation } from "react-i18next";
 
+import { AppUpdateGate } from "@/components/AppUpdateGate";
 import { LiveOxPopup } from "@/components/LiveOxPopup";
 import { Logo } from "@/components/Logo";
 import { headerOptions } from "@/components/ui";
@@ -92,6 +93,8 @@ function RootStack() {
     </Stack>
     {/* 수업 중 돌발 OX: 교육생은 어느 화면에서든 문제가 뜬다 */}
     <LiveOxPopup />
+    {/* 설치용 앱: 새 버전 안내 · 새 앱 설치 화면 (Expo Go·웹에서는 아무것도 안 함) */}
+    <AppUpdateGate />
     </>
   );
 }

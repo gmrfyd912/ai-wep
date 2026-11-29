@@ -1,0 +1,36 @@
+# 내려받기 페이지(QR) + 아이폰용 웹 버전을 GitHub Pages 에 올린다.
+# 주소: https://gmrfyd912.github.io/ai-wep/ (웹 버전은 /ai-wep/app/)
+# 처음 한 번: 저장소 Settings > Pages > Source 를 "GitHub Actions" 로 (박사님).
+name: 내려받기 페이지·웹 버전 올리기
+
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "assets/**", "app.json", "package.json", "package-lock.json", "download-page/**", "tools/web/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency: { group: pages, cancel-in-progress: true }
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: bash tools/web/prepare-pages.sh
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4

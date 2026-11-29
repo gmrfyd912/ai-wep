@@ -1,3 +1,4 @@
+import { locateWasm } from "./wasmPath";
 import { WithSkiaWeb } from "@shopify/react-native-skia/lib/module/web";
 
 import type { YardCanvasProps } from "./YardCanvasImpl";
@@ -9,7 +10,7 @@ import type { YardCanvasProps } from "./YardCanvasImpl";
 export function YardCanvas(props: YardCanvasProps) {
   return (
     <WithSkiaWeb
-      opts={{ locateFile: (file: string) => `/${file}` }}
+      opts={{ locateFile: locateWasm }}
       getComponent={() => import("./YardCanvasImpl")}
       componentProps={props}
     />

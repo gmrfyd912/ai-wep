@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Platform, StyleSheet, Switch, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
@@ -8,7 +8,7 @@ import { Avatar } from "@/components/Avatar";
 import { Card, ListRow, Screen } from "@/components/ui";
 import { LANGUAGES } from "@/i18n";
 import { logout as serverLogout } from "@/lib/api";
-import { GAME_BUILD } from "@/game/build";
+import { applyNow, checkAndFetch, IS_INSTALLED, isPreview, setPreview, verLabel, type CheckResult } from "@/lib/appUpdate";
 import { useSession } from "@/state/session";
 import { isBigText, setBigText } from "@/lib/fontScale";
 import { colors, font, radius, space } from "@/theme";
@@ -18,6 +18,27 @@ export default function SettingsScreen() {
   const { user, signOut } = useSession();
   const langName = LANGUAGES.find((l) => l.code === i18n.language)?.nativeName;
   const [big, setBig] = useState(isBigText());
+  // 설치용 앱: 업데이트 확인 · 박사 확인용 미리보기 통로 (시스템관리자만 보임)
+  const [upd, setUpd] = useState<CheckResult | "checking" | null>(null);
+  const [preview, setPreviewState] = useState(false);
+  useEffect(() => {
+    isPreview().then(setPreviewState).catch(() => null);
+  }, []);
+  const checkUpdate = async () => {
+    setUpd("checking");
+    setUpd(await checkAndFetch());
+  };
+  const togglePreview = async (v: boolean) => {
+    setPreviewState(v);
+    await setPreview(v);
+  };
+  const updText =
+    upd === "checking" ? t("upd_checking")
+    : upd === "latest" ? t("upd_latest")
+    : upd === "downloaded" ? t("upd_downloaded")
+    : upd === "failed" ? t("upd_failed")
+    : upd === "unavailable" ? t("upd_onlyInstalled")
+    : undefined;
 
   const toggleBig = async (v: boolean) => {
     setBig(v);
@@ -69,7 +90,32 @@ export default function SettingsScreen() {
       <ListRow icon="key-outline" title={t("pw_title")} onPress={() => router.push("/change-password")} />
       <ListRow icon="shield-outline" title={t("settings_privacy")} onPress={() => router.push("/settings/privacy")} />
       <ListRow icon="log-out-outline" title={t("settings_logout")} onPress={logout} danger />
-      <Text style={styles.ver}>ver {GAME_BUILD}</Text>
+      <Text style={styles.section}>{t("settings_app")}</Text>
+      <ListRow
+        icon="refresh-outline"
+        title={t("settings_checkUpdate")}
+        desc={updText}
+        onPress={upd === "downloaded" ? applyNow : upd === "checking" ? undefined : checkUpdate}
+      />
+      {user?.role === "admin" && IS_INSTALLED ? (
+        <Card style={styles.row}>
+          <View style={styles.tile}>
+            <Ionicons name="flask-outline" size={22} color={colors.primary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>{t("settings_preview")}</Text>
+            <Text style={styles.meta}>{t("settings_previewHint")}</Text>
+          </View>
+          <Switch
+            value={preview}
+            onValueChange={togglePreview}
+            trackColor={{ true: colors.primary, false: colors.border }}
+            thumbColor={colors.card}
+            accessibilityLabel={t("settings_preview")}
+          />
+        </Card>
+      ) : null}
+      <Text style={styles.ver}>{verLabel(t)}</Text>
     </Screen>
   );
 }

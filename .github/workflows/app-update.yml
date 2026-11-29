@@ -1,0 +1,33 @@
+# 화면·기능 수정을 설치한 앱에 보내기 (EAS Update).
+# main 에 앱 코드가 병합되면 자동으로 "미리보기(preview)" 통로에 올린다 → 박사님 앱(설정 > 미리보기 켬)만 먼저 받음.
+# 박사님 확인 후 "모두에게 보내기"는 app-promote.yml 을 실행한다.
+# 필요한 것: 저장소 Settings > Secrets > Actions 에 EXPO_TOKEN (박사님이 한 번 넣음). 없으면 아무것도 안 함.
+name: 앱 업데이트 - 미리보기
+
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "assets/**", "app.json", "package.json", "package-lock.json"]
+  workflow_dispatch:
+
+concurrency: { group: app-update-preview, cancel-in-progress: true }
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - name: EXPO_TOKEN 확인
+        id: tok
+        run: echo "ok=$([ -n "$EXPO_TOKEN" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+      - if: steps.tok.outputs.ok == 'yes'
+        uses: actions/checkout@v4
+      - if: steps.tok.outputs.ok == 'yes'
+        uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - if: steps.tok.outputs.ok == 'yes'
+        run: npm ci
+      - if: steps.tok.outputs.ok == 'yes'
+        name: 미리보기 통로에 올리기
+        run: npx eas-cli@latest update --channel preview --environment production --non-interactive --message "$(git log -1 --pretty=%s | cut -c1-200)"
