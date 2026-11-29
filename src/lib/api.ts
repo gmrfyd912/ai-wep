@@ -613,6 +613,22 @@ export const saveSignupRules = (v: SignupRules) =>
 
 export const listCourseCards = () => request<CourseCard[]>("/boards/courses", {}, BOARD_TIMEOUT);
 export const getCourseBoard = (id: string) => request<CourseBoard>(`/boards/courses/${id}`, {}, BOARD_TIMEOUT);
+
+/** 교사 홈 "오늘 우리 반" (디자인 7단계): 교사 보드 값 + 챙길 것 + 도움이 필요한 교육생 */
+export type BriefStudent = { id: string; name: string } & AvatarFields;
+export type HelpReason = { code: "low_score" | "score_down" | "no_photo" | "daily_missed"; n: number | null };
+export type CourseToday = CourseBoard & {
+  counts: { pending: number; daily_left: number; no_photo_week: number };
+  lists: {
+    pending: BriefStudent[];
+    daily_left: (BriefStudent & { done: number; total: number })[];
+    no_photo_week: BriefStudent[];
+  };
+  help: (BriefStudent & { last_score: number | null; trend: Trend; reasons: HelpReason[] })[];
+  daily: { count: number; finished: number };
+  pass_score: number;
+};
+export const getCourseToday = (id: string) => request<CourseToday>(`/boards/courses/${id}/today`, {}, BOARD_TIMEOUT);
 export const getStudentInfo = (id: string) => request<StudentInfo>(`/students/${id}`, {}, BOARD_TIMEOUT);
 export const listStudentSubmissions = (id: string) =>
   request<SubmissionListItem[]>(`/students/${id}/submissions`, {}, BOARD_TIMEOUT);

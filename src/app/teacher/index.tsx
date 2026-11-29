@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Body, Chips, Label, Screen } from "@/components/ui";
+import { Chips, EmptyView, Screen } from "@/components/ui";
 import { useSession } from "@/state/session";
 import { TeacherBoard } from "@/screens/TeacherBoard";
 
-/** 교사 보드: 맡은 반(담임·부담임)을 위에서 바꿔 가며 본다 */
+/** 교사 홈 "오늘 우리 반": 맡은 반(담임·부담임)이 여럿이면 위에서 바꿔 가며 본다 */
 export default function TeacherHome() {
   const { t } = useTranslation();
   const { user } = useSession();
@@ -15,13 +15,12 @@ export default function TeacherHome() {
   if (!courses.length) {
     return (
       <Screen>
-        <Body muted>{t("board_noCourses")}</Body>
+        <EmptyView icon="people-outline" text={t("board_noCourses")} />
       </Screen>
     );
   }
   return (
     <Screen>
-      <Label>{t("teacher_myCourses")}</Label>
       {courses.length > 1 ? (
         <Chips options={courses.map((c) => ({ value: c.id, label: c.name }))} value={courseId} onChange={setCourseId} />
       ) : null}

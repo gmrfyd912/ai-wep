@@ -1,20 +1,30 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 
 import { Avatar } from "@/components/Avatar";
-import { AppButton, Body, Card, ScoreBadge } from "@/components/ui";
-import { approveMember, getCourseBoard, type CourseBoard, type CourseTeacher, type StudentCard } from "@/lib/api";
+import { MiniCard, Tile, TINT, type Tint } from "@/components/tiles";
+import { Card, EmptyView, ErrorRetry, LoadingView, SectionTitle } from "@/components/ui";
+import {
+  approveMember,
+  getCourseToday,
+  type BriefStudent,
+  type CourseTeacher,
+  type CourseToday,
+  type HelpReason,
+  type StudentCard,
+} from "@/lib/api";
 import { DailyBoardSection } from "@/screens/DailyBoard";
-import { colors, space } from "@/theme";
+import { colors, font, radius, scoreColor, space } from "@/theme";
 
 const TREND_ICON = { up: "trending-up", down: "trending-down", flat: "remove" } as const;
-const TREND_COLOR = { up: colors.success, down: colors.danger, flat: colors.muted };
+const TREND_COLOR = { up: colors.success, down: colors.danger, flat: colors.faint };
 
 /** 담임·부담임 한 줄 */
-export function TeacherLine({ teachers }: { teachers: CourseTeacher[] }) {
+export function TeacherLine({ teachers, light }: { teachers: CourseTeacher[]; light?: boolean }) {
   const { t } = useTranslation();
   const homeroom = teachers.filter((x) => x.course_role === "homeroom").map((x) => x.name);
   const assistants = teachers.filter((x) => x.course_role !== "homeroom").map((x) => x.name);
@@ -22,38 +32,38 @@ export function TeacherLine({ teachers }: { teachers: CourseTeacher[] }) {
     `${t("course_homeroom")}: ${homeroom.join(", ") || "—"}`,
     assistants.length ? `${t("course_assistant")}: ${assistants.join(", ")}` : null,
   ].filter(Boolean);
-  return <Text style={styles.meta}>{parts.join(" · ")}</Text>;
+  return <Text style={[styles.meta, light && { color: "#C9D2E6" }]}>{parts.join(" · ")}</Text>;
 }
 
-/** 한 과정의 교사 보드: 요약 + 교육생 카드 목록 (누르면 그 교육생 기록) */
-export function TeacherBoard({ courseId }: { courseId: string }) {
+type Care = "pending" | "daily_left" | "no_photo_week";
+type Sort = "name" | "low" | "old";
+type Part = "students" | "daily";
+
+/**
+ * 한 반의 "오늘 우리 반" (교사 홈·과정 보드에서 같이 씀):
+ * 반 요약 → 챙길 것 숫자 3개(누르면 명단) → 바로 하기 → 도움이 필요한 교육생 → [교육생 목록 | 오늘의 문제]
+ */
+export function TeacherBoard({ courseId, quick = true }: { courseId: string; quick?: boolean }) {
   const { t } = useTranslation();
-  const [board, setBoard] = useState<CourseBoard | null>(null);
+  const [d, setD] = useState<CourseToday | null>(null);
   const [failed, setFailed] = useState(false);
+  const [care, setCare] = useState<Care | null>(null);
+  const [sort, setSort] = useState<Sort>("name");
+  const [part, setPart] = useState<Part>("students");
+  const [helpInfo, setHelpInfo] = useState(false);
 
   const load = useCallback(() => {
     setFailed(false);
-    getCourseBoard(courseId)
-      .then(setBoard)
+    getCourseToday(courseId)
+      .then(setD)
       .catch(() => setFailed(true));
   }, [courseId]);
 
   // 화면에 들어올 때마다 새로 불러온다 (승인·초기화 뒤 바로 반영)
-  useFocusEffect(
-    useCallback(() => {
-      setBoard(null);
-      load();
-    }, [load]),
-  );
+  useFocusEffect(load);
 
-  if (failed) {
-    return (
-      <Card onPress={load}>
-        <Text style={styles.error}>{t("error_network")}</Text>
-      </Card>
-    );
-  }
-  if (!board) return <ActivityIndicator color={colors.primary} />;
+  if (failed && !d) return <ErrorRetry onRetry={load} />;
+  if (!d) return <LoadingView />;
 
   const approve = async (id: string) => {
     try {
@@ -64,78 +74,292 @@ export function TeacherBoard({ courseId }: { courseId: string }) {
     }
   };
 
+  const cares: { key: Care; icon: keyof typeof Ionicons.glyphMap; tint: Tint; label: string; n: number }[] = [
+    { key: "pending", icon: "person-add-outline", tint: TINT.orange, label: t("th_pending"), n: d.counts.pending },
+    { key: "daily_left", icon: "help-circle-outline", tint: TINT.blue, label: t("th_dailyLeft"), n: d.counts.daily_left },
+    { key: "no_photo_week", icon: "camera-outline", tint: TINT.navy, label: t("th_noPhoto"), n: d.counts.no_photo_week },
+  ];
+  const students = sorted(d.students.filter((s) => s.status !== "pending"), sort);
+
   return (
     <View style={{ gap: space.md }}>
-      <TeacherLine teachers={board.teachers} />
-      <View style={styles.summary}>
-        <Stat label={t("teacher_students")} value={String(board.summary.student_count)} />
-        <Stat label={t("staff_weeklySubmissions")} value={String(board.summary.weekly_submissions)} />
-        <Stat label={t("teacher_avgScore")} value={board.summary.avg_score == null ? "—" : String(board.summary.avg_score)} />
+      {/* 반 요약: 남색 띠 */}
+      <View style={styles.hero}>
+        <Text style={styles.heroTitle}>{t("th_today", { course: d.course.name })}</Text>
+        <TeacherLine teachers={d.teachers} light />
+        <View style={styles.heroStats}>
+          <HeroStat value={String(d.summary.student_count)} label={t("teacher_students")} />
+          <HeroStat value={String(d.summary.weekly_submissions)} label={t("staff_weeklySubmissions")} />
+          <HeroStat value={d.summary.avg_score == null ? "—" : String(d.summary.avg_score)} label={t("teacher_avgScore")} />
+          <HeroStat value={`${d.daily.finished}/${d.daily.count}`} label={t("th_dailyDone")} />
+        </View>
       </View>
-      {board.students.length === 0 ? <Body muted>{t("board_noStudents")}</Body> : null}
-      {board.students.map((s) => (
-        <StudentRow key={s.id} s={s} canApprove={board.can_care} onApprove={() => approve(s.id)} />
-      ))}
-      <DailyBoardSection courseId={courseId} />
+
+      {/* 챙길 것 3가지 */}
+      <SectionTitle>{t("th_care")}</SectionTitle>
+      <View style={styles.careRow}>
+        {cares.map((c) => {
+          const on = care === c.key;
+          return (
+            <Pressable
+              key={c.key}
+              onPress={() => setCare(on ? null : c.key)}
+              style={({ pressed }) => [styles.careBox, on && styles.careOn, pressed && { opacity: 0.7 }]}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: on }}
+            >
+              <Tile icon={c.icon} tint={c.tint} size={34} />
+              <Text style={[styles.careNum, { color: c.n ? colors.text : colors.success }]}>{c.n}</Text>
+              <Text style={styles.careLabel} numberOfLines={2}>
+                {c.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {care ? <CareList d={d} care={care} canApprove={d.can_care} onApprove={approve} /> : null}
+
+      {/* 바로 하기 */}
+      {quick ? (
+        <View style={styles.pair}>
+          <MiniCard
+            icon="flash-outline"
+            tint={TINT.orange}
+            title={t("lo_teacherTitle").replace("⚡", "").trim()}
+            desc={t("theory_oxDesc")}
+            onPress={() => router.push("/live-ox")}
+          />
+          <MiniCard icon="podium-outline" tint={TINT.blue} title={t("sb_title")} desc={t("theory_sbDesc")} onPress={() => router.push("/study-board")} />
+        </View>
+      ) : null}
+
+      {/* 도움이 필요한 교육생 */}
+      <View style={styles.rowBetween}>
+        <SectionTitle>{t("th_help")}</SectionTitle>
+        <Pressable onPress={() => setHelpInfo(!helpInfo)} hitSlop={10} accessibilityLabel={t("th_helpWhy")}>
+          <Ionicons name="information-circle-outline" size={20} color={colors.muted} />
+        </Pressable>
+      </View>
+      {helpInfo ? <Text style={styles.meta}>{t("th_helpInfo", { score: d.pass_score })}</Text> : null}
+      {d.help.length === 0 ? (
+        <Card style={styles.okCard}>
+          <Ionicons name="checkmark-circle" size={22} color={colors.success} />
+          <Text style={styles.okText}>{t("th_helpNone")}</Text>
+        </Card>
+      ) : (
+        <Card style={styles.listCard}>
+          {d.help.map((h, i) => (
+            <Pressable key={h.id} onPress={() => openStudent(h.id)} style={[styles.line, i > 0 && styles.lineTop]}>
+              <Avatar url={h.avatar_url} cacheKey={h.avatar_key} name={h.name} size={34} />
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={styles.name} numberOfLines={1}>
+                  {h.name}
+                </Text>
+                <View style={styles.pills}>
+                  {h.reasons.map((r) => (
+                    <View key={r.code} style={[styles.pill, { backgroundColor: reasonBg(r) }]}>
+                      <Text style={[styles.pillText, { color: reasonColor(r) }]}>{reasonText(t, r)}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={colors.faint} />
+            </Pressable>
+          ))}
+        </Card>
+      )}
+
+      {/* 교육생 목록 | 오늘의 문제 */}
+      <View style={styles.seg} accessibilityRole="tablist">
+        {(["students", "daily"] as const).map((p) => (
+          <Pressable
+            key={p}
+            onPress={() => setPart(p)}
+            style={[styles.segBtn, part === p && styles.segOn]}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: part === p }}
+          >
+            <Text style={[styles.segText, part === p && styles.segTextOn]}>{t(p === "students" ? "th_tabStudents" : "dq_boardTitle")}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {part === "students" ? (
+        <>
+          <View style={styles.sortRow}>
+            {(["name", "low", "old"] as const).map((k) => (
+              <Pressable key={k} onPress={() => setSort(k)} style={[styles.sortBtn, sort === k && styles.sortOn]} hitSlop={4}>
+                <Text style={[styles.sortText, sort === k && styles.sortTextOn]}>{t(SORT_KEY[k])}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {students.length === 0 ? (
+            <EmptyView icon="people-outline" text={t("board_noStudents")} />
+          ) : (
+            <Card style={styles.listCard}>
+              {students.map((s, i) => (
+                <StudentLine key={s.id} s={s} first={i === 0} />
+              ))}
+            </Card>
+          )}
+          <Text style={styles.meta}>{t("th_listLegend")}</Text>
+        </>
+      ) : (
+        <DailyBoardSection courseId={courseId} />
+      )}
     </View>
   );
 }
 
-function StudentRow({ s, canApprove, onApprove }: { s: StudentCard; canApprove: boolean; onApprove: () => void }) {
+const SORT_KEY = { name: "th_sortName", low: "th_sortLow", old: "th_sortOld" } as const;
+
+function sorted(list: StudentCard[], sort: Sort) {
+  const out = [...list];
+  if (sort === "name") out.sort((a, b) => a.name.localeCompare(b.name));
+  // 점수 낮은 순: 점수 없는 사람은 맨 아래
+  if (sort === "low") out.sort((a, b) => (a.last_score ?? 999) - (b.last_score ?? 999));
+  // 오래 안 낸 순: 한 번도 안 낸 사람이 맨 위
+  if (sort === "old") out.sort((a, b) => (a.last_at ?? "").localeCompare(b.last_at ?? ""));
+  return out;
+}
+
+function openStudent(id: string) {
+  router.push({ pathname: "/student-view/[id]", params: { id } });
+}
+
+/** 교육생 한 줄: 사진 · 이름 · 이번 주 n회 · 자주 나온 결함 · 오르내림 · 최근 점수 */
+function StudentLine({ s, first }: { s: StudentCard; first: boolean }) {
   const { t } = useTranslation();
-  if (s.status === "pending") {
+  const defect = s.frequent_defect ? t(`defect_${s.frequent_defect}`, { defaultValue: s.frequent_defect }) : null;
+  return (
+    <Pressable onPress={() => openStudent(s.id)} style={[styles.line, !first && styles.lineTop]}>
+      <Avatar url={s.avatar_url} cacheKey={s.avatar_key} name={s.name} size={34} />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.name} numberOfLines={1}>
+          {s.name}
+          {s.status === "disabled" ? <Text style={styles.meta}>{"  " + t("manage_statusDisabled")}</Text> : null}
+        </Text>
+        <Text style={styles.meta} numberOfLines={1}>
+          {t("board_weekCount", { count: s.week_count })}
+          {defect ? ` · ${defect}` : ""}
+          {s.last_at ? ` · ${shortDate(s.last_at)}` : ""}
+        </Text>
+      </View>
+      <Ionicons name={TREND_ICON[s.trend]} size={18} color={TREND_COLOR[s.trend]} />
+      <Text style={[styles.score, { color: scoreColor(s.last_score) }]}>{s.last_score ?? "—"}</Text>
+    </Pressable>
+  );
+}
+
+/** 챙길 것 숫자를 누르면 나오는 명단 (승인 대기는 바로 승인 단추) */
+function CareList({ d, care, canApprove, onApprove }: { d: CourseToday; care: Care; canApprove: boolean; onApprove: (id: string) => void }) {
+  const { t } = useTranslation();
+  const list: (BriefStudent & { done?: number; total?: number })[] = d.lists[care];
+  if (list.length === 0) {
     return (
-      <Card style={{ borderColor: colors.warning }}>
-        <View style={styles.cardTop}>
-          <Avatar url={s.avatar_url} cacheKey={s.avatar_key} name={s.name} size={30} />
-          <Text style={styles.name}>{s.name}</Text>
-          <Text style={styles.meta}>{s.login_id}</Text>
-          <View style={{ flex: 1 }} />
-          <Text style={[styles.meta, { color: colors.warning }]}>{t("admin_memberPending")}</Text>
-        </View>
-        {canApprove ? <AppButton label={t("admin_memberApprove")} onPress={onApprove} /> : null}
+      <Card style={styles.okCard}>
+        <Ionicons name="checkmark-circle" size={22} color={colors.success} />
+        <Text style={styles.okText}>{t("th_careNone")}</Text>
       </Card>
     );
   }
   return (
-    <Card onPress={() => router.push({ pathname: "/student-view/[id]", params: { id: s.id } })}>
-      <View style={styles.cardTop}>
-        <Avatar url={s.avatar_url} cacheKey={s.avatar_key} name={s.name} size={30} />
-        <Text style={styles.name}>{s.name}</Text>
-        <Ionicons name={TREND_ICON[s.trend]} size={20} color={TREND_COLOR[s.trend]} />
-        {s.status === "disabled" ? <Text style={styles.meta}>{t("manage_statusDisabled")}</Text> : null}
-        <View style={{ flex: 1 }} />
-        {s.last_score != null ? <ScoreBadge score={s.last_score} /> : <Text style={styles.meta}>—</Text>}
-      </View>
-      <Text style={styles.meta}>
-        {t("board_weekCount", { count: s.week_count })} · {t("board_total", { count: s.total })}
-        {s.avg_score != null ? ` · ${t("board_avg", { score: s.avg_score })}` : ""}
-      </Text>
-      <Text style={styles.meta}>
-        {t("teacher_frequentDefect")}: {t(`defect_${s.frequent_defect ?? "none"}`, { defaultValue: s.frequent_defect ?? "" })}
-      </Text>
+    <Card style={styles.listCard}>
+      {list.map((s, i) => (
+        <Pressable
+          key={s.id}
+          onPress={care === "pending" ? undefined : () => openStudent(s.id)}
+          style={[styles.line, i > 0 && styles.lineTop]}
+        >
+          <Avatar url={s.avatar_url} cacheKey={s.avatar_key} name={s.name} size={30} />
+          <Text style={[styles.name, { flex: 1 }]} numberOfLines={1}>
+            {s.name}
+          </Text>
+          {care === "daily_left" ? <Text style={styles.meta}>{t("dq_dayDone", { done: s.done ?? 0, total: s.total ?? 0 })}</Text> : null}
+          {care === "pending" && canApprove ? (
+            <Pressable onPress={() => onApprove(s.id)} style={({ pressed }) => [styles.approve, pressed && { opacity: 0.7 }]} accessibilityRole="button">
+              <Text style={styles.approveText}>{t("admin_memberApprove")}</Text>
+            </Pressable>
+          ) : null}
+          {care !== "pending" ? <Ionicons name="chevron-forward" size={16} color={colors.faint} /> : null}
+        </Pressable>
+      ))}
     </Card>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function reasonText(t: TFunction, r: HelpReason) {
+  if (r.code === "low_score") return t("th_rLow", { n: r.n });
+  if (r.code === "score_down") return t("th_rDown");
+  if (r.code === "no_photo") return r.n == null ? t("th_rNoPhotoEver") : t("th_rNoPhoto", { n: r.n });
+  return t("th_rDaily", { n: r.n });
+}
+const reasonColor = (r: HelpReason) => (r.code === "low_score" || r.code === "score_down" ? colors.danger : colors.warning);
+const reasonBg = (r: HelpReason) => (r.code === "low_score" || r.code === "score_down" ? colors.dangerDim : colors.warningDim);
+
+function HeroStat({ value, label }: { value: string; label: string }) {
   return (
-    <Card style={styles.stat}>
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.statLabel} numberOfLines={2}>
+    <View style={styles.heroStat}>
+      <Text style={styles.heroValue}>{value}</Text>
+      <Text style={styles.heroLabel} numberOfLines={2}>
         {label}
       </Text>
-    </Card>
+    </View>
   );
+}
+
+function shortDate(iso: string) {
+  const x = new Date(iso);
+  return Number.isNaN(x.getTime()) ? "" : `${x.getMonth() + 1}.${x.getDate()}.`;
 }
 
 const styles = StyleSheet.create({
-  summary: { flexDirection: "row", gap: space.sm },
-  stat: { flex: 1, alignItems: "center", padding: space.md },
-  statValue: { color: colors.primaryText, fontSize: 22, fontWeight: "800" },
-  statLabel: { color: colors.muted, fontSize: 13, textAlign: "center" },
-  cardTop: { flexDirection: "row", alignItems: "center", gap: space.sm },
-  name: { color: colors.text, fontWeight: "700", fontSize: 16 },
-  meta: { color: colors.muted, fontSize: 13 },
-  error: { color: colors.danger },
+  hero: { backgroundColor: colors.header, borderRadius: radius.lg, padding: space.lg, gap: space.sm },
+  heroTitle: { color: colors.headerText, fontSize: font.title, fontWeight: "800" },
+  heroStats: { flexDirection: "row", marginTop: space.xs },
+  heroStat: { flex: 1, alignItems: "center", gap: 2 },
+  heroValue: { color: colors.headerText, fontSize: 22, fontWeight: "800" },
+  heroLabel: { color: "#C9D2E6", fontSize: 12, textAlign: "center" },
+  careRow: { flexDirection: "row", gap: space.sm },
+  careBox: {
+    flex: 1,
+    gap: 4,
+    padding: space.md,
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: "#EDF0F5",
+    shadowColor: "#1E2A4A",
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
+  },
+  careOn: { borderColor: colors.primary },
+  careNum: { fontSize: 24, fontWeight: "900", marginTop: 2 },
+  careLabel: { color: colors.muted, fontSize: 12, lineHeight: 16 },
+  pair: { flexDirection: "row", gap: space.md },
+  rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  okCard: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  okText: { flex: 1, color: colors.success, fontSize: font.sub, fontWeight: "700" },
+  listCard: { gap: 0, paddingVertical: space.xs },
+  line: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.sm, minHeight: 48 },
+  lineTop: { borderTopWidth: 1, borderTopColor: colors.border },
+  name: { color: colors.text, fontWeight: "700", fontSize: font.body },
+  meta: { color: colors.muted, fontSize: font.min },
+  score: { width: 40, textAlign: "right", fontSize: 18, fontWeight: "800" },
+  pills: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
+  pill: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  pillText: { fontSize: 12, fontWeight: "700" },
+  approve: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 8, paddingHorizontal: space.md },
+  approveText: { color: colors.onPrimary, fontSize: font.sub, fontWeight: "800" },
+  seg: { flexDirection: "row", backgroundColor: colors.cardAlt, borderRadius: radius.md, padding: 4, marginTop: space.sm },
+  segBtn: { flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", borderRadius: radius.sm },
+  segOn: { backgroundColor: colors.card, shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
+  segText: { color: colors.muted, fontSize: font.body, fontWeight: "700" },
+  segTextOn: { color: colors.text },
+  sortRow: { flexDirection: "row", gap: space.sm },
+  sortBtn: { paddingHorizontal: space.md, paddingVertical: 6, borderRadius: 999, backgroundColor: colors.cardAlt },
+  sortOn: { backgroundColor: colors.header },
+  sortText: { color: colors.muted, fontSize: font.min, fontWeight: "700" },
+  sortTextOn: { color: colors.headerText },
 });
