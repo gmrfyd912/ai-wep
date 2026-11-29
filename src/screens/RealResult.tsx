@@ -1,3 +1,4 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -121,6 +122,20 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
         <Text style={styles.title}>{info || t("result_title")}</Text>
         <Text style={styles.meta}>{date}</Text>
       </View>
+
+      {data.eval ? (
+        <View style={[styles.evalBox, data.eval.status === "confirmed" && { backgroundColor: colors.successDim, borderColor: colors.success }]}>
+          <Ionicons name="ribbon-outline" size={20} color={data.eval.status === "confirmed" ? colors.success : colors.primary} />
+          <Text style={styles.evalText}>
+            {data.eval.status === "confirmed"
+              ? t("as_result_confirmed", { n: data.eval.score ?? 0 })
+              : data.eval.status === "excluded"
+                ? t("as_result_excluded")
+                : t("as_result_pending")}
+            {data.eval.specimen_no ? `  ·  ${t("as_specimenN", { n: data.eval.specimen_no })}` : ""}
+          </Text>
+        </View>
+      ) : null}
 
       {data.status === "ok" ? <ScoreSummary sc={side === "back" && back ? back.score : data.score} /> : null}
 
@@ -397,6 +412,17 @@ function ScoreSummary({ sc }: { sc?: ScoreInfo | null }) {
 }
 
 const styles = StyleSheet.create({
+  evalBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: colors.primaryDim,
+  },
+  evalText: { flex: 1, color: colors.text, fontSize: 14, fontWeight: "700", lineHeight: 20 },
   sideRow: { flexDirection: "row", gap: space.sm },
   sideBtn: {
     flex: 1,

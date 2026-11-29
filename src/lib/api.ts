@@ -101,6 +101,8 @@ export type SubmissionSummary = {
   defect_count: number | null;
   /** 이면 사진도 올린 기록 (목록에 "정면·이면" 표시) */
   has_back?: boolean;
+  /** 평가로 올린 사진: 교사 확인 상태와 확정 점수 (평가 E1) */
+  eval?: { status: EvalStatus; score: number | null; specimen_no: string | null };
 };
 
 /** 내 기록 목록 한 줄: 요약 + 누적 분석(추이·비교·결함 통계)용 값 */
@@ -294,7 +296,16 @@ export async function wakeServer(): Promise<void> {
  * { uri } 형태 파일을 FormData 에 담는 방식을 지원하지 않는다.) */
 export async function analyzePhoto(
   uri: string,
-  info: { process: string; position: string; material: string; work_type: "plate" | "pipe"; pipe_od_mm?: string },
+  info: {
+    process: string;
+    position: string;
+    material: string;
+    work_type: "plate" | "pipe";
+    pipe_od_mm?: string;
+    /** 평가로 올리기 (평가 E1) */
+    eval_id?: string;
+    specimen_no?: string;
+  },
   opts: { jobId?: string; onUploadProgress?: (ratio: number) => void; backUri?: string | null } = {},
 ): Promise<Submission> {
   const form = new FormData();
@@ -305,6 +316,10 @@ export async function analyzePhoto(
   form.append("material", info.material);
   form.append("work_type", info.work_type);
   if (info.work_type === "pipe") form.append("pipe_od_mm", info.pipe_od_mm ?? "");
+  if (info.eval_id) {
+    form.append("eval_id", info.eval_id);
+    form.append("specimen_no", info.specimen_no ?? "");
+  }
   const addPhoto = async (field: string, u: string) => {
     if (Platform.OS === "web") {
       const blob = await (await fetch(u)).blob();
@@ -339,12 +354,16 @@ export async function analyzePhoto(
         console.warn(`[api] analyze 서버 오류 ${xhr.status}:`, xhr.responseText?.slice(0, 300));
         if (xhr.status === 401) onUnauthorized?.();
         let detail = "";
+        let obj: { code?: string } | null = null;
         try {
-          detail = String(JSON.parse(xhr.responseText)?.detail ?? "");
+          const d = JSON.parse(xhr.responseText)?.detail;
+          if (d && typeof d === "object") obj = d; // 예: { code: "eval_no_tries" } (평가로 올리기)
+          else detail = String(d ?? "");
         } catch {
           /* 본문이 JSON 이 아님 */
         }
-        reject(new NetworkError(`analyze: server ${xhr.status}${detail ? ` ${detail}` : ""}`));
+        const tail = obj?.code ?? detail;
+        reject(new NetworkError(`analyze: server ${xhr.status}${tail ? ` ${tail}` : ""}`, xhr.status, obj));
       }
     };
     xhr.onerror = () => {
@@ -2249,3 +2268,308 @@ export function saveAppVersion(v: AppVersionInfo): Promise<AppVersionInfo> {
     body: JSON.stringify(v),
   });
 }
+// ---- 평가 E1: 과정별 평가 항목(가중치) · 실습 평가 ----
+
+export type EvalStatus = "pending" | "confirmed" | "excluded";
+export type AssessKind = "theory" | "practice";
+export type EvalState = "upcoming" | "open" | "ended";
+export type PracticeEval = {
+  id: string;
+  item_id: string;
+  course_id: string;
+  work_type: "plate" | "pipe";
+  process: string | null;
+  position: string | null;
+  material: string | null;
+  starts_at: string;
+  ends_at: string;
+  max_tries: number;
+  back_required: boolean;
+  note: string;
+  closed_at: string | null;
+  state: EvalState;
+  item_name?: string;
+  weight?: number;
+  /** 교육생: 남은 올리기 횟수 */
+  tries_left?: number;
+  /** 교사 목록: 올린 사람 수·확정한 사람 수·확인 기다리는 사진 수 */
+  submitted?: number;
+  confirmed?: number;
+  waiting?: number;
+};
+export type AssessItem = { id: string; name: string; kind: AssessKind; weight: number; sort?: number; evals: PracticeEval[] };
+export type CourseAssess = {
+  course: { id: string; name: string };
+  items: AssessItem[];
+  weight_sum: number;
+  student_count: number;
+  can_edit: boolean;
+  can_grade: boolean;
+  reasons: string[];
+};
+export type EvalSub = {
+  id: string;
+  created_at: string;
+  status: Status;
+  specimen_no: string | null;
+  eval_status: EvalStatus;
+  ai_score: number | null;
+  score: number | null;
+  reasons: string[];
+  note: string;
+  has_back: boolean;
+  photo_url: string | null;
+  photo_key: string | null;
+};
+export type EvalDetail = {
+  eval: PracticeEval;
+  students: ({ id: string; name: string; subs: EvalSub[]; best: number | null } & AvatarFields)[];
+  can_grade: boolean;
+  reasons: string[];
+};
+export type AssessSheet = {
+  course: { id: string; name: string };
+  items: { id: string; name: string; kind: AssessKind; weight: number }[];
+  weight_sum: number;
+  rows: { id: string; name: string; scores: Record<string, { score: number; source: string; note: string }>; total: number; missing: number }[];
+  can_grade: boolean;
+};
+export type MyAssess = {
+  courses: {
+    course: { id: string; name: string };
+    weight_sum: number;
+    total: number;
+    items: { id: string; name: string; kind: AssessKind; weight: number; score: number | null; applied: number | null; waiting: boolean }[];
+  }[];
+  open: PracticeEval[];
+};
+export type EvalOpenBody = {
+  work_type: "plate" | "pipe";
+  process: string | null;
+  position: string | null;
+  material: string | null;
+  starts_at: string;
+  ends_at: string;
+  max_tries: number;
+  back_required: boolean;
+  note: string;
+};
+
+const jsonInit = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+export const getOpenEvals = () => request<{ evals: PracticeEval[] }>("/assess/open");
+export const getMyAssess = () => request<MyAssess>("/assess/me", {}, BOARD_TIMEOUT);
+export const getCourseAssess = (cid: string) => request<CourseAssess>(`/assess/courses/${cid}`, {}, BOARD_TIMEOUT);
+export const saveAssessItems = (cid: string, items: { id?: string; name: string; kind: AssessKind; weight: number }[]) =>
+  request<CourseAssess>(`/assess/courses/${cid}/items`, jsonInit("PUT", { items }), BOARD_TIMEOUT);
+export const openPracticeEval = (itemId: string, body: EvalOpenBody) =>
+  request<PracticeEval>(`/assess/items/${itemId}/evals`, jsonInit("POST", body));
+export const patchPracticeEval = (eid: string, body: { ends_at?: string; close?: boolean }) =>
+  request<PracticeEval>(`/assess/evals/${eid}`, jsonInit("PATCH", body));
+export const deletePracticeEval = (eid: string) => request<{ ok: boolean }>(`/assess/evals/${eid}`, { method: "DELETE" });
+export const getEvalDetail = (eid: string) => request<EvalDetail>(`/assess/evals/${eid}`, {}, BOARD_TIMEOUT);
+export const gradeEvalSub = (sid: string, body: { action: "confirm" | "exclude" | "reopen"; score?: number; reasons?: string[]; note?: string }) =>
+  request<{ ok: boolean; eval_status: EvalStatus; item_score: number | null }>(`/assess/submissions/${sid}/grade`, jsonInit("POST", body));
+export const getAssessSheet = (cid: string) => request<AssessSheet>(`/assess/courses/${cid}/sheet`, {}, BOARD_TIMEOUT);
+export const putAssessScore = (itemId: string, uid: string, score: number | null, note = "") =>
+  request<{ ok: boolean }>(`/assess/items/${itemId}/scores/${uid}`, jsonInit("PUT", { score, note }));
+
+// ---- 평가 E2: 이론 시험 출제·검토 (교사·시스템관리자만, 문제·정답은 교육생에게 안 감) ----
+export type ExamKind = "ox" | "mc" | "word" | "short";
+export type ExamDiff = "easy" | "normal" | "hard";
+export type ExamStatus = "draft" | "generating" | "review" | "locked";
+export type ExamFlag = "two_answers" | "no_source" | "leak" | "long_answer" | "near_bank";
+export type KindMap = Record<ExamKind, number>;
+export type ExamUnit = { key: string; title: string; start: number; end: number };
+export type ExamSummary = {
+  id: string;
+  title: string;
+  status: ExamStatus;
+  item_id: string | null;
+  item_name: string | null;
+  exam_at: string | null;
+  room: string;
+  minutes: number;
+  pass_score: number;
+  target: number;
+  target_points: number;
+  question_count: number;
+  checked: number;
+  gen_done: number;
+  gen_total: number;
+  gen_error: string;
+};
+export type CourseExams = {
+  course: { id: string; name: string };
+  can_grade: boolean;
+  exams: ExamSummary[];
+  theory_items: { id: string; name: string; weight: number }[];
+  books: { id: string; title: string; is_current: boolean; units: ExamUnit[] }[];
+  defaults: { counts: KindMap; points: KindMap; difficulty: Record<ExamDiff, number>; minutes: number; pass_score: number; bank_percent: number };
+};
+export type RubricItem = { point: string; score: number };
+export type ExamQuestion = {
+  id: string;
+  sort: number;
+  kind: ExamKind;
+  question: string;
+  choices: string[];
+  answer: number | null;
+  model_answer: string;
+  accept: string[];
+  rubric: RubricItem[];
+  explanation: string;
+  page: number | null;
+  unit_key: string;
+  unit_title: string;
+  difficulty: ExamDiff;
+  source: "ai" | "bank" | "teacher";
+  flags: ExamFlag[];
+  checked: boolean;
+  checked_at: string | null;
+};
+export type ExamDetail = {
+  exam: ExamSummary & {
+    course_id: string;
+    course_name: string;
+    book_id: string | null;
+    book_title: string | null;
+    units: ExamUnit[];
+    counts: KindMap;
+    points: KindMap;
+    difficulty: Record<ExamDiff, number>;
+    bank_percent: number;
+    weak_focus: boolean;
+    lesson_note: string;
+    locked_at: string | null;
+    forms_ready: boolean;
+  };
+  questions: ExamQuestion[];
+  stats: {
+    by_kind: Record<ExamKind, { have: number; target: number }>;
+    by_diff: Record<ExamDiff, { have: number; pct: number; target_pct: number }>;
+    units: { key: string; title: string; have: number; wrong_pct: number | null; tries: number }[];
+    points: number;
+    flagged: number;
+  };
+  changes: { id: string; action: "edit" | "lock" | "unlock"; at: string; by: string; no: number | null }[];
+};
+export type ExamBody = Partial<{
+  title: string;
+  item_id: string;
+  book_id: string;
+  units: string[];
+  counts: KindMap;
+  points: KindMap;
+  minutes: number;
+  pass_score: number;
+  difficulty: Record<ExamDiff, number>;
+  bank_percent: number;
+  weak_focus: boolean;
+  lesson_note: string;
+  exam_at: string;
+  room: string;
+}>;
+export type QuestionBody = Pick<ExamQuestion, "kind" | "question" | "choices" | "answer" | "model_answer" | "accept" | "rubric" | "explanation" | "page" | "difficulty" | "unit_key">;
+
+export const getCourseExams = (cid: string) => request<CourseExams>(`/exams/courses/${cid}`, {}, BOARD_TIMEOUT);
+export const makeExamPresets = (cid: string) => request<{ created: number }>(`/exams/courses/${cid}/presets`, { method: "POST" });
+export const createExam = (cid: string, body: ExamBody) => request<{ id: string }>(`/exams/courses/${cid}`, jsonInit("POST", body));
+export const updateExam = (eid: string, body: ExamBody) => request<{ ok: boolean }>(`/exams/${eid}`, jsonInit("PATCH", body));
+export const deleteExam = (eid: string) => request<{ ok: boolean }>(`/exams/${eid}`, { method: "DELETE" });
+export const getExam = (eid: string) => request<ExamDetail>(`/exams/${eid}`, {}, BOARD_TIMEOUT);
+export const generateExam = (eid: string, replace = false) => request<{ ok: boolean }>(`/exams/${eid}/generate`, jsonInit("POST", { replace }));
+export const addExamQuestion = (eid: string, body: QuestionBody) => request<{ id: string }>(`/exams/${eid}/questions`, jsonInit("POST", body));
+export const editExamQuestion = (eid: string, qid: string, body: QuestionBody) =>
+  request<{ ok: boolean }>(`/exams/${eid}/questions/${qid}`, jsonInit("PUT", body));
+export const deleteExamQuestion = (eid: string, qid: string) => request<{ ok: boolean }>(`/exams/${eid}/questions/${qid}`, { method: "DELETE" });
+export const checkExamQuestion = (eid: string, qid: string, checked: boolean) =>
+  request<{ ok: boolean }>(`/exams/${eid}/questions/${qid}/check`, jsonInit("POST", { checked }));
+export const checkExamQuestions = (eid: string, ids: string[], checked = true) =>
+  request<{ done: number; skipped: string[] }>(`/exams/${eid}/questions/check-many`, jsonInit("POST", { ids, checked }));
+export const regenExamQuestion = (eid: string, qid: string) =>
+  request<{ ok: boolean }>(`/exams/${eid}/questions/${qid}/regenerate`, { method: "POST" }, 260000);
+export const bankExamQuestion = (eid: string, qid: string) => request<{ ok: boolean }>(`/exams/${eid}/questions/${qid}/bank`, { method: "POST" }, BOARD_TIMEOUT);
+export const getExamPage = (eid: string, page: number) =>
+  request<{ page: number; url: string | null; width: number; height: number }>(`/exams/${eid}/page/${page}`);
+export const lockExam = (eid: string) => request<{ ok: boolean }>(`/exams/${eid}/lock`, { method: "POST" });
+export const unlockExam = (eid: string) => request<{ ok: boolean }>(`/exams/${eid}/unlock`, { method: "POST" });
+
+// ---- 평가 E3: 종이 시험 (내려받기 링크 + 종이 점수 입력) ----
+export type PaperDoc = "questions" | "answers" | "key";
+export type PaperLink = { doc: PaperDoc; form: "A" | "B" | null; fmt: "docx" | "pdf"; path: string };
+export type ResultQuestion = {
+  no: number;
+  id: string;
+  kind: ExamKind;
+  points: number;
+  answer: number | null;
+  choices: string[];
+  question: string;
+  model_answer: string;
+  accept: string[];
+  rubric: RubricItem[];
+};
+export type ExamResult = {
+  form: "A" | "B";
+  absent: boolean;
+  answers: Record<string, number | string>;
+  marks: Record<string, number>;
+  raw_score: number;
+  score: number | null;
+  mode: "paper" | "app";
+  /** 앱 응시는 제출했을 때만 true (종이는 항상 true) */
+  submitted: boolean;
+};
+export type ExamResults = {
+  exam: { id: string; title: string; course_name: string; max_score: number; pass_score: number; item_id: string | null };
+  forms: { A: ResultQuestion[]; B: ResultQuestion[] };
+  students: { id: string; name: string; result: ExamResult | null }[];
+};
+export const getPaperLinks = (eid: string) => request<{ links: PaperLink[]; expires_at: number }>(`/exams/${eid}/paper-links`, { method: "POST" });
+export const getExamResults = (eid: string) => request<ExamResults>(`/exams/${eid}/results`, {}, BOARD_TIMEOUT);
+export const saveExamResult = (
+  eid: string,
+  uid: string,
+  body: { form: "A" | "B"; absent: boolean; answers: Record<string, number | string>; marks: Record<string, number | null> },
+) => request<{ marks: Record<string, number>; raw_score: number; max_score: number; score: number | null }>(`/exams/${eid}/results/${uid}`, jsonInit("PUT", body));
+
+// ---- 평가 E4: 앱으로 시험 보기 ----
+export type AppExamState = "none" | "doing" | "done" | "paper";
+export type MyExam = { id: string; title: string; minutes: number; ends_at: string; now: string; state: AppExamState };
+export type AppPaper = {
+  exam: { id: string; title: string; minutes: number; form: "A" | "B"; ends_at: string | null; now: string; submitted: boolean; open: boolean; max_score: number };
+  questions: { no: number; id: string; kind: ExamKind; points: number; question: string; choices: string[] }[];
+  answers: Record<string, number | string>;
+};
+export type AppMonitor = {
+  exam: { id: string; title: string; minutes: number; app_status: "closed" | "open" | "ended"; app_code: string | null; ends_at: string | null; now: string; total: number; has_short: boolean };
+  students: {
+    id: string;
+    name: string;
+    state: AppExamState;
+    form: "A" | "B" | null;
+    answered: number;
+    leaves: number;
+    seen_at: string | null;
+    started_at: string | null;
+    submitted_at: string | null;
+    score: number | null;
+    to_mark: number;
+  }[];
+};
+export const getMyExams = () => request<{ exams: MyExam[] }>("/exams/me", {}, BOARD_TIMEOUT);
+export const enterAppExam = (eid: string, code: string) => request<AppPaper>(`/exams/${eid}/app/enter`, jsonInit("POST", { code }), BOARD_TIMEOUT);
+export const getAppExam = (eid: string) => request<AppPaper>(`/exams/${eid}/app/me`, {}, BOARD_TIMEOUT);
+export const saveAppAnswers = (eid: string, answers: Record<string, number | string | null>) =>
+  request<{ ok: boolean; saved_at: string }>(`/exams/${eid}/app/answers`, jsonInit("PUT", { answers }));
+export const appExamEvent = (eid: string, kind: "leave" | "back") => request<{ ok: boolean }>(`/exams/${eid}/app/event`, jsonInit("POST", { kind }));
+export const submitAppExam = (eid: string, answers: Record<string, number | string | null>) =>
+  request<{ ok: boolean; already?: boolean }>(`/exams/${eid}/app/submit`, jsonInit("POST", { answers }), BOARD_TIMEOUT);
+export const startAppExam = (eid: string, minutes?: number) => request<{ ok: boolean; code: string }>(`/exams/${eid}/app/start`, jsonInit("POST", { minutes }));
+export const extendAppExam = (eid: string, minutes: number) => request<{ ok: boolean; ends_at: string }>(`/exams/${eid}/app/extend`, jsonInit("POST", { minutes }));
+export const endAppExam = (eid: string) => request<{ ok: boolean }>(`/exams/${eid}/app/end`, { method: "POST" }, BOARD_TIMEOUT);
+export const getAppMonitor = (eid: string) => request<AppMonitor>(`/exams/${eid}/app/monitor`, {}, BOARD_TIMEOUT);

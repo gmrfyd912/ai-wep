@@ -90,6 +90,15 @@ function RootStack() {
       <Stack.Screen name="settings/privacy" options={{ title: t("privacy_title") }} />
       <Stack.Screen name="settings/delete-account" options={{ title: t("delete_title") }} />
       <Stack.Screen name="live-ox" options={{ title: t("lo_teacherTitle") }} />
+      <Stack.Screen name="my-assess" options={{ title: t("as_my_title") }} />
+      <Stack.Screen name="assess/index" options={{ title: t("as_manage_title") }} />
+      <Stack.Screen name="assess/eval/[id]" options={{ title: t("as_eval_title") }} />
+      <Stack.Screen name="assess/sheet" options={{ title: t("as_sheet_title") }} />
+      <Stack.Screen name="assess/exam/[id]" options={{ title: t("ex_section") }} />
+      <Stack.Screen name="assess/exam/edit" options={{ title: t("ex_edit_title") }} />
+      <Stack.Screen name="assess/exam/scores" options={{ title: t("ex_scores_title") }} />
+      <Stack.Screen name="assess/exam/live" options={{ title: t("ex_live_title") }} />
+      <Stack.Screen name="exam-take" options={{ title: t("ex_take_title") }} />
     </Stack>
     {/* 수업 중 돌발 OX: 교육생은 어느 화면에서든 문제가 뜬다 */}
     <LiveOxPopup />

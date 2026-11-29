@@ -13,6 +13,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel
 
 import accounts
+import assessment
 import manage
 import media
 import scoring
@@ -56,7 +57,7 @@ def can_view_submission(viewer, row):
         return False
     if manage.can_view_student(viewer, row["user_id"]):
         return True
-    return row.get("status") == "ok" and not row.get("hidden")
+    return row.get("status") == "ok" and not row.get("hidden") and not assessment.hidden_now(row)
 
 
 def can_make_report(viewer, row):
@@ -109,7 +110,8 @@ def gallery(bg: BackgroundTasks, course: str = "all", process: str = "", positio
     """갤러리 목록 (최근 → 예전). course = all 또는 과정 id. before = 이 시각보다 예전 것 (더 보기)."""
     params = {"status": "eq.ok", "hidden": "is.false", "user_id": "not.is.null",
               "select": store.LIST_SELECT,
-              "order": "created_at.desc", "limit": str(max(1, min(limit, 60)))}
+              "order": "created_at.desc", "limit": str(max(1, min(limit, 60))),
+              "or": assessment.not_hidden_filter()}
     if process:
         params["process"] = f"eq.{process}"
     if position:
@@ -125,6 +127,8 @@ def gallery(bg: BackgroundTasks, course: str = "all", process: str = "", positio
             return {"items": [], "more": False}
         params["user_id"] = _in(members)
     rows = store.select("submissions", params)
+    page_full = len(rows) >= int(params["limit"])
+    rows = [r for r in rows if not assessment.hidden_now(r)]  # 평가 기간 중인 평가 사진은 숨김
     ids = [r["id"] for r in rows]
     uids = [r["user_id"] for r in rows]
     # 서로 상관없는 조회는 동시에 (응답 시간 줄이기)
@@ -155,7 +159,7 @@ def gallery(bg: BackgroundTasks, course: str = "all", process: str = "", positio
             "reactions": _count(rs), "my_reaction": next((x["emoji"] for x in rs if x["user_id"] == user["id"]), None),
             "comment_count": sum(1 for c in comments if c["submission_id"] == r["id"]),
         })
-    return {"items": items, "more": len(rows) >= int(params["limit"])}
+    return {"items": items, "more": page_full}
 
 
 def _count(rs):
@@ -342,7 +346,7 @@ def ranking(bg: BackgroundTasks, process: str = "", position: str = "", period: 
     if work_type not in ("", "plate", "pipe"):  # "" = 평판·배관 합쳐서 각자 최고 점수 (박사 2026-11-22)
         _err(400, "bad_work_type")
     params = {"status": "eq.ok", "user_id": "not.is.null", "select": store.LIST_SELECT,
-              "order": "created_at.asc", "limit": "20000"}
+              "order": "created_at.asc", "limit": "20000", "or": assessment.not_hidden_filter()}
     if work_type:
         params["work_type"] = f"eq.{work_type}"
     if process:
@@ -358,7 +362,7 @@ def ranking(bg: BackgroundTasks, process: str = "", position: str = "", period: 
         if not members:
             return {"rows": [], "me": None, "total": 0}
         params["user_id"] = _in(members)
-    rows = store.select("submissions", params)
+    rows = [r for r in store.select("submissions", params) if not assessment.hidden_now(r)]
     users = {u["id"]: u for u in store.select("users", {"id": _in(list({r["user_id"] for r in rows})),
                                                          "select": "id,name,role,status,avatar_path"})} if rows else {}
     crit = scoring.criteria()
