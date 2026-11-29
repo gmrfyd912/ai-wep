@@ -51,6 +51,7 @@ import game_season
 import game_staff
 import home
 import teacher_today
+import admin_home
 from engine.analyze import ENGINE_VERSION, analyze_image
 from engine.config import Config
 
@@ -89,6 +90,7 @@ app.include_router(game_contest.router)
 app.include_router(game_season.router)
 app.include_router(game_staff.router)
 app.include_router(teacher_today.router)
+app.include_router(admin_home.router)
 
 # 진행 단계 기록 (앱이 1초마다 조회). 서버 1대라 메모리에 둔다. 10분 지나면 지움.
 PROGRESS: dict[str, tuple[str, float]] = {}
@@ -380,6 +382,12 @@ def list_items(rows, bg: BackgroundTasks | None = None, user=None):
 def student_home(user=Depends(accounts.current_user)):
     """교육생 홈 화면 값 한 번에 (디자인 3단계)."""
     return home.build(user, _list_item)
+
+
+@app.post("/home/bonus")
+def student_home_bonus(user=Depends(accounts.current_user)):
+    """오늘 할 일 3가지(오늘의 문제·사진 1장·조선소 할 일)를 다 하면 조선소 보너스 (하루 한 번)."""
+    return home.claim_bonus(user, _list_item)
 
 
 @app.get("/submissions")

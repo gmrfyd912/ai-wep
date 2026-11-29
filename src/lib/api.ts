@@ -2173,6 +2173,8 @@ export type StudentHome = {
     daily: { done: number; total: number } | null;
     photo: boolean | null;
     yard: { done: number; total: number; claimed: boolean } | null;
+    /** 오늘 할 일 3가지를 다 하면 조선소 보너스 (관리자가 끄면 null) */
+    bonus?: { reward: { steel?: number; tech?: number }; ready: boolean; claimed: boolean } | null;
   };
   practice: {
     photo_today: boolean;
@@ -2188,3 +2190,8 @@ export type StudentHome = {
   };
 };
 export const getStudentHome = () => request<StudentHome>("/home", {}, BOARD_TIMEOUT);
+export const claimHomeBonus = () => request<StudentHome>("/home/bonus", { method: "POST" }, BOARD_TIMEOUT);
+
+/** 관리자 첫 화면 현황 숫자 (센 값이 없으면 null) */
+export type AdminOverview = { pending: number | null; analyses_today: number | null; tutor_today: number | null; reported: number | null };
+export const getAdminOverview = () => request<AdminOverview>("/admin/overview", {}, BOARD_TIMEOUT);

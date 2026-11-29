@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { AppButton, Body, Card, Field, Screen, SectionTitle } from "@/components/ui";
+import { AppButton, DangerZone, Body, Card, Field, Screen, SectionTitle } from "@/components/ui";
 import {
   aiTextbookToc,
   deleteTextbook,
@@ -239,11 +239,10 @@ export default function TextbookScreen() {
       <AppButton label={t("tb_saveToc")} icon="save-outline" onPress={() => save({ toc }, "toc")} disabled={busy !== "" || !tocDirty} />
 
 
-      <View style={styles.danger}>
-        <SectionTitle>{t("tb_dangerZone")}</SectionTitle>
+      <DangerZone title={t("tb_dangerZone")}>
         <AppButton label={t("tb_delete")} icon="trash-outline" variant="danger" onPress={remove} disabled={busy !== "" || kind === "running" || kind === "upgrading"} />
         <Text style={styles.small}>{t("tb_deleteHint")}</Text>
-      </View>
+      </DangerZone>
     </Screen>
   );
 }

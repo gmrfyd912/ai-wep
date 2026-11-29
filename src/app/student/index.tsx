@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { Avatar } from "@/components/Avatar";
 import { ScoreSpark } from "@/components/ScoreSpark";
 import { AppButton, Card, ErrorRetry, LoadingView, Screen, type IconName } from "@/components/ui";
-import { getStudentHome, type StudentHome } from "@/lib/api";
+import { claimHomeBonus, getStudentHome, type StudentHome } from "@/lib/api";
 import { ProgressBar } from "@/screens/TextbookParts";
 import { printed } from "@/screens/TheoryHome";
 import { useSession } from "@/state/session";
@@ -50,12 +50,12 @@ export default function StudentHome() {
         </View>
       </View>
 
-      {failed ? <ErrorRetry onRetry={load} /> : !data ? <LoadingView /> : <HomeBody d={data} />}
+      {failed ? <ErrorRetry onRetry={load} /> : !data ? <LoadingView /> : <HomeBody d={data} onChange={setData} />}
     </Screen>
   );
 }
 
-function HomeBody({ d }: { d: StudentHome }) {
+function HomeBody({ d, onChange }: { d: StudentHome; onChange: (d: StudentHome) => void }) {
   const { t } = useTranslation();
   const rows: { key: string; label: string; done: boolean; sub?: string; icon: IconName; tint: [string, string]; go: () => void }[] = [];
   if (d.today.daily) {
@@ -90,12 +90,13 @@ function HomeBody({ d }: { d: StudentHome }) {
               )}
             </Pressable>
           ))}
-          {allDone ? (
+          {allDone && !d.today.bonus ? (
             <View style={styles.cheer}>
               <Ionicons name="sparkles" size={18} color={colors.success} />
               <Text style={styles.cheerText}>{t("hm_allDone")}</Text>
             </View>
           ) : null}
+          {d.today.bonus ? <Bonus b={d.today.bonus} onChange={onChange} /> : null}
         </Card>
       ) : null}
 
@@ -104,6 +105,51 @@ function HomeBody({ d }: { d: StudentHome }) {
       <Yard y={d.yard} />
       <News n={d.news} />
     </>
+  );
+}
+
+/** 오늘 할 일을 다 하면 받는 조선소 보너스 (아직 / 받기 단추 / 받음) */
+function Bonus({ b, onChange }: { b: NonNullable<StudentHome["today"]["bonus"]>; onChange: (d: StudentHome) => void }) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const reward = [
+    b.reward.steel ? `${t("gm_steel")} ${b.reward.steel}` : null,
+    b.reward.tech ? `${t("gm_tech")} ${b.reward.tech}` : null,
+  ].filter(Boolean).join(" · ");
+  const claim = async () => {
+    setBusy(true);
+    setErr("");
+    try {
+      onChange(await claimHomeBonus());
+    } catch {
+      setErr(t("error_network"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (b.claimed) {
+    return (
+      <View style={styles.cheer}>
+        <Ionicons name="gift" size={18} color={colors.success} />
+        <Text style={styles.cheerText}>{t("hm_bonusGot", { reward })}</Text>
+      </View>
+    );
+  }
+  if (b.ready) {
+    return (
+      <View style={{ gap: space.xs }}>
+        <AppButton label={busy ? t("auth_working") : t("hm_bonusClaim")} icon="gift-outline" onPress={claim} disabled={busy} />
+        <Text style={[styles.small, { textAlign: "center" }]}>{reward}</Text>
+        {err ? <Text style={[styles.small, { color: colors.danger }]}>{err}</Text> : null}
+      </View>
+    );
+  }
+  return (
+    <View style={styles.bonusHint}>
+      <Ionicons name="gift-outline" size={18} color={colors.primary} />
+      <Text style={styles.bonusText}>{t("hm_bonusHint", { reward })}</Text>
+    </View>
   );
 }
 
@@ -271,6 +317,8 @@ const styles = StyleSheet.create({
   todoDone: { color: colors.muted, textDecorationLine: "line-through" },
   todoSub: { color: colors.muted, fontSize: font.sub, fontWeight: "700" },
   cheer: { flexDirection: "row", alignItems: "center", gap: space.sm, backgroundColor: colors.successDim, borderRadius: radius.md, padding: space.md },
+  bonusHint: { flexDirection: "row", alignItems: "center", gap: space.sm, backgroundColor: colors.primaryDim, borderRadius: radius.md, padding: space.md },
+  bonusText: { flex: 1, color: colors.primaryText, fontSize: font.sub, fontWeight: "700" },
   cheerText: { flex: 1, color: colors.success, fontSize: font.sub, fontWeight: "700" },
   scoreRow: { flexDirection: "row", alignItems: "center", gap: space.md },
   bigScore: { fontSize: 44, fontWeight: "900", lineHeight: 50 },

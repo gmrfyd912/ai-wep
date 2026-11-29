@@ -4,7 +4,7 @@ import { ActivityIndicator, Linking, Pressable, StyleSheet, Switch, Text, TextIn
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 
-import { AppButton, Card, Chips, Field, Screen, SectionTitle } from "@/components/ui";
+import { AppButton, DangerZone, Card, Chips, Field, Screen, SectionTitle } from "@/components/ui";
 import {
   NEXT_TEST_KINDS,
   RULE_KEYS,
@@ -213,7 +213,7 @@ export default function RuleEditor() {
   const unitLabel = (u: "mm" | "count") => (u === "mm" ? "mm" : t("crit_unitCount"));
 
   return (
-    <Screen>
+    <Screen footer={<AppButton label={busy ? t("auth_working") : t("common_save")} icon="save-outline" onPress={save} disabled={busy || !dirty} />}>
       <Text style={styles.warn}>{t("rules_reviewHint")}</Text>
 
       <Card style={rs.active ? { borderColor: colors.success } : undefined}>
@@ -468,7 +468,6 @@ export default function RuleEditor() {
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {msg ? <Text style={{ color: colors.success }}>{msg}</Text> : null}
-      <AppButton label={busy ? t("auth_working") : t("common_save")} icon="save-outline" onPress={save} disabled={busy || !dirty} />
       {rs.updated_at ? (
         <Text style={styles.hint}>
           {t("crit_lastChanged", { date: new Date(rs.updated_at).toLocaleString(i18n.language), name: rs.updated_by ?? "?" })}
@@ -476,10 +475,10 @@ export default function RuleEditor() {
       ) : null}
 
       {/* 위험한 버튼은 맨 아래에 떨어뜨려 둔다 */}
-      <View style={styles.dangerZone}>
+      <DangerZone>
         <AppButton label={t("rules_delete")} icon="trash-outline" variant="danger" onPress={remove} disabled={busy || rs.active} />
         {rs.active ? <Text style={styles.hint}>{t("rules_deleteActive")}</Text> : null}
-      </View>
+      </DangerZone>
     </Screen>
   );
 }

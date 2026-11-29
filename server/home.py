@@ -5,8 +5,11 @@
 - study: 이어서 볼 교재 쪽
 - yard: 내 조선소 본관 레벨 · 공장 가동 여부 · 조선소 할 일
 - news: 이번 주 반 대항전 · 읽지 않은 댓글 알림
+- today.bonus: 오늘 할 일 3가지를 다 하면 받는 조선소 보너스 (디자인 8단계, 관리자 게임 설정에서 켜기·끄기·숫자)
 """
 from concurrent.futures import ThreadPoolExecutor
+
+from fastapi import HTTPException
 
 import daily
 import game
@@ -89,7 +92,8 @@ def _yard(user):
     todo = game.todo_view(rows, run_today)
     return {"started": True, "hq_level": hq["level"] if hq else 1, "factory_on": bool(run_today),
             "todo_done": sum(1 for i in todo["items"] if i["done"]), "todo_total": len(todo["items"]),
-            "todo_claimed": todo["claimed"]}
+            "todo_claimed": todo["claimed"],
+            "bonus_claimed": any(r["key"] == bonus_key() for r in rows)}
 
 
 def _contest(user):
@@ -128,5 +132,44 @@ def build(user, list_item):
         "photo": p["photo_today"] if p else None,
         "yard": {"done": y["todo_done"], "total": y["todo_total"], "claimed": y["todo_claimed"]} if y and y.get("started") else None,
     }
+    today["bonus"] = _bonus_view(today, y)
     return {"today": today, "practice": p, "study": got["study"], "yard": y,
             "news": {"contest": got["contest"], "comments": got["comments"]}}
+
+
+# ---- 오늘 할 일 다 하면 조선소 보너스 ----
+
+def bonus_key():
+    return f"home_bonus:{daily.today().isoformat()}"
+
+
+def _bonus_reward(st):
+    return {k: int(st[f"home_bonus_{k}"]) for k in ("steel", "tech") if int(st[f"home_bonus_{k}"]) > 0}
+
+
+def _bonus_view(today, y):
+    """조선소를 시작했고 관리자가 켜 두었을 때만. ready = 세 가지 모두 끝남."""
+    st = game.settings()
+    if not y or not y.get("started") or not st.get("home_bonus_on") or not _bonus_reward(st):
+        return None
+    d, yd = today.get("daily"), today.get("yard")
+    ready = bool(d and d["done"] >= d["total"] and today.get("photo") and yd and yd["done"] >= yd["total"])
+    return {"reward": _bonus_reward(st), "ready": ready, "claimed": bool(y.get("bonus_claimed"))}
+
+
+def claim_bonus(user, list_item):
+    with game._lock(user["id"]):
+        h = build(user, list_item)
+        b = h["today"].get("bonus")
+        if not b:
+            raise HTTPException(400, {"code": "bonus_off"})
+        if b["claimed"]:
+            raise HTTPException(400, {"code": "already"})
+        if not b["ready"]:
+            raise HTTPException(400, {"code": "bonus_not_ready"})
+        uid = user["id"]
+        buildings = game._buildings(uid)
+        got = game.clip_storage(b["reward"], game.balance(game.ledger(uid)), game.caps(buildings))
+        game._add(uid, [{"key": bonus_key(), **got, "note": "home_bonus"}])   # 같은 열쇠는 두 번 안 써짐
+    h["today"]["bonus"] = {**b, "claimed": True, "got": got}
+    return h

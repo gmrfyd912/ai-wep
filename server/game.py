@@ -170,6 +170,10 @@ DEFAULTS = {
     "unit_pages_pct": 80,             # 장 완료: 쪽을 이만큼 이상 봄
     "unit_correct": 2,                # 장 완료: 그 장 문제를 이만큼 이상 맞힘
     "practice_steel": 200,            # 실습 80점 이상 (하루 1번)
+    # 홈 "오늘 할 일" 3가지(오늘의 문제·사진 1장·조선소 할 일)를 다 하면 보너스 (박사 승인 2026-11-29, 숫자는 예시)
+    "home_bonus_on": True,
+    "home_bonus_steel": 300,
+    "home_bonus_tech": 20,
     "pass_day_max": 2,                # 즉시 완료권 하루 최대
     "pass_high_score": 90,            # 고득점 기준
     "pass_jump": 10,                  # 실력 급상승: 같은 자세 지난 5번 평균보다 이만큼 이상

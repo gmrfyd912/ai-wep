@@ -44,8 +44,11 @@ export function Screen({
   safeTop = false,
   scrollRef,
   onEndReached,
+  footer,
 }: {
   children: ReactNode;
+  /** 화면 맨 아래에 붙어 있는 칸 (관리 화면의 저장 단추 등). 스크롤해도 늘 보임 */
+  footer?: ReactNode;
   scroll?: boolean;
   safeTop?: boolean;
   scrollRef?: RefObject<ScrollViewInstance | null>;
@@ -157,7 +160,25 @@ export function Screen({
       ) : (
         <View style={[styles.scrollContent, { flex: 1 }]}>{children}</View>
       )}
+      {footer && !keyboardHeight ? <View style={styles.footer}>{footer}</View> : null}
     </SafeAreaView>
+  );
+}
+
+/**
+ * 위험한 일 묶음 (지우기·끄기·초기화): 화면 맨 아래에 떼어 두고 빨간 테두리 칸 안에 (관리 화면 같은 틀)
+ */
+export function DangerZone({ title, children }: { title?: string; children: ReactNode }) {
+  const { s: styles, c: colors } = useStyles();
+  const { t } = useTranslation();
+  return (
+    <View style={styles.danger}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <Ionicons name="warning-outline" size={16} color={colors.danger} />
+        <Text style={styles.dangerTitle}>{title ?? t("common_dangerZone")}</Text>
+      </View>
+      {children}
+    </View>
   );
 }
 
@@ -439,6 +460,9 @@ const makeStyles = (colors: Palette) =>
   StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   scrollContent: { padding: space.lg, gap: space.md, paddingBottom: space.xl * 2 },
+  footer: { backgroundColor: colors.card, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.md, gap: space.xs },
+  danger: { borderWidth: 1, borderColor: colors.danger, borderRadius: radius.md, padding: space.md, gap: space.sm, marginTop: space.lg, backgroundColor: colors.dangerDim },
+  dangerTitle: { color: colors.danger, fontSize: 14, fontWeight: "800" },
   title: { fontSize: 24, fontWeight: "800", color: colors.text },
   subtitle: { fontSize: 16, color: colors.muted, lineHeight: 23 },
   sectionTitle: { fontSize: 18, fontWeight: "800", color: colors.text, marginTop: space.sm },

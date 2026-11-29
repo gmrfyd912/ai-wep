@@ -152,7 +152,7 @@ export default function CriteriaScreen() {
   };
 
   return (
-    <Screen>
+    <Screen footer={<AppButton label={busy ? t("auth_working") : t("common_save")} icon="save-outline" onPress={save} disabled={busy} />}>
       <Text style={styles.hint}>{t("crit_intro")}</Text>
 
       <SectionTitle>{t("crit_pass")}</SectionTitle>
@@ -225,7 +225,6 @@ export default function CriteriaScreen() {
       <Text style={styles.warn}>{t("crit_confirm")}</Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {msg ? <Text style={{ color: colors.success }}>{msg}</Text> : null}
-      <AppButton label={busy ? t("auth_working") : t("common_save")} icon="save-outline" onPress={save} disabled={busy} />
       {meta.at ? (
         <Text style={styles.hint}>
           {t("crit_lastChanged", { date: new Date(meta.at).toLocaleString(i18n.language), name: meta.by ?? "?" })}
