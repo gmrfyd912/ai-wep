@@ -1502,6 +1502,7 @@ const uz: Translation = {
   gm_setExamBad: "Har bir tur uchun 0–20, jami kamida 1 ta savol, o'tish soni 1 dan jami savollar sonigacha bo'lsin.",
   gm_tip_full: "Ombor to'la, shuning uchun {{steel}} po'lat va {{rods}} elektrod o'qish mukofoti kutmoqda. Olish uchun resurs sarflang yoki omborni oshiring.",
   gm_infoFull: "Ombor to'la (eng ko'pi {{cap}}). Ko'proq olish uchun sarflang yoki omborni oshiring.",
+  gm_full: "TO'LA",
   gm_dropped: "Ombor to'la edi, shuning uchun {{what}} tashlab yuborildi. Omborni oshiring yoki resurs sarflang.",
   gm_infoNearFull: "Deyarli to'ldi ({{pct}}%). {{b}} ni oshiring.",
   gm_roomLeft: "Omborda bo'sh joy: po'lat {{n}}",

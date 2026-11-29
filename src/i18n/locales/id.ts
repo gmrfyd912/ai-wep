@@ -1502,6 +1502,7 @@ const id: Translation = {
   gm_setExamBad: "Isi 0–20 per jenis, total minimal 1 soal, dan jumlah lulus dari 1 sampai total soal.",
   gm_tip_full: "Gudang penuh, jadi hadiah belajar {{steel}} baja dan {{rods}} kawat las sedang menunggu. Pakai sumber daya atau tingkatkan gudang untuk menerimanya.",
   gm_infoFull: "Gudang penuh (maks {{cap}}). Pakai sebagian atau tingkatkan gudang untuk dapat lebih.",
+  gm_full: "PENUH",
   gm_dropped: "Gudang penuh, jadi {{what}} terbuang. Tingkatkan gudang atau pakai sumber daya.",
   gm_infoNearFull: "Hampir penuh ({{pct}}%). Tingkatkan {{b}}.",
   gm_roomLeft: "Sisa ruang gudang: baja {{n}}",

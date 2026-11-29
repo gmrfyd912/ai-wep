@@ -1502,6 +1502,7 @@ const es: Translation = {
   gm_setExamBad: "Pon 0–20 por tipo, al menos 1 pregunta en total y un número para aprobar entre 1 y el total.",
   gm_tip_full: "El almacén está lleno: te esperan {{steel}} de acero y {{rods}} electrodos de recompensa por estudiar. Gasta recursos o mejora el almacén para recibirlos.",
   gm_infoFull: "Almacén lleno (máx. {{cap}}). Gasta algo o mejora el almacén para recibir más.",
+  gm_full: "LLENO",
   gm_dropped: "El almacén estaba lleno y se perdió {{what}}. Mejora el almacén o gasta recursos.",
   gm_infoNearFull: "Casi lleno ({{pct}}%). Mejora: {{b}}.",
   gm_roomLeft: "Espacio libre en el almacén: acero {{n}}",

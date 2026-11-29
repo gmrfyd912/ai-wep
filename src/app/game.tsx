@@ -2238,19 +2238,49 @@ function ActionBar({
 
 /** 오른쪽 위 자원 막대 (창고가 있는 자원은 얼마나 찼는지 색 막대) */
 function ResBar({ color, label, value, cap, on, onPress }: { color: string; label: string; value: number; cap?: number; on?: boolean; onPress: () => void }) {
+  const { t } = useTranslation();
   const pct = cap ? Math.min(1, value / Math.max(1, cap)) : 0;
   const near = !!cap && nearFull(value, cap);   // 90% 넘게 참: 주황색으로 "곧 가득 차요"
+  const full = !!cap && value >= cap;
+  // 가득 찼을 때: 게이지가 반짝반짝(밝아졌다 어두워짐) + 가득 차는 순간 한 번 살짝 흔들림 + "가득" 표시
+  const glow = useRef(new Animated.Value(0)).current;
+  const shake = useRef(new Animated.Value(0)).current;
+  const wasFull = useRef(full);
+  useEffect(() => {
+    if (!full) {
+      glow.setValue(0);
+      wasFull.current = false;
+      return;
+    }
+    if (!wasFull.current) {
+      wasFull.current = true;
+      Animated.sequence([-3, 3, -2, 2, 0].map((x) => Animated.timing(shake, { toValue: x, duration: 60, useNativeDriver: true }))).start();
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(glow, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+        Animated.timing(glow, { toValue: 0, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [full, glow, shake]);
+  // 게이지 폭은 숫자로 (안쪽 폭 = 칸 폭 − 테두리 2). '100%' 는 안쪽 여백만큼 덜 차 보여서 가득이어도 조금 남은 것처럼 보였음
+  const inner = (cap ? 100 : 82) - 2;
   return (
-    <Pressable onPress={onPress} style={[styles.resBar, on && styles.resOn, !cap && { width: 82 }, near && { borderColor: NEAR_FULL, borderWidth: 1 }]} accessibilityLabel={label}>
-      {cap ? <View style={[styles.resFill, { width: `${pct * 100}%`, backgroundColor: near ? NEAR_FULL + "CC" : color + (pct >= 1 ? "" : "AA") }]} /> : null}
-      {resOfColor(color) ? <ResIcon kind={resOfColor(color)!} size={13} /> : <View style={[styles.dot, { backgroundColor: color, width: 5, height: 5, borderRadius: 1 }]} />}
-      <Text style={styles.resLabel} numberOfLines={1}>
-        {label}
-      </Text>
-      <View style={{ flex: 1 }} />
-      <Text style={[styles.resValue, near && { color: NEAR_FULL }, !!cap && value >= cap && { color: "#FFD166" }]}>{value}</Text>
-      {cap ? <Text style={styles.resSub}>/{cap}</Text> : null}
-    </Pressable>
+    <Animated.View style={{ transform: [{ translateX: shake }] }}>
+      <Pressable onPress={onPress} style={[styles.resBar, on && styles.resOn, !cap && { width: 82 }, near && { borderColor: NEAR_FULL, borderWidth: 1 }, full && { borderColor: "#FFD166" }]} accessibilityLabel={label}>
+        {cap ? <View style={[styles.resFill, full ? { right: 0, opacity: 0.75 } : { width: Math.round(pct * inner) }, { backgroundColor: near ? NEAR_FULL + "CC" : color + (full ? "" : "AA") }]} /> : null}
+        {full ? <Animated.View pointerEvents="none" style={[styles.resGlow, { opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0, 0.45] }) }]} /> : null}
+        {resOfColor(color) ? <ResIcon kind={resOfColor(color)!} size={13} /> : <View style={[styles.dot, { backgroundColor: color, width: 5, height: 5, borderRadius: 1 }]} />}
+        <Text style={styles.resLabel} numberOfLines={1}>
+          {label}
+        </Text>
+        <View style={{ flex: 1 }} />
+        <Text style={[styles.resValue, near && { color: NEAR_FULL }, full && { color: "#FFD166" }]}>{value}</Text>
+        {full ? <Text style={styles.resFull}>{t("gm_full")}</Text> : cap ? <Text style={styles.resSub}>/{cap}</Text> : null}
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -3552,6 +3582,8 @@ const styles = fixedStyles({
   side: { width: 36, height: 37, borderRadius: 9, alignItems: "center", justifyContent: "center", gap: 1, ...hudBtn },
   resBar: { width: 100, height: 17, borderRadius: 9, backgroundColor: UI.hud, borderWidth: 1, borderColor: "#7FB2E688", flexDirection: "row", alignItems: "center", gap: 3, paddingLeft: 1, paddingRight: 6, overflow: "hidden" },
   resFill: { position: "absolute", left: 0, top: 0, bottom: 0, opacity: 0.55 },
+  resGlow: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "#FFF3B0", opacity: 0 },
+  resFull: { color: "#3A2A00", backgroundColor: "#FFD166", fontSize: 7, fontWeight: "800", borderRadius: 4, paddingHorizontal: 3, overflow: "hidden" },
   tray: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: HUD, borderRadius: 12, padding: 3 },
   trayArrow: { width: 20, height: 39, alignItems: "center", justifyContent: "center" },
   weldy: { position: "absolute", gap: 4, alignItems: "stretch" },
