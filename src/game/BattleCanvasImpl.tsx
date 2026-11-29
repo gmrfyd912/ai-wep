@@ -242,7 +242,7 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
       el: (
         <Mover key={`s${k}`} from={P(ps[0], ps[1])} to={P(sv[0], sv[1])} t0={t0} dur={tickMs} clock={clock} bob={W * 0.035} phase={k * 1.7}>
           <Oval x={-W * 0.7} y={-W * 0.12} width={W * 1.4} height={W * 0.5} color="#FFFFFF" opacity={out ? 0.08 : 0.22} />
-          <Sprite images={images} name={`atk_${sh.kind}`} W={W} scale={SHIP_SCALE[sh.kind] ?? 1} opacity={out ? 0.4 : 1} flip={out} />
+          <Sprite images={images} name={`atk_${sh.kind}`} W={W} scale={SHIP_SCALE[sh.kind] ?? 1} opacity={out ? 0.4 : sh.kind === "submarine" ? 0.75 : 1} flip={out} />
           {!out ? <Hp y={-W * 0.85} w={W * 0.9} v={sv[2] / sh.max_hp} color="#5FD07A" W={W} /> : null}
         </Mover>
       ),

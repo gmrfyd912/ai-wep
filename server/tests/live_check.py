@@ -119,6 +119,17 @@ def main():
                            [{}], [{"t": 0, "ship": 0, "y": 5.5}], gb.MAP_W, gb.MAP_H, L)
     fin_b = res["frames"][-1]["b"]
     assert fin_b[1] == 0 and fin_b[2] == 0 and fin_b[3] == 0, fin_b
+    # 잠수함(박사 결정 2026-11-29): 해안포·미사일 포대는 못 쏘고 대잠 초소만 쏨, 방파 장벽 밑으로 지나감
+    sub = [{"id": "a", "kind": "submarine", "max_hp": 300, "attack": 110, "weapons": ["gun"]}]
+    guns = [obj(0, "hq", 1, 4, 2, 2, hp=350), obj(1, "battery", L - 1, 5, hp=135, dmg=50, rng=4),
+            obj(2, "missile", L - 2, 3, hp=135, dmg=50, rng=6)] + [obj(3 + y, "wall", L + 1, y, hp=5000) for y in range(10)]
+    res = gl.simulate_live(guns, sub, [{}], [{"t": 0, "ship": 0, "y": 5.5}], gb.MAP_W, gb.MAP_H, L)
+    assert res["ships"][0]["hp"] == 300 and not res["ships"][0]["out"], res["ships"]
+    fb = res["frames"][-1]["b"]
+    assert fb[1] == 0 and fb[2] == 0 and all(h == 5000 for h in fb[3:]), fb   # 장벽은 안 건드리고 지나가 포대를 부숨
+    asw = [obj(0, "hq", 1, 4, 2, 2, hp=350), obj(1, "asw", L - 1, 5, 1, 2, hp=5000, dmg=45, rng=3)]
+    res = gl.simulate_live(asw, sub, [{}], [{"t": 0, "ship": 0, "y": 6.0}], gb.MAP_W, gb.MAP_H, L)
+    assert res["ships"][0]["out"], res["ships"]   # 대잠 초소에는 맞음
     print("live_check OK", fin["stars"], fin["pct"], time.strftime("%H:%M:%S"))
 
 

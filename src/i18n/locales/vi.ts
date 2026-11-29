@@ -1469,7 +1469,7 @@ const vi: Translation = {
   gm_warRole_patrol: "Trinh sát, đi đầu. Nhanh và rẻ nhưng máu thấp.",
   gm_warRole_frigate: "Tàu cơ bản cân bằng. Mạnh trước bãi mìn và pháo bờ biển.",
   gm_warRole_destroyer: "Tàu chủ lực có hỏa lực và độ bền cao nhất. Có 3 ô vũ khí.",
-  gm_warRole_submarine: "Ẩn mình tiếp cận. Đi qua dưới tường chắn sóng.",
+  gm_warRole_submarine: "Lặn dưới nước để tiếp cận. Pháo bờ biển và bệ tên lửa không bắn được, chỉ trạm chống ngầm và thủy lôi mới gây sát thương. Đi qua dưới tường chắn sóng.",
   gm_warRole_landing: "Tấn công trực tiếp công trình trên đất. Yếu trước pháo bờ biển.",
   gm_stage_4w: "Biên chế",
   gm_commissioned: "{{ship}} số {{no}} đã vào cầu cảng quân sự! (Hạm đội {{n}}/{{cap}})",

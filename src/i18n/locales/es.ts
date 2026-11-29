@@ -1469,7 +1469,7 @@ const es: Translation = {
   gm_warRole_patrol: "Exploración y vanguardia. Rápido y barato, pero con poca vida.",
   gm_warRole_frigate: "Buque básico equilibrado. Fuerte contra campos de minas y baterías costeras.",
   gm_warRole_destroyer: "Buque principal con la mayor potencia de fuego y resistencia. Tiene 3 espacios de armas.",
-  gm_warRole_submarine: "Se acerca oculto. Pasa por debajo de los rompeolas.",
+  gm_warRole_submarine: "Se acerca oculto bajo el agua. Los cañones costeros y las baterías de misiles no pueden alcanzarlo, solo los puestos antisubmarinos y las minas. Pasa por debajo de los rompeolas.",
   gm_warRole_landing: "Ataca directamente los edificios en tierra. Débil contra baterías costeras.",
   gm_stage_4w: "Alta en servicio",
   gm_commissioned: "¡El {{ship}} n.º {{no}} atracó en el muelle naval! (Flota {{n}}/{{cap}})",

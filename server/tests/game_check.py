@@ -414,7 +414,7 @@ def main():
                                    "fame": 0, "note": ""})
     assert d["grid"] == 32 and d["sea"] == 4 and d["fleet"]["cap"] == 0, (d["grid"], d["fleet"])
     wl = {w["kind"]: w["lock"] for w in d["warships"]}
-    assert wl == {"patrol": "pier", "frigate": "hq", "destroyer": "hq", "submarine": "soon", "landing": "hq"}, wl
+    assert wl == {"patrol": "pier", "frigate": "hq", "destroyer": "hq", "submarine": "hq", "landing": "hq"}, wl
     assert d["reclaim"] is None   # 간척 없앰 (처음부터 큰 땅)
     assert any(t["id"] == "pier" for t in d["tips"]), d["tips"]
     e = c.post("/game/ship/start", headers=S8, json={"kind": "patrol"}).json()["detail"]

@@ -219,7 +219,7 @@ def simulate_live(base, ships, loads, deploys, map_w, map_h, land_w, info=None, 
                 if gy is None or abs(gy - s["y"]) < 0.15:
                     continue
                 ny = s["y"] + max(-s["speed"], min(s["speed"], gy - s["y"]))
-                w = wall_at(s["x"], ny)
+                w = None if s["kind"] == "submarine" else wall_at(s["x"], ny)
                 if w:
                     if tgt is None:
                         shoot_wall(si, s, w, tick, shots)
@@ -233,7 +233,7 @@ def simulate_live(base, ships, loads, deploys, map_w, map_h, land_w, info=None, 
             n = math.hypot(dx, dy)
             arrive = n <= s["speed"] + 0.05
             nx, ny = (gx, gy) if arrive else (s["x"] + dx / n * s["speed"], s["y"] + dy / n * s["speed"])
-            w = None if arrive else wall_at(nx, ny)
+            w = None if arrive or s["kind"] == "submarine" else wall_at(nx, ny)
             if s["carry"]:
                 # 대원을 실은 배: 장벽이 막으면 장벽부터 부수고, 아니면 쏘면서 계속 감 (해안에 꼭 닿게)
                 if w:
@@ -333,7 +333,8 @@ def simulate_live(base, ships, loads, deploys, map_w, map_h, land_w, info=None, 
                 continue
             oc = _center(o)
             boats = [("s", si, s) for si, s in enumerate(fleet)
-                     if not s["out"] and not s["wait"] and _dist((s["x"], s["y"]), oc) <= o["range"] + 0.5]
+                     if not s["out"] and not s["wait"] and _dist((s["x"], s["y"]), oc) <= o["range"] + 0.5
+                     and (o["type"] == "asw" or s["kind"] != "submarine")]   # 잠수함은 대잠 초소만 쏠 수 있음
             men = [("c", ci, c) for ci, c in enumerate(team) if c["on"] and not c["down"] and _dist((c["x"], c["y"]), oc) <= o["range"] + 0.5]
             if not boats and not men:
                 continue

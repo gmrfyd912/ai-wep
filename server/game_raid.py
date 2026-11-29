@@ -300,7 +300,7 @@ def simulate_raid(base, ships, lane, landing, order, crews, map_w, map_h, land_w
                         c["x"] = land_w - 0.4 - (k // 5) * 0.25
                 continue
             nx, ny = s["x"] + dx / n * s["speed"], s["y"] + dy / n * s["speed"]
-            wall = next((o for o in base if o["type"] == "wall" and alive(o)
+            wall = next((o for o in base if o["type"] == "wall" and alive(o) and s["kind"] != "submarine"
                          and abs(nx - (o["x"] + 0.5)) < 0.8 and abs(ny - (o["y"] + 0.5)) < 0.8), None)
             if wall:
                 if tgt is None:   # 막혔고 쏠 게 없으면 장벽을 쏨
@@ -386,7 +386,8 @@ def simulate_raid(base, ships, lane, landing, order, crews, map_w, map_h, land_w
             if not alive(o) or o["dmg"] <= 0 or o["type"] == "mine":
                 continue
             oc = _center(o)
-            boats = [("s", si, s) for si, s in enumerate(fleet) if not s["out"] and _dist((s["x"], s["y"]), oc) <= o["range"] + 0.5]
+            boats = [("s", si, s) for si, s in enumerate(fleet) if not s["out"] and _dist((s["x"], s["y"]), oc) <= o["range"] + 0.5
+                     and (o["type"] == "asw" or s["kind"] != "submarine")]   # 잠수함은 대잠 초소만 쏠 수 있음
             men = [("c", ci, c) for ci, c in enumerate(team) if c["on"] and not c["down"] and _dist((c["x"], c["y"]), oc) <= o["range"] + 0.5]
             if not boats and not men:
                 continue
