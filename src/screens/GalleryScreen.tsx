@@ -5,7 +5,9 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import { useTranslation } from "react-i18next";
 
 import { Avatar } from "@/components/Avatar";
-import { Body, Card, Chips, Label, Screen } from "@/components/ui";
+import Ionicons from "@expo/vector-icons/Ionicons";
+
+import { Card, EmptyView, ErrorRetry, LoadingView, Screen } from "@/components/ui";
 import {
   EMOJIS,
   EMOJI_CHAR,
@@ -19,8 +21,9 @@ import {
 } from "@/lib/api";
 import { PROCESSES, WORK_TYPES, getLastWorkType, positionsOf, type WorkType } from "@/lib/weld";
 import { CommentSheet } from "@/screens/Comments";
+import { FilterPills, mk } from "@/screens/RankingScreen";
 import { useSession } from "@/state/session";
-import { colors, radius, space } from "@/theme";
+import { colors, radius, scoreColor as scoreColorOf, space } from "@/theme";
 
 type List = { items: GalleryItem[]; more: boolean };
 /** 필터별로 마지막에 받은 목록: 다시 들어오면 바로 보여 주고 뒤에서 새로 받는다 */
@@ -45,6 +48,7 @@ export function GalleryScreen() {
   const [picker, setPicker] = useState<string | null>(null); // 반응 고르는 중인 사진
   const [sheet, setSheet] = useState<string | null>(null); // 댓글 창을 연 사진
   const [msg, setMsg] = useState("");
+  const [info, setInfo] = useState(false);
   const req = useRef(0);
 
   useEffect(() => {
@@ -123,32 +127,35 @@ export function GalleryScreen() {
 
   return (
     <Screen onEndReached={loadMore}>
-      <Chips options={courseOptions} value={course} onChange={setCourse} />
-      <Chips<WorkType | "">
-        options={[{ value: "", label: t("work_all") }, ...WORK_TYPES.map((w) => ({ value: w, label: t(`work_${w}`) }))]}
-        value={work ?? ""}
-        onChange={(w) => {
-          setWork(w);
-          if (pos && !positionsOf(w).includes(pos)) setPos("");
-        }}
+      <FilterPills
+        groups={[
+          mk("course", t("ranking_fCourse"), course, mine[0] ?? "all", courseOptions, setCourse),
+          mk(
+            "work",
+            t("ranking_fWork"),
+            work ?? "",
+            "",
+            [{ value: "", label: t("common_all") }, ...WORK_TYPES.map((w) => ({ value: w, label: t(`work_${w}`) }))],
+            (v) => {
+              const w = v as WorkType | "";
+              setWork(w);
+              if (pos && !positionsOf(w).includes(pos)) setPos("");
+            },
+          ),
+          mk("proc", t("upload_process"), proc, "", [{ value: "", label: t("common_all") }, ...PROCESSES.map((v) => ({ value: v, label: v }))], setProc),
+          mk("pos", t("upload_position"), pos, "", [{ value: "", label: t("common_all") }, ...positionsOf(work ?? "").map((v) => ({ value: v, label: v }))], setPos),
+        ]}
       />
-      <Label>{t("upload_process")}</Label>
-      <Chips
-        options={[{ value: "", label: t("common_all") }, ...PROCESSES.map((v) => ({ value: v, label: v }))]}
-        value={proc}
-        onChange={setProc}
-      />
-      <Label>{t("upload_position")}</Label>
-      <Chips
-        options={[{ value: "", label: t("common_all") }, ...positionsOf(work ?? "").map((v) => ({ value: v, label: v }))]}
-        value={pos}
-        onChange={setPos}
-      />
-      <Text style={styles.hint}>{t("gallery_hint")}</Text>
-      {failed ? <Text style={styles.error}>{t("error_network")}</Text> : null}
+      <Pressable onPress={() => setInfo((v) => !v)} style={styles.infoBtn} accessibilityRole="button" accessibilityState={{ expanded: info }}>
+        <Ionicons name="information-circle-outline" size={18} color={colors.primaryText} />
+        <Text style={styles.infoText}>{t("gallery_howTo")}</Text>
+        <Ionicons name={info ? "chevron-up" : "chevron-down"} size={16} color={colors.primaryText} />
+      </Pressable>
+      {info ? <Text style={styles.hint}>{t("gallery_hint")}</Text> : null}
+      {failed ? <ErrorRetry onRetry={load} /> : null}
       {msg ? <Text style={styles.error}>{msg}</Text> : null}
-      {!items && !failed ? <ActivityIndicator color={colors.primary} /> : null}
-      {items && items.length === 0 ? <Body muted>{t("gallery_empty")}</Body> : null}
+      {!items && !failed ? <LoadingView /> : null}
+      {items && items.length === 0 ? <EmptyView icon="images-outline" text={t("gallery_empty")} /> : null}
       <View style={styles.grid}>
         {(items ?? []).map((g) => (
           <GalleryCard
@@ -192,7 +199,7 @@ function GalleryCard({
   const { t, i18n } = useTranslation();
   const date = new Date(g.created_at).toLocaleDateString(i18n.language, { month: "numeric", day: "numeric" });
   const tops = EMOJIS.filter((e) => (g.reactions[e] ?? 0) > 0);
-  const scoreColor = g.score == null ? colors.muted : g.score >= 85 ? colors.success : g.score >= 70 ? colors.warning : colors.danger;
+  const sc = scoreColorOf(g.score);
   return (
     <Card style={styles.item}>
       <Pressable onPress={() => router.push(`/result/${g.id}`)} style={({ pressed }) => pressed && { opacity: 0.7 }}>
@@ -232,7 +239,7 @@ function GalleryCard({
             <Text style={styles.name} numberOfLines={1}>
               {g.name}
             </Text>
-            {g.score != null ? <Text style={[styles.score, { color: scoreColor }]}>{t("common_points", { score: g.score })}</Text> : null}
+            {g.score != null ? <Text style={[styles.score, { color: sc }]}>{t("common_points", { score: g.score })}</Text> : null}
           </View>
           <Text style={styles.meta} numberOfLines={1}>
             {g.role && g.role !== "student" ? `${t(`role_${g.role}`)} · ` : ""}
@@ -266,6 +273,8 @@ function GalleryCard({
 }
 
 const styles = StyleSheet.create({
+  infoBtn: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, alignSelf: "flex-start" },
+  infoText: { color: colors.primaryText, fontSize: 14, fontWeight: "700" },
   hint: { color: colors.faint, fontSize: 13 },
   error: { color: colors.danger },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: space.md },

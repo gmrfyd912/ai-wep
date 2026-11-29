@@ -2261,7 +2261,7 @@ const ko = {
   hm_today: "오늘 할 일",
   hm_todayDaily: "오늘의 문제 풀기",
   hm_todayPhoto: "용접 사진 1장 분석하기",
-  hm_todayYard: "조선소 할 일 하기",
+  hm_todayYard: "'{{name}}' 할 일 하기",
   hm_count: "{{done}}/{{total}}",
   hm_allDone: "오늘 할 일을 모두 끝냈어요. 정말 잘했어요!",
   hm_practice: "내 실습",
@@ -2302,6 +2302,7 @@ const ko = {
   records_trendNote: "최근 {{n}}회 점수 (점 색: 85점 이상 초록 · 70~84 노랑 · 70 미만 빨강, 점선 85점)",
   records_legendToggle: "표시 보는 법",
   result_scoreTabHint: "점수를 어떻게 계산했는지는 '{{tab}}' 탭에서 볼 수 있어요.",
+  gallery_howTo: "갤러리 안내",
 } as const;
 
 export default ko;

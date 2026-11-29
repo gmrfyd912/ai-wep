@@ -2248,7 +2248,7 @@ const id: Translation = {
   hm_today: "Tugas hari ini",
   hm_todayDaily: "Kerjakan soal hari ini",
   hm_todayPhoto: "Analisis 1 foto las",
-  hm_todayYard: "Kerjakan tugas galangan",
+  hm_todayYard: "Kerjakan tugas {{name}}",
   hm_count: "{{done}}/{{total}}",
   hm_allDone: "Semua tugas hari ini selesai. Hebat!",
   hm_practice: "Latihan saya",
@@ -2289,6 +2289,7 @@ const id: Translation = {
   records_trendNote: "{{n}} skor terakhir (warna titik: 85+ hijau · 70–84 kuning · di bawah 70 merah, garis putus 85)",
   records_legendToggle: "Cara membaca tanda",
   result_scoreTabHint: "Lihat cara skor dihitung di tab '{{tab}}'.",
+  gallery_howTo: "Tentang galeri",
 };
 
 export default id;

@@ -2248,7 +2248,7 @@ const en: Translation = {
   hm_today: "Today's tasks",
   hm_todayDaily: "Solve today's quiz",
   hm_todayPhoto: "Analyze 1 weld photo",
-  hm_todayYard: "Do shipyard tasks",
+  hm_todayYard: "Do the {{name}} tasks",
   hm_count: "{{done}}/{{total}}",
   hm_allDone: "You finished everything for today. Great job!",
   hm_practice: "My practice",
@@ -2289,6 +2289,7 @@ const en: Translation = {
   records_trendNote: "Last {{n}} scores (dot color: 85+ green · 70–84 yellow · under 70 red, dashed line 85)",
   records_legendToggle: "How to read the marks",
   result_scoreTabHint: "See how the score was calculated in the '{{tab}}' tab.",
+  gallery_howTo: "About the gallery",
 };
 
 export default en;

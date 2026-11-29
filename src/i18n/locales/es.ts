@@ -2248,7 +2248,7 @@ const es: Translation = {
   hm_today: "Tareas de hoy",
   hm_todayDaily: "Resolver la prueba de hoy",
   hm_todayPhoto: "Analizar 1 foto de soldadura",
-  hm_todayYard: "Hacer tareas del astillero",
+  hm_todayYard: "Hacer las tareas de {{name}}",
   hm_count: "{{done}}/{{total}}",
   hm_allDone: "Terminaste todo por hoy. ¡Muy bien!",
   hm_practice: "Mi práctica",
@@ -2289,6 +2289,7 @@ const es: Translation = {
   records_trendNote: "Últimas {{n}} puntuaciones (color: 85+ verde · 70–84 amarillo · menos de 70 rojo, línea discontinua 85)",
   records_legendToggle: "Cómo leer las marcas",
   result_scoreTabHint: "Mira cómo se calculó la puntuación en la pestaña '{{tab}}'.",
+  gallery_howTo: "Sobre la galería",
 };
 
 export default es;
