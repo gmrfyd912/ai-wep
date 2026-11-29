@@ -1043,6 +1043,9 @@ def unlock_exam(eid: str, user=Depends(accounts.current_user)):
     _guard(user, exam)
     if exam["status"] != "locked":
         _err(409, "ex_not_locked")
+    import exam_paper
+    if exam_paper.has_results(exam["id"]):
+        _err(409, "ex_has_results")
     store.patch("exams", {"id": f"eq.{exam['id']}"}, {"status": "review", "forms": {}, "locked_at": None, "locked_by": None,
                                                       "updated_at": _now()})
     _log(exam, user, "unlock")

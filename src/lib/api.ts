@@ -2456,3 +2456,40 @@ export const getExamPage = (eid: string, page: number) =>
   request<{ page: number; url: string | null; width: number; height: number }>(`/exams/${eid}/page/${page}`);
 export const lockExam = (eid: string) => request<{ ok: boolean }>(`/exams/${eid}/lock`, { method: "POST" });
 export const unlockExam = (eid: string) => request<{ ok: boolean }>(`/exams/${eid}/unlock`, { method: "POST" });
+
+// ---- 평가 E3: 종이 시험 (내려받기 링크 + 종이 점수 입력) ----
+export type PaperDoc = "questions" | "answers" | "key";
+export type PaperLink = { doc: PaperDoc; form: "A" | "B" | null; fmt: "docx" | "pdf"; path: string };
+export type ResultQuestion = {
+  no: number;
+  id: string;
+  kind: ExamKind;
+  points: number;
+  answer: number | null;
+  choices: string[];
+  question: string;
+  model_answer: string;
+  accept: string[];
+  rubric: RubricItem[];
+};
+export type ExamResult = {
+  form: "A" | "B";
+  absent: boolean;
+  answers: Record<string, number | string>;
+  marks: Record<string, number>;
+  raw_score: number;
+  score: number | null;
+  mode: "paper" | "app";
+};
+export type ExamResults = {
+  exam: { id: string; title: string; course_name: string; max_score: number; pass_score: number; item_id: string | null };
+  forms: { A: ResultQuestion[]; B: ResultQuestion[] };
+  students: { id: string; name: string; result: ExamResult | null }[];
+};
+export const getPaperLinks = (eid: string) => request<{ links: PaperLink[]; expires_at: number }>(`/exams/${eid}/paper-links`, { method: "POST" });
+export const getExamResults = (eid: string) => request<ExamResults>(`/exams/${eid}/results`, {}, BOARD_TIMEOUT);
+export const saveExamResult = (
+  eid: string,
+  uid: string,
+  body: { form: "A" | "B"; absent: boolean; answers: Record<string, number | string>; marks: Record<string, number | null> },
+) => request<{ marks: Record<string, number>; raw_score: number; max_score: number; score: number | null }>(`/exams/${eid}/results/${uid}`, jsonInit("PUT", body));
