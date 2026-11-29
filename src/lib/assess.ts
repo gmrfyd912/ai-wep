@@ -68,7 +68,7 @@ export function examErrorKey(code?: string): string {
   const known = [
     "ex_title_required", "ex_bad_item", "ex_bad_book", "ex_too_many", "ex_diff_sum", "ex_question_required",
     "ex_answer_required", "ex_choices_4", "ex_rubric_required", "ex_locked_kind", "ex_no_range", "ex_no_counts",
-    "ex_bank_empty", "ex_empty", "ex_unchecked", "exam_locked", "exam_generating", "ex_has_results", "ex_not_locked", "ex_bad_form",
+    "ex_bank_empty", "ex_empty", "ex_unchecked", "exam_locked", "exam_generating", "ex_has_results", "ex_not_locked", "ex_bad_form", "ex_app_open", "ex_app_closed", "ex_bad_minutes", "ex_bad_code", "ex_has_paper", "ex_submitted", "ex_time_over", "ex_not_entered", "ex_app_doing", "ex_app_absent",
   ];
   return known.includes(code) ? `ex_err_${code}` : "error_network";
 }

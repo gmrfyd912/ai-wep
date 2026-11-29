@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { Tile, TINT } from "@/components/tiles";
 import { Card } from "@/components/ui";
-import { getMyAssess, type MyAssess } from "@/lib/api";
+import { getMyAssess, getMyExams, type MyAssess, type MyExam } from "@/lib/api";
 import { evalCondition, untilTime } from "@/lib/assess";
 import { colors, font, radius, space } from "@/theme";
 
@@ -14,23 +14,42 @@ import { colors, font, radius, space } from "@/theme";
 export function EvalHomeCard() {
   const { t } = useTranslation();
   const [d, setD] = useState<MyAssess | null>(null);
+  const [exams, setExams] = useState<MyExam[]>([]);
   useFocusEffect(
     useCallback(() => {
       let alive = true;
       getMyAssess()
         .then((r) => alive && setD(r))
         .catch(() => undefined); // 실패하면 카드만 안 보임 (홈의 다른 칸은 그대로)
+      getMyExams()
+        .then((r) => alive && setExams(r.exams.filter((e) => e.state === "none" || e.state === "doing")))
+        .catch(() => undefined);
       return () => {
         alive = false;
       };
     }, []),
   );
-  if (!d || (!d.open.length && !d.courses.length)) return null;
-  const c = d.courses[0];
+  if (!exams.length && (!d || (!d.open.length && !d.courses.length))) return null;
+  const c = d?.courses[0];
   return (
     <Card style={styles.card}>
       <Text style={styles.title}>{t("as_home_title")}</Text>
-      {d.open.map((e) => {
+      {exams.map((e) => (
+        <Pressable
+          key={e.id}
+          onPress={() => router.push({ pathname: "/exam-take", params: { id: e.id } })}
+          style={({ pressed }) => [styles.open, styles.exam, pressed && { opacity: 0.7 }]}
+          accessibilityRole="button"
+        >
+          <Tile icon="document-text-outline" tint={TINT.navy} size={36} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.name}>{t(e.state === "doing" ? "ex_home_continue" : "ex_home_take", { name: e.title })}</Text>
+            <Text style={styles.small}>{t("ex_home_until", { time: untilTime(e.ends_at) })}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+        </Pressable>
+      ))}
+      {(d?.open ?? []).map((e) => {
         const left = e.tries_left ?? 0;
         return (
           <Pressable
@@ -72,6 +91,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.primaryDim,
   },
+  exam: { borderWidth: 1.5, borderColor: colors.primary },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: 4 },
   name: { color: colors.text, fontSize: font.body, fontWeight: "800" },
   small: { color: colors.muted, fontSize: 13 },

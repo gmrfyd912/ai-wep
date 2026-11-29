@@ -62,9 +62,11 @@ export default function ExamScores() {
             {s.result ? (
               s.result.absent ? (
                 <Text style={styles.small}>{t("ex_scores_absent")}</Text>
+              ) : !s.result.submitted ? (
+                <Text style={styles.small}>{t("ex_scores_appDoing")}</Text>
               ) : (
                 <>
-                  <Text style={styles.small}>{t("ex_paper_form", { f: s.result.form })}</Text>
+                  <Text style={styles.small}>{`${s.result.mode === "app" ? `${t("ex_scores_app")} · ` : ""}${t("ex_paper_form", { f: s.result.form })}`}</Text>
                   <Text style={[styles.score, { color: scoreColor(s.result.score ?? 0) }]}>{s.result.score}</Text>
                 </>
               )
@@ -100,6 +102,7 @@ function ResultEditor({
   const r = student.result;
   const [form, setForm] = useState<"A" | "B">(r?.form ?? "A");
   const [absent, setAbsent] = useState(r?.absent ?? false);
+  const app = r?.mode === "app";
   const [answers, setAnswers] = useState<Record<string, number | string>>(r?.answers ?? {});
   const [marks, setMarks] = useState<Record<string, string>>(
     Object.fromEntries(Object.entries(r?.marks ?? {}).map(([k, v]) => [k, String(v)])),
@@ -151,14 +154,22 @@ function ResultEditor({
           <Ionicons name="close" size={22} color={colors.muted} />
         </Pressable>
       </View>
-      <View style={styles.switchRow}>
-        <Text style={[styles.name, { flex: 1 }]}>{t("ex_scores_absentSwitch")}</Text>
-        <Switch value={absent} onValueChange={setAbsent} />
-      </View>
+      {app ? (
+        <Text style={styles.small}>{t("ex_scores_appNote", { f: form })}</Text>
+      ) : (
+        <View style={styles.switchRow}>
+          <Text style={[styles.name, { flex: 1 }]}>{t("ex_scores_absentSwitch")}</Text>
+          <Switch value={absent} onValueChange={setAbsent} />
+        </View>
+      )}
       {!absent ? (
         <>
-          <Label>{t("ex_scores_form")}</Label>
-          <Chips options={(["A", "B"] as const).map((f) => ({ value: f, label: t("ex_paper_form", { f }) }))} value={form} onChange={(f) => (setForm(f), setAnswers({}), setWordOverride({}))} />
+          {!app ? (
+            <>
+              <Label>{t("ex_scores_form")}</Label>
+              <Chips options={(["A", "B"] as const).map((f) => ({ value: f, label: t("ex_paper_form", { f }) }))} value={form} onChange={(f) => (setForm(f), setAnswers({}), setWordOverride({}))} />
+            </>
+          ) : null}
           {qs.map((q) => (
             <View key={q.id} style={styles.qRow}>
               <Text style={styles.qNo}>{q.no}</Text>
@@ -202,6 +213,7 @@ function ResultEditor({
                 {q.kind === "word" ? <Text style={styles.small}>{`${t("ex_q_answer")}: ${[q.model_answer, ...q.accept].join(", ")}`}</Text> : null}
                 {q.kind === "short" ? (
                   <>
+                    {app ? <Text style={styles.essay}>{String(answers[q.id] ?? "") || t("ex_scores_noEssay")}</Text> : null}
                     <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
                       <TextInput
                         style={[styles.input, { width: 80, textAlign: "right" }]}
@@ -268,6 +280,7 @@ const styles = StyleSheet.create({
   pickWrong: { borderColor: colors.danger, backgroundColor: "#FDECEC" },
   pickText: { color: colors.text, fontSize: font.body, fontWeight: "800" },
   legend: { flexDirection: "row", gap: 6, alignItems: "flex-start" },
+  essay: { color: colors.text, fontSize: font.body, lineHeight: 22, backgroundColor: colors.cardAlt, borderRadius: radius.md, padding: space.sm },
   input: {
     color: colors.text,
     fontSize: 16,

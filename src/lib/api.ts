@@ -2482,6 +2482,8 @@ export type ExamResult = {
   raw_score: number;
   score: number | null;
   mode: "paper" | "app";
+  /** 앱 응시는 제출했을 때만 true (종이는 항상 true) */
+  submitted: boolean;
 };
 export type ExamResults = {
   exam: { id: string; title: string; course_name: string; max_score: number; pass_score: number; item_id: string | null };
@@ -2495,3 +2497,40 @@ export const saveExamResult = (
   uid: string,
   body: { form: "A" | "B"; absent: boolean; answers: Record<string, number | string>; marks: Record<string, number | null> },
 ) => request<{ marks: Record<string, number>; raw_score: number; max_score: number; score: number | null }>(`/exams/${eid}/results/${uid}`, jsonInit("PUT", body));
+
+// ---- 평가 E4: 앱으로 시험 보기 ----
+export type AppExamState = "none" | "doing" | "done" | "paper";
+export type MyExam = { id: string; title: string; minutes: number; ends_at: string; now: string; state: AppExamState };
+export type AppPaper = {
+  exam: { id: string; title: string; minutes: number; form: "A" | "B"; ends_at: string | null; now: string; submitted: boolean; open: boolean; max_score: number };
+  questions: { no: number; id: string; kind: ExamKind; points: number; question: string; choices: string[] }[];
+  answers: Record<string, number | string>;
+};
+export type AppMonitor = {
+  exam: { id: string; title: string; minutes: number; app_status: "closed" | "open" | "ended"; app_code: string | null; ends_at: string | null; now: string; total: number; has_short: boolean };
+  students: {
+    id: string;
+    name: string;
+    state: AppExamState;
+    form: "A" | "B" | null;
+    answered: number;
+    leaves: number;
+    seen_at: string | null;
+    started_at: string | null;
+    submitted_at: string | null;
+    score: number | null;
+    to_mark: number;
+  }[];
+};
+export const getMyExams = () => request<{ exams: MyExam[] }>("/exams/me", {}, BOARD_TIMEOUT);
+export const enterAppExam = (eid: string, code: string) => request<AppPaper>(`/exams/${eid}/app/enter`, jsonInit("POST", { code }), BOARD_TIMEOUT);
+export const getAppExam = (eid: string) => request<AppPaper>(`/exams/${eid}/app/me`, {}, BOARD_TIMEOUT);
+export const saveAppAnswers = (eid: string, answers: Record<string, number | string | null>) =>
+  request<{ ok: boolean; saved_at: string }>(`/exams/${eid}/app/answers`, jsonInit("PUT", { answers }));
+export const appExamEvent = (eid: string, kind: "leave" | "back") => request<{ ok: boolean }>(`/exams/${eid}/app/event`, jsonInit("POST", { kind }));
+export const submitAppExam = (eid: string, answers: Record<string, number | string | null>) =>
+  request<{ ok: boolean; already?: boolean }>(`/exams/${eid}/app/submit`, jsonInit("POST", { answers }), BOARD_TIMEOUT);
+export const startAppExam = (eid: string, minutes?: number) => request<{ ok: boolean; code: string }>(`/exams/${eid}/app/start`, jsonInit("POST", { minutes }));
+export const extendAppExam = (eid: string, minutes: number) => request<{ ok: boolean; ends_at: string }>(`/exams/${eid}/app/extend`, jsonInit("POST", { minutes }));
+export const endAppExam = (eid: string) => request<{ ok: boolean }>(`/exams/${eid}/app/end`, { method: "POST" }, BOARD_TIMEOUT);
+export const getAppMonitor = (eid: string) => request<AppMonitor>(`/exams/${eid}/app/monitor`, {}, BOARD_TIMEOUT);
