@@ -8,6 +8,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { Logo } from "@/components/Logo";
+import { WeldTip } from "@/components/WeldTip";
 import { AppButton, Card, Field, Screen } from "@/components/ui";
 import { LANGUAGES } from "@/i18n";
 import { goAfterLogin } from "@/lib/afterLogin";
@@ -73,6 +74,7 @@ export default function LoginScreen() {
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <AppButton label={busy ? t("auth_working") : t("login_button")} onPress={submit} disabled={busy} />
         {busy ? <Text style={styles.muted}>{t("auth_waking")}</Text> : null}
+        {busy ? <WeldTip /> : null}
       </Card>
 
       <Pressable onPress={() => router.push("/forgot")} style={{ alignSelf: "center" }}>

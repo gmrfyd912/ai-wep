@@ -13,6 +13,7 @@ import { Logo } from "@/components/Logo";
 import { headerOptions } from "@/components/ui";
 import { preloadYard } from "@/game/yardPreload";
 import { loadSavedLanguage } from "@/i18n";
+import { loadFontScale, onFontScale } from "@/lib/fontScale";
 import { SessionProvider, useSession } from "@/state/session";
 import { colors } from "@/theme";
 
@@ -22,10 +23,13 @@ export default function RootLayout() {
   useEffect(() => {
     // 앱은 세로로 쓰고, 교재 보기 화면에서만 가로로 돌릴 수 있다
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => null);
-    loadSavedLanguage()
+    Promise.all([loadSavedLanguage().catch(() => null), loadFontScale()])
       .catch(() => null)
       .finally(() => setReady(true));
   }, []);
+  // 글자 크게 보기를 바꾸면 모든 화면을 새로 그린다 (지금 보던 화면은 그대로)
+  const [tick, setTick] = useState(0);
+  useEffect(() => onFontScale(() => setTick((n) => n + 1)), []);
 
   if (!ready) return <StartingView />;
 
@@ -33,7 +37,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SessionProvider>
         <StatusBar style="light" />
-        <RootStack />
+        <RootStack key={tick} />
       </SessionProvider>
     </GestureHandlerRootView>
   );

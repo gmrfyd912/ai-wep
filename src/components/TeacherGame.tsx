@@ -7,6 +7,7 @@ import { AppButton, Card } from "@/components/ui";
 import { getTeacherGame, type TeacherGame } from "@/lib/api";
 import { useSession } from "@/state/session";
 import { colors, space } from "@/theme";
+import { fixedStyles } from "@/lib/fontScale";
 
 function fmt(n: number | null | undefined) {
   if (n === null || n === undefined) return "-";
@@ -77,7 +78,8 @@ export function TeacherGameTab({ course }: { course: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+// 게임 화면은 글자 크게 보기와 상관없이 그대로 (그림·칸 크기가 정해져 있음)
+const styles = fixedStyles({
   head: { color: colors.text, fontSize: 16, fontWeight: "800" },
   text: { color: colors.text, fontSize: 14 },
   small: { color: colors.muted, fontSize: 12, lineHeight: 18 },

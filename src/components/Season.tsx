@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { getGameSeason, type GameSeason } from "@/lib/api";
 import { gameColors as colors, radius, space } from "@/theme";
+import { fixedStyles } from "@/lib/fontScale";
 
 const DAY = 24 * 3600 * 1000;
 export const BADGE_ICON: Record<string, string> = { gold: "🥇", silver: "🥈", bronze: "🥉", join: "🎖️" };
@@ -117,7 +118,8 @@ export function SeasonBody({ first, onLoaded, errorText }: {
   );
 }
 
-const styles = StyleSheet.create({
+// 게임 화면은 글자 크게 보기와 상관없이 그대로 (그림·칸 크기가 정해져 있음)
+const styles = fixedStyles({
   chip: {
     backgroundColor: "#0E1A2Bdd",
     borderWidth: 1,
