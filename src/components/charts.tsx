@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, ClipPath, Defs, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 
 import { colors } from "@/theme";
@@ -12,6 +12,9 @@ export type Band = { x0: number; x1: number; color: string };
 export type YBand = { y0: number; y1: number; color: string };
 export type Marker = { x: number; y: number; color: string; r?: number };
 export type VLine = { x: number; color: string };
+
+/** 웹에서 그래프 숫자가 명조체로 보이지 않게 */
+const SVG_FONT = Platform.OS === "web" ? "sans-serif" : undefined;
 
 export const PAD = { l: 40, r: 20, t: 10, b: 26 };
 /** 그래프 칸 바탕 */
@@ -119,7 +122,7 @@ export function LineChart({
             <G key={`y${v}`} y={sy(v)} label={fmt(v)} x={PAD.l} x2={PAD.l + iw} />
           ))}
           {(xTicksAt ?? ticks(x0, x1, xTickCount)).map((v) => (
-            <SvgText key={`x${v}`} x={sx(v)} y={height - 8} fontSize={11} fill={colors.muted} textAnchor="middle">
+            <SvgText key={`x${v}`} x={sx(v)} y={height - 8} fontSize={11} fontFamily={SVG_FONT} fill={colors.muted} textAnchor="middle">
               {xLabel(v)}
             </SvgText>
           ))}
@@ -132,7 +135,7 @@ export function LineChart({
               strokeWidth={1.5} strokeDasharray={h.dashed ? "5,4" : undefined} />
           ))}
           {hlines.filter((h) => h.label).map((h, i) => (
-            <SvgText key={`hl${i}`} x={PAD.l + iw - 2} y={sy(h.y) - 4} fontSize={11} fill={h.color} textAnchor="end">
+            <SvgText key={`hl${i}`} x={PAD.l + iw - 2} y={sy(h.y) - 4} fontSize={11} fontFamily={SVG_FONT} fill={h.color} textAnchor="end">
               {h.label}
             </SvgText>
           ))}
@@ -160,7 +163,7 @@ function G({ y, label, x, x2 }: { y: number; label: string; x: number; x2: numbe
   return (
     <>
       <Line x1={x} x2={x2} y1={y} y2={y} stroke="rgba(255,255,255,0.14)" strokeWidth={1} />
-      <SvgText x={x - 4} y={y + 3} fontSize={11} fill={colors.muted} textAnchor="end">
+      <SvgText x={x - 4} y={y + 3} fontSize={11} fontFamily={SVG_FONT} fill={colors.muted} textAnchor="end">
         {label}
       </SvgText>
     </>
