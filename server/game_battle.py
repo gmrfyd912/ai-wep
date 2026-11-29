@@ -199,6 +199,8 @@ def simulate(stage_no, ships, lane, target):
                 defs = [o for o in cands if o["type"] in ("battery", "missile", "asw", "radar")]
                 hq = [o for o in cands if o["type"] == "hq"]
                 land = [o for o in cands if o["type"] != "wall"]
+                if s["kind"] == "submarine":   # 잠수함은 장벽 밑으로 지나가므로 장벽은 안 쏨
+                    cands = land or cands
                 pool = (hq or defs or land or cands) if target == "hq" else (defs or hq or land or cands)
                 s["tgt"] = min(pool, key=lambda o: (_dist(pos, _center(o)), o["id"]))["id"]
             tgt = base[s["tgt"]]
@@ -218,7 +220,7 @@ def simulate(stage_no, ships, lane, target):
             n = math.hypot(dx, dy) or 1
             nx, ny = s["x"] + dx / n * s["speed"], s["y"] + dy / n * s["speed"]
             nx = max(LAND_W + 0.3, nx)
-            wall = next((o for o in base if o["type"] == "wall" and alive(o)
+            wall = next((o for o in base if o["type"] == "wall" and alive(o) and s["kind"] != "submarine"
                          and abs(nx - (o["x"] + 0.5)) < 0.8 and abs(ny - (o["y"] + 0.5)) < 0.8), None)
             if wall:
                 s["tgt"] = wall["id"]
@@ -239,7 +241,8 @@ def simulate(stage_no, ships, lane, target):
         for o in base:
             if not alive(o) or o["dmg"] <= 0 or o["type"] == "mine":
                 continue
-            inr = [(si, s) for si, s in enumerate(fleet) if not s["out"] and _dist((s["x"], s["y"]), _center(o)) <= o["range"] + 0.5]
+            inr = [(si, s) for si, s in enumerate(fleet) if not s["out"] and _dist((s["x"], s["y"]), _center(o)) <= o["range"] + 0.5
+                   and (o["type"] == "asw" or s["kind"] != "submarine")]   # 잠수함은 대잠 초소만 쏠 수 있음
             if not inr:
                 continue
             if o["type"] == "missile":

@@ -1469,7 +1469,7 @@ const id: Translation = {
   gm_warRole_patrol: "Pengintai dan barisan depan. Cepat dan murah, tapi HP rendah.",
   gm_warRole_frigate: "Kapal dasar yang seimbang. Kuat melawan ladang ranjau dan meriam pantai.",
   gm_warRole_destroyer: "Kapal utama dengan daya tembak dan ketahanan tertinggi. Punya 3 slot senjata.",
-  gm_warRole_submarine: "Mendekat sambil bersembunyi. Lewat di bawah tembok pemecah ombak.",
+  gm_warRole_submarine: "Mendekat sambil bersembunyi di bawah air. Meriam pantai dan baterai rudal tidak bisa menembaknya, hanya pos anti kapal selam dan ranjau yang bisa. Lewat di bawah tembok pemecah ombak.",
   gm_warRole_landing: "Menyerang bangunan di darat secara langsung. Lemah melawan meriam pantai.",
   gm_stage_4w: "Komisioning",
   gm_commissioned: "{{ship}} No. {{no}} sudah bersandar di dermaga militer! (Armada {{n}}/{{cap}})",

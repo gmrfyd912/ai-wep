@@ -1469,7 +1469,7 @@ const fil: Translation = {
   gm_warRole_patrol: "Pang-scout at panguna. Mabilis at mura, pero mababa ang HP.",
   gm_warRole_frigate: "Balanseng pangunahing barko. Malakas laban sa minefield at coastal battery.",
   gm_warRole_destroyer: "Pangunahing barko na pinakamalakas ang putok at tibay. May 3 puwang ng armas.",
-  gm_warRole_submarine: "Lumalapit nang nakatago. Dumadaan sa ilalim ng breakwater.",
+  gm_warRole_submarine: "Lumalapit nang nakatago sa ilalim ng tubig. Hindi ito matatamaan ng kanyon sa baybayin at missile battery. Anti-submarine post at mina lang ang tumatama. Dumadaan sa ilalim ng breakwater.",
   gm_warRole_landing: "Direktang inaatake ang mga gusali sa lupa. Mahina laban sa coastal battery.",
   gm_stage_4w: "Commission",
   gm_commissioned: "Dumaong na sa pantalan ang {{ship}} Blg. {{no}}! (Fleet {{n}}/{{cap}})",
