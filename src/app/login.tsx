@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 
-import { GAME_BUILD } from "@/game/build";
+import { verLabel } from "@/lib/appUpdate";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -87,7 +87,7 @@ export default function LoginScreen() {
           <Text style={styles.link}>{t("login_signup")}</Text>
         </Pressable>
       </View>
-      <Text style={styles.ver}>ver {GAME_BUILD}</Text>
+      <Text style={styles.ver}>{verLabel(t)}</Text>
     </Screen>
   );
 }

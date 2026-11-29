@@ -52,6 +52,7 @@ import game_staff
 import home
 import teacher_today
 import admin_home
+import app_version
 import assessment
 import exam
 import exam_paper
@@ -99,6 +100,9 @@ app.include_router(game_season.router)
 app.include_router(game_staff.router)
 app.include_router(teacher_today.router)
 app.include_router(admin_home.router)
+app.include_router(app_version.router)
+# 너무 오래된 설치본(최소 설치본 번호 미만)의 요청은 426 으로 돌려보낸다 (app_version.py)
+app.middleware("http")(app_version.guard)
 
 # 진행 단계 기록 (앱이 1초마다 조회). 서버 1대라 메모리에 둔다. 10분 지나면 지움.
 PROGRESS: dict[str, tuple[str, float]] = {}

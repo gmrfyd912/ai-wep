@@ -2,6 +2,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 
+import { APP_BUILD } from "@/lib/appUpdate";
+
 // 분석 서버 주소 (비밀 아님). app.json 의 expo.extra.apiUrl 에서 읽는다.
 export const API_URL: string =
   (Constants.expoConfig?.extra as { apiUrl?: string } | undefined)?.apiUrl ?? "https://ai-wep-server.onrender.com";
@@ -35,13 +37,22 @@ export async function saveToken(t: string | null): Promise<void> {
   else await AsyncStorage.removeItem(TOKEN_KEY);
 }
 
+let onTooOld: (() => void) | null = null;
+/** 서버가 "설치본이 너무 오래됐어요(426)"라고 하면 부를 함수 (AppUpdateGate 가 등록) */
+export function setTooOldHandler(fn: (() => void) | null) {
+  onTooOld = fn;
+}
+
 /** 서버가 "다시 로그인하세요(401)"라고 하면 부를 함수 (세션 화면이 등록) */
 export function setUnauthorizedHandler(fn: (() => void) | null) {
   onUnauthorized = fn;
 }
 
 function authHeaders(): Record<string, string> {
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  const h: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+  // 설치본 번호: 서버가 너무 오래된 설치본을 426(app_too_old)으로 돌려보낼 때 쓴다 (웹·Expo Go 는 없음)
+  if (APP_BUILD) h["X-App-Build"] = String(APP_BUILD);
+  return h;
 }
 
 export type Role = "student" | "teacher" | "staff" | "admin";
@@ -267,6 +278,7 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 3000
       // 본문이 JSON 이 아니면 무시
     }
     if (res.status === 401 && token && !path.startsWith("/auth/")) onUnauthorized?.();
+    if (res.status === 426) onTooOld?.();
     throw new NetworkError(`${step}: server ${res.status}`, res.status, detail);
   }
   return (await res.json()) as T;
@@ -2229,6 +2241,33 @@ export const claimHomeBonus = () => request<StudentHome>("/home/bonus", { method
 export type AdminOverview = { pending: number | null; analyses_today: number | null; tutor_today: number | null; reported: number | null };
 export const getAdminOverview = () => request<AdminOverview>("/admin/overview", {}, BOARD_TIMEOUT);
 
+// ---- 설치용 앱 버전 (server/app_version.py) ----
+
+export type AppVersionInfo = {
+  latest_build: number;
+  min_build: number;
+  android_url: string;
+  ios_url: string;
+  page_url: string;
+  notice: string;
+};
+
+/** 로그인 없이 부름. 서버가 잠들어 있으면 실패할 수 있어 짧게 기다린다 */
+export function getAppVersion(): Promise<AppVersionInfo> {
+  return request<AppVersionInfo>("/app/version", {}, 15000);
+}
+
+export function getAppVersionAdmin(): Promise<AppVersionInfo> {
+  return request<AppVersionInfo>("/manage/app-version");
+}
+
+export function saveAppVersion(v: AppVersionInfo): Promise<AppVersionInfo> {
+  return request<AppVersionInfo>("/manage/app-version", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(v),
+  });
+}
 // ---- 평가 E1: 과정별 평가 항목(가중치) · 실습 평가 ----
 
 export type EvalStatus = "pending" | "confirmed" | "excluded";

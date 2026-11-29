@@ -1,0 +1,36 @@
+# 모두에게 보내기 / 되돌리기 (EAS Update, production 통로).
+# - 박사님이 미리보기로 확인 → ref 를 main(또는 확인한 커밋)으로 실행 = 모두에게 보내기
+# - 문제가 생기면 ref 를 롤백 지점(예: rollback/v5.0-app-install)으로 실행 = 그 상태로 되돌리기 (새 설치 필요 없음)
+name: 앱 업데이트 - 모두에게 보내기·되돌리기
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "보낼 코드 (main, 커밋, 또는 rollback/vX.X-이름)"
+        required: true
+        default: main
+      message:
+        description: "업데이트 설명 (비우면 커밋 제목)"
+        required: false
+
+concurrency: { group: app-update-production, cancel-in-progress: false }
+
+jobs:
+  production:
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.ref }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: production 통로에 올리기
+        env:
+          MSG: ${{ inputs.message }}
+          REF: ${{ inputs.ref }}
+        run: |
+          M="${MSG:-$(git log -1 --pretty=%s | cut -c1-180)}"
+          npx eas-cli@latest update --channel production --environment production --non-interactive --message "[$REF] $M"
