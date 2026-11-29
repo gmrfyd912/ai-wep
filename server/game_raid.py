@@ -482,8 +482,10 @@ class TrainStart(BaseModel):
 def train_start(body: TrainStart, user=Depends(need_player)):
     uid = user["id"]
     lang = daily._lang(body.lang)
-    if _lv_of(game._buildings(uid), "trainhall") < 1:
+    mine = game._buildings(uid)
+    if _lv_of(mine, "trainhall") < 1:
         _err(400, "need_trainhall")
+    game.need_idle(mine, "trainhall")
     book = textbook.current_book()
     if not book:
         _err(400, "no_questions")
@@ -548,6 +550,7 @@ def hire(body: HireBody, user=Depends(need_player)):
         spec = CREWS[body.kind]
         if _lv_of(buildings, "trainhall") < spec["unlock"]:
             _err(400, "crew_locked", need=spec["unlock"])
+        game.need_idle(buildings, "trainhall")
         cap = crew_cap(buildings)
         if seats_used(c) + body.n * spec["seats"] > cap:
             _err(400, "crew_full" if cap else "need_rally", cap=cap)

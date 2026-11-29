@@ -1030,6 +1030,12 @@ def exam_spec(st):
     return {"counts": counts, "total": total, "pass": min(int(st["hq_exam_pass"]), total)}
 
 
+def need_idle(buildings, btype):
+    """레벨을 올리는 중인 건물은 쓸 수 없음 (박사 요청 2026-11-29). 처음 짓는 중(0레벨)은 원래 못 씀."""
+    if any(b["type"] == btype and b["level"] >= 1 and b.get("busy_until") for b in buildings):
+        _err(400, "upgrading", type=btype)
+
+
 def upgrade_block(b, buildings, rows):
     """올릴 수 없는 이유 코드 (없으면 None). rows = 자원 장부 (승급 시험 통과 확인용)."""
     spec = BUILDINGS[b["type"]]
@@ -1879,6 +1885,7 @@ def ship_start(body: ShipBody, user=Depends(need_player)):
         dock = _dock(buildings)
         if not dock or dock["level"] < sp["dock"]:
             _err(400, "dock")
+        need_idle(buildings, "dock")
         price = {"steel": sp["steel"], "rods": sp["rods"]}
         if not _afford(balance(ledger(uid)), price):
             _err(400, "money")
@@ -1998,6 +2005,7 @@ def weapon_research(body: KindBody, user=Depends(need_player)):
         academy = next((b for b in buildings if b["type"] == "academy"), None)
         if (academy["level"] if academy else 0) < sp["academy"]:
             _err(400, "need_academy", n=sp["academy"])
+        need_idle(buildings, "academy")
         price = {"tech": sp["tech"]}
         if not _afford(balance(ledger(uid)), price):
             _err(400, "money")
@@ -2017,6 +2025,7 @@ def weapon_upgrade(body: KindBody, user=Depends(need_player)):
         lv = weapon_levels(base)[body.kind]
         if not lv:
             _err(400, "not_researched")
+        need_idle(buildings, "academy")
         hq = _hq(buildings)
         if lv + 1 > MAX_LEVEL:
             _err(400, "max")

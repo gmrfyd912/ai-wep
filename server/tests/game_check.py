@@ -199,6 +199,12 @@ def main():
     assert next(x for x in d["ships"] if x["kind"] == "bulk")["lock"] == "dock"
     assert c.post("/game/ship/start", headers=S1, json={"kind": "barge"}).json()["detail"]["code"] == "money"
     db.insert_rows("game_ledger", {"user_id": s1, "key": "test_gift", "steel": 5000, "rods": 3000})  # 시험용 자원
+    # 도크 레벨을 올리는 중에는 새 배를 시작할 수 없음
+    dk = next(r for r in db.TABLES["game_buildings"] if r["user_id"] == s1 and r["type"] == "dock")
+    dk["busy_until"] = (NOW[0] + timedelta(seconds=600)).isoformat()
+    e = c.post("/game/ship/start", headers=S1, json={"kind": "barge"}).json()["detail"]
+    assert e["code"] == "upgrading" and e["type"] == "dock", e
+    dk["busy_until"] = None
     out = c.post("/game/ship/start", headers=S1, json={"kind": "barge"}).json()
     assert out["ship"]["stage"] == 0 and out["ship"]["left"] == sum(game.STAGE_SECONDS) and out["ship"]["stage_left"] == 60
     bal1 = game.balance(game.ledger(s1))   # 시험용 자원을 다 빼서 진수 대금이 창고에 다 들어가게

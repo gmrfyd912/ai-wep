@@ -256,6 +256,7 @@ export default function GameScreen() {
   // 배치 바꾸기: 여러 건물을 화면에서만 옮겨 두었다가 [저장]으로 한꺼번에
   const [layout, setLayout] = useState<Record<string, { x: number; y: number }>>({});
   const [layoutSel, setLayoutSel] = useState<string | null>(null);
+  const [fold, setFold] = useState(false);        // 자리 고르는 동안 오른쪽 창 접기 (지도를 넓게)
   const [fxState, setFxState] = useState(true);   // 소리·진동
   const [bgmState, setBgmState] = useState(true); // 바다 소리·배경 음악
   const [newArt, setNewArt] = useState(true);     // 새 그림(시험판): 끄면 옛 도형 지도
@@ -594,7 +595,7 @@ export default function GameScreen() {
     placeAtCell(Math.floor(c.x), Math.floor(c.y));
   };
   const placeAtCell = (cx: number, cy: number) => {
-    if (!placeType || placeType === "wall") return;
+    if (!placeType || (placeType === "wall" && !moveId)) return;   // 새 장벽은 칸마다 바로 놓음, 옮기는 장벽은 다른 건물처럼
     const rule = ruleOf(placeType, moveId ? data.buildings.find((b) => b.id === moveId) ?? null : null);
     const fx = cx + 0.5 - rule.w / 2, fy = cy + 0.5 - rule.h / 2;
     let best: { x: number; y: number; d: number } | null = null;
@@ -1142,6 +1143,7 @@ export default function GameScreen() {
     return ids.size;
   })();
   const sheetW = Math.min(380, Math.max(280, width * 0.42));
+  const foldable = mode === "place" || mode === "layout";
   const pendingN = data.pending.steel + data.pending.rods;
 
   const mapProps: Omit<React.ComponentProps<typeof GameMap>, "kit" | "layer"> = {
@@ -1192,7 +1194,7 @@ export default function GameScreen() {
         onTapEmpty={() => tapOk() && tapEmpty()}
         grab={mode === "place" && placeType === "wall" && !moveId
           ? cellBox(data.grid, 0, sea, data.grid, data.grid, W, 0)
-          : placeSpec && pick && placeType !== "wall" ? cellBox(pick.x, pick.y, placeSpec.w, placeSpec.h, data.grid, W) : null}
+          : placeSpec && pick ? cellBox(pick.x, pick.y, placeSpec.w, placeSpec.h, data.grid, W) : null}
         onGrab={onGrab}
         onTapAt={mode === "place" && placeType && pick ? onTapPlace : undefined}
         focus={focus}>
@@ -1448,7 +1450,34 @@ export default function GameScreen() {
       ) : null}
 
       {/* 오른쪽 패널: 건물·짓기·배·자원 얻는 법·자리 고르기 */}
-      {panelOpen ? (
+      {panelOpen && foldable && fold ? (
+        // 접은 창: 지도를 가리지 않게 아래 오른쪽에 꼭 필요한 단추만
+        <View style={[styles.foldBar, { right: 8 + insets.right, bottom: 8 + insets.bottom }]}>
+          <Pressable onPress={() => setFold(false)} style={styles.roundSm} hitSlop={8} accessibilityLabel={t("gm_sheetOpen")}>
+            <Ionicons name="chevron-back" size={18} color="#fff" />
+          </Pressable>
+          {mode === "layout" ? (
+            <>
+              <View style={styles.foldBtn}><AppButton label={t("gm_layoutSave")} icon="save" disabled={busy} onPress={saveLayout} /></View>
+              <View style={styles.foldBtn}><AppButton label={t("common_cancel")} variant="secondary" onPress={endLayout} /></View>
+            </>
+          ) : placeType === "wall" && !moveId ? (
+            <View style={styles.foldBtn}><AppButton label={t("gm_wallDone")} icon="checkmark" onPress={() => setMode("build")} /></View>
+          ) : (
+            <>
+              <View style={styles.foldBtnWide}><AppButton label={moveId ? t("gm_moveHere") : t("gm_buildHere")} disabled={!pick || busy} onPress={confirmPlace} /></View>
+              <View style={styles.foldBtn}><AppButton label={t("common_cancel")} variant="secondary" onPress={() => setMode(moveId ? "home" : "build")} /></View>
+            </>
+          )}
+        </View>
+      ) : null}
+      {panelOpen && foldable && !fold ? (
+        <Pressable onPress={() => setFold(true)} hitSlop={8} accessibilityLabel={t("gm_sheetFold")}
+          style={[styles.roundSm, { position: "absolute", top: 14 + insets.top, right: 8 + insets.right + sheetW - 12, zIndex: 5 }]}>
+          <Ionicons name="chevron-forward" size={18} color="#fff" />
+        </Pressable>
+      ) : null}
+      {panelOpen && !(foldable && fold) ? (
         <View style={[styles.sheet, { width: sheetW, top: 8 + insets.top, bottom: 8 + insets.bottom, right: 8 + insets.right }]}>
           <ScrollView contentContainerStyle={{ gap: space.sm, padding: space.sm }}>
             {mode === "place" && placeType === "wall" && !moveId ? (
@@ -1690,6 +1719,7 @@ export default function GameScreen() {
       ) : null}
       {planStage && pirate ? (
         <PlanScreen
+          newArt={newArt}
           target={{ kind: "pirate", title: planStage === 7 ? t("gm_fl_planTitle") : t("gm_lv_title", { n: planStage }), base: pirate.stages[planStage - 1].base, map: pirate.map, stage: planStage }}
           pirate={pirate}
           data={data}
@@ -1711,6 +1741,7 @@ export default function GameScreen() {
       ) : null}
       {raid && pirate ? (
         <PlanScreen
+          newArt={newArt}
           target={{
             kind: "user", title: t(raid.revenge ? "gm_rd_revengeTitle" : "gm_rd_planTitle", { name: raid.target.name }), base: raid.target.base,
             map: raid.target.map, loot: raid.target.loot, lootHalf: raid.target.loot_half, block: raid.target.block, morale: raid.target.morale,
@@ -3395,6 +3426,9 @@ const styles = StyleSheet.create({
   fabText: { color: "#fff", fontSize: 7 },
   fabBadge: { position: "absolute", top: -5, right: -5, color: "#fff", backgroundColor: colors.danger, borderRadius: 7, paddingHorizontal: 3, minWidth: 13, textAlign: "center", fontSize: 8, overflow: "hidden" },
   sheet: { position: "absolute", ...panelBox },
+  foldBar: { position: "absolute", flexDirection: "row", alignItems: "center", gap: 8 },
+  foldBtn: { minWidth: 96 },
+  foldBtnWide: { minWidth: 150 },
   busy: { position: "absolute", alignSelf: "center" },
   legendDot: { width: 10, height: 10 },
   item: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.border },
