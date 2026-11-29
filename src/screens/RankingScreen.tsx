@@ -221,7 +221,7 @@ export function RankingScreen() {
               <Text
                 style={[
                   styles.pillValue,
-                  g.value !== g.def && { color: colors.primary },
+                  g.value !== g.def && { color: colors.primaryText },
                 ]}
                 numberOfLines={1}
               >
@@ -408,7 +408,7 @@ export function OptionSheet({
 }
 
 const styles = StyleSheet.create({
-  hint: { color: colors.faint, fontSize: 12 },
+  hint: { color: colors.faint, fontSize: 13 },
   pills: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   pill: {
     flexDirection: "row",
@@ -423,7 +423,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   pillOn: { borderColor: colors.primary, backgroundColor: colors.primaryDim },
-  pillTitle: { color: colors.faint, fontSize: 12 },
+  pillTitle: { color: colors.faint, fontSize: 13 },
   pillValue: {
     color: colors.text,
     fontSize: 13,
@@ -458,7 +458,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   optionText: { color: colors.text, fontSize: 15 },
-  optionOn: { color: colors.primary, fontWeight: "800" },
+  optionOn: { color: colors.primaryText, fontWeight: "800" },
   error: { color: colors.danger },
   row: { gap: space.sm, paddingVertical: space.md },
   top: { flexDirection: "row", alignItems: "center", gap: space.sm },
@@ -472,7 +472,7 @@ const styles = StyleSheet.create({
   },
   medal: { fontSize: 26 },
   name: { color: colors.text, fontWeight: "700", fontSize: 15 },
-  meTag: { color: colors.primary, fontSize: 12, fontWeight: "700" },
-  meta: { color: colors.muted, fontSize: 12 },
+  meTag: { color: colors.primaryText, fontSize: 13, fontWeight: "700" },
+  meta: { color: colors.muted, fontSize: 13 },
   score: { fontWeight: "800", fontSize: 16 },
 });

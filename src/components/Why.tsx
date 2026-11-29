@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 import { Text, View } from "react-native";
 
 import { AppButton } from "@/components/ui";
+import { colors } from "@/theme";
 
 /** 흐린 단추의 이유 (박사 요청 2026-11-29: 단추만 흐리게 하지 말고 왜 안 되는지 알려 주기)
  *  short = 단추 아래 한 줄, text = 눌렀을 때 웰디가 하는 말, go = 바로 해결하러 가는 단추 */
@@ -13,7 +14,7 @@ export const useWhy = () => useContext(WhyCtx);
 
 /** 단추 아래 이유 한 줄 */
 export function WhyNote({ why }: { why?: Why | null }) {
-  return why ? <Text style={{ color: "#FF8A80", fontSize: 12, lineHeight: 17 }}>{why.short}</Text> : null;
+  return why ? <Text style={{ color: colors.danger, fontSize: 13, lineHeight: 18 }}>{why.short}</Text> : null;
 }
 
 /** 이유가 있으면 흐리게 보이되 누르면 웰디가 이유를 말해 주는 단추.

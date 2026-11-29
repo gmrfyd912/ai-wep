@@ -28,7 +28,7 @@ import {
   type RaidBlock,
 } from "@/lib/api";
 import { BUILDING_COLOR, WAR_COLOR } from "@/screens/GameMap";
-import { colors, radius, space } from "@/theme";
+import { gameColors as colors, radius, space } from "@/theme";
 
 const BUDDY = require("../../assets/buddy/m0.png");
 const GUIDE_KEY = "aiwep_live_guide_v1";

@@ -144,7 +144,7 @@ function ScoreCard({ sc }: { sc: ScoreInfo }) {
         </View>
         <View style={{ alignItems: "flex-end", gap: 2 }}>
           <Text style={styles.verdictLabel}>{t("report_verdictLabel")}</Text>
-          <View style={[styles.verdict, { borderColor: vc, backgroundColor: pass ? "#0F2A1A" : "#2A1212" }]}>
+          <View style={[styles.verdict, { borderColor: vc, backgroundColor: pass ? colors.successDim : colors.dangerDim }]}>
             <Text style={[styles.verdictText, { color: vc }]}>{t(pass ? "report_pass" : "report_fail")}</Text>
           </View>
         </View>
@@ -216,20 +216,20 @@ const styles = StyleSheet.create({
   center: { alignItems: "center", gap: space.sm, paddingVertical: space.xl },
   muted: { color: colors.muted, fontSize: 14, textAlign: "center" },
   error: { color: colors.danger, fontSize: 14, lineHeight: 21 },
-  code: { color: colors.faint, fontSize: 11 },
-  note: { color: colors.faint, fontSize: 12, textAlign: "center" },
+  code: { color: colors.faint, fontSize: 13 },
+  note: { color: colors.faint, fontSize: 13, textAlign: "center" },
   summary: { color: colors.text, fontSize: 16, fontWeight: "700", lineHeight: 24 },
   item: { color: colors.text, fontSize: 15, lineHeight: 22 },
   itemRow: { flexDirection: "row", gap: space.sm, alignItems: "flex-start" },
   scoreRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   score: { fontSize: 44, fontWeight: "900" },
-  verdictLabel: { color: colors.faint, fontSize: 11 },
+  verdictLabel: { color: colors.faint, fontSize: 13 },
   verdict: { borderWidth: 1.5, borderRadius: radius.sm, paddingHorizontal: 12, paddingVertical: 4 },
   verdictText: { fontSize: 16, fontWeight: "800" },
   partRow: { flexDirection: "row", justifyContent: "space-between" },
   partLabel: { color: colors.text, fontSize: 14, fontWeight: "600" },
   partPoints: { color: colors.text, fontSize: 14, fontWeight: "700" },
-  partSub: { color: colors.faint, fontSize: 12 },
+  partSub: { color: colors.faint, fontSize: 13 },
   bar: { height: 6, borderRadius: 3, backgroundColor: colors.cardAlt, overflow: "hidden" },
   barFill: { height: 6, borderRadius: 3, backgroundColor: colors.primary },
 });

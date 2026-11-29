@@ -9,7 +9,7 @@ import { AppButton } from "@/components/ui";
 import { GBtn, useWhy } from "@/components/Why";
 import type { GameDefenseLog, GameDefenseRow } from "@/lib/api";
 import { RES_COLOR } from "@/screens/GameMap";
-import { colors, radius, space } from "@/theme";
+import { gameColors as colors, radius, space } from "@/theme";
 
 function when(at: string | null) {
   if (!at) return "";

@@ -203,7 +203,7 @@ export default function TrainingScreen() {
 }
 
 const styles = StyleSheet.create({
-  hint: { color: colors.muted, fontSize: 12, lineHeight: 18 },
+  hint: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   error: { color: colors.danger, fontSize: 14 },
   ok: { color: colors.success, fontSize: 13 },
   big: { color: colors.text, fontSize: 18, fontWeight: "800" },

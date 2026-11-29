@@ -222,15 +222,15 @@ function Editor({ q, offset, onDone, onError }: { q: BankQuestion; offset: numbe
 }
 
 const styles = StyleSheet.create({
-  small: { color: colors.muted, fontSize: 12, lineHeight: 18 },
-  tutorTag: { color: colors.primary, fontSize: 12, fontWeight: "700" },
+  small: { color: colors.muted, fontSize: 13, lineHeight: 18 },
+  tutorTag: { color: colors.primaryText, fontSize: 13, fontWeight: "700" },
   error: { color: colors.danger },
-  unit: { color: colors.primary, fontSize: 13, fontWeight: "700", marginTop: space.sm },
+  unit: { color: colors.primaryText, fontSize: 13, fontWeight: "700", marginTop: space.sm },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm },
-  tag: { color: colors.muted, fontSize: 11, fontWeight: "700" },
-  warn: { color: colors.warning, fontSize: 12 },
+  tag: { color: colors.muted, fontSize: 13, fontWeight: "700" },
+  warn: { color: colors.warning, fontSize: 13 },
   q: { color: colors.text, fontSize: 14, lineHeight: 20 },
-  label: { color: colors.muted, fontSize: 12, fontWeight: "700" },
+  label: { color: colors.muted, fontSize: 13, fontWeight: "700" },
   input: { color: colors.text, backgroundColor: colors.cardAlt, borderRadius: radius.sm, padding: space.sm, fontSize: 14, minHeight: 44 },
   radio: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.cardAlt },
   radioOn: { backgroundColor: colors.success },

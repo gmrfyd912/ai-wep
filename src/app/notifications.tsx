@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
   unread: { borderColor: colors.primary, borderWidth: 1 },
   title: { color: colors.text, fontSize: 15, fontWeight: "700" },
   body: { color: colors.muted, fontSize: 14 },
-  meta: { color: colors.faint, fontSize: 12 },
+  meta: { color: colors.faint, fontSize: 13 },
   kind: {
     position: "absolute",
     right: -4,

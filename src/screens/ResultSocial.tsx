@@ -62,7 +62,7 @@ export function ResultSocial({ sid }: { sid: string }) {
           return (
             <Pressable key={e} onPress={() => react(e)} style={[styles.emoji, on && styles.emojiOn]}>
               <Text style={styles.emojiChar}>{EMOJI_CHAR[e]}</Text>
-              <Text style={[styles.emojiCount, on && { color: colors.primary }]}>{n}</Text>
+              <Text style={[styles.emojiCount, on && { color: colors.primaryText }]}>{n}</Text>
             </Pressable>
           );
         })}
@@ -90,7 +90,7 @@ export function ResultSocial({ sid }: { sid: string }) {
 
 const styles = StyleSheet.create({
   muted: { color: colors.muted, fontSize: 14 },
-  hint: { color: colors.faint, fontSize: 11, marginTop: -6 },
+  hint: { color: colors.faint, fontSize: 13, marginTop: -6 },
   error: { color: colors.danger },
   hiddenNote: { color: colors.warning, fontSize: 13 },
   emojiRow: { flexDirection: "row", justifyContent: "space-between", gap: 6 },
@@ -105,6 +105,6 @@ const styles = StyleSheet.create({
   },
   emojiOn: { borderColor: colors.primary, backgroundColor: colors.cardAlt },
   emojiChar: { fontSize: 22 },
-  emojiCount: { color: colors.muted, fontSize: 12, fontWeight: "700", marginTop: 2 },
+  emojiCount: { color: colors.muted, fontSize: 13, fontWeight: "700", marginTop: 2 },
   count: { color: colors.text, fontWeight: "700", fontSize: 15 },
 });

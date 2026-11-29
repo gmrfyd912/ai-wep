@@ -118,6 +118,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: space.sm },
   title: { color: colors.text, fontSize: 16, fontWeight: "700", flex: 1 },
   file: { color: colors.text, fontSize: 14 },
-  small: { color: colors.muted, fontSize: 12, lineHeight: 18 },
+  small: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   error: { color: colors.danger },
 });

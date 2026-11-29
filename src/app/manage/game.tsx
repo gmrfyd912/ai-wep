@@ -258,7 +258,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md, paddingVertical: 4 },
   label: { color: colors.text, fontSize: 14 },
   section: { color: colors.text, fontSize: 16, fontWeight: "700", marginTop: space.sm },
-  hint: { color: colors.muted, fontSize: 12 },
+  hint: { color: colors.muted, fontSize: 13 },
   pick: { flex: 1, maxWidth: 260, borderWidth: 1, borderColor: colors.primary, borderRadius: radius.sm, paddingVertical: 6, paddingHorizontal: 10 },
   pickText: { color: colors.text, fontSize: 13, textAlign: "right" },
   input: {

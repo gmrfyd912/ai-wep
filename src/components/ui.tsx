@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 import {
+  ActivityIndicator,
   Keyboard,
   Pressable,
   ScrollView,
@@ -19,7 +20,7 @@ import { useTranslation } from "react-i18next";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { NotificationBell } from "@/components/NotificationBell";
-import { colors, radius, space } from "@/theme";
+import { colors as lightColors, radius, space, usePalette, scoreColor, type Palette } from "@/theme";
 
 export type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -51,6 +52,7 @@ export function Screen({
   /** 맨 아래 가까이 내려오면 (목록 이어 받기) */
   onEndReached?: () => void;
 }) {
+  const { s: styles, c: colors } = useStyles();
   const edges = safeTop ? (["top", "left", "right"] as const) : (["left", "right"] as const);
   const innerRef = useRef<ScrollViewInstance | null>(null);
   const ref = scrollRef ?? innerRef;
@@ -160,18 +162,22 @@ export function Screen({
 }
 
 export function Title({ children }: { children: ReactNode }) {
+  const { s: styles, c: colors } = useStyles();
   return <Text style={styles.title}>{children}</Text>;
 }
 
 export function Subtitle({ children }: { children: ReactNode }) {
+  const { s: styles, c: colors } = useStyles();
   return <Text style={styles.subtitle}>{children}</Text>;
 }
 
 export function SectionTitle({ children }: { children: ReactNode }) {
+  const { s: styles, c: colors } = useStyles();
   return <Text style={styles.sectionTitle}>{children}</Text>;
 }
 
 export function Body({ children, muted }: { children: ReactNode; muted?: boolean }) {
+  const { s: styles, c: colors } = useStyles();
   return <Text style={[styles.body, muted && { color: colors.muted }]}>{children}</Text>;
 }
 
@@ -184,6 +190,7 @@ export function Card({
   onPress?: () => void;
   style?: ViewStyle;
 }) {
+  const { s: styles, c: colors } = useStyles();
   if (onPress) {
     return (
       <Pressable
@@ -213,24 +220,28 @@ export function AppButton({
   /** 흐리게 보이지만 누를 수 있음 (눌렀을 때 왜 안 되는지 알려 줄 때) */
   soft?: boolean;
 }) {
-  const bg =
-    variant === "primary" ? colors.primary : variant === "danger" ? colors.danger : colors.cardAlt;
+  const { s: styles, c: colors } = useStyles();
+  // 주 단추 = 주황(한 화면에 하나), 보조 = 흰 바탕 테두리, 위험 = 빨강
+  const bg = variant === "primary" ? colors.primary : variant === "danger" ? colors.danger : colors.secondaryBg;
+  const fg = variant === "secondary" ? colors.text : colors.onPrimary;
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => [
         styles.button,
+        variant === "secondary" && styles.buttonSecondary,
         { backgroundColor: bg, opacity: disabled ? 0.4 : soft ? (pressed ? 0.35 : 0.45) : pressed ? 0.75 : 1 },
       ]}
     >
-      {icon ? <Ionicons name={icon} size={18} color={colors.text} /> : null}
-      <Text style={styles.buttonText}>{label}</Text>
+      {icon ? <Ionicons name={icon} size={20} color={variant === "secondary" ? colors.secondaryIcon : fg} /> : null}
+      <Text style={[styles.buttonText, { color: fg }]}>{label}</Text>
     </Pressable>
   );
 }
 
 export function Field({ label, onFocus, onSubmitEditing, returnKeyType, ...props }: TextInputProps & { label: string }) {
+  const { s: styles, c: colors } = useStyles();
   const nav = useContext(FormNavContext);
   const inputRef = useRef<TextInputInstance | null>(null);
   const register = nav?.register;
@@ -262,6 +273,7 @@ export function Field({ label, onFocus, onSubmitEditing, returnKeyType, ...props
 }
 
 export function Label({ children }: { children: ReactNode }) {
+  const { s: styles, c: colors } = useStyles();
   return <Text style={styles.label}>{children}</Text>;
 }
 
@@ -275,6 +287,7 @@ export function Chips<T extends string>({
   value: T | T[];
   onChange: (v: T) => void;
 }) {
+  const { s: styles, c: colors } = useStyles();
   const selected = Array.isArray(value) ? value : [value];
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
@@ -296,6 +309,7 @@ export function Chips<T extends string>({
 
 /** "n단계에서 연결됩니다" 안내 */
 export function ComingSoon({ step }: { step: number }) {
+  const { s: styles, c: colors } = useStyles();
   const { t } = useTranslation();
   return (
     <View style={styles.comingSoon}>
@@ -306,6 +320,7 @@ export function ComingSoon({ step }: { step: number }) {
 }
 
 export function PreviewNotice() {
+  const { s: styles, c: colors } = useStyles();
   const { t } = useTranslation();
   return <Text style={styles.previewNotice}>{t("common_previewNotice")}</Text>;
 }
@@ -324,6 +339,7 @@ export function ListRow({
   onPress?: () => void;
   danger?: boolean;
 }) {
+  const { s: styles, c: colors } = useStyles();
   return (
     <Card onPress={onPress} style={styles.listRow}>
       <Ionicons name={icon} size={22} color={danger ? colors.danger : colors.primary} />
@@ -336,13 +352,50 @@ export function ListRow({
   );
 }
 
+/** 화면 상태 3가지 (모든 화면 같은 모양): 불러오는 중 */
+export function LoadingView({ label }: { label?: string }) {
+  const { s: styles, c: colors } = useStyles();
+  return (
+    <View style={styles.state}>
+      <ActivityIndicator color={colors.primary} size="large" />
+      {label ? <Text style={styles.stateText}>{label}</Text> : null}
+    </View>
+  );
+}
+
+/** 비어 있음: 다음에 할 일 단추와 함께 */
+export function EmptyView({ icon = "file-tray-outline", text, action, onAction }: { icon?: IconName; text: string; action?: string; onAction?: () => void }) {
+  const { s: styles, c: colors } = useStyles();
+  return (
+    <View style={styles.state}>
+      <Ionicons name={icon} size={40} color={colors.faint} />
+      <Text style={styles.stateText}>{text}</Text>
+      {action && onAction ? <AppButton label={action} onPress={onAction} /> : null}
+    </View>
+  );
+}
+
+/** 연결 실패: 다시 시도 단추 */
+export function ErrorRetry({ text, onRetry }: { text?: string; onRetry?: () => void }) {
+  const { t } = useTranslation();
+  const { s: styles, c: colors } = useStyles();
+  return (
+    <View style={styles.state}>
+      <Ionicons name="cloud-offline-outline" size={40} color={colors.danger} />
+      <Text style={styles.stateText}>{text ?? t("error_network")}</Text>
+      {onRetry ? <AppButton label={t("common_retry")} icon="refresh" variant="secondary" onPress={onRetry} /> : null}
+    </View>
+  );
+}
+
 /** 헤더 오른쪽: 알림(종) + 설정(톱니바퀴) 버튼 */
 export function SettingsButton() {
+  const { s: styles, c: colors } = useStyles();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", paddingRight: space.sm }}>
       <NotificationBell />
       <Pressable onPress={() => router.push("/settings")} hitSlop={12} style={{ paddingHorizontal: space.sm }}>
-        <Ionicons name="settings-outline" size={22} color={colors.text} />
+        <Ionicons name="settings-outline" size={22} color={colors.headerText} />
       </Pressable>
     </View>
   );
@@ -350,6 +403,7 @@ export function SettingsButton() {
 
 /** 회색 이미지 자리 */
 export function ImagePlaceholder({ label, height = 160 }: { label?: string; height?: number }) {
+  const { s: styles, c: colors } = useStyles();
   return (
     <View style={[styles.imagePh, { height }]}>
       <Ionicons name="image-outline" size={28} color={colors.faint} />
@@ -359,35 +413,39 @@ export function ImagePlaceholder({ label, height = 160 }: { label?: string; heig
 }
 
 export function ScoreBadge({ score }: { score: number }) {
+  const { s: styles, c: colors } = useStyles();
   const { t } = useTranslation();
-  const c = score >= 85 ? colors.success : score >= 70 ? colors.warning : colors.danger;
+  const c = scoreColor(score, colors);
+  const bg = c === colors.success ? colors.successDim : c === colors.warning ? colors.warningDim : colors.dangerDim;
   return (
-    <View style={[styles.scoreBadge, { borderColor: c }]}>
+    <View style={[styles.scoreBadge, { borderColor: c, backgroundColor: bg }]}>
       <Text style={[styles.scoreText, { color: c }]}>{t("common_points", { score })}</Text>
     </View>
   );
 }
 
+/** 맨 위 제목 띠: 남색 바탕 + 흰 글자 */
 export const headerOptions = {
-  headerStyle: { backgroundColor: colors.bg },
-  headerTintColor: colors.text,
-  headerTitleStyle: { fontWeight: "700" as const },
+  headerStyle: { backgroundColor: lightColors.header },
+  headerTintColor: lightColors.headerText,
+  headerTitleStyle: { fontWeight: "700" as const, fontSize: 18 },
   headerShadowVisible: false,
-  contentStyle: { backgroundColor: colors.bg },
+  contentStyle: { backgroundColor: lightColors.bg },
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   scrollContent: { padding: space.lg, gap: space.md, paddingBottom: space.xl * 2 },
-  title: { fontSize: 26, fontWeight: "800", color: colors.text },
-  subtitle: { fontSize: 15, color: colors.muted },
-  sectionTitle: { fontSize: 17, fontWeight: "700", color: colors.text, marginTop: space.sm },
-  body: { fontSize: 15, color: colors.text, lineHeight: 22 },
+  title: { fontSize: 24, fontWeight: "800", color: colors.text },
+  subtitle: { fontSize: 16, color: colors.muted, lineHeight: 23 },
+  sectionTitle: { fontSize: 18, fontWeight: "800", color: colors.text, marginTop: space.sm },
+  body: { fontSize: 16, color: colors.text, lineHeight: 24 },
   card: {
     backgroundColor: colors.card,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: space.lg,
     gap: space.sm,
   },
@@ -396,12 +454,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: space.sm,
-    paddingVertical: 14,
+    minHeight: 50,
+    paddingVertical: 12,
     paddingHorizontal: space.lg,
     borderRadius: radius.md,
   },
-  buttonText: { color: colors.text, fontSize: 16, fontWeight: "700" },
-  label: { color: colors.muted, fontSize: 13, fontWeight: "600" },
+  buttonSecondary: { borderWidth: 1.5, borderColor: colors.secondaryBorder },
+  buttonText: { color: colors.onPrimary, fontSize: 16, fontWeight: "700", textAlign: "center", flexShrink: 1 },
+  label: { color: colors.muted, fontSize: 14, fontWeight: "700" },
   input: {
     backgroundColor: colors.card,
     borderColor: colors.border,
@@ -409,27 +469,30 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingHorizontal: space.md,
     paddingVertical: 12,
+    minHeight: 50,
     color: colors.text,
     fontSize: 16,
   },
   chipRow: { gap: space.sm, paddingVertical: space.xs },
   chip: {
     paddingHorizontal: space.md,
-    paddingVertical: 8,
+    paddingVertical: 9,
+    minHeight: 40,
+    justifyContent: "center",
     borderRadius: 999,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.card,
   },
   chipOn: { backgroundColor: colors.primaryDim, borderColor: colors.primary },
-  chipText: { color: colors.muted, fontSize: 14, fontWeight: "600" },
-  chipTextOn: { color: colors.primary },
+  chipText: { color: colors.muted, fontSize: 15, fontWeight: "600" },
+  chipTextOn: { color: colors.primaryText, fontWeight: "800" },
   comingSoon: { flexDirection: "row", alignItems: "center", gap: 6 },
   comingSoonText: { color: colors.warning, fontSize: 13 },
-  previewNotice: { color: colors.faint, fontSize: 12, textAlign: "center" },
+  previewNotice: { color: colors.faint, fontSize: 13, textAlign: "center" },
   listRow: { flexDirection: "row", alignItems: "center", gap: space.md },
-  listTitle: { color: colors.text, fontSize: 16, fontWeight: "600" },
-  listDesc: { color: colors.muted, fontSize: 13, marginTop: 2 },
+  listTitle: { color: colors.text, fontSize: 16, fontWeight: "700" },
+  listDesc: { color: colors.muted, fontSize: 14, marginTop: 2, lineHeight: 20 },
   imagePh: {
     backgroundColor: colors.cardAlt,
     borderRadius: radius.md,
@@ -438,5 +501,19 @@ const styles = StyleSheet.create({
     gap: space.xs,
   },
   scoreBadge: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
-  scoreText: { fontSize: 13, fontWeight: "700" },
+  scoreText: { fontSize: 14, fontWeight: "800" },
+  state: { alignItems: "center", justifyContent: "center", gap: space.md, paddingVertical: space.xl * 2, paddingHorizontal: space.lg },
+  stateText: { color: colors.muted, fontSize: 16, lineHeight: 24, textAlign: "center" },
 });
+
+const styleCache = new WeakMap<Palette, ReturnType<typeof makeStyles>>();
+/** 지금 색 묶음(밝은 화면 / 게임 화면)에 맞는 스타일 */
+function useStyles() {
+  const c = usePalette();
+  let st = styleCache.get(c);
+  if (!st) {
+    st = makeStyles(c);
+    styleCache.set(c, st);
+  }
+  return { s: st, c };
+}

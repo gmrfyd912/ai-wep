@@ -1,5 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { View } from "react-native";
 import { useTranslation } from "react-i18next";
 
@@ -10,6 +11,7 @@ export default function PendingScreen() {
   const { t } = useTranslation();
   return (
     <Screen scroll={false} safeTop>
+      <StatusBar style="dark" />
       <View style={{ flex: 1, justifyContent: "center", alignItems: "center", gap: space.lg }}>
         <Ionicons name="hourglass-outline" size={56} color={colors.primary} />
         <Title>{t("pending_title")}</Title>

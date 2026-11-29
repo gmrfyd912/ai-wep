@@ -268,11 +268,11 @@ function Stepper({ label, value, min, max, onChange }: { label: string; value: n
 }
 
 const styles = StyleSheet.create({
-  small: { color: colors.muted, fontSize: 12, lineHeight: 18 },
+  small: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   label: { color: colors.text, fontSize: 15, fontWeight: "600" },
   error: { color: colors.danger },
   danger: { color: colors.danger, fontSize: 13, textAlign: "center", paddingVertical: 4 },
-  link: { color: colors.primary, fontSize: 13, fontWeight: "600" },
+  link: { color: colors.primaryText, fontSize: 13, fontWeight: "600" },
   row: { flexDirection: "row", alignItems: "center", gap: space.md },
   unitRow: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: 6 },
   unitTitle: { color: colors.text, fontSize: 14 },

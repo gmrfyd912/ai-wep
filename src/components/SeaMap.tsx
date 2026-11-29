@@ -14,7 +14,7 @@ import { GBtn, useWhy } from "@/components/Why";
 import { SeaCanvas } from "@/game/SeaCanvas";
 import { gameScout, getSea, type GameScout, type GameSea, type SeaTier } from "@/lib/api";
 import { BUILDING_COLOR, RES_COLOR } from "@/screens/GameMap";
-import { colors, radius, space } from "@/theme";
+import { gameColors as colors, radius, space } from "@/theme";
 
 /** 섬 색 = 내 조선소와 비교한 힘 (범례와 같음) */
 export const TIER_COLOR: Record<SeaTier, string> = { easy: "#2E9D5B", even: "#E0B23A", hard: "#D0453A" };

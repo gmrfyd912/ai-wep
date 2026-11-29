@@ -246,7 +246,7 @@ function Block({ title, hint, children }: { title: string; hint: string; childre
 }
 
 const styles = StyleSheet.create({
-  hint: { color: colors.muted, fontSize: 12, lineHeight: 18 },
+  hint: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   warn: { color: colors.warning, fontSize: 13, lineHeight: 19 },
   error: { color: colors.danger, fontSize: 14 },
   total: { fontSize: 14, fontWeight: "800" },

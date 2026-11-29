@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { AppButton } from "@/components/ui";
 import { gameGift, gameNeed, getGameClass, type GameClass, type GameState } from "@/lib/api";
-import { colors, radius, space } from "@/theme";
+import { gameColors as colors, radius, space } from "@/theme";
 
 type Kind = "steel" | "rods";
 const RES_COLOR: Record<Kind, string> = { steel: "#9AA7B4", rods: "#E8A33D" };

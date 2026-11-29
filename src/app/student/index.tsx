@@ -20,7 +20,7 @@ export default function StudentHome() {
       <Text style={styles.course}>{user?.courses.map((c) => c.name).join(", ")}</Text>
 
       <Card onPress={() => router.push("/student/upload")} style={styles.cta}>
-        <Ionicons name="camera" size={32} color={colors.text} />
+        <Ionicons name="camera" size={32} color={colors.onPrimary} />
         <View style={{ flex: 1 }}>
           <Text style={styles.ctaTitle}>{t("home_uploadCta")}</Text>
           <Text style={styles.ctaDesc}>{t("home_uploadCtaDesc")}</Text>
@@ -50,9 +50,9 @@ export default function StudentHome() {
 }
 
 const styles = StyleSheet.create({
-  course: { color: colors.primary, fontWeight: "700" },
+  course: { color: colors.primaryText, fontWeight: "700" },
   cta: { flexDirection: "row", alignItems: "center", gap: space.md, backgroundColor: colors.primary, borderColor: colors.primary },
-  ctaTitle: { color: colors.text, fontSize: 18, fontWeight: "800" },
-  ctaDesc: { color: colors.text, opacity: 0.85, fontSize: 13, marginTop: 2 },
+  ctaTitle: { color: colors.onPrimary, fontSize: 18, fontWeight: "800" },
+  ctaDesc: { color: colors.onPrimary, opacity: 0.9, fontSize: 14, marginTop: 2 },
   row: { flexDirection: "row", alignItems: "center", gap: space.md },
 });

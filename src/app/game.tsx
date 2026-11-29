@@ -93,7 +93,7 @@ import { BuildingIcon, hotBtn, hudBtn, panelBox, ResIcon, resOfColor, UI } from 
 import { YardCanvas } from "@/game/YardCanvas";
 import type { YardFxItem, YardFxKind } from "@/game/YardFx";
 import { bgmOn, fx, fxOn, music, musicHold, setBgmOn, setFxOn, type Fx } from "@/lib/fx";
-import { colors, radius, space } from "@/theme";
+import { gameColors as colors, PaletteContext, radius, space } from "@/theme";
 
 type Mode = "home" | "build" | "place" | "ship" | "earn" | "exam" | "supply" | "arms" | "battle" | "typhoon" | "todo" | "layout" | "contest" | "season";
 // 지도 빈 곳을 눌러도 닫지 않는 창: 문제 푸는 창(적던 답 보호)과 놓기 모드
@@ -136,7 +136,16 @@ function gameError(t: TFunction, e: unknown) {
 }
 
 /** G1 웰디의 조선소: 내 조선소 (공부로 받은 자원으로 짓고 올리고 배를 만든다) */
+/** 게임 화면은 어두운 남색 판넬 색(gameColors)을 쓴다. 단추·카드 같은 공통 부품도 같은 색으로 */
 export default function GameScreen() {
+  return (
+    <PaletteContext.Provider value={colors}>
+      <GameScreenInner />
+    </PaletteContext.Provider>
+  );
+}
+
+function GameScreenInner() {
   const { t, i18n } = useTranslation();
   // 화면 크기: 실제로 잰 크기를 씀 (휴대폰에 따라 창 크기 값이 카메라 구멍 자리만큼 작게 나와 오른쪽에 빈 띠가 생김)
   const win = useWindowDimensions();

@@ -67,7 +67,7 @@ export function StatusLegend() {
         </View>
       ))}
       <View style={styles.row}>
-        <Text style={{ color: colors.primary, fontSize: 12 }}>★</Text>
+        <Text style={{ color: colors.primaryText, fontSize: 13 }}>★</Text>
         <Text style={styles.legendText}>{t("tb_legend_current")}</Text>
       </View>
     </View>
@@ -81,5 +81,5 @@ const styles = StyleSheet.create({
   dot: { width: 10, height: 10, borderRadius: 5 },
   label: { fontSize: 13, fontWeight: "600" },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: space.md, paddingVertical: space.sm },
-  legendText: { color: colors.muted, fontSize: 12 },
+  legendText: { color: colors.muted, fontSize: 13 },
 });
