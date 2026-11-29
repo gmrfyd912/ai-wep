@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import * as NavigationBar from "expo-navigation-bar";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { StatusBar } from "expo-status-bar";
@@ -190,6 +190,7 @@ export default function GameScreen() {
   }, [data]);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
+  const [why, setWhy] = useState<Why | null>(null);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<Mode>("home");
   const [selected, setSelected] = useState<string | null>(null);
@@ -539,6 +540,47 @@ export default function GameScreen() {
   const tip = tips[tipAt % tips.length];
 
   const canPay = (c: GameCost) => res.steel >= c.steel && res.rods >= c.rods;
+  const whyKit: WhyKit = {
+    show: (w) => {
+      fx("error");
+      setWhy(w);
+    },
+    say: (text) => ({ short: text, text }),
+    workers: () => {
+      const list = data.buildings.filter((b) => b.busy_until && !b.instant).map((b) => t(`gm_b_${b.type}`)).slice(0, 3).join(", ");
+      return { short: t("gm_err_builders"), text: list ? `${t("gm_err_builders")}\n${t("gm_whyWorking", { list })}` : t("gm_err_builders") };
+    },
+    lack: (c) => {
+      const s = Math.max(0, (c.steel ?? 0) - res.steel), r = Math.max(0, (c.rods ?? 0) - res.rods);
+      const k = Math.max(0, (c.tech ?? 0) - res.tech), ps = Math.max(0, (c.passes ?? 0) - res.passes);
+      const parts: string[] = [];
+      if (s) parts.push(`${t("gm_steel")} ${s.toLocaleString()}`);
+      if (r) parts.push(`${t("gm_rods")} ${r.toLocaleString()}`);
+      if (k) parts.push(`${t("gm_tech")} ${k.toLocaleString()}`);
+      if (ps) parts.push(`${t("gm_passes")} ${ps.toLocaleString()}`);
+      if (!parts.length) return null;
+      const short = t("gm_whyLack", { list: parts.join(", ") });
+      const lines = [short];
+      let go: Why["go"];
+      if (s || r) {
+        // 창고에 다 담을 수 없는 값이면 창고부터 올려야 함
+        const big = [(c.steel ?? 0) > data.caps.steel ? t("gm_b_yard") : "", (c.rods ?? 0) > data.caps.rods ? t("gm_b_rodstore") : ""].filter(Boolean);
+        if (big.length) lines.push(t("gm_whyCap", { list: big.join(", ") }));
+        else {
+          lines.push(t("gm_whyGetRes"));
+          go = data.pending.steel + data.pending.rods > 0
+            ? { label: t("gm_collectAll"), onPress: doCollect }
+            : { label: t("gm_supplyGo"), onPress: () => void openSupply() };
+        }
+      }
+      if (k) {
+        lines.push(t("gm_info_tech", { m: data.speed_rule.tech_minutes }));
+        go = go ?? { label: t("gm_goDaily"), onPress: () => router.push("/daily") };
+      }
+      if (ps) lines.push(t("gm_info_passes", { h: data.speed_rule.pass_hours }));
+      return { short, text: `${short}\n${lines.slice(1).join(" ")}`, go };
+    },
+  };
   const ruleOf = (type: GameBuildingType, mv: GameBuilding | null): PlaceRule => {
     const cat = data.catalog.find((c) => c.type === type);
     return { w: mv?.w ?? cat?.w ?? 2, h: mv?.h ?? cat?.h ?? 2, coast: !!(mv?.coast ?? cat?.coast), sea: !!(mv?.sea ?? cat?.sea), skipId: mv?.id };
@@ -1183,6 +1225,7 @@ export default function GameScreen() {
   };
 
   return (
+    <WhyCtx.Provider value={whyKit}>
     <View style={styles.full} onLayout={(e) => {
       const { width: w, height: h } = e.nativeEvent.layout;
       if (w > 0 && h > 0 && (!box || Math.abs(box.w - w) > 0.5 || Math.abs(box.h - h) > 0.5)) setBox({ w, h });
@@ -1640,7 +1683,7 @@ export default function GameScreen() {
                 {data.todo.claimed ? (
                   <Text style={[styles.text, { color: "#4CD07D" }]}>{t("gm_todoClaimed")}</Text>
                 ) : (
-                  <AppButton label={t("gm_todoClaim")} icon="gift" disabled={busy || !data.todo.items.every((i) => i.done)} onPress={claimTodo} />
+                  <GBtn label={t("gm_todoClaim")} icon="gift" disabled={busy} why={data.todo.items.every((i) => i.done) ? null : whyKit.say(t("gm_whyTodo"))} onPress={claimTodo} />
                 )}
                 <ClassGift onState={apply} errorText={(e) => gameError(t, e)} />
               </Card>
@@ -1824,13 +1867,37 @@ export default function GameScreen() {
           <ActivityIndicator color="#fff" />
         </View>
       ) : null}
+      {/* 흐린 단추를 눌렀을 때: 웰디가 왜 안 되는지와 해결 방법을 말해 줌 */}
+      {why ? (
+        <Pressable style={styles.whyBack} onPress={() => setWhy(null)} accessibilityLabel={t("common_close")}>
+          <Pressable style={styles.whyCard} onPress={() => null}>
+            <StudyBuddy compact size={48} text={why.text} />
+            <View style={styles.row2}>
+              {why.go ? (
+                <View style={{ flex: 1 }}>
+                  <AppButton label={why.go.label} icon="arrow-forward-circle-outline" onPress={() => {
+                    const go = why.go!;
+                    setWhy(null);
+                    go.onPress();
+                  }} />
+                </View>
+              ) : null}
+              <View style={{ flex: 1 }}>
+                <AppButton label={t("common_close")} variant="secondary" onPress={() => setWhy(null)} />
+              </View>
+            </View>
+          </Pressable>
+        </Pressable>
+      ) : null}
     </View>
+    </WhyCtx.Provider>
   );
 }
 
 /** 짓기 목록 한 줄 */
 type BuildRow = {
   key: string;
+  why?: Why | null;
   type: GameBuildingType;
   title: string;
   /** 무엇이 좋아지는지 · 왜 못 하는지 (한 줄) */
@@ -1848,6 +1915,30 @@ type BuildRow = {
  * [짓기] 목록: 추천(지금 바로 할 수 있고 효과가 큰 것 3개) → 다른 건물 → 방어 시설 → 아직 못 짓는 것(조건).
  * 맨 아래에 작업 반장이 무엇을 하는지.
  */
+/** 흐린 단추의 이유 (박사 요청 2026-11-29: 단추만 흐리게 하지 말고 왜 안 되는지 알려 주기)
+ *  short = 단추 아래 한 줄, text = 눌렀을 때 웰디가 하는 말, go = 바로 해결하러 가는 단추 */
+type Why = { short: string; text: string; go?: { label: string; onPress: () => void } };
+type Need = { steel?: number; rods?: number; tech?: number; passes?: number };
+type WhyKit = { show: (w: Why) => void; lack: (c: Need) => Why | null; workers: () => Why; say: (text: string) => Why };
+const WhyCtx = createContext<WhyKit>({ show: () => null, lack: () => null, workers: () => ({ short: "", text: "" }), say: (text) => ({ short: text, text }) });
+
+/** 단추 아래 이유 한 줄 */
+function WhyNote({ why }: { why?: Why | null }) {
+  return why ? <Text style={styles.whyNote}>{why.short}</Text> : null;
+}
+
+/** 이유가 있으면 흐리게 보이되 누르면 웰디가 이유를 말해 주는 단추 */
+function GBtn({ why, ...p }: React.ComponentProps<typeof AppButton> & { why?: Why | null }) {
+  const kit = useContext(WhyCtx);
+  if (!why) return <AppButton {...p} />;
+  return (
+    <View style={{ gap: 4 }}>
+      <AppButton {...p} disabled={false} soft onPress={() => kit.show(why)} />
+      <WhyNote why={why} />
+    </View>
+  );
+}
+
 function BuildList({
   data,
   canPay,
@@ -1868,6 +1959,7 @@ function BuildList({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const kit = useContext(WhyCtx);
   const name = (k: string) => t(`gm_b_${k}`);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const free = data.builders.busy < data.builders.total;
@@ -1878,23 +1970,24 @@ function BuildList({
   // 새로 지을 수 있는 건물·방어 시설
   for (const c of data.catalog) {
     if (c.locked) {
-      rows.push({ key: `n-${c.type}`, type: c.type, title: name(c.type), note: t("gm_bl_lockedAt", { n: c.unlock }), warn: true, off: true, onPress: () => null, score: 0, def: !!c.defense, locked: true });
+      rows.push({ key: `n-${c.type}`, type: c.type, title: name(c.type), note: t("gm_bl_lockedAt", { n: c.unlock }), warn: true, off: true, why: kit.say(t("gm_bl_lockedAt", { n: c.unlock })), onPress: () => null, score: 0, def: !!c.defense, locked: true });
       continue;
     }
     if (c.full) {
       // 다 지었지만 본관이 오르면 더 지을 수 있음 → 조건을 보여 줌
       if (c.more_at && !c.defense)
-        rows.push({ key: `n-${c.type}`, type: c.type, title: `${name(c.type)} (${c.have}/${c.max})`, note: t("gm_bl_moreAt", { n: c.more_at }), warn: true, off: true, onPress: () => null, score: 0, def: false, locked: true });
+        rows.push({ key: `n-${c.type}`, type: c.type, title: `${name(c.type)} (${c.have}/${c.max})`, note: t("gm_bl_moreAt", { n: c.more_at }), warn: true, off: true, why: kit.say(t("gm_bl_moreAt", { n: c.more_at })), onPress: () => null, score: 0, def: false, locked: true });
       continue;
     }
     const noWorker = !c.instant && !free;
     const pay = canPay(c.cost);
-    const note = !pay ? t("gm_bl_noMoney") : noWorker ? t("gm_err_builders")
+    const why = !pay ? kit.lack(c.cost) : noWorker ? kit.workers() : null;
+    const note = why ? why.short
       : c.defense ? t("gm_bl_newDef", { n: c.have ?? 0, max: c.max ?? 0 })
       : (c.max ?? 1) > 1 ? t("gm_bl_newMulti", { n: c.have ?? 0, max: c.max ?? 0 }) : t("gm_bl_new");
     rows.push({
       key: `n-${c.type}`, type: c.type, title: name(c.type), note, warn: !pay || noWorker, cost: c.cost, seconds: c.seconds, instant: c.instant,
-      off: !pay || noWorker, onPress: () => onNew(c.type), score: c.defense ? 60 : 80, def: !!c.defense, locked: false,
+      off: !pay || noWorker, why, onPress: () => onNew(c.type), score: c.defense ? 60 : 80, def: !!c.defense, locked: false,
     });
   }
   // 올릴 수 있는 건물 (방파 장벽은 많아서 한 줄로: 장벽을 누르면 '모두 올리기')
@@ -1911,7 +2004,7 @@ function BuildList({
     const note =
       b.block === "hq_level" ? t("gm_blockHq")
       : b.block === "exam" ? t("gm_bl_exam")
-      : !pay ? t("gm_bl_noMoney")
+      : !pay ? (kit.lack(b.next.cost)?.short ?? t("gm_bl_noMoney"))
       : noWorker ? t("gm_err_builders")
       : isHq && opensNext.length ? t("gm_bl_opens", { list: opensNext.slice(0, 3).join(", ") })
       : t("gm_bl_up", { a: b.level, b: b.next.level });
@@ -1920,6 +2013,7 @@ function BuildList({
       key: `u-${b.id}`, type: b.type, title: `${name(b.type)} → ${t("gm_level", { n: b.next.level })}`, note,
       warn: off || b.block === "exam", level: b.level, cost: b.next.cost, seconds: b.next.seconds, instant: b.instant,
       off: off && b.block !== "exam",
+      why: b.block === "hq_level" ? kit.say(t("gm_blockHq")) : !pay ? kit.lack(b.next.cost) : noWorker ? kit.workers() : null,
       onPress: () => (b.block === "exam" && !off ? onExam() : onPick(b)),
       // 추천 순서: 본관 > 새 건물 > 생산·창고 > 그 밖 (레벨 낮을수록 먼저)
       score: (isHq ? 100 : ["cutting", "welding", "yard", "rodstore"].includes(b.type) ? 50 : 40) - b.level,
@@ -1934,7 +2028,7 @@ function BuildList({
   const locked = rows.filter((r) => r.locked);
   const working = data.buildings.filter((b) => leftOf(b) !== null && b.busy_until);
   const Row = ({ r }: { r: BuildRow }) => (
-    <Pressable onPress={r.onPress} disabled={r.off} style={({ pressed }) => [styles.blRow, r.off && { opacity: 0.5 }, pressed && { opacity: 0.7 }]}>
+    <Pressable onPress={() => (r.off ? (r.why ? kit.show(r.why) : null) : r.onPress())} style={({ pressed }) => [styles.blRow, r.off && { opacity: 0.5 }, pressed && { opacity: 0.7 }]}>
       <View style={styles.blIcon}>
         <BuildingIcon type={r.type} level={r.level || 1} />
         {r.level ? <Text style={styles.blLv}>{r.level}</Text> : null}
@@ -1946,7 +2040,7 @@ function BuildList({
         <Text style={[styles.small, { color: r.warn ? colors.warning : "#7FD18F" }]} numberOfLines={2}>
           {r.note}
         </Text>
-        {r.cost ? <CostIcons cost={r.cost} seconds={r.seconds} instant={r.instant} res={data.resources} /> : null}
+        {r.cost ? <CostIcons cost={r.cost} seconds={r.seconds} instant={r.instant} res={data.resources} noLack={!!r.why} /> : null}
       </View>
       {r.cost ? <Ionicons name="chevron-forward" size={16} color={colors.muted} /> : <Ionicons name="lock-closed" size={16} color={colors.muted} />}
     </Pressable>
@@ -2079,7 +2173,8 @@ function ActionBar({
   onStudy: (unit: string) => void;
 }) {
   const { t } = useTranslation();
-  const btns: { key: string; icon: React.ComponentProps<typeof Ionicons>["name"]; label: string; sub?: string; off?: boolean; hot?: boolean; onPress: () => void }[] = [];
+  const kit = useContext(WhyCtx);
+  const btns: { key: string; icon: React.ComponentProps<typeof Ionicons>["name"]; label: string; sub?: string; off?: boolean; why?: Why | null; hot?: boolean; onPress: () => void }[] = [];
   btns.push({ key: "info", icon: "information-circle", label: t("gm_ab_info"), onPress: onInfo });
   const nx = b.next;
   const workers = !b.instant && data.builders.busy >= data.builders.total;
@@ -2090,6 +2185,7 @@ function ActionBar({
       key: "up", icon: "arrow-up-circle", label: t("gm_ab_up"),
       sub: b.block === "hq_level" ? t("gm_ab_needHq") : workers ? t("gm_ab_noWorker") : costLine(t, nx.cost),
       off: busy || !!b.block || workers || !canPay(nx.cost), hot: true, onPress: onUpgrade,
+      why: b.block === "hq_level" ? kit.say(t("gm_blockHq")) : b.block ? null : workers ? kit.workers() : kit.lack(nx.cost),
     });
   if ((b.type === "cutting" || b.type === "welding") && b.pending > 0) btns.push({ key: "collect", icon: "cube", label: t("gm_collectShort"), sub: `+${b.pending}`, hot: true, onPress: onCollect });
   if (b.type === "dock") btns.push({ key: "ships", icon: "boat", label: t("gm_ships"), onPress: onShips });
@@ -2105,7 +2201,7 @@ function ActionBar({
       <Text style={styles.abTitle}>{b.level === 0 ? t("gm_building", { name: t(`gm_b_${b.type}`) }) : `${t(`gm_b_${b.type}`)} · ${t("gm_level", { n: b.level })}`}</Text>
       <View style={styles.abRow}>
         {btns.map((x) => (
-          <Pressable key={x.key} onPress={x.onPress} disabled={x.off} style={({ pressed }) => [styles.abBtn, x.hot && !x.off && styles.abHot, x.off && { opacity: 0.45 }, pressed && { opacity: 0.7 }]}>
+          <Pressable key={x.key} onPress={() => (x.off ? (x.why && !busy ? kit.show(x.why) : null) : x.onPress())} style={({ pressed }) => [styles.abBtn, x.hot && !x.off && styles.abHot, x.off && { opacity: 0.45 }, pressed && { opacity: 0.7 }]}>
             <Ionicons name={x.icon} size={22} color="#fff" />
             <Text style={styles.abText} numberOfLines={1}>
               {x.label}
@@ -2296,7 +2392,10 @@ function CostIcons({
   res,
   plus,
   lead,
+  noLack,
 }: {
+  /** 모자란 자원 줄을 안 붙임 (한 줄 단추 안에 들어갈 때) */
+  noLack?: boolean;
   cost?: { steel?: number; rods?: number } | null;
   tech?: number;
   fame?: number;
@@ -2312,16 +2411,24 @@ function CostIcons({
   const { t } = useTranslation();
   const items: { k: string; color?: string; icon?: IonName; text: string; label: string; low?: boolean }[] = [];
   const sign = plus ? "+" : "";
+  const need = (n: number) => `${sign}${n}`;
+  // 모자란 자원은 아래에 한 줄로: "모자란 자원: 강판 1,200, 용접봉 300"
+  const lackParts: string[] = [];
+  if (!plus && res && !noLack) {
+    if (cost?.steel && res.steel < cost.steel) lackParts.push(`${t("gm_steel")} ${(cost.steel - res.steel).toLocaleString()}`);
+    if (cost?.rods && res.rods < cost.rods) lackParts.push(`${t("gm_rods")} ${(cost.rods - res.rods).toLocaleString()}`);
+    if (tech && res.tech < tech) lackParts.push(`${t("gm_tech")} ${(tech - res.tech).toLocaleString()}`);
+  }
   if (zone) items.push({ k: "z", icon: "location-outline", text: zone, label: zone });
-  if (cost?.steel) items.push({ k: "s", color: RES_COLOR.steel, text: `${sign}${cost.steel}`, label: t("gm_steel"), low: !plus && !!res && res.steel < cost.steel });
-  if (cost?.rods) items.push({ k: "r", color: RES_COLOR.rods, text: `${sign}${cost.rods}`, label: t("gm_rods"), low: !plus && !!res && res.rods < cost.rods });
-  if (tech) items.push({ k: "t", color: RES_COLOR.tech, text: `${sign}${tech}`, label: t("gm_tech"), low: !plus && !!res && res.tech < tech });
+  if (cost?.steel) items.push({ k: "s", color: RES_COLOR.steel, text: need(cost.steel), label: t("gm_steel"), low: !plus && !!res && res.steel < cost.steel });
+  if (cost?.rods) items.push({ k: "r", color: RES_COLOR.rods, text: need(cost.rods), label: t("gm_rods"), low: !plus && !!res && res.rods < cost.rods });
+  if (tech) items.push({ k: "t", color: RES_COLOR.tech, text: need(tech), label: t("gm_tech"), low: !plus && !!res && res.tech < tech });
   if (passes) items.push({ k: "p", color: RES_COLOR.passes, text: `${sign}${passes}`, label: t("gm_passes") });
   if (fame) items.push({ k: "f", color: RES_COLOR.fame, text: `${sign}${fame}`, label: t("gm_fame") });
   if (instant) items.push({ k: "i", icon: "flash-outline", text: t("gm_instant"), label: t("gm_instant") });
   else if (seconds) items.push({ k: "c", icon: "time-outline", text: clock(seconds), label: clock(seconds) });
   if (!items.length || (items.length === 1 && zone)) items.push({ k: "0", icon: "gift-outline", text: t("gm_free"), label: t("gm_free") });
-  return (
+  const row = (
     <View style={styles.costRow}>
       {lead ? <Text style={styles.small}>{lead}</Text> : null}
       {items.map((it) => (
@@ -2330,6 +2437,13 @@ function CostIcons({
           <Text style={[styles.costText, plus && it.color && { color: "#7FD18F" }, it.low && { color: "#FF8A80" }]}>{it.text}</Text>
         </View>
       ))}
+    </View>
+  );
+  if (!lackParts.length) return row;
+  return (
+    <View style={{ gap: 2 }}>
+      {row}
+      <Text style={styles.whyNote}>{t("gm_whyLack", { list: lackParts.join(", ") })}</Text>
     </View>
   );
 }
@@ -2439,6 +2553,7 @@ function BuildingPanel({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const kit = useContext(WhyCtx);
   const name = t(`gm_b_${b.type}`);
   const df = b.defense;
   const walls = b.type === "wall" ? data.buildings.filter((x) => x.type === "wall") : [];
@@ -2470,15 +2585,16 @@ function BuildingPanel({
           <InfoTitle title={t("gm_leftLine", { time: clock(left) })} info={t("gm_speedRule", { m: data.speed_rule.tech_minutes, h: data.speed_rule.pass_hours })} />
           <View style={styles.row2}>
             <View style={{ flex: 1 }}>
-              <AppButton
+              <GBtn
                 label={t("gm_speedTech", { n: speedTech })}
                 variant="secondary"
-                disabled={busy || data.resources.tech < speedTech}
+                disabled={busy}
+                why={kit.lack({ tech: speedTech })}
                 onPress={() => onSpeed("tech")}
               />
             </View>
             <View style={{ flex: 1 }}>
-              <AppButton label={t("gm_speedPass")} variant="secondary" disabled={busy || data.resources.passes < 1} onPress={() => onSpeed("pass")} />
+              <GBtn label={t("gm_speedPass")} variant="secondary" disabled={busy} why={kit.lack({ passes: 1 })} onPress={() => onSpeed("pass")} />
             </View>
           </View>
         </>
@@ -2521,7 +2637,7 @@ function BuildingPanel({
           <Text style={styles.text}>{t("gm_wallsAll", { n: wallTodo.length, from: wallLow, to: wallLow + 1 })}</Text>
           <CostIcons cost={wallCost} instant res={data.resources} />
           {wallTodo[0].block === "hq_level" ? <Text style={styles.warn}>{t("gm_blockHq")}</Text> : (
-            <AppButton label={canPay(wallCost) ? t("gm_wallsAllBtn") : t("gm_err_money")} icon="layers-outline" disabled={busy || !canPay(wallCost)} onPress={onWalls} />
+            <GBtn label={t("gm_wallsAllBtn")} icon="layers-outline" disabled={busy} why={kit.lack(wallCost)} onPress={onWalls} />
           )}
         </View>
       ) : null}
@@ -2538,10 +2654,11 @@ function BuildingPanel({
             <Text style={styles.warn}>{t("gm_blockHq")}</Text>
           ) : null}
           {!block ? (
-            <AppButton
-              label={workers ? t("gm_err_builders") : canPay(nx.cost) ? t("gm_upgrade") : t("gm_err_money")}
+            <GBtn
+              label={t("gm_upgrade")}
               icon="arrow-up-circle-outline"
-              disabled={busy || workers || !canPay(nx.cost)}
+              disabled={busy}
+              why={workers ? kit.workers() : kit.lack(nx.cost)}
               onPress={onUpgrade}
             />
           ) : null}
@@ -2592,6 +2709,7 @@ function ShipPanel({
   onSpeed: (using: "tech" | "pass") => void;
 }) {
   const { t } = useTranslation();
+  const kit = useContext(WhyCtx);
   const s = data.ship;
   const fleet = data.fleet;
   const fleetBox = fleet ? (
@@ -2630,7 +2748,7 @@ function ShipPanel({
             <View style={styles.chips}>
               <Text style={styles.small}>{t("gm_armsLabel")}</Text>
               {Array.from({ length: f.slots }, (_, i) => (
-                <Pressable key={i} disabled={busy || have.length === 0} onPress={() => cycle(i)} style={[styles.chip, !arms[i] && { borderStyle: "dashed" }]}>
+                <Pressable key={i} disabled={busy} onPress={() => (have.length === 0 ? kit.show(kit.say(t("gm_whyNoArms"))) : cycle(i))} style={[styles.chip, !arms[i] && { borderStyle: "dashed" }]}>
                   <Text style={styles.chipText}>{arms[i] ? t(`gm_w_${arms[i]}`) : t("gm_slotEmpty")}</Text>
                 </Pressable>
               ))}
@@ -2639,10 +2757,10 @@ function ShipPanel({
               <View style={{ gap: 4 }}>
                 <Text style={styles.warn}>{t("gm_repairing", { time: clock(Math.max(0, f.repair_left - gone)) })}</Text>
                 <View style={styles.row2}>
-                  <Pressable disabled={busy || data.resources.tech < (f.repair_speed?.tech ?? 0)} onPress={() => onRepairSpeed(f.id, "tech")} style={styles.chip}>
+                  <Pressable disabled={busy} onPress={() => { const w = kit.lack({ tech: f.repair_speed?.tech ?? 0 }); if (w) kit.show(w); else onRepairSpeed(f.id, "tech"); }} style={[styles.chip, data.resources.tech < (f.repair_speed?.tech ?? 0) && { opacity: 0.5 }]}>
                     <Text style={styles.chipText}>{t("gm_speedTech", { n: f.repair_speed?.tech ?? 0 })}</Text>
                   </Pressable>
-                  <Pressable disabled={busy || data.resources.passes < 1} onPress={() => onRepairSpeed(f.id, "pass")} style={styles.chip}>
+                  <Pressable disabled={busy} onPress={() => { const w = kit.lack({ passes: 1 }); if (w) kit.show(w); else onRepairSpeed(f.id, "pass"); }} style={[styles.chip, data.resources.passes < 1 && { opacity: 0.5 }]}>
                     <Text style={styles.chipText}>{t("gm_speedPass")}</Text>
                   </Pressable>
                 </View>
@@ -2651,10 +2769,10 @@ function ShipPanel({
               <View style={{ gap: 4 }}>
                 {/* 체력이 얼마 남았는지로 보여 줌 (예전 '다침 180/180'은 헷갈림, 박사 질문 2026-11-28) */}
                 <Text style={styles.warn}>{t("gm_shipHurt", { hp: Math.max(0, (f.max_hp ?? f.hp) - (f.damage ?? 0)), max: f.max_hp ?? f.hp })}</Text>
-                <Pressable disabled={busy || data.resources.rods < f.repair.rods} onPress={() => onRepair(f.id)} style={[styles.linkRow, data.resources.rods < f.repair.rods && { opacity: 0.5 }]}>
+                <Pressable disabled={busy} onPress={() => { const w = kit.lack({ rods: f.repair!.rods }); if (w) kit.show(w); else onRepair(f.id); }} style={[styles.linkRow, data.resources.rods < f.repair.rods && { opacity: 0.5 }]}>
                   <Ionicons name="construct-outline" size={14} color={colors.primary} />
                   <Text style={styles.linkText}>{t("gm_repairShort")}</Text>
-                  <CostIcons cost={{ rods: f.repair.rods }} seconds={f.repair.seconds} res={data.resources} />
+                  <CostIcons cost={{ rods: f.repair.rods }} seconds={f.repair.seconds} res={data.resources} noLack />
                 </Pressable>
                 {data.resources.rods < f.repair.rods ? (
                   <Text style={styles.small}>{t("gm_repairNeedRods", { n: f.repair.rods, have: data.resources.rods })}</Text>
@@ -2662,14 +2780,18 @@ function ShipPanel({
               </View>
             ) : null}
             {hn ? (
-              <Pressable disabled={busy || !canHull} onPress={() => onHull(f.id)} style={[styles.linkRow, !canHull && { opacity: 0.5 }]}>
+              <Pressable disabled={busy || hn.block === "max"} onPress={() => {
+                const w = hn.block === "hq_level" ? kit.say(t("gm_hullHq")) : kit.lack({ ...(hullCost ?? {}), tech: hn.cost.tech });
+                if (w) kit.show(w); else onHull(f.id);
+              }} style={[styles.linkRow, !canHull && { opacity: 0.5 }]}>
                 <Ionicons name="arrow-up-circle-outline" size={14} color={colors.primary} />
                 <Text style={styles.linkText}>
                   {hn.block === "hq_level" ? t("gm_hullHq") : hn.block === "max" ? t("gm_maxLevel") : t("gm_hullUpShort", { n: hn.level })}
                 </Text>
-                {!hn.block ? <CostIcons cost={hullCost} tech={hn.cost.tech} res={data.resources} /> : null}
+                {!hn.block ? <CostIcons cost={hullCost} tech={hn.cost.tech} res={data.resources} noLack /> : null}
               </Pressable>
             ) : null}
+            {hn && !hn.block ? <WhyNote why={kit.lack({ ...(hullCost ?? {}), tech: hn.cost.tech })} /> : null}
           </View>
         );
       })}
@@ -2720,10 +2842,10 @@ function ShipPanel({
         ) : (
           <View style={styles.row2}>
             <View style={{ flex: 1 }}>
-              <AppButton label={t("gm_speedTech", { n: tech })} variant="secondary" disabled={busy || data.resources.tech < tech} onPress={() => onSpeed("tech")} />
+              <GBtn label={t("gm_speedTech", { n: tech })} variant="secondary" disabled={busy} why={kit.lack({ tech })} onPress={() => onSpeed("tech")} />
             </View>
             <View style={{ flex: 1 }}>
-              <AppButton label={t("gm_speedPass")} variant="secondary" disabled={busy || data.resources.passes < 1} onPress={() => onSpeed("pass")} />
+              <GBtn label={t("gm_speedPass")} variant="secondary" disabled={busy} why={kit.lack({ passes: 1 })} onPress={() => onSpeed("pass")} />
             </View>
           </View>
         )}
@@ -2765,7 +2887,10 @@ function ShipPanel({
                 </Text>
                 <CostIcons cost={x.cost} seconds={x.seconds} res={data.resources} />
               </View>
-              <Pressable style={[styles.smallBtn, !ok && { opacity: 0.4 }]} disabled={!ok || busy} onPress={() => onStart(x.kind)}>
+              <Pressable style={[styles.smallBtn, !ok && { opacity: 0.4 }]} disabled={busy} onPress={() => {
+                const w = lock ? kit.say(lock) : kit.lack(x.cost);
+                if (w) kit.show(w); else onStart(x.kind);
+              }}>
                 <Text style={styles.smallBtnText}>{t("gm_shipStart")}</Text>
               </Pressable>
             </View>
@@ -2794,7 +2919,10 @@ function ShipPanel({
               <CostIcons cost={x.cost} seconds={x.seconds} res={data.resources} />
               <CostIcons lead={t("gm_getShort")} plus cost={x.pay} tech={x.pay.tech} fame={x.fame} />
             </View>
-            <Pressable style={[styles.smallBtn, !ok && { opacity: 0.4 }]} disabled={!ok || busy} onPress={() => onStart(x.kind)}>
+            <Pressable style={[styles.smallBtn, !ok && { opacity: 0.4 }]} disabled={busy} onPress={() => {
+              const w = lock ? kit.say(lock) : kit.lack(x.cost);
+              if (w) kit.show(w); else onStart(x.kind);
+            }}>
               <Text style={styles.smallBtnText}>{t("gm_shipStart")}</Text>
             </Pressable>
           </View>
@@ -2831,6 +2959,7 @@ function BattlePanel({
   onPlan: (stage: number) => void;
 }) {
   const { t } = useTranslation();
+  const kit = useContext(WhyCtx);
   const ships = data.fleet?.ships ?? [];
   const ready = ships.filter((f) => !f.damage && f.repair_left === undefined);
   const [stage, setStage] = useState<number | null>(initialStage ?? null);
@@ -2846,7 +2975,7 @@ function BattlePanel({
         <>
           <View style={styles.chips}>
             {pirate.stages.map((x) => (
-              <Pressable key={x.no} disabled={!x.open && !x.monthly} onPress={() => setStage(x.no)} style={[styles.stageChip, cur === x.no && styles.stageOn, !x.open && { opacity: 0.4 }, x.monthly && { borderColor: "#FFD166" }]}>
+              <Pressable key={x.no} onPress={() => (!x.open && !x.monthly ? kit.show(kit.say(t("gm_whyStage"))) : setStage(x.no))} style={[styles.stageChip, cur === x.no && styles.stageOn, !x.open && { opacity: 0.4 }, x.monthly && { borderColor: "#FFD166" }]}>
                 <Text style={styles.chipText}>{x.monthly ? `${x.open ? "" : "🔒 "}${t("gm_fl_chip")}` : x.open ? t("gm_bt_stage", { n: x.no }) : `🔒 ${x.no}`}</Text>
                 <Text style={styles.starText}>{[0, 1, 2].map((k) => (k < x.stars ? "★" : "☆")).join("")}</Text>
               </Pressable>
@@ -2880,7 +3009,8 @@ function BattlePanel({
             </Pressable>
           ) : null}
           {/* 출동 준비: 배·대원을 고르고, 전투 중에 배를 한 척씩 원하는 해안으로 보냄 */}
-          <AppButton label={t("gm_lv_prepare")} icon="navigate-outline" disabled={busy || ready.length === 0 || !pirate.stages[cur - 1]?.open} onPress={() => onPlan(cur)} />
+          <GBtn label={t("gm_lv_prepare")} icon="navigate-outline" disabled={busy}
+            why={!pirate.stages[cur - 1]?.open ? kit.say(t("gm_whyStage")) : ready.length === 0 ? kit.say(t("gm_whyNoFleet")) : null} onPress={() => onPlan(cur)} />
           <Text style={styles.small}>{t("gm_lv_howShort")}</Text>
           {pirate.history.length ? (
             <View style={styles.next}>
@@ -2930,6 +3060,7 @@ function ArmsPanel({
   onUpgrade: (k: GameWeaponKind) => void;
 }) {
   const { t } = useTranslation();
+  const kit = useContext(WhyCtx);
   const w = data.weapons;
   const r = data.resources;
   return (
@@ -2961,11 +3092,17 @@ function ArmsPanel({
               ) : null}
             </View>
             {!x.level ? (
-              <Pressable style={[styles.smallBtn, !canRes && { opacity: 0.4 }]} disabled={!canRes || busy} onPress={() => onResearch(x.kind)}>
+              <Pressable style={[styles.smallBtn, !canRes && { opacity: 0.4 }]} disabled={busy} onPress={() => {
+                const w = x.lock ? kit.say(t("gm_needAcademy", { n: x.academy })) : kit.lack({ tech: x.tech });
+                if (w) kit.show(w); else onResearch(x.kind);
+              }}>
                 <Text style={styles.smallBtnText}>{t("gm_research")}</Text>
               </Pressable>
             ) : (
-              <Pressable style={[styles.smallBtn, !canUp && { opacity: 0.4 }]} disabled={!canUp || busy} onPress={() => onUpgrade(x.kind)}>
+              <Pressable style={[styles.smallBtn, !canUp && { opacity: 0.4 }]} disabled={busy || !nx || nx.block === "max"} onPress={() => {
+                const w = !nx ? null : nx.block === "hq_level" ? kit.say(t("gm_blockHq")) : kit.lack(nx.cost);
+                if (w) kit.show(w); else onUpgrade(x.kind);
+              }}>
                 <Text style={styles.smallBtnText}>{t("gm_upgradeShort")}</Text>
               </Pressable>
             )}
@@ -2996,6 +3133,7 @@ function ReclaimCard({
   onSpeed: (using: "tech" | "pass") => void;
 }) {
   const { t } = useTranslation();
+  const kit = useContext(WhyCtx);
   const nx = rc.next;
   const tech = left !== null ? Math.ceil(left / (data.speed_rule.tech_minutes * 60)) : 0;
   const why =
@@ -3013,10 +3151,10 @@ function ReclaimCard({
           </Text>
           <View style={styles.row2}>
             <View style={{ flex: 1 }}>
-              <AppButton label={t("gm_speedTech", { n: tech })} variant="secondary" disabled={busy || data.resources.tech < tech} onPress={() => onSpeed("tech")} />
+              <GBtn label={t("gm_speedTech", { n: tech })} variant="secondary" disabled={busy} why={kit.lack({ tech })} onPress={() => onSpeed("tech")} />
             </View>
             <View style={{ flex: 1 }}>
-              <AppButton label={t("gm_speedPass")} variant="secondary" disabled={busy || data.resources.passes < 1} onPress={() => onSpeed("pass")} />
+              <GBtn label={t("gm_speedPass")} variant="secondary" disabled={busy} why={kit.lack({ passes: 1 })} onPress={() => onSpeed("pass")} />
             </View>
           </View>
         </>
@@ -3434,6 +3572,9 @@ const styles = StyleSheet.create({
   toastWrap: { position: "absolute", left: 300, gap: 6, alignItems: "flex-end" },
   toast: { backgroundColor: "#0B2033F2", borderRadius: radius.md, paddingVertical: 8, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.primary, maxWidth: 420 },
   toastTitle: { color: colors.success, fontSize: 12, fontWeight: "700" },
+  whyNote: { color: "#FF8A80", fontSize: 12, lineHeight: 17 },
+  whyBack: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.45)", alignItems: "center", justifyContent: "center", padding: 16, zIndex: 50 },
+  whyCard: { width: "100%", maxWidth: 440, backgroundColor: colors.card, borderRadius: 16, padding: 14, gap: 12 },
   toastText: { color: "#fff", fontSize: 13, lineHeight: 18 },
   toastSmall: { color: "#FFFFFFAA", fontSize: 11 },
   tutRow: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: HUD, borderRadius: 12, paddingVertical: 4, paddingHorizontal: 10, alignSelf: "flex-start" },
