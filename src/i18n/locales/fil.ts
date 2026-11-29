@@ -1502,6 +1502,7 @@ const fil: Translation = {
   gm_setExamBad: "0–20 bawat uri, hindi bababa sa 1 tanong sa kabuuan, at pasado mula 1 hanggang sa kabuuan.",
   gm_tip_full: "Puno ang imbakan kaya naghihintay ang study rewards na {{steel}} steel at {{rods}} rod. Gumastos o i-upgrade ang imbakan para makuha.",
   gm_infoFull: "Puno na ang imbakan (max {{cap}}). Gumastos o i-upgrade ang imbakan para makakuha pa.",
+  gm_full: "PUNO",
   gm_dropped: "Puno ang imbakan kaya natapon ang {{what}}. I-upgrade ang imbakan o gumastos.",
   gm_infoNearFull: "Malapit nang mapuno ({{pct}}%). I-upgrade ang {{b}}.",
   gm_roomLeft: "Natitirang puwang sa imbakan: bakal {{n}}",

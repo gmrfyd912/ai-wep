@@ -1502,6 +1502,7 @@ const vi: Translation = {
   gm_setExamBad: "Mỗi loại 0–20 câu, tổng ít nhất 1 câu, số câu đỗ từ 1 đến tổng số câu.",
   gm_tip_full: "Kho đầy nên phần thưởng học tập {{steel}} thép và {{rods}} que hàn đang chờ. Hãy dùng tài nguyên hoặc nâng cấp kho để nhận.",
   gm_infoFull: "Kho đã đầy (tối đa {{cap}}). Hãy dùng bớt hoặc nâng cấp kho để nhận thêm.",
+  gm_full: "ĐẦY",
   gm_dropped: "Kho đã đầy nên {{what}} bị bỏ đi. Hãy nâng cấp kho hoặc dùng bớt tài nguyên.",
   gm_infoNearFull: "Sắp đầy ({{pct}}%). Hãy nâng cấp {{b}}.",
   gm_roomLeft: "Chỗ trống trong kho: thép {{n}}",

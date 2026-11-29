@@ -1502,6 +1502,7 @@ const en: Translation = {
   gm_setExamBad: "Use 0–20 per type, at least 1 question in total, and a pass count from 1 up to the total.",
   gm_tip_full: "Storage is full, so study rewards of {{steel}} steel and {{rods}} rods are waiting. Spend resources or upgrade storage to get them.",
   gm_infoFull: "Storage is full (max {{cap}}). Spend some or upgrade storage to get more.",
+  gm_full: "FULL",
   gm_dropped: "Storage was full, so {{what}} was thrown away. Upgrade storage or spend some resources.",
   gm_infoNearFull: "Almost full ({{pct}}%). Upgrade the {{b}}.",
   gm_roomLeft: "Storage space left: steel {{n}}",
