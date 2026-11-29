@@ -203,12 +203,15 @@ export function AppButton({
   variant = "primary",
   icon,
   disabled,
+  soft,
 }: {
   label: string;
   onPress?: () => void;
   variant?: "primary" | "secondary" | "danger";
   icon?: IconName;
   disabled?: boolean;
+  /** 흐리게 보이지만 누를 수 있음 (눌렀을 때 왜 안 되는지 알려 줄 때) */
+  soft?: boolean;
 }) {
   const bg =
     variant === "primary" ? colors.primary : variant === "danger" ? colors.danger : colors.cardAlt;
@@ -218,7 +221,7 @@ export function AppButton({
       disabled={disabled}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.75 : 1 },
+        { backgroundColor: bg, opacity: disabled ? 0.4 : soft ? (pressed ? 0.35 : 0.45) : pressed ? 0.75 : 1 },
       ]}
     >
       {icon ? <Ionicons name={icon} size={18} color={colors.text} /> : null}
