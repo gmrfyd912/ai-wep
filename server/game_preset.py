@@ -36,8 +36,8 @@ def _key(uid):
     return f"game_backup:{uid}"
 
 
-def _fleet_plan(lv, dock_lv, cap):
-    kinds = [k for k, sp in game.WARSHIPS.items() if not sp.get("soon") and sp["hq"] <= lv and sp["dock"] <= dock_lv]
+def _fleet_plan(lv, dock_lv, cap):   # dock_lv = 군항 부두 레벨 (전투함은 부두에서 만듦)
+    kinds = [k for k, sp in game.WARSHIPS.items() if not sp.get("soon") and sp["hq"] <= lv and sp["pier"] <= dock_lv]
     out = []
     if "landing" in kinds and cap:
         out.append("landing")
@@ -95,7 +95,7 @@ def plan(lv, old_crews=None):
     weapons = {k: (lv if sp["academy"] <= academy else 0) for k, sp in game.WEAPONS.items()}
     weapons["gun"] = max(1, weapons["gun"])
     cap = lv_of["pier"] + 1 if lv_of.get("pier") else 0
-    fleet = _fleet_plan(lv, lv_of["dock"], cap)
+    fleet = _fleet_plan(lv, lv_of.get("pier", 0), cap)
     arms = [k for k in SHIP_ARMS if weapons.get(k)]
     ships = [{"kind": k, "hull": lv, "weapons": arms[:game.WARSHIPS[k]["slots"]]} for k in fleet]
     cap = game_raid.crew_cap(blds)
