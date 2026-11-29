@@ -95,6 +95,7 @@ function RootStack() {
       <Stack.Screen name="assess/sheet" options={{ title: t("as_sheet_title") }} />
       <Stack.Screen name="assess/exam/[id]" options={{ title: t("ex_section") }} />
       <Stack.Screen name="assess/exam/edit" options={{ title: t("ex_edit_title") }} />
+      <Stack.Screen name="assess/exam/scores" options={{ title: t("ex_scores_title") }} />
     </Stack>
     {/* 수업 중 돌발 OX: 교육생은 어느 화면에서든 문제가 뜬다 */}
     <LiveOxPopup />

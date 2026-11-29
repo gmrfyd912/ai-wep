@@ -2,12 +2,15 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { ExamStatePill } from "@/components/ExamSection";
 import { AppButton, Card, Chips, ErrorRetry, Label, LoadingView, Screen, SectionTitle } from "@/components/ui";
 import {
+  API_URL,
+  getPaperLinks,
+  type PaperLink,
   addExamQuestion,
   bankExamQuestion,
   checkExamQuestion,
@@ -178,7 +181,8 @@ export default function ExamReview() {
                 <Text style={[styles.name, { color: colors.success }]}>{t("ex_locked", { time: e.locked_at ? shortTime(e.locked_at) : "" })}</Text>
               </View>
               {e.forms_ready ? <Text style={styles.small}>{t("ex_locked_forms")}</Text> : null}
-              <Text style={styles.small}>{t("ex_paper_soon")}</Text>
+              <PaperDownloads examId={id} />
+              <AppButton label={t("ex_scores_open")} icon="create-outline" onPress={() => router.push({ pathname: "/assess/exam/scores", params: { id } })} />
               <AppButton label={t("ex_unlock")} icon="lock-open-outline" variant="secondary" disabled={busy} onPress={() => act(() => unlockExam(id))} />
               <Text style={styles.small}>{t("ex_unlockHint")}</Text>
             </>
@@ -209,6 +213,67 @@ export default function ExamReview() {
       </View>
       <PageModal examId={id} page={page} onClose={() => setPage(null)} />
     </Screen>
+  );
+}
+
+/** 종이 시험 내려받기: 문제지·답안지(A/B형)·정답지, Word·PDF (10분짜리 링크를 브라우저로 연다) */
+function PaperDownloads({ examId }: { examId: string }) {
+  const { t } = useTranslation();
+  const [links, setLinks] = useState<PaperLink[] | null>(null);
+  const [exp, setExp] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const fetchLinks = async () => {
+    setErr("");
+    setBusy(true);
+    try {
+      const r = await getPaperLinks(examId);
+      setLinks(r.links);
+      setExp(r.expires_at);
+      return r.links;
+    } catch (x) {
+      setErr(t(errKey(x)));
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const open = async (l: PaperLink) => {
+    let use = l;
+    if (Date.now() / 1000 > exp - 30) {
+      const fresh = await fetchLinks();
+      use = fresh?.find((x) => x.doc === l.doc && x.form === l.form && x.fmt === l.fmt) ?? l;
+    }
+    Linking.openURL(`${API_URL}${use.path}`).catch(() => setErr(t("error_network")));
+  };
+  const rows: { doc: PaperLink["doc"]; form: "A" | "B" | null }[] = [
+    { doc: "questions", form: "A" },
+    { doc: "questions", form: "B" },
+    { doc: "answers", form: "A" },
+    { doc: "answers", form: "B" },
+    { doc: "key", form: null },
+  ];
+  return (
+    <View style={styles.paperBox}>
+      <Text style={styles.name}>{t("ex_paper_title")}</Text>
+      {!links ? (
+        <AppButton label={t("ex_paper_make")} icon="download-outline" variant="secondary" disabled={busy} onPress={fetchLinks} />
+      ) : (
+        rows.map((r) => (
+          <View key={`${r.doc}${r.form}`} style={styles.paperRow}>
+            <Text style={[styles.small, { flex: 1, color: colors.text, fontWeight: "700" }]}>
+              {t(`ex_paper_${r.doc}`)}{r.form ? ` · ${t("ex_paper_form", { f: r.form })}` : ""}
+            </Text>
+            {(["docx", "pdf"] as const).map((fmt) => {
+              const l = links.find((x) => x.doc === r.doc && x.form === r.form && x.fmt === fmt);
+              return l ? <SmallBtn key={fmt} icon="document-outline" label={fmt === "docx" ? "Word" : "PDF"} onPress={() => open(l)} disabled={busy} /> : null;
+            })}
+          </View>
+        ))
+      )}
+      <Text style={styles.small}>{t("ex_paper_hint")}</Text>
+      {err ? <Text style={styles.err}>{err}</Text> : null}
+    </View>
   );
 }
 
@@ -583,6 +648,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.sm,
     paddingVertical: 8,
   },
+  paperBox: { gap: 6, padding: space.sm, borderRadius: radius.md, backgroundColor: colors.cardAlt },
+  paperRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   modal: { flex: 1, backgroundColor: colors.bg },
   modalHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: space.md, paddingTop: space.xl },
 });
