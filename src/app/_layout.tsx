@@ -71,6 +71,7 @@ function RootStack() {
       <Stack.Screen name="boards" options={{ title: t("admin_boards") }} />
       <Stack.Screen name="gallery" options={{ title: t("tab_gallery") }} />
       <Stack.Screen name="ranking" options={{ title: t("tab_ranking") }} />
+      <Stack.Screen name="community" options={{ title: t("tab_community") }} />
       <Stack.Screen name="notifications" options={{ title: t("noti_title") }} />
       <Stack.Screen name="manage" options={{ headerShown: false }} />
       <Stack.Screen name="book" options={{ title: t("tb_viewerTitle") }} />

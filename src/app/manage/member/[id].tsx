@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Switch, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { AppButton, Body, Card, Chips, Label, Screen, SectionTitle } from "@/components/ui";
+import { AppButton, DangerZone, Body, Card, Chips, Label, Screen, SectionTitle } from "@/components/ui";
 import {
   authErrorKey,
   canManage,
@@ -154,7 +154,9 @@ export default function ManageMember() {
           {m.status === "disabled" || m.status === "graduated" ? (
             <AppButton label={t("manage_enable")} variant="secondary" onPress={() => setStatus("active")} disabled={busy} />
           ) : m.status === "active" ? (
-            <AppButton label={t("manage_disable")} variant="danger" onPress={() => setStatus("disabled")} disabled={busy} />
+            <DangerZone>
+              <AppButton label={t("manage_disable")} variant="danger" onPress={() => setStatus("disabled")} disabled={busy} />
+            </DangerZone>
           ) : null}
         </>
       ) : null}

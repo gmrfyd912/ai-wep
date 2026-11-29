@@ -29,6 +29,8 @@ const NUMBER_KEYS = [
   "unit_pages_pct",
   "unit_correct",
   "practice_steel",
+  "home_bonus_steel",
+  "home_bonus_tech",
   "pass_day_max",
   "pass_high_score",
   "pass_jump",
@@ -125,13 +127,32 @@ export default function GameSettingsScreen() {
   }
   const examTotal = EXAM_KEYS.slice(0, 4).reduce((a, k) => a + (Number(text[k]) || 0), 0);
   return (
-    <Screen>
+    <Screen
+      footer={
+        <>
+          {msg ? <Text style={{ color: colors.muted, textAlign: "center" }}>{msg}</Text> : null}
+          <AppButton label={t("common_save")} icon="save-outline" disabled={saving} onPress={saveNumbers} />
+        </>
+      }
+    >
       <Card>
         <View style={styles.row}>
           <Text style={styles.label}>{t("gm_setEnabled")}</Text>
           <Switch value={!!st.enabled} onValueChange={(v) => save({ ...st, enabled: v })} trackColor={{ true: colors.primary, false: colors.border }} />
         </View>
         <Text style={styles.hint}>{t("gm_setEnabledHint")}</Text>
+      </Card>
+      <Card>
+        <View style={styles.row}>
+          <Text style={[styles.label, { flex: 1 }]}>{t("gm_set_home_bonus_on")}</Text>
+          <Switch
+            value={st.home_bonus_on !== false}
+            disabled={saving}
+            onValueChange={(v) => save({ ...st, home_bonus_on: v })}
+            trackColor={{ true: colors.primary, false: colors.border }}
+          />
+        </View>
+        <Text style={styles.hint}>{t("gm_setHomeBonusHint")}</Text>
       </Card>
       <Body muted>{t("gm_setIntro")}</Body>
       <Card style={{ gap: space.sm }}>
@@ -248,8 +269,6 @@ export default function GameSettingsScreen() {
             })
           : null}
       </Card>
-      {msg ? <Text style={{ color: colors.muted }}>{msg}</Text> : null}
-      <AppButton label={t("common_save")} icon="save-outline" disabled={saving} onPress={saveNumbers} />
     </Screen>
   );
 }
