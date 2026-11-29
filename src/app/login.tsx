@@ -1,6 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+
+import { GAME_BUILD } from "@/game/build";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -83,11 +85,13 @@ export default function LoginScreen() {
           <Text style={styles.link}>{t("login_signup")}</Text>
         </Pressable>
       </View>
+      <Text style={styles.ver}>ver {GAME_BUILD}</Text>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  ver: { alignSelf: "center", color: colors.faint, fontSize: 13, marginTop: 8 },
   lang: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-end", minHeight: 40, paddingHorizontal: space.sm },
   langText: { color: colors.muted, fontSize: 15 },
   brand: { alignItems: "center", marginTop: space.md, marginBottom: space.lg, gap: 6 },

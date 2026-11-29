@@ -1,10 +1,13 @@
 import { router } from "expo-router";
+import { Text } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { Body, Card, ListRow, Screen } from "@/components/ui";
 import { LANGUAGES } from "@/i18n";
 import { logout as serverLogout } from "@/lib/api";
+import { GAME_BUILD } from "@/game/build";
 import { useSession } from "@/state/session";
+import { colors } from "@/theme";
 
 export default function SettingsScreen() {
   const { t, i18n } = useTranslation();
@@ -33,6 +36,7 @@ export default function SettingsScreen() {
       <ListRow icon="key-outline" title={t("pw_title")} onPress={() => router.push("/change-password")} />
       <ListRow icon="shield-outline" title={t("settings_privacy")} onPress={() => router.push("/settings/privacy")} />
       <ListRow icon="log-out-outline" title={t("settings_logout")} onPress={logout} />
+      <Text style={{ alignSelf: "center", color: colors.faint, fontSize: 13, marginTop: 8 }}>ver {GAME_BUILD}</Text>
     </Screen>
   );
 }
