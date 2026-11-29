@@ -248,7 +248,8 @@ export default function ExamReview() {
               </View>
               {e.forms_ready ? <Text style={styles.small}>{t("ex_locked_forms")}</Text> : null}
               <PaperDownloads examId={id} />
-              <AppButton label={t("ex_scores_open")} icon="create-outline" onPress={() => router.push({ pathname: "/assess/exam/scores", params: { id } })} />
+              <AppButton label={t("ex_live_open")} icon="phone-portrait-outline" onPress={() => router.push({ pathname: "/assess/exam/live", params: { id } })} />
+              <AppButton label={t("ex_scores_open")} icon="create-outline" variant="secondary" onPress={() => router.push({ pathname: "/assess/exam/scores", params: { id } })} />
               <AppButton label={t("ex_unlock")} icon="lock-open-outline" variant="secondary" disabled={busy} onPress={() => act(() => unlockExam(id))} />
               <Text style={styles.small}>{t("ex_unlockHint")}</Text>
             </>

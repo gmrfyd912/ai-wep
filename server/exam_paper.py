@@ -476,6 +476,9 @@ def grade(exam, qs, form, answers, marks_in):
                 ok = text and norm_word(text) in {norm_word(x) for x in [q.get("model_answer")] + list(q.get("accept") or [])}
                 marks[qid] = full if ok else 0
         else:
+            text = str(a or "").strip()[:2000]
+            if text:
+                saved[qid] = text                       # 앱 응시 서술형 답 (종이는 비어 있음)
             m = marks_in.get(qid)
             try:
                 m = float(m) if m is not None and str(m).strip() != "" else None
@@ -506,7 +509,8 @@ def _apply_score(exam, uid, score, by):
 @router.get("/exams/{eid}/results")
 def exam_results(eid: str, user=Depends(accounts.current_user)):
     """종이 점수 입력 화면: 문항(형별 순서)·교육생·입력한 결과."""
-    e = _locked_exam(eid, user)
+    import exam_app
+    e = exam_app.sweep(_locked_exam(eid, user))
     qs = ex._questions(e["id"])
     pts = e.get("points") or {}
     students = manage._students_of(e["course_id"])[0]
@@ -535,7 +539,8 @@ def exam_results(eid: str, user=Depends(accounts.current_user)):
         "students": [{"id": s["id"], "name": s["name"], "result": None if s["id"] not in res else {
             "form": res[s["id"]]["form"], "absent": res[s["id"]]["absent"], "answers": shown(res[s["id"]]),
             "marks": res[s["id"]].get("marks") or {}, "raw_score": res[s["id"]]["raw_score"], "score": res[s["id"]]["score"],
-            "mode": res[s["id"]]["mode"]}} for s in students],
+            "mode": res[s["id"]]["mode"],
+            "submitted": res[s["id"]]["mode"] != "app" or bool(res[s["id"]].get("submitted_at"))}} for s in students],
     }
 
 
@@ -555,12 +560,24 @@ def save_result(eid: str, uid: str, body: ResultBody, user=Depends(accounts.curr
         _err(404, "not_found")
     if body.form not in FORMS:
         _err(400, "ex_bad_form")
+    prev = store.select("exam_results", {"exam_id": f"eq.{e['id']}", "user_id": f"eq.{uid}", "select": "mode,form"})
+    mode = prev[0]["mode"] if prev else "paper"
+    if mode == "app":
+        body.form = prev[0]["form"]                     # 앱 응시는 형을 바꾸지 않음
+    if mode == "app" and body.absent:
+        _err(409, "ex_app_absent")
+    if mode == "app":
+        import exam_app
+        e = exam_app.sweep(e)
+        row = exam_app._row(e["id"], uid)
+        if not row.get("submitted_at"):
+            _err(409, "ex_app_doing")
     qs = ex._questions(e["id"])
     if body.absent:
         saved, marks, raw, mx, score = {}, {}, 0, ex.total_points(e, qs), None
     else:
         saved, marks, raw, mx, score = grade(e, qs, body.form, body.answers or {}, body.marks or {})
-    store.upsert("exam_results", [{"exam_id": e["id"], "user_id": uid, "mode": "paper", "form": body.form, "absent": body.absent,
+    store.upsert("exam_results", [{"exam_id": e["id"], "user_id": uid, "mode": mode, "form": body.form, "absent": body.absent,
                                    "answers": saved, "marks": marks, "raw_score": raw, "max_score": mx, "score": score,
                                    "note": body.note.strip()[:300], "graded_by": user["id"], "updated_at": _now()}],
                  on_conflict="exam_id,user_id")
