@@ -1488,7 +1488,7 @@ const uz: Translation = {
   gm_warStats: "Jon {{hp}} · Hujum {{power}} · Qurol uyasi {{slots}}",
   gm_warBuilding: "{{ship}} qurilmoqda (harbiy kema)",
   gm_warCommission: "Harbiy prichalga yuborish (safga kiritish)",
-  gm_warLockSoon: "Tez orada qo'shiladi. Hozir patrul kemasi, fregat va desant kemasi qurish mumkin",
+  gm_warLockSoon: "Bu kema hali tayyorlanmoqda, hozir qurib bo‘lmaydi. Ochilganda bosh bino {{hq}}-daraja va dok {{dock}}-daraja kerak bo‘ladi",
   gm_warLockPier: "Harbiy prichal kerak",
   gm_warLockFull: "Flot to'la (harbiy prichalni oshiring)",
   gm_warIntro: "Harbiy kemalar sotilmaydi, harbiy pristanda turib flotingizga aylanadi va Dengiz xaritasidan qaroqchi orollariga chiqadi. Dok bir vaqtda bitta kema quradi (savdo yoki harbiy).",

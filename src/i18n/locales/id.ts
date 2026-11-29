@@ -1488,7 +1488,7 @@ const id: Translation = {
   gm_warStats: "HP {{hp}} · Serangan {{power}} · Slot senjata {{slots}}",
   gm_warBuilding: "Membangun {{ship}} (kapal perang)",
   gm_warCommission: "Kirim ke dermaga militer (komisioning)",
-  gm_warLockSoon: "Segera hadir. Sekarang bisa membangun kapal patroli, fregat, dan kapal pendarat",
+  gm_warLockSoon: "Kapal ini masih disiapkan dan belum bisa dibuat. Saat dibuka perlu kantor pusat level {{hq}} dan dok level {{dock}}",
   gm_warLockPier: "Perlu dermaga militer",
   gm_warLockFull: "Armada penuh (tingkatkan dermaga militer)",
   gm_warIntro: "Kapal perang tidak dijual. Kapal bersandar di dermaga militer dan menjadi armadamu, lalu berangkat ke pulau bajak laut dari Peta laut. Dok membangun satu kapal sekaligus (dagang atau perang).",

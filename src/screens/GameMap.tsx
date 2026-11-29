@@ -66,6 +66,8 @@ export type MapKit = {
   /** 오가는 대원·작업 반장 (없으면 아래 Walker·Foreman) */
   Walker?: Prim;
   Foreman?: Prim;
+  /** 제자리에서 용접하는 일꾼 (배 건조 중 도크) */
+  Welder?: Prim;
 };
 export const svgKit: MapKit = { G: SvgG, Polygon: SvgPolygon, Line: SvgLine, Circle: SvgCircle, Ellipse: SvgEllipse, Rect: SvgRect, SvgText: SvgText0 };
 /** 건물의 새 그림 이름: 레벨에 따라 겉모습 3단계 (1~3 / 4~6 / 7~8), 짓는 중이면 비계 */
@@ -767,6 +769,36 @@ export function GameMap({
     }
   }
 
+  // 배를 만드는 중: 도크에서 일꾼들이 용접하고 자재를 나르고, 지게차가 창고(강판 야드·용접봉 창고)에서 도크까지 실어 나름 (보기용)
+  // 건물 짓기·레벨 올리기는 작업 반장이, 배 만들기는 일꾼과 장비가 하는 모습 (박사 요청 2026-11-29)
+  const shipWork: React.ReactNode[] = [];
+  const dockB = ship && !place ? buildings.find((o) => o.type === "dock" && o.level > 0) : null;
+  if (dockB && kit.Welder) {
+    const d = dockB, s = W * 0.56;
+    // 용접: 도크 뭍쪽 가장자리 둘, 앞쪽 가장자리 하나, 갑판 위 하나 (배 쪽을 보고)
+    shipWork.push(<kit.Welder key="sw1" at={P(d.x + 0.12, d.y + 1.1)} size={s} dir={1} seed={1} />);
+    shipWork.push(<kit.Welder key="sw2" at={P(d.x + 0.12, d.y + d.h - 1.3)} size={s} dir={1} seed={4} />);
+    shipWork.push(<kit.Welder key="sw3" at={P(d.x + d.w - 0.5, d.y + d.h - 0.1)} size={s} dir={-1} seed={7} />);
+    if (ship && ship.stage >= 2) {
+      const deck = P(d.x + d.w / 2, d.y + d.h / 2 + 0.6);
+      shipWork.push(<kit.Welder key="sw4" at={[deck[0], deck[1] - 0.42 * W]} size={s * 0.9} dir={-1} seed={10} />);
+    }
+    // 자재를 들고 오가는 일꾼 둘: 도크 뭍쪽 길을 따라
+    shipWork.push(<WalkerC kit={kit} key="sc1" from={P(d.x - 0.45, d.y + 0.2)} to={P(d.x - 0.45, d.y + d.h - 0.2)} size={s} color="#E8792B" offset={1200} />);
+    shipWork.push(<WalkerC kit={kit} key="sc2" from={P(d.x - 0.8, d.y + d.h + 0.4)} to={P(d.x + d.w - 0.2, d.y + d.h + 0.4)} size={s} color="#3F7FBF" offset={5200} />);
+    const MoverC = kit.Mover;
+    if (MoverC) {
+      const blocked = new Set<string>();
+      buildings.forEach((o) => { for (let i = 0; i < o.w; i++) for (let j = 0; j < o.h; j++) blocked.add(`${o.x + i},${o.y + j}`); });
+      scraps.forEach((o) => blocked.add(`${o.x},${o.y}`));
+      const stores = buildings.filter((o) => (o.type === "yard" || o.type === "rodstore") && o.level > 0);
+      stores.slice(0, 2).forEach((st, k) => {
+        const path = cellPath([st.x, st.y + st.h], [d.x - 1, d.y + 1 + k * 2], grid, blocked);
+        if (path && path.length > 2) shipWork.push(<MoverC key={`sm${st.id}-${path.length}`} path={path} P={P} W={W} delay={k * 3700 + 900} />);
+      });
+    }
+  }
+
   // 놓기 모드: 고른 자리(또는 추천 자리) 미리보기
   let ghost: React.ReactNode = null;
   const g = place?.pick ?? null;
@@ -792,6 +824,7 @@ export function GameMap({
           {mover}
           {items}
           {walkers}
+          {shipWork}
           {smokes}
         </G>
         {ghost}
