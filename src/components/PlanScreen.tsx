@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { BasePreview } from "@/components/BasePreview";
 import { CrewFigure } from "@/components/CrewFigure";
 import { AppButton } from "@/components/ui";
+import { GBtn, useWhy } from "@/components/Why";
 import {
   CREW_KINDS,
   gameCrewHire,
@@ -142,6 +143,7 @@ export function PlanScreen({
   renderQuiz: QuizRender;
 }) {
   const { t } = useTranslation();
+  const kit = useWhy();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const st = target;
@@ -286,7 +288,7 @@ export function PlanScreen({
                   const ok = ready.some((r) => r.id === f.id);
                   const on = chosen.includes(f.id);
                   return (
-                    <Pressable key={f.id} disabled={!ok} onPress={() => setPick(on ? chosen.filter((id) => id !== f.id) : [...chosen, f.id])}
+                    <Pressable key={f.id} onPress={() => (ok ? setPick(on ? chosen.filter((id) => id !== f.id) : [...chosen, f.id]) : kit.show(kit.say(t("gm_whyShipHurt"))))}
                       style={[styles.chip, on && styles.chipOn, !ok && { opacity: 0.4 }]}>
                       <Text style={styles.chipText}>
                         {t("gm_fleetShip", { ship: t(`gm_ship_${f.kind}`), no: f.no })} · 👷{crews.capacity[f.kind] ?? 0}
@@ -317,7 +319,11 @@ export function PlanScreen({
                       <Ionicons name="remove" size={16} color="#fff" />
                     </Pressable>
                     <Text style={styles.count}>{Math.min(send[k], free(k))}</Text>
-                    <Pressable disabled={full} onPress={() => { setTouched(true); setSend((s) => ({ ...s, [k]: s[k] + 1 })); }} style={[styles.pm, full && styles.dim]}>
+                    <Pressable onPress={() => {
+                      if (full) return kit.show(kit.say(t(send[k] >= free(k) ? "gm_whyCrewNone" : "gm_whyCrewSeats")));
+                      setTouched(true);
+                      setSend((s) => ({ ...s, [k]: s[k] + 1 }));
+                    }} style={[styles.pm, full && styles.dim]}>
                       <Ionicons name="add" size={16} color="#fff" />
                     </Pressable>
                   </View>
@@ -344,10 +350,11 @@ export function PlanScreen({
               {user && target.block ? <Text style={styles.warn}>{t(`gm_rd_block_${target.block as RaidBlock}`)}</Text> : null}
               {error ? <Text style={styles.warn}>{error}</Text> : null}
               {user ? (
-                <AppButton label={t("gm_rd_toMorale", { n: target.morale ?? 3 })} icon="school-outline"
-                  disabled={busy || chosen.length === 0 || !!target.block} onPress={withGuide(() => setView("morale"))} />
+                <GBtn label={t("gm_rd_toMorale", { n: target.morale ?? 3 })} icon="school-outline"
+                  disabled={busy} note={!target.block}
+                  why={target.block ? kit.say(t(`gm_rd_block_${target.block as RaidBlock}`)) : chosen.length === 0 ? kit.say(t("gm_whyPickShip")) : null} onPress={withGuide(() => setView("morale"))} />
               ) : (
-                <AppButton label={t("gm_lv_start")} icon="flag-outline" disabled={busy || chosen.length === 0} onPress={withGuide(() => launch())} />
+                <GBtn label={t("gm_lv_start")} icon="flag-outline" disabled={busy} why={chosen.length === 0 ? kit.say(t("gm_whyPickShip")) : null} onPress={withGuide(() => launch())} />
               )}
             </>
           )}
@@ -377,6 +384,7 @@ function MoraleQuiz({
   renderQuiz: QuizRender;
 }) {
   const { t } = useTranslation();
+  const kit = useWhy();
   const [quiz, setQuiz] = useState<{ id: string; questions: GameExamQuestion[] } | null>(null);
   const [answers, setAnswers] = useState<Record<string, string | number>>({});
   const [err, setErr] = useState("");
@@ -404,8 +412,8 @@ function MoraleQuiz({
       {quiz ? renderQuiz({ questions: quiz.questions, answers, setAnswer: (id, v) => setAnswers((a) => ({ ...a, [id]: v })), result: null }) : null}
       {error ? <Text style={styles.warn}>{error}</Text> : null}
       {quiz ? (
-        <AppButton label={t("gm_rd_go", { done, total: quiz.questions.length })} icon="flag-outline"
-          disabled={busy || done < quiz.questions.length} onPress={() => onGo(quiz.id, answers)} />
+        <GBtn label={t("gm_rd_go", { done, total: quiz.questions.length })} icon="flag-outline"
+          disabled={busy} why={done < quiz.questions.length ? kit.say(t("gm_whyAnswerAll", { n: quiz.questions.length - done })) : null} onPress={() => onGo(quiz.id, answers)} />
       ) : null}
     </>
   );
@@ -428,6 +436,7 @@ export function CrewTrain({
   renderQuiz: QuizRender;
 }) {
   const { t } = useTranslation();
+  const kit = useWhy();
   const [quiz, setQuiz] = useState<{ id: string; questions: GameExamQuestion[] } | null>(null);
   const [answers, setAnswers] = useState<Record<string, string | number>>({});
   const [result, setResult] = useState<{ right: number; total: number; results: GameExamResult["results"] } | null>(null);
@@ -474,7 +483,7 @@ export function CrewTrain({
   const hire = async (k: CrewKind) => {
     const no = whyNot(k);
     setWhy(no ? { k, text: no } : null);
-    if (no) return;
+    if (no) return kit.show(kit.say(no));
     setBusy(true);
     setErr("");
     try {
@@ -504,15 +513,17 @@ export function CrewTrain({
       </View>
       {result ? <Text style={[styles.textB, { color: "#FFD166" }]}>{t("gm_ct_got", { n: result.right, total: result.total })}</Text> : null}
       {!quiz || result ? (
-        <AppButton label={t(result ? "gm_ct_again" : "gm_ct_start")} icon="school-outline" disabled={busy || hall < 1} onPress={start} />
+        <GBtn label={t(result ? "gm_ct_again" : "gm_ct_start")} icon="school-outline" disabled={busy} why={hall < 1 ? kit.say(t("gm_ct_needHall")) : null} onPress={start} />
       ) : null}
       {busy && !quiz ? <ActivityIndicator color={colors.primary} /> : null}
       {quiz ? renderQuiz({ questions: quiz.questions, answers, setAnswer: (id, v) => setAnswers((a) => ({ ...a, [id]: v })), result }) : null}
       {quiz && !result ? (
-        <AppButton
+        <GBtn
           label={t("gm_examSubmit", { done: quiz.questions.filter((q) => String(answers[q.id] ?? "").trim() !== "").length, total: quiz.questions.length })}
           icon="checkmark-done-outline"
-          disabled={busy || quiz.questions.some((q) => String(answers[q.id] ?? "").trim() === "")}
+          disabled={busy}
+          why={quiz.questions.some((q) => String(answers[q.id] ?? "").trim() === "")
+            ? kit.say(t("gm_whyAnswerAll", { n: quiz.questions.filter((q) => String(answers[q.id] ?? "").trim() === "").length })) : null}
           onPress={submit}
         />
       ) : null}

@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 
 import { StudyBuddy } from "@/components/StudyBuddy";
+import { GBtn, useWhy, WhyCtx, WhyNote, type Why, type WhyKit } from "@/components/Why";
 import { AppButton, Body, Card } from "@/components/ui";
 import {
   CREW_KINDS,
@@ -1508,7 +1509,7 @@ export default function GameScreen() {
             <View style={styles.foldBtn}><AppButton label={t("gm_wallDone")} icon="checkmark" onPress={() => setMode("build")} /></View>
           ) : (
             <>
-              <View style={styles.foldBtnWide}><AppButton label={moveId ? t("gm_moveHere") : t("gm_buildHere")} disabled={!pick || busy} onPress={confirmPlace} /></View>
+              <View style={styles.foldBtnWide}><GBtn label={moveId ? t("gm_moveHere") : t("gm_buildHere")} disabled={busy} why={pick ? null : whyKit.say(t("gm_placeHint"))} note={false} onPress={confirmPlace} /></View>
               <View style={styles.foldBtn}><AppButton label={t("common_cancel")} variant="secondary" onPress={() => setMode(moveId ? "home" : "build")} /></View>
             </>
           )}
@@ -1544,7 +1545,7 @@ export default function GameScreen() {
                 <Text style={styles.cardTitle}>{moveId ? t("gm_moveTitle", { name: name(placeType) }) : t("gm_placeTitle", { name: name(placeType) })}</Text>
                 <Text style={styles.small}>{pick ? t("gm_placePicked") : t("gm_placeHint")}</Text>
                 <LegendDot color="#73C985" label={t("gm_legendFree")} />
-                <AppButton label={moveId ? t("gm_moveHere") : t("gm_buildHere")} disabled={!pick || busy} onPress={confirmPlace} />
+                <GBtn label={moveId ? t("gm_moveHere") : t("gm_buildHere")} disabled={busy} why={pick ? null : whyKit.say(t("gm_placeHint"))} note={false} onPress={confirmPlace} />
                 <AppButton label={t("common_cancel")} variant="secondary" onPress={() => setMode(moveId ? "home" : "build")} />
               </Card>
             ) : sel && mode === "home" ? (
@@ -1602,6 +1603,7 @@ export default function GameScreen() {
                 onRetry={openExam}
                 onUpgrade={() => hqB && run(() => gameUpgrade(hqB.id), () => closeExam())}
                 canUpgrade={!!hqB && !!hqB.next && canPay(hqB.next.cost) && data.builders.busy < data.builders.total}
+                upgradeWhy={!hqB?.next ? null : data.builders.busy >= data.builders.total ? whyKit.workers() : whyKit.lack(hqB.next.cost)}
                 upgradeNote={!hqB?.next ? "" : data.builders.busy >= data.builders.total ? t("gm_err_builders") : !canPay(hqB.next.cost) ? `${t("gm_err_money")} (${costLine(t, hqB.next.cost)})` : costLine(t, hqB.next.cost)}
                 onClose={closeExam}
               />
@@ -1634,10 +1636,12 @@ export default function GameScreen() {
                 {!typhoon && !examErr ? <ActivityIndicator color={colors.primary} /> : null}
                 {typhoon ? <QuizList questions={typhoon.questions} answers={answers} setAnswer={(id, v) => setAnswers((a) => ({ ...a, [id]: v }))} result={typhoonRes} /> : null}
                 {typhoon && !typhoonRes ? (
-                  <AppButton
+                  <GBtn
                     label={t("gm_examSubmit", { done: typhoon.questions.filter((q) => String(answers[q.id] ?? "").trim() !== "").length, total: typhoon.total })}
                     icon="checkmark-done-outline"
-                    disabled={busy || typhoon.questions.some((q) => String(answers[q.id] ?? "").trim() === "")}
+                    disabled={busy}
+                    why={typhoon.questions.some((q) => String(answers[q.id] ?? "").trim() === "")
+                      ? whyKit.say(t("gm_whyAnswerAll", { n: typhoon.questions.filter((q) => String(answers[q.id] ?? "").trim() === "").length })) : null}
                     onPress={submitTyphoon}
                   />
                 ) : null}
@@ -1915,30 +1919,6 @@ type BuildRow = {
  * [짓기] 목록: 추천(지금 바로 할 수 있고 효과가 큰 것 3개) → 다른 건물 → 방어 시설 → 아직 못 짓는 것(조건).
  * 맨 아래에 작업 반장이 무엇을 하는지.
  */
-/** 흐린 단추의 이유 (박사 요청 2026-11-29: 단추만 흐리게 하지 말고 왜 안 되는지 알려 주기)
- *  short = 단추 아래 한 줄, text = 눌렀을 때 웰디가 하는 말, go = 바로 해결하러 가는 단추 */
-type Why = { short: string; text: string; go?: { label: string; onPress: () => void } };
-type Need = { steel?: number; rods?: number; tech?: number; passes?: number };
-type WhyKit = { show: (w: Why) => void; lack: (c: Need) => Why | null; workers: () => Why; say: (text: string) => Why };
-const WhyCtx = createContext<WhyKit>({ show: () => null, lack: () => null, workers: () => ({ short: "", text: "" }), say: (text) => ({ short: text, text }) });
-
-/** 단추 아래 이유 한 줄 */
-function WhyNote({ why }: { why?: Why | null }) {
-  return why ? <Text style={styles.whyNote}>{why.short}</Text> : null;
-}
-
-/** 이유가 있으면 흐리게 보이되 누르면 웰디가 이유를 말해 주는 단추 */
-function GBtn({ why, ...p }: React.ComponentProps<typeof AppButton> & { why?: Why | null }) {
-  const kit = useContext(WhyCtx);
-  if (!why) return <AppButton {...p} />;
-  return (
-    <View style={{ gap: 4 }}>
-      <AppButton {...p} disabled={false} soft onPress={() => kit.show(why)} />
-      <WhyNote why={why} />
-    </View>
-  );
-}
-
 function BuildList({
   data,
   canPay,
@@ -3224,6 +3204,7 @@ function ExamPanel({
   onRetry,
   onUpgrade,
   canUpgrade,
+  upgradeWhy,
   upgradeNote,
   onClose,
 }: {
@@ -3238,10 +3219,12 @@ function ExamPanel({
   onRetry: () => void;
   onUpgrade: () => void;
   canUpgrade: boolean;
+  upgradeWhy?: Why | null;
   upgradeNote: string;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const kit = useWhy();
   const done = exam ? exam.questions.filter((q) => String(answers[q.id] ?? "").trim() !== "").length : 0;
   return (
     <Card style={{ gap: space.sm }}>
@@ -3257,10 +3240,11 @@ function ExamPanel({
       ) : null}
       {exam ? <QuizList questions={exam.questions} answers={answers} setAnswer={setAnswer} result={result} /> : null}
       {exam && !result ? (
-        <AppButton
+        <GBtn
           label={t("gm_examSubmit", { done, total: exam.total })}
           icon="checkmark-done-outline"
-          disabled={busy || done < exam.total}
+          disabled={busy}
+          why={done < exam.total ? kit.say(t("gm_whyAnswerAll", { n: exam.total - done })) : null}
           onPress={onSubmit}
         />
       ) : null}
@@ -3274,7 +3258,7 @@ function ExamPanel({
           {result.unsure ? <Text style={styles.small}>{t("gm_examUnsure", { n: result.unsure })}</Text> : null}
           {result.passed ? (
             <>
-              <AppButton label={t("gm_examUpgrade", { n: result.target })} icon="arrow-up-circle-outline" disabled={busy || !canUpgrade} onPress={onUpgrade} />
+              <GBtn label={t("gm_examUpgrade", { n: result.target })} icon="arrow-up-circle-outline" disabled={busy} why={canUpgrade ? null : upgradeWhy ?? null} note={false} onPress={onUpgrade} />
               {upgradeNote ? <Text style={styles.small}>{upgradeNote}</Text> : null}
             </>
           ) : (
@@ -3385,6 +3369,7 @@ function SupplyPanel({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const kit = useWhy();
   const done = supply ? supply.questions.filter((q) => String(answers[q.id] ?? "").trim() !== "").length : 0;
   const left = supply && supply.day_max ? supply.day_max - supply.done_today - (result ? 1 : 0) : null;
   return (
@@ -3400,7 +3385,7 @@ function SupplyPanel({
       {supply?.swapped ? <Text style={styles.small}>{t("gm_supplySwapped")}</Text> : null}
       {supply ? <QuizList questions={supply.questions} answers={answers} setAnswer={setAnswer} result={result} /> : null}
       {supply && !result ? (
-        <AppButton label={t("gm_examSubmit", { done, total: supply.total })} icon="checkmark-done-outline" disabled={busy || done < supply.total} onPress={onSubmit} />
+        <GBtn label={t("gm_examSubmit", { done, total: supply.total })} icon="checkmark-done-outline" disabled={busy} why={done < supply.total ? kit.say(t("gm_whyAnswerAll", { n: supply.total - done })) : null} onPress={onSubmit} />
       ) : null}
       {busy && supply && !result ? <Text style={styles.small}>{t("gm_examGrading")}</Text> : null}
       {result ? (
@@ -3573,7 +3558,7 @@ const styles = StyleSheet.create({
   toast: { backgroundColor: "#0B2033F2", borderRadius: radius.md, paddingVertical: 8, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.primary, maxWidth: 420 },
   toastTitle: { color: colors.success, fontSize: 12, fontWeight: "700" },
   whyNote: { color: "#FF8A80", fontSize: 12, lineHeight: 17 },
-  whyBack: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.45)", alignItems: "center", justifyContent: "center", padding: 16, zIndex: 50 },
+  whyBack: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.45)", alignItems: "center", justifyContent: "center", padding: 16, zIndex: 90, elevation: 90 },
   whyCard: { width: "100%", maxWidth: 440, backgroundColor: colors.card, borderRadius: 16, padding: 14, gap: 12 },
   toastText: { color: "#fff", fontSize: 13, lineHeight: 18 },
   toastSmall: { color: "#FFFFFFAA", fontSize: 11 },

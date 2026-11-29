@@ -6,6 +6,7 @@ import type { TFunction } from "i18next";
 
 import { StudyBuddy } from "@/components/StudyBuddy";
 import { AppButton } from "@/components/ui";
+import { GBtn, useWhy } from "@/components/Why";
 import type { GameDefenseLog, GameDefenseRow } from "@/lib/api";
 import { RES_COLOR } from "@/screens/GameMap";
 import { colors, radius, space } from "@/theme";
@@ -40,6 +41,7 @@ export function DefenseLog({
   onRevenge: (row: GameDefenseRow) => void;
 }) {
   const { t } = useTranslation();
+  const kit = useWhy();
   const insets = useSafeAreaInsets();
   const tip = data.tip;
   const tipText =
@@ -94,7 +96,8 @@ export function DefenseLog({
                   <AppButton label={t("gm_df_replay")} icon="play-outline" variant="secondary" onPress={() => onReplay(r.id)} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppButton label={t(r.revenge_used ? "gm_df_revengeDone" : "gm_df_revenge")} icon="flag-outline" disabled={!canRevenge}
+                  <GBtn label={t(r.revenge_used ? "gm_df_revengeDone" : "gm_df_revenge")} icon="flag-outline" note={false}
+                    why={canRevenge ? null : kit.say(r.revenge_used ? t("gm_whyRevengeDone") : t(`gm_rd_block_${r.revenge_block}`, r.revenge_info as Record<string, unknown>))}
                     onPress={() => onRevenge(r)} />
                 </View>
               </View>

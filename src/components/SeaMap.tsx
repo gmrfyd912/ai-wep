@@ -10,6 +10,7 @@ import { hudBtn, panelBox, ResIcon } from "@/components/GameUi";
 import { BaseMini } from "@/components/BasePreview";
 import { StudyBuddy } from "@/components/StudyBuddy";
 import { AppButton } from "@/components/ui";
+import { GBtn, useWhy } from "@/components/Why";
 import { SeaCanvas } from "@/game/SeaCanvas";
 import { gameScout, getSea, type GameScout, type GameSea, type SeaTier } from "@/lib/api";
 import { BUILDING_COLOR, RES_COLOR } from "@/screens/GameMap";
@@ -281,6 +282,7 @@ function ScoutCard({ s, sea, newArt, onPlan, onRaid, onOther }: {
   s: GameScout; sea: GameSea | null; newArt: boolean; onPlan: (stage: number) => void; onRaid: (id: string) => void; onOther: () => void;
 }) {
   const { t } = useTranslation();
+  const kit = useWhy();
   const [info, setInfo] = useState<"loot" | "expect" | null>(null);
   const tierC = s.tier ? TIER_COLOR[s.tier] : undefined;
   const counts = Object.entries(s.counts).map(([k, v]) => `${t(`gm_b_${k}`)} ${v}`);
@@ -341,7 +343,7 @@ function ScoutCard({ s, sea, newArt, onPlan, onRaid, onOther }: {
         <AppButton label={t("gm_lv_prepare")} icon="navigate-outline" onPress={() => onPlan(s.stage ?? 1)} />
       ) : (
         <>
-          <AppButton label={t("gm_lv_prepare")} icon="navigate-outline" disabled={!!s.block} onPress={() => onRaid(s.id)} />
+          <GBtn label={t("gm_lv_prepare")} icon="navigate-outline" note={false} why={s.block ? kit.say(t(`gm_rd_block_${s.block}`, s.block_info as Record<string, unknown>)) : null} onPress={() => onRaid(s.id)} />
           {s.block ? <Text style={styles.warnSm}>{t(`gm_rd_block_${s.block}`, s.block_info as Record<string, unknown>)}</Text> : null}
         </>
       )}
