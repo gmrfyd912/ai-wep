@@ -2150,3 +2150,25 @@ export const putGameSettings = (s: GameSettings) =>
     headers: JSON_HEADERS,
     body: JSON.stringify(s),
   });
+
+/** 교육생 홈 (디자인 3단계): 홈에 필요한 값 한 번에. 실패한 칸은 null */
+export type StudentHome = {
+  today: {
+    daily: { done: number; total: number } | null;
+    photo: boolean | null;
+    yard: { done: number; total: number; claimed: boolean } | null;
+  };
+  practice: {
+    photo_today: boolean;
+    count: number;
+    latest: { id: string; score: number; verdict: "pass" | "fail" | null; process: string | null; position: string | null; created_at: string } | null;
+    recent: { id: string; score: number }[];
+  } | null;
+  study: { id: string; title: string; pages: number; page_offset: number; done_count: number; last_page: number | null; can_view: boolean } | null;
+  yard: { started: false } | { started: true; hq_level: number; factory_on: boolean; todo_done: number; todo_total: number; todo_claimed: boolean } | null;
+  news: {
+    contest: { us: string; us_score: number; them: string | null; them_score: number | null; ends_at: string | null } | null;
+    comments: { unread: number; items: { id: string; kind: string; submission_id: string | null; actor_name: string | null; body: string; created_at: string }[] } | null;
+  };
+};
+export const getStudentHome = () => request<StudentHome>("/home", {}, BOARD_TIMEOUT);

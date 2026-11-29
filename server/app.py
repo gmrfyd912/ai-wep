@@ -49,6 +49,7 @@ import game_contest
 import game_gift
 import game_season
 import game_staff
+import home
 from engine.analyze import ENGINE_VERSION, analyze_image
 from engine.config import Config
 
@@ -371,6 +372,12 @@ def list_items(rows, bg: BackgroundTasks | None = None, user=None):
     if bg is not None and media.needs_backfill(rows):
         bg.add_task(media.backfill, rows)
     return items
+
+
+@app.get("/home")
+def student_home(user=Depends(accounts.current_user)):
+    """교육생 홈 화면 값 한 번에 (디자인 3단계)."""
+    return home.build(user, _list_item)
 
 
 @app.get("/submissions")
