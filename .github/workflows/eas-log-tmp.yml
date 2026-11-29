@@ -1,0 +1,18 @@
+# 임시: 실패한 EAS 빌드 기록 보기 (확인 후 지움)
+name: eas-log-tmp
+on:
+  push:
+    branches: [claude/project-thread-7e37tv]
+    paths: [.github/workflows/eas-log-tmp.yml]
+jobs:
+  log:
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          npx -y eas-cli@latest build:view 4ef9d008-57ed-42fe-b44b-444ad0dedaff --json > b.json || true
+          node -e "const b=require('./b.json');console.log(JSON.stringify({status:b.status,error:b.error},null,1));for(const u of (b.logFiles||[]))console.log('LOG',u)" > info.txt
+          cat info.txt | grep -v '^LOG'
+          for u in $(grep '^LOG' info.txt | cut -d' ' -f2); do curl -fsSL "$u" -o l.txt; grep -v '^\s*$' l.txt | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{for(const l of s.split('\n')){try{const j=JSON.parse(l);if(j.msg)console.log((j.phase||'')+' | '+j.msg.trimEnd())}catch{console.log(l)}}})" > out.txt; grep -n -i -E 'error|fail|what went wrong' out.txt | head -80; echo ----; tail -150 out.txt; done
