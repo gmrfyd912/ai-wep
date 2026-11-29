@@ -53,6 +53,7 @@ import home
 import teacher_today
 import admin_home
 import assessment
+import exam
 from engine.analyze import ENGINE_VERSION, analyze_image
 from engine.config import Config
 
@@ -80,6 +81,7 @@ app.include_router(tutor.router)
 app.include_router(board.router)
 app.include_router(live.router)
 app.include_router(assessment.router)
+app.include_router(exam.router)
 app.include_router(game.router)
 app.include_router(game_battle.router)
 app.include_router(game_sea.router)

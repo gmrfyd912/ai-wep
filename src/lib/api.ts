@@ -2337,3 +2337,122 @@ export const gradeEvalSub = (sid: string, body: { action: "confirm" | "exclude" 
 export const getAssessSheet = (cid: string) => request<AssessSheet>(`/assess/courses/${cid}/sheet`, {}, BOARD_TIMEOUT);
 export const putAssessScore = (itemId: string, uid: string, score: number | null, note = "") =>
   request<{ ok: boolean }>(`/assess/items/${itemId}/scores/${uid}`, jsonInit("PUT", { score, note }));
+
+// ---- 평가 E2: 이론 시험 출제·검토 (교사·시스템관리자만, 문제·정답은 교육생에게 안 감) ----
+export type ExamKind = "ox" | "mc" | "word" | "short";
+export type ExamDiff = "easy" | "normal" | "hard";
+export type ExamStatus = "draft" | "generating" | "review" | "locked";
+export type ExamFlag = "two_answers" | "no_source" | "leak" | "long_answer" | "near_bank";
+export type KindMap = Record<ExamKind, number>;
+export type ExamUnit = { key: string; title: string; start: number; end: number };
+export type ExamSummary = {
+  id: string;
+  title: string;
+  status: ExamStatus;
+  item_id: string | null;
+  item_name: string | null;
+  exam_at: string | null;
+  room: string;
+  minutes: number;
+  pass_score: number;
+  target: number;
+  target_points: number;
+  question_count: number;
+  checked: number;
+  gen_done: number;
+  gen_total: number;
+  gen_error: string;
+};
+export type CourseExams = {
+  course: { id: string; name: string };
+  can_grade: boolean;
+  exams: ExamSummary[];
+  theory_items: { id: string; name: string; weight: number }[];
+  books: { id: string; title: string; is_current: boolean; units: ExamUnit[] }[];
+  defaults: { counts: KindMap; points: KindMap; difficulty: Record<ExamDiff, number>; minutes: number; pass_score: number; bank_percent: number };
+};
+export type RubricItem = { point: string; score: number };
+export type ExamQuestion = {
+  id: string;
+  sort: number;
+  kind: ExamKind;
+  question: string;
+  choices: string[];
+  answer: number | null;
+  model_answer: string;
+  accept: string[];
+  rubric: RubricItem[];
+  explanation: string;
+  page: number | null;
+  unit_key: string;
+  unit_title: string;
+  difficulty: ExamDiff;
+  source: "ai" | "bank" | "teacher";
+  flags: ExamFlag[];
+  checked: boolean;
+  checked_at: string | null;
+};
+export type ExamDetail = {
+  exam: ExamSummary & {
+    course_id: string;
+    course_name: string;
+    book_id: string | null;
+    book_title: string | null;
+    units: ExamUnit[];
+    counts: KindMap;
+    points: KindMap;
+    difficulty: Record<ExamDiff, number>;
+    bank_percent: number;
+    weak_focus: boolean;
+    lesson_note: string;
+    locked_at: string | null;
+    forms_ready: boolean;
+  };
+  questions: ExamQuestion[];
+  stats: {
+    by_kind: Record<ExamKind, { have: number; target: number }>;
+    by_diff: Record<ExamDiff, { have: number; pct: number; target_pct: number }>;
+    units: { key: string; title: string; have: number; wrong_pct: number | null; tries: number }[];
+    points: number;
+    flagged: number;
+  };
+  changes: { id: string; action: "edit" | "lock" | "unlock"; at: string; by: string; no: number | null }[];
+};
+export type ExamBody = Partial<{
+  title: string;
+  item_id: string;
+  book_id: string;
+  units: string[];
+  counts: KindMap;
+  points: KindMap;
+  minutes: number;
+  pass_score: number;
+  difficulty: Record<ExamDiff, number>;
+  bank_percent: number;
+  weak_focus: boolean;
+  lesson_note: string;
+  exam_at: string;
+  room: string;
+}>;
+export type QuestionBody = Pick<ExamQuestion, "kind" | "question" | "choices" | "answer" | "model_answer" | "accept" | "rubric" | "explanation" | "page" | "difficulty" | "unit_key">;
+
+export const getCourseExams = (cid: string) => request<CourseExams>(`/exams/courses/${cid}`, {}, BOARD_TIMEOUT);
+export const makeExamPresets = (cid: string) => request<{ created: number }>(`/exams/courses/${cid}/presets`, { method: "POST" });
+export const createExam = (cid: string, body: ExamBody) => request<{ id: string }>(`/exams/courses/${cid}`, jsonInit("POST", body));
+export const updateExam = (eid: string, body: ExamBody) => request<{ ok: boolean }>(`/exams/${eid}`, jsonInit("PATCH", body));
+export const deleteExam = (eid: string) => request<{ ok: boolean }>(`/exams/${eid}`, { method: "DELETE" });
+export const getExam = (eid: string) => request<ExamDetail>(`/exams/${eid}`, {}, BOARD_TIMEOUT);
+export const generateExam = (eid: string, replace = false) => request<{ ok: boolean }>(`/exams/${eid}/generate`, jsonInit("POST", { replace }));
+export const addExamQuestion = (eid: string, body: QuestionBody) => request<{ id: string }>(`/exams/${eid}/questions`, jsonInit("POST", body));
+export const editExamQuestion = (eid: string, qid: string, body: QuestionBody) =>
+  request<{ ok: boolean }>(`/exams/${eid}/questions/${qid}`, jsonInit("PUT", body));
+export const deleteExamQuestion = (eid: string, qid: string) => request<{ ok: boolean }>(`/exams/${eid}/questions/${qid}`, { method: "DELETE" });
+export const checkExamQuestion = (eid: string, qid: string, checked: boolean) =>
+  request<{ ok: boolean }>(`/exams/${eid}/questions/${qid}/check`, jsonInit("POST", { checked }));
+export const regenExamQuestion = (eid: string, qid: string) =>
+  request<{ ok: boolean }>(`/exams/${eid}/questions/${qid}/regenerate`, { method: "POST" }, 260000);
+export const bankExamQuestion = (eid: string, qid: string) => request<{ ok: boolean }>(`/exams/${eid}/questions/${qid}/bank`, { method: "POST" }, BOARD_TIMEOUT);
+export const getExamPage = (eid: string, page: number) =>
+  request<{ page: number; url: string | null; width: number; height: number }>(`/exams/${eid}/page/${page}`);
+export const lockExam = (eid: string) => request<{ ok: boolean }>(`/exams/${eid}/lock`, { method: "POST" });
+export const unlockExam = (eid: string) => request<{ ok: boolean }>(`/exams/${eid}/unlock`, { method: "POST" });

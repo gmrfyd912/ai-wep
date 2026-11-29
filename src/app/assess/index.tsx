@@ -18,6 +18,7 @@ import {
 import { assessErrorKey, evalCondition, localText, parseLocal, shortTime } from "@/lib/assess";
 import { PROCESSES, WORK_TYPES, positionsOf, type WorkType } from "@/lib/weld";
 import { KindPill, WeightSum } from "@/components/AssessParts";
+import { ExamSection } from "@/components/ExamSection";
 import { useSession } from "@/state/session";
 import { colors, font, radius, space } from "@/theme";
 
@@ -83,6 +84,9 @@ export default function AssessManage() {
       )}
 
       <AppButton label={t("as_sheet_open")} icon="grid-outline" variant="secondary" onPress={() => router.push({ pathname: "/assess/sheet", params: { course: d.course.id } })} />
+
+      {/* 이론 시험 */}
+      <ExamSection courseId={d.course.id} />
 
       {/* 실습 평가 회차 */}
       <SectionTitle>{t("as_evals_title")}</SectionTitle>
