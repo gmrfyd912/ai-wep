@@ -6,6 +6,7 @@ import Svg, { Circle, G, Line, Polygon, Rect, Text as SvgText } from "react-nati
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 
+import { BasePreview } from "@/components/BasePreview";
 import { CrewFigure } from "@/components/CrewFigure";
 import { AppButton } from "@/components/ui";
 import {
@@ -21,6 +22,7 @@ import {
   type GamePirate,
   type GameRaidMap,
   type GameState,
+  type GameWarKind,
   type LiveLoads,
   type RaidBlock,
 } from "@/lib/api";
@@ -123,7 +125,10 @@ export function PlanScreen({
   onCrews,
   errorText,
   renderQuiz,
+  newArt = true,
 }: {
+  /** 새 그림 (전투 지도와 같은 비스듬한 그림). 끄면 옛 도형 지도 */
+  newArt?: boolean;
   target: PlanTarget;
   pirate: GamePirate;
   data: GameState;
@@ -174,7 +179,8 @@ export function PlanScreen({
 
   const sheetW = Math.min(360, Math.max(280, width * 0.4));
   const areaW = width - sheetW - 24 - insets.left - insets.right;
-  const cell = Math.floor(Math.min(areaW / map.w, (height - 70 - insets.top - insets.bottom) / map.h));
+  const areaH = height - 70 - insets.top - insets.bottom;
+  const cell = Math.floor(Math.min(areaW / map.w, areaH / map.h));
   const W = cell * map.w, H = cell * map.h;
   const C = (o: { x: number; y: number; w: number; h: number }): [number, number] => [(o.x + o.w / 2) * cell, (o.y + o.h / 2) * cell];
   const loads = useMemo(() => {
@@ -213,6 +219,11 @@ export function PlanScreen({
         </Text>
       </View>
       <View style={[styles.body, { paddingLeft: 8 + insets.left }]}>
+        {newArt ? (
+          <BasePreview width={areaW} height={areaH} map={map} base={st.base} user={user}
+            ships={chosen.map((id) => ships.find((f) => f.id === id)?.kind).filter((x): x is GameWarKind => !!x)} />
+        ) : (
+          <>
         <Svg width={W} height={H}>
           <Rect x={0} y={0} width={map.land * cell} height={H} fill="#C9B98F" />
           <Rect x={map.land * cell} y={0} width={(map.w - map.land) * cell} height={H} fill="#1F6FA8" />
@@ -251,6 +262,8 @@ export function PlanScreen({
           <Text style={styles.legText}>┆ {t("gm_lv_legCoast")}</Text>
           <Text style={styles.legText}>{user ? `⚑ ${t("gm_b_hq")}` : `☠ ${t("gm_bt_hq")}`}  B {t("gm_b_battery")}  M {t("gm_b_missile")}</Text>
         </View>
+          </>
+        )}
       </View>
 
       <View style={[styles.sheet, { width: sheetW, top: 8 + insets.top, bottom: 8 + insets.bottom, right: 8 + insets.right }]}>

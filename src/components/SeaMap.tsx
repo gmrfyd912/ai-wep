@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 
 import { PanZoom } from "@/components/PanZoom";
 import { hudBtn, panelBox, ResIcon } from "@/components/GameUi";
+import { BaseMini } from "@/components/BasePreview";
 import { StudyBuddy } from "@/components/StudyBuddy";
 import { AppButton } from "@/components/ui";
 import { SeaCanvas } from "@/game/SeaCanvas";
@@ -266,7 +267,7 @@ export function SeaMap({
             </View>
             {scoutErr ? <Text style={styles.warn}>{scoutErr}</Text> : null}
             {!scout && !scoutErr ? <ActivityIndicator color={colors.primary} /> : null}
-            {scout ? <ScoutCard s={scout} sea={sea} onPlan={onPlan} onRaid={onRaid} onOther={closeCard} /> : null}
+            {scout ? <ScoutCard s={scout} sea={sea} newArt={newArt} onPlan={onPlan} onRaid={onRaid} onOther={closeCard} /> : null}
             {scoutErr ? <AppButton label={t("gm_sc_other")} icon="search-outline" variant="secondary" onPress={closeCard} /> : null}
           </ScrollView>
         </View>
@@ -276,8 +277,8 @@ export function SeaMap({
 }
 
 /** 정찰 결과: 본관·힘·배치 그림·방어 시설 수·가져올 것·(해적) 예상 별·웰디 한마디·단추 */
-function ScoutCard({ s, sea, onPlan, onRaid, onOther }: {
-  s: GameScout; sea: GameSea | null; onPlan: (stage: number) => void; onRaid: (id: string) => void; onOther: () => void;
+function ScoutCard({ s, sea, newArt, onPlan, onRaid, onOther }: {
+  s: GameScout; sea: GameSea | null; newArt: boolean; onPlan: (stage: number) => void; onRaid: (id: string) => void; onOther: () => void;
 }) {
   const { t } = useTranslation();
   const [info, setInfo] = useState<"loot" | "expect" | null>(null);
@@ -293,7 +294,7 @@ function ScoutCard({ s, sea, onPlan, onRaid, onOther }: {
         {s.grad ? <Text style={styles.tag}>{t("gm_sc_grad")}</Text> : null}
       </View>
       {s.grad ? <Text style={styles.small}>{t("gm_sc_gradInfo")}</Text> : null}
-      <MiniBase s={s} />
+      <MiniBase s={s} newArt={newArt} />
       {counts.length ? <Text style={styles.small}>{counts.join(" · ")}</Text> : null}
       <Text style={styles.small}>
         {t("gm_ct_enemyGuards", {
@@ -349,8 +350,8 @@ function ScoutCard({ s, sea, onPlan, onRaid, onOther }: {
   );
 }
 
-/** 정찰한 조선소 배치를 위에서 본 작은 그림 (땅·바다·건물 색 = 지도 범례와 같음) */
-function MiniBase({ s }: { s: GameScout }) {
+/** 정찰한 조선소 배치: 새 그림이면 전투 지도와 같은 그림으로, 아니면 위에서 본 색 네모 */
+function MiniBase({ s, newArt }: { s: GameScout; newArt: boolean }) {
   const pirate = s.kind === "pirate";
   const maxX = Math.max(s.grid.w, ...s.buildings.map((b) => b.x + b.w));
   const maxY = Math.max(s.grid.h, ...s.buildings.map((b) => b.y + b.h));
@@ -359,6 +360,12 @@ function MiniBase({ s }: { s: GameScout }) {
   const H = c * maxY;
   const landW = pirate ? (s.grid.land ?? 6) : s.grid.w;
   const landH = pirate ? maxY : s.grid.h;
+  if (newArt)
+    return (
+      <View style={{ alignSelf: "center" }}>
+        <BaseMini width={264} height={170} map={{ w: Math.max(maxX, landW + 2), h: maxY, land: landW }} base={s.buildings} user={!pirate} />
+      </View>
+    );
   return (
     <Svg width={W} height={H} style={{ alignSelf: "center" }}>
       <Rect x={0} y={0} width={W} height={H} fill="#2B7FBF" rx={4} />

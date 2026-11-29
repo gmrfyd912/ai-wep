@@ -616,11 +616,13 @@ export function GameMap({
       [0.35, 0.7, 1].forEach((t, i) =>
         parts.push(<Polygon key={`sb${i}`} points={pts(cs.map((c) => [c[0], c[1] - sh * t] as Pt))} fill="none" stroke="#E0A800" strokeWidth={1.2} />));
     }
-    if (b.busy_until && b.type !== "dock") {
+    if (b.busy_until) {
       // 공사 중: 작업 반장이 건물 앞쪽을 오가며 망치질 (건물과 같은 층이라 앞 건물에 알맞게 가려짐)
-      parts.push(
-        <ForemanC kit={kit} key="wk" from={P(b.x + 0.2, b.y + b.h + 0.25)} to={P(b.x + b.w - 0.1, b.y + b.h + 0.25)} size={W * 0.62} offset={(b.x * 7 + b.y * 3) * 300} />,
-      );
+      // 도크는 앞쪽에 크레인 다리가 있어, 물가(도크 오른쪽 가장자리 안쪽 길)를 따라 오감
+      const [f, e]: [Pt, Pt] = b.type === "dock"
+        ? [P(b.x + 0.15, b.y + b.h + 0.45), P(b.x + b.w - 0.15, b.y + b.h + 0.45)]
+        : [P(b.x + 0.2, b.y + b.h + 0.25), P(b.x + b.w - 0.1, b.y + b.h + 0.25)];
+      parts.push(<ForemanC kit={kit} key="wk" from={f} to={e} size={W * 0.62} offset={(b.x * 7 + b.y * 3) * 300} />);
     }
     if (sel && b.defense && b.defense.range > 0) {
       // 고른 방어 시설의 사거리 (점선 원)
