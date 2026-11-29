@@ -207,6 +207,7 @@ export function GameMap({
   sea = 2,
   reclaiming = false,
   fleet = [],
+  warBuild = null,
   W,
   buildings,
   selected,
@@ -235,6 +236,8 @@ export function GameMap({
   reclaiming?: boolean;
   /** 군항 부두에 정박한 전투함 (오래된 것부터) */
   fleet?: GameWarKind[];
+  /** 군항 부두에서 만들고 있는 전투함 (다음 빈 자리에 서 있고 일꾼이 용접함) */
+  warBuild?: { kind: GameWarKind; stage: number } | null;
   W: number;
   buildings: GameBuilding[];
   selected: string | null;
@@ -512,6 +515,13 @@ export function GameMap({
           parts.push(box(sx + len * 0.35, sy + 0.12, 0.28, 0.3, 0.42 * W, "#C9D1D9", `wh${i}`));
         }
       });
+      // 만드는 중인 전투함: 다음 빈 자리에 가만히 서 있음 (다 되면 위 정박 줄로 들어감)
+      if (warBuild && fleet.length < 6) {
+        const i = fleet.length, col = Math.floor(i / b.h), row = i % b.h;
+        const wip = spr(`war_${warBuild.kind}`, b.x + b.w + 0.1 + col * 2.05, b.y + row, "wwip");
+        if (wip) parts.push(wip);
+        else parts.push(box(b.x + b.w + 0.1 + col * 1.05, b.y + row + 0.2, 0.9, 0.55, 0.12 * W, "#8A939C", "wwip"));
+      }
     } else if (b.type === "mine" && b.level > 0) {
       // 기뢰밭: 물 위에 뜬 빨간 기뢰 3개 (레벨이 오르면 조금 커짐)
       const r = W * (0.12 + lv * 0.01);
@@ -772,6 +782,18 @@ export function GameMap({
   // 배를 만드는 중: 도크에서 일꾼들이 용접하고 자재를 나르고, 지게차가 창고(강판 야드·용접봉 창고)에서 도크까지 실어 나름 (보기용)
   // 건물 짓기·레벨 올리기는 작업 반장이, 배 만들기는 일꾼과 장비가 하는 모습 (박사 요청 2026-11-29)
   const shipWork: React.ReactNode[] = [];
+  // 전투함을 만드는 중: 군항 부두 위에서 일꾼들이 용접하고 자재를 나름 (도크의 상선과 따로, 동시에 될 수 있음)
+  const pierB = warBuild && !place ? buildings.find((o) => o.type === "pier" && o.level > 0) : null;
+  if (pierB && kit.Welder) {
+    const d = pierB, s = W * 0.56, i = Math.min(fleet.length, 5), row = i % d.h, col = Math.floor(i / d.h);
+    shipWork.push(<kit.Welder key="pw1" at={P(d.x + d.w - 0.15, d.y + row + 0.3)} size={s} dir={1} seed={2} />);
+    shipWork.push(<kit.Welder key="pw2" at={P(d.x + d.w - 0.15, d.y + row + 0.8)} size={s} dir={1} seed={6} />);
+    if (kit.Spark && warBuild && warBuild.stage >= 2) {
+      const sp = P(d.x + d.w + 1.0 + col * 2.05, d.y + row + 0.5);
+      shipWork.push(<kit.Spark key="pwsp" x={sp[0]} y={sp[1] - 0.2 * W} W={W} seed={d.x + row} />);
+    }
+    shipWork.push(<WalkerC kit={kit} key="pc1" from={P(d.x + 0.3, d.y + 0.2)} to={P(d.x + 0.3, d.y + d.h - 0.2)} size={s} color="#E8792B" offset={2600} />);
+  }
   const dockB = ship && !place ? buildings.find((o) => o.type === "dock" && o.level > 0) : null;
   if (dockB && kit.Welder) {
     const d = dockB, s = W * 0.56;

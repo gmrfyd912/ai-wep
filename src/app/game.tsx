@@ -102,6 +102,7 @@ type ResKey = "steel" | "rods" | "tech" | "passes" | "fame";
 const TYPES: GameBuildingType[] = ["hq", "yard", "rodstore", "cutting", "welding", "academy", "dock", "pier", "battery", "missile", "mine", "asw", "radar", "wall", "trainhall", "dorm", "garage", "rally"];
 const STAGES = 5;
 const WAR_KINDS = ["patrol", "frigate", "destroyer", "submarine", "landing"];
+const isWarKind = (k: unknown) => typeof k === "string" && WAR_KINDS.includes(k);
 /** 공정 이름 (전투함은 마지막 공정이 '인도' 대신 '취역') */
 const stageKey = (i: number, war?: boolean) => (war && i === STAGES - 1 ? "gm_stage_4w" : `gm_stage_${i}`);
 
@@ -392,6 +393,7 @@ export default function GameScreen() {
       const due =
         data.buildings.some((b) => b.left !== undefined && b.left - gone <= 0) ||
         (data.ship && !data.ship.ready && (data.ship.stage_left ?? data.ship.left) - gone <= 0) ||
+        (data.war_build && !data.war_build.ready && (data.war_build.stage_left ?? data.war_build.left) - gone <= 0) ||
         (data.reclaim?.left !== undefined && data.reclaim.left - gone <= 0);
       if (due) {
         reloading.current = true;
@@ -789,8 +791,8 @@ export default function GameScreen() {
       else setMsg(d.run_today ? t("gm_collectedNoneRun") : t("gm_collectedNoneOff"));
     });
 
-  const shipNext = () =>
-    run(gameShipNext, (d) => {
+  const shipNext = (war: boolean) =>
+    run(() => gameShipNext(war), (d) => {
       if (d.delivered_now) setParty(d.delivered_now);
       const c = d.commissioned_now;
       if (c) setMsg(t("gm_commissioned", { ship: t(`gm_ship_${c.kind}`), no: c.no, n: c.count, cap: c.cap }));
@@ -1044,11 +1046,11 @@ export default function GameScreen() {
 
   // 자원 칩을 누르면: 무엇인지·어떻게 얻는지·어디에 쓰는지 (+ 쓸 곳으로 가기)
   const busyB = data.buildings.find((b) => b.busy_until) ?? null;
-  const shipBusy = data.ship && !data.ship.ready ? data.ship : null;
+  const shipBusy = data.ship && !data.ship.ready ? data.ship : data.war_build && !data.war_build.ready ? data.war_build : null;
   const infoAction = (k: ResKey): { label: string; onPress: () => void } | null => {
     if (k === "tech" || k === "passes") {
       if (busyB) return { label: t("gm_infoUseOn", { name: name(busyB.type) }), onPress: () => { setInfo(null); setMode("home"); setSelected(busyB.id); } };
-      if (shipBusy) return { label: t("gm_infoUseOn", { name: t(`gm_ship_${shipBusy.kind}`) }), onPress: () => { setInfo(null); setSelected(null); setMode("ship"); } };
+      if (shipBusy) return { label: t("gm_infoUseOn", { name: t(`gm_ship_${shipBusy.kind}`) }), onPress: () => { setInfo(null); setSelected(null); setShipTab(shipBusy.war ? "war" : "merchant"); setMode("ship"); } };
       if (rc?.left !== undefined) return { label: t("gm_infoUseOn", { name: t("gm_reclaim") }), onPress: () => { setInfo(null); setSelected(null); setMode("build"); } };
       return null;
     }
@@ -1082,7 +1084,7 @@ export default function GameScreen() {
       case "study":
         return { label: t("gm_goDaily"), onPress: () => router.push("/daily") };
       case "ship_ready":
-        return { label: t(data.ship?.war ? "gm_warCommission" : "gm_shipDeliver"), onPress: shipNext };
+        return { label: t(isWarKind(x.kind) ? "gm_warCommission" : "gm_shipDeliver"), onPress: () => shipNext(isWarKind(x.kind)) };
       case "collect":
         return { label: t("gm_collectAll"), onPress: doCollect };
       case "exam":
@@ -1205,6 +1207,7 @@ export default function GameScreen() {
     onCollect: (doCollect),
     place: (placeSpec),
     ship: (data.ship ? { kind: data.ship.kind, stage: data.ship.stage, war: data.ship.war } : null),
+    warBuild: (data.war_build ? { kind: data.war_build.kind as GameWarKind, stage: data.war_build.stage } : null),
     onSelect: ((id) => {
       if (!tapOk()) return;
       if (mode === "layout") return id ? pickLayout(id) : undefined;
@@ -1368,7 +1371,7 @@ export default function GameScreen() {
           <View style={styles.tray}>
             {trayOpen ? (
               <>
-                <Fab icon="boat" label={t("gm_ships")} onPress={() => { setShipTab(data.ship?.war ? "war" : "merchant"); setMode("ship"); }} badge={data.ship?.ready ? "!" : undefined} />
+                <Fab icon="boat" label={t("gm_ships")} onPress={() => { setShipTab("merchant"); setMode("ship"); }} badge={data.ship?.ready ? "!" : undefined} />
                 <Fab icon="cart" label={t("gm_supplyShort")} onPress={() => openSupply()} />
                 <Fab icon="people" label={t("gm_crewShort")} onPress={openCrew} />
               </>
@@ -1458,7 +1461,7 @@ export default function GameScreen() {
           onExam={openExam}
           onCollect={doCollect}
           onMove={() => startMove(sel)}
-          onShips={() => { setShipTab(data.ship?.war ? "war" : "merchant"); setMode("ship"); }}
+          onShips={() => { setShipTab("merchant"); setMode("ship"); }}
           onFleet={openWar}
           onArms={() => { setSelected(null); setMode("arms"); }}
           onTrain={openTrain}
@@ -1559,7 +1562,7 @@ export default function GameScreen() {
                 onSpeed={(using) => run(() => gameSpeedup(sel.id, using))}
                 onCollect={doCollect}
                 onMove={() => startMove(sel)}
-                onShips={() => { setShipTab(data.ship?.war ? "war" : "merchant"); setMode("ship"); }}
+                onShips={() => { setShipTab("merchant"); setMode("ship"); }}
                 onFleet={openWar}
                 onExam={openExam}
                 onStudy={(unit) => openSupply(unit)}
@@ -1624,7 +1627,7 @@ export default function GameScreen() {
                 onRepair={(id) => run(() => gameRepair(id))} onRepairSpeed={(id, using) => run(() => gameSpeedup(`repair:${id}`, using))}
                 onHull={(id) => run(() => gameWarshipHull(id))} onFit={(id, w) => run(() => gameWarshipFit(id, w))} onArms={() => setMode("arms")} onCrew={openCrew}
                 onStart={(k) => run(() => gameShipStart(k))} onBuildPier={() => startPlace("pier")}
-                onNext={shipNext} onSpeed={(using) => run(() => gameSpeedup("ship", using))} />
+                onNext={shipNext} onSpeed={(war, using) => run(() => gameSpeedup(war ? "warship" : "ship", using))} />
             ) : mode === "battle" ? (
               <BattlePanel key={battleStage ?? 0} initialStage={battleStage} data={data} pirate={pirate} busy={busy} error={examErr} onClose={() => setMode("home")}
                 onReplay={replay} onTyphoon={openTyphoon} onFleet={openWar} onPlan={openPlan} />
@@ -2169,7 +2172,7 @@ function ActionBar({
     });
   if ((b.type === "cutting" || b.type === "welding") && b.pending > 0) btns.push({ key: "collect", icon: "cube", label: t("gm_collectShort"), sub: `+${b.pending}`, hot: true, onPress: onCollect });
   if (b.type === "dock") btns.push({ key: "ships", icon: "boat", label: t("gm_ships"), onPress: onShips });
-  if (b.type === "pier" && b.level > 0) btns.push({ key: "fleet", icon: "boat", label: t("gm_ab_fleet"), onPress: onFleet });
+  if (b.type === "pier" && b.level > 0) btns.push({ key: "fleet", icon: "boat", label: t("gm_ab_warBuild"), onPress: onFleet });
   if (b.type === "academy" && b.level > 0) btns.push({ key: "arms", icon: "flask", label: t("gm_ab_arms"), onPress: onArms });
   if (b.type === "trainhall" && b.level > 0) btns.push({ key: "train", icon: "people", label: t("gm_ab_train"), onPress: onTrain });
   if (b.type === "rally" && b.level > 0) btns.push({ key: "crew", icon: "people", label: t("gm_ab_train"), onPress: onCrew });
@@ -2685,12 +2688,11 @@ function ShipPanel({
   onClose: () => void;
   onStart: (k: GameShipKind | GameWarKind) => void;
   onBuildPier: () => void;
-  onNext: () => void;
-  onSpeed: (using: "tech" | "pass") => void;
+  onNext: (war: boolean) => void;
+  onSpeed: (war: boolean, using: "tech" | "pass") => void;
 }) {
   const { t } = useTranslation();
   const kit = useContext(WhyCtx);
-  const s = data.ship;
   const fleet = data.fleet;
   const fleetBox = fleet ? (
     <View style={styles.next}>
@@ -2789,13 +2791,14 @@ function ShipPanel({
       ) : null}
     </View>
   ) : null;
-  if (s) {
+  // 만드는 중인 배 한 척의 진행 (상선은 도크, 전투함은 군항 부두에서 따로 한 척씩: 박사 결정 2026-11-29)
+  const progress = (s: NonNullable<GameState["ship"]>) => {
     const left = Math.max(0, s.left - gone);
     const ready = s.ready || left <= 0;
     const tech = Math.ceil(left / (data.speed_rule.tech_minutes * 60));
     return (
-      <Card style={{ gap: space.sm }}>
-        <PanelHead title={t(s.war ? "gm_warBuilding" : "gm_shipBuilding", { ship: t(`gm_ship_${s.kind}`) })} onClose={onClose} />
+      <View style={styles.next}>
+        <Text style={styles.textB}>{t(s.war ? "gm_warBuilding" : "gm_shipBuilding", { ship: t(`gm_ship_${s.kind}`) })}</Text>
         <View style={styles.steps}>
           {Array.from({ length: STAGES }, (_, i) => (
             <View key={i} style={[styles.stepBar, { backgroundColor: i < s.stage || (i === s.stage && ready) ? colors.primary : i === s.stage ? "#FFD166" : colors.border }]} />
@@ -2817,22 +2820,21 @@ function ShipPanel({
             label={t(s.war ? "gm_warCommission" : "gm_shipDeliver")}
             icon="arrow-forward-circle-outline"
             disabled={busy}
-            onPress={onNext}
+            onPress={() => onNext(!!s.war)}
           />
         ) : (
           <View style={styles.row2}>
             <View style={{ flex: 1 }}>
-              <GBtn label={t("gm_speedTech", { n: tech })} variant="secondary" disabled={busy} why={kit.lack({ tech })} onPress={() => onSpeed("tech")} />
+              <GBtn label={t("gm_speedTech", { n: tech })} variant="secondary" disabled={busy} why={kit.lack({ tech })} onPress={() => onSpeed(!!s.war, "tech")} />
             </View>
             <View style={{ flex: 1 }}>
-              <GBtn label={t("gm_speedPass")} variant="secondary" disabled={busy} why={kit.lack({ passes: 1 })} onPress={() => onSpeed("pass")} />
+              <GBtn label={t("gm_speedPass")} variant="secondary" disabled={busy} why={kit.lack({ passes: 1 })} onPress={() => onSpeed(!!s.war, "pass")} />
             </View>
           </View>
         )}
-        {s.war ? fleetBox : null}
-      </Card>
+      </View>
     );
-  }
+  };
   const tabs = (
     <View style={styles.row2}>
       {(["merchant", "war"] as const).map((k) => (
@@ -2844,15 +2846,17 @@ function ShipPanel({
   );
   if (tab === "war") {
     const lockText = (x: NonNullable<GameState["warships"]>[number]) =>
-      x.lock === "soon" ? t("gm_warLockSoon", { hq: x.hq, dock: x.dock }) : x.lock === "hq" ? t("gm_needHq", { n: x.hq }) : x.lock === "dock" ? t("gm_shipLockDock", { n: x.dock })
+      x.lock === "soon" ? t("gm_warLockSoon", { hq: x.hq, dock: x.pier }) : x.lock === "hq" ? t("gm_needHq", { n: x.hq }) : x.lock === "pier_level" ? t("gm_warLockPierLv", { n: x.pier })
         : x.lock === "pier" ? t("gm_warLockPier") : x.lock === "fleet_full" ? t("gm_warLockFull") : "";
     return (
       <Card style={{ gap: space.sm }}>
         <PanelHead title={t("gm_ships")} info={t("gm_warIntro")} onClose={onClose} />
         {tabs}
+        <Text style={styles.small}>{t("gm_warAtPier")}</Text>
+        {data.war_build ? progress(data.war_build) : null}
         {fleetBox}
         {fleet?.cap === 0 ? <AppButton label={t("gm_buildPier")} icon="hammer-outline" onPress={onBuildPier} /> : null}
-        {(data.warships ?? []).map((x) => {
+        {(data.war_build ? [] : data.warships ?? []).map((x) => {
           const lock = lockText(x);
           const ok = !x.lock && canPay(x.cost);
           return (
@@ -2883,7 +2887,9 @@ function ShipPanel({
     <Card style={{ gap: space.sm }}>
       <PanelHead title={t("gm_ships")} info={t("gm_shipIntroAuto")} onClose={onClose} />
       {tabs}
-      {data.ships.map((x) => {
+      <Text style={styles.small}>{t("gm_merchantAtDock")}</Text>
+      {data.ship ? progress(data.ship) : null}
+      {(data.ship ? [] : data.ships).map((x) => {
         const lock = x.lock === "dock" ? t("gm_shipLockDock", { n: x.dock }) : x.lock === "units" ? t("gm_shipLockUnits", { n: x.units }) : "";
         const ok = !x.lock && canPay(x.cost);
         return (

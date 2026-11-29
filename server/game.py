@@ -23,6 +23,7 @@ G2b-1(박사 승인 2026-11-28):
   전투함마다 무기 칸(slots)에 골라 달고, 선체 레벨(체력)을 올림. 모두 본관 레벨까지. step17 SQL 필요.
 G2b-2(해적 연습 전투·태풍 대비 훈련)·G2c(공격)·G3(대항전)는 다음 단계.
 """
+from typing import Optional
 import math
 import random
 import threading
@@ -137,11 +138,11 @@ SHIPS = {
 # 전투함 (G2a): 도크 레벨·본관 레벨·비용·공정 시간 배수·체력·공격력·무기 칸. 숫자는 예시.
 # soon = 아직 준비 중인 배에 붙이는 표시 (지금은 모두 열림)
 WARSHIPS = {
-    "patrol":    {"dock": 1, "hq": 1, "steel": 300, "rods": 150, "mult": 2, "hp": 100, "power": 20, "slots": 1},
-    "frigate":   {"dock": 2, "hq": 2, "steel": 900, "rods": 500, "mult": 6, "hp": 260, "power": 45, "slots": 2},
-    "destroyer": {"dock": 3, "hq": 3, "steel": 2200, "rods": 1200, "mult": 15, "hp": 480, "power": 90, "slots": 3},
-    "submarine": {"dock": 3, "hq": 4, "steel": 2600, "rods": 1500, "mult": 18, "hp": 300, "power": 110, "slots": 2},
-    "landing":   {"dock": 4, "hq": 5, "steel": 3500, "rods": 2000, "mult": 22, "hp": 600, "power": 70, "slots": 2},
+    "patrol":    {"pier": 1, "hq": 1, "steel": 300, "rods": 150, "mult": 2, "hp": 100, "power": 20, "slots": 1},
+    "frigate":   {"pier": 2, "hq": 2, "steel": 900, "rods": 500, "mult": 6, "hp": 260, "power": 45, "slots": 2},
+    "destroyer": {"pier": 3, "hq": 3, "steel": 2200, "rods": 1200, "mult": 15, "hp": 480, "power": 90, "slots": 3},
+    "submarine": {"pier": 3, "hq": 4, "steel": 2600, "rods": 1500, "mult": 18, "hp": 300, "power": 110, "slots": 2},
+    "landing":   {"pier": 4, "hq": 5, "steel": 3500, "rods": 2000, "mult": 22, "hp": 600, "power": 70, "slots": 2},
 }
 # 간척 단계: (땅 크기, 바다 줄 수, 본관 레벨, 강판, 용접봉, 공사 초). 숫자는 예시.
 RECLAIM = [
@@ -721,16 +722,29 @@ def _buildings(uid):
     return store.select("game_buildings", {"user_id": f"eq.{uid}", "select": "*", "order": "created_at.asc"})
 
 
-def _ship(uid, now=None):
-    """도크에서 만드는 배. 공정은 저절로 이어진다 (박사 요청 2026-11-28: 공정마다 누르지 않게).
+def _ships(uid, now=None):
+    """만드는 중인 배 → {"dock": 상선 또는 None, "pier": 전투함 또는 None}.
+    상선은 도크에서, 전투함은 군항 부두에서 따로 한 척씩 만든다 (박사 결정 2026-11-29: 상선을 만드는 동안 전투함을 못 만들어 불편)."""
+    rows = store.select("game_ships", {"user_id": f"eq.{uid}", "delivered_at": "is.null", "select": "*",
+                                       "order": "created_at.desc", "limit": "10"})
+    now = now or _now()
+    out = {"dock": None, "pier": None}
+    for r in rows:
+        k = "pier" if is_war(r["kind"]) else "dock"
+        if out[k] is None:
+            out[k] = _advance(r, now)
+    return out
+
+
+def _ship(uid, now=None, war=False):
+    """만드는 중인 상선(war=False) 또는 전투함(war=True)."""
+    return _ships(uid, now)["pier" if war else "dock"]
+
+
+def _advance(ship, now):
+    """공정은 저절로 이어진다 (박사 요청 2026-11-28: 공정마다 누르지 않게).
     지금 공정이 끝났으면 다음 공정을 그 끝난 시각부터 시작한 것으로 하고, 마지막 공정까지 이어서 계산한다.
     마지막 공정이 끝나면 '인도하기'(상선) / '군항 부두로'(전투함) 한 번만 누르면 된다."""
-    rows = store.select("game_ships", {"user_id": f"eq.{uid}", "delivered_at": "is.null", "select": "*",
-                                       "order": "created_at.desc", "limit": "1"})
-    if not rows:
-        return None
-    ship = rows[0]
-    now = now or _now()
     until = _dt(ship.get("stage_until"))
     stage = ship["stage"]
     changed = False
@@ -923,7 +937,7 @@ def load(user, sync=True):
         # 장부·배·함대·공장 가동일·공부 기록을 한꺼번에 받기 (공부 보상은 장부와 비교해 나중에 거름)
         got = _par(study=(lambda: study_rewards(uid, st, set())) if sync else (lambda: (None,) + unit_progress(uid, st)),
                    rows=lambda: ledger(uid),
-                   ship=lambda: _ship(uid, now),
+                   ship=lambda: _ships(uid, now),
                    dlv=lambda: _delivered(uid),
                    run_days=lambda: _run_days(uid))
         rows = got["rows"]
@@ -941,7 +955,7 @@ def load(user, sync=True):
                 rows = rows + [{**r, "created_at": _iso(now)} for r in new_rows]
         dlv = got["dlv"]
     return {"uid": uid, "st": st, "base": base, "new": new, "now": now, "buildings": buildings, "rows": rows,
-            "book": book, "units": units, "new_rows": new_rows, "waiting": waiting, "ship": got["ship"],
+            "book": book, "units": units, "new_rows": new_rows, "waiting": waiting, "ship": got["ship"]["dock"], "war_build": got["ship"]["pier"],
             "fleet": _fleet(uid, dlv), "delivered_rows": dlv, "run_days": got["run_days"]}
 
 
@@ -1278,23 +1292,26 @@ def view(s, lang="ko"):
                       "first_bonus": FIRST_SHIP_PASSES if k not in delivered_kinds else 0,
                       "dock": sp["dock"], "units": sp["units"], "lock": lock,
                       "seconds": sum(ship_stage_seconds(k, i) for i in range(len(STAGES)))})
-    ship_out = None
-    if ship:
+    def _ship_out(ship):
+        if not ship:
+            return None
         until = _dt(ship.get("stage_until"))
         stage_left = max(0, int((until - now).total_seconds())) if until else 0
         left = ship_total_left(ship, now)
         # left = 다 만들 때까지 (공정은 저절로 이어짐), stage_left = 지금 공정이 끝날 때까지 (지도 그림을 바꿀 때)
-        ship_out = {"id": ship["id"], "kind": ship["kind"], "war": is_war(ship["kind"]), "stage": ship["stage"],
-                    "left": left, "stage_left": stage_left, "ready": left == 0,
-                    "stage_seconds": ship_stage_seconds(ship["kind"], ship["stage"]),
-                    "speed": {"tech": math.ceil(left / TECH_SECONDS), "passes": 1}}
+        return {"id": ship["id"], "kind": ship["kind"], "war": is_war(ship["kind"]), "stage": ship["stage"],
+                "left": left, "stage_left": stage_left, "ready": left == 0,
+                "stage_seconds": ship_stage_seconds(ship["kind"], ship["stage"]),
+                "speed": {"tech": math.ceil(left / TECH_SECONDS), "passes": 1}}
+    ship_out = _ship_out(ship)                 # 도크: 상선
+    war_out = _ship_out(s.get("war_build"))    # 군항 부두: 전투함
     fleet = s.get("fleet") or []
     fcap = fleet_cap(buildings)
-    building_war = 1 if ship and is_war(ship["kind"]) else 0
+    building_war = 1 if war_out else 0
     warships = []
     for k, sp in WARSHIPS.items():
         warships.append({"kind": k, "cost": {"steel": sp["steel"], "rods": sp["rods"]}, "hp": sp["hp"], "power": sp["power"],
-                         "slots": sp["slots"], "dock": sp["dock"], "hq": sp["hq"], "seats": _seats(k),
+                         "slots": sp["slots"], "pier": sp["pier"], "hq": sp["hq"], "seats": _seats(k),
                          "lock": warship_block(k, buildings, hq_lv, len(fleet) + building_war, fcap),
                          "seconds": sum(ship_stage_seconds(k, i) for i in range(len(STAGES)))})
     count = {}
@@ -1323,7 +1340,7 @@ def view(s, lang="ko"):
         "waiting": s.get("waiting") or {"steel": 0, "rods": 0},
         "builders": {"total": BUILDERS, "busy": busy_n}, "run_today": run_today,
         "hq_level": hq_lv, "grid": grid_of(base), "sea": sea_of(base), "buildings": out_b, "catalog": catalog,
-        "ships": ships, "ship": ship_out, "delivered": [d["kind"] for d in delivered],
+        "ships": ships, "ship": ship_out, "war_build": war_out, "delivered": [d["kind"] for d in delivered],
         "warships": warships, "fleet": {"cap": fcap, "ships": fleet_out, "building": building_war},
         "reclaim": reclaim_view(base, hq_lv, busy_n, now),
         "crews": _crews_brief(base, buildings),
@@ -1349,17 +1366,18 @@ def view(s, lang="ko"):
 
 
 def warship_block(kind, buildings, hq_lv, used, cap):
-    """전투함을 만들 수 없는 이유 (없으면 None). used = 함대 + 지금 도크에서 만드는 전투함."""
+    """전투함을 만들 수 없는 이유 (없으면 None). used = 함대 + 지금 군항 부두에서 만드는 전투함.
+    전투함은 군항 부두에서 만든다: 부두가 없으면 pier, 부두 레벨이 모자라면 pier_level."""
     sp = WARSHIPS[kind]
     if sp.get("soon"):
         return "soon"
-    dock = _dock(buildings)
     if hq_lv < sp["hq"]:
         return "hq"
-    if not dock or dock["level"] < sp["dock"]:
-        return "dock"
-    if cap <= 0:
+    pier = _pier(buildings)
+    if cap <= 0 or not pier or pier["level"] < 1:
         return "pier"
+    if pier["level"] < sp["pier"]:
+        return "pier_level"
     if used >= cap:
         return "fleet_full"
     return None
@@ -1451,8 +1469,10 @@ def tips(d, s):
     done = [b for b in d["buildings"] if b["just_done"]]
     if done:
         out.append({"id": "built", "type": done[0]["type"], "level": done[0]["level"]})
-    if d["ship"] and d["ship"]["ready"]:
-        out.append({"id": "ship_ready", "kind": d["ship"]["kind"], "stage": d["ship"]["stage"]})
+    for sh in (d["ship"], d.get("war_build")):
+        if sh and sh["ready"]:
+            out.append({"id": "ship_ready", "kind": sh["kind"], "stage": sh["stage"]})
+            break
     if d["pending"]["steel"] + d["pending"]["rods"] >= 30:
         out.append({"id": "collect", "steel": d["pending"]["steel"], "rods": d["pending"]["rods"]})
     w = d.get("waiting") or {}
@@ -1477,7 +1497,7 @@ def tips(d, s):
     fl = d["fleet"]
     if fl["cap"] == 0 and any(c["type"] == "pier" and not c["locked"] for c in d["catalog"]):
         out.append({"id": "pier", "n": 2})
-    elif fl["cap"] > len(fl["ships"]) + fl["building"] and not d["ship"]:
+    elif fl["cap"] > len(fl["ships"]) + fl["building"] and not d.get("war_build"):
         free = [x for x in d["warships"] if not x["lock"]]
         if free:
             out.append({"id": "warship", "kind": free[-1]["kind"], "n": len(fl["ships"]), "cap": fl["cap"]})
@@ -1709,8 +1729,12 @@ def upgrade(body: IdBody, user=Depends(need_player)):
         why = upgrade_block(b, buildings, ledger(uid))
         if why:
             _err(400, why)
-        if b["type"] == "dock" and _ship(uid, now):
-            _err(400, "dock_ship")   # 배를 만드는 중에는 도크를 올릴 수 없음 (박사 결정 2026-11-29)
+        if b["type"] in ("dock", "pier"):
+            making = _ships(uid, now)
+            if b["type"] == "dock" and making["dock"]:
+                _err(400, "dock_ship")   # 배를 만드는 중에는 도크를 올릴 수 없음 (박사 결정 2026-11-29)
+            if b["type"] == "pier" and making["pier"]:
+                _err(400, "pier_ship")   # 전투함을 만드는 중에는 군항 부두를 올릴 수 없음
         instant = BUILDINGS[b["type"]].get("instant")
         if not instant and busy_count(buildings, base) >= BUILDERS:
             _err(400, "builders")
@@ -1843,8 +1867,10 @@ def speedup(body: SpeedBody, user=Depends(need_player)):
     with _lock(uid):
         now = _now()
         total = None
-        if body.target == "ship":
-            ship = _ship(uid, now)
+        if body.target in ("ship", "warship"):
+            making = _ships(uid, now)
+            # "ship" = 도크의 상선 (옛 앱은 전투함도 "ship" 으로 보내므로, 상선이 없으면 전투함)
+            ship = making["pier"] if body.target == "warship" else (making["dock"] or making["pier"])
             if not ship:
                 _err(404, "not_found")
             until = _dt(ship.get("stage_until"))
@@ -1887,6 +1913,10 @@ class ShipBody(BaseModel):
     kind: str
 
 
+class ShipNextBody(BaseModel):
+    war: Optional[bool] = None   # True = 군항 부두의 전투함, False = 도크의 상선, 없으면 다 된 배
+
+
 @router.post("/game/ship/start")
 def ship_start(body: ShipBody, user=Depends(need_player)):
     uid = user["id"]
@@ -1894,18 +1924,21 @@ def ship_start(body: ShipBody, user=Depends(need_player)):
     if not sp:
         _err(400, "bad_kind")
     with _lock(uid):
-        if _ship(uid):
+        war = is_war(body.kind)
+        if _ship(uid, war=war):
             _err(400, "busy")
         base, buildings = _prep(uid, _now())
-        if is_war(body.kind):
+        if war:   # 전투함: 군항 부두에서
             hq = _hq(buildings)
             why = warship_block(body.kind, buildings, hq["level"] if hq else 1, len(_fleet(uid)), fleet_cap(buildings))
             if why:
-                _err(400, why)
-        dock = _dock(buildings)
-        if not dock or dock["level"] < sp["dock"]:
-            _err(400, "dock")
-        need_idle(buildings, "dock")
+                _err(400, why, n=sp["pier"])
+            need_idle(buildings, "pier")
+        else:     # 상선: 도크에서
+            dock = _dock(buildings)
+            if not dock or dock["level"] < sp["dock"]:
+                _err(400, "dock")
+            need_idle(buildings, "dock")
         price = {"steel": sp["steel"], "rods": sp["rods"]}
         if not _afford(balance(ledger(uid)), price):
             _err(400, "money")
@@ -1919,16 +1952,21 @@ def ship_start(body: ShipBody, user=Depends(need_player)):
 
 
 @router.post("/game/ship/next")
-def ship_next(user=Depends(need_player)):
+def ship_next(body: Optional[ShipNextBody] = None, user=Depends(need_player)):
     """모든 공정이 끝났으면 인도(상선 → 대금·명성) 또는 군항 부두로(전투함). 공정 사이는 저절로 이어지므로 누를 필요 없음."""
     uid = user["id"]
     with _lock(uid):
         now = _now()
-        ship = _ship(uid, now)
+        making = _ships(uid, now)
+        done = lambda sh: bool(sh) and not ((_dt(sh.get("stage_until")) or now) > now or sh["stage"] < len(STAGES) - 1)
+        want = body.war if body else None
+        if want is None:   # 옛 앱: 다 된 배부터
+            ship = next((sh for sh in (making["dock"], making["pier"]) if done(sh)), making["dock"] or making["pier"])
+        else:
+            ship = making["pier" if want else "dock"]
         if not ship:
             _err(404, "not_found")
-        until = _dt(ship.get("stage_until"))
-        if (until and until > now) or ship["stage"] < len(STAGES) - 1:
+        if not done(ship):
             _err(400, "not_ready")
         stage = ship["stage"] + 1
         war = is_war(ship["kind"])

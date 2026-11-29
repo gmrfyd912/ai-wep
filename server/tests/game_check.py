@@ -431,17 +431,34 @@ def main():
     def make(kind):
         r = c.post("/game/ship/start", headers=S8, json={"kind": kind})
         assert r.status_code == 200, r.text
-        assert r.json()["ship"]["war"] is True
+        # 전투함은 군항 부두에서 만듦: 도크(ship)는 비어 있고 war_build 에 보임
+        assert r.json()["war_build"]["war"] is True and r.json()["ship"] is None
         tick(5 * 2000)
-        r = c.post("/game/ship/next", headers=S8)
+        r = c.post("/game/ship/next", headers=S8, json={"war": True})
         assert r.status_code == 200, r.text
         return r.json()
 
     d = make("patrol")
     assert d["commissioned_now"] == {"kind": "patrol", "no": 1, "count": 1, "cap": 2}, d.get("commissioned_now")
     assert d["ship"] is None and d["delivered"] == [] and d["resources"]["fame"] == fame0 and "delivered_now" not in d
-    d = make("patrol")
-    assert d["commissioned_now"]["no"] == 2 and len(d["fleet"]["ships"]) == 2
+    # 상선(도크)과 전투함(군항 부두)은 따로 한 척씩 같이 만들 수 있음 (박사 결정 2026-11-29)
+    both = c.post("/game/ship/start", headers=S8, json={"kind": "barge"})
+    assert both.status_code == 200 and both.json()["ship"]["kind"] == "barge"
+    r = c.post("/game/ship/start", headers=S8, json={"kind": "patrol"})
+    assert r.status_code == 200 and r.json()["ship"]["kind"] == "barge" and r.json()["war_build"]["kind"] == "patrol", r.text
+    assert c.post("/game/ship/start", headers=S8, json={"kind": "patrol"}).json()["detail"]["code"] == "busy"
+    assert c.post("/game/ship/start", headers=S8, json={"kind": "barge"}).json()["detail"]["code"] == "busy"
+    pier8 = next(b for b in r.json()["buildings"] if b["type"] == "pier")
+    assert c.post("/game/upgrade", headers=S8, json={"id": pier8["id"]}).json()["detail"]["code"] in ("pier_ship", "hq_level")
+    tick(5 * 2000)
+    d = c.post("/game/ship/next", headers=S8, json={"war": True}).json()
+    assert d["commissioned_now"]["no"] == 2 and d["war_build"] is None and d["ship"]["ready"], d.get("commissioned_now")
+    d = c.post("/game/ship/next", headers=S8, json={"war": False}).json()
+    assert d["ship"] is None and d["delivered"] == ["barge"] and len(d["fleet"]["ships"]) == 2
+    # 호위함은 군항 부두 2레벨부터 (도크 레벨이 아니라 부두 레벨)
+    assert game.WARSHIPS["frigate"]["pier"] == 2
+    assert game.warship_block("frigate", [{"type": "pier", "level": 1}], 5, 0, 2) == "pier_level"
+    assert game.warship_block("frigate", [{"type": "pier", "level": 2}], 5, 0, 2) is None
     assert {w["kind"]: w["lock"] for w in d["warships"]}["patrol"] == "fleet_full"
     assert c.post("/game/ship/start", headers=S8, json={"kind": "patrol"}).json()["detail"]["code"] == "fleet_full"
     # 상선은 함대가 가득 차도 그대로 만들 수 있음
@@ -491,7 +508,7 @@ def main():
     assert c.post("/game/upgrade", headers=S8, json={"id": hq8["id"]}).status_code == 200
     tick(1801)
     d = c.get("/game/state", headers=S8).json()
-    assert {w["kind"]: w["lock"] for w in d["warships"]}["frigate"] == "dock"
+    assert {w["kind"]: w["lock"] for w in d["warships"]}["frigate"] == "pier_level"
     # 관리자 자원 지급: 창고 한도 무시, 기록 남음, 회수는 잔액까지만, 교사는 못 함
     pl = c.get("/admin/game/players?q=s8", headers=A).json()["players"]
     assert [p["login_id"] for p in pl] == ["s8"], pl

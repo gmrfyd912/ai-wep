@@ -1650,7 +1650,7 @@ export type GameBuilding = {
 };
 /** 전투함 (G2a는 고속정·호위함만 만들 수 있음) */
 export type GameWarKind = "patrol" | "frigate" | "destroyer" | "submarine" | "landing";
-export type GameWarLock = "soon" | "hq" | "dock" | "pier" | "fleet_full" | null;
+export type GameWarLock = "soon" | "hq" | "pier" | "pier_level" | "fleet_full" | null;
 export type GameReclaim = {
   stage: number;
   max: number;
@@ -1692,8 +1692,10 @@ export type GameState = {
   }[];
   ships: { kind: GameShipKind; cost: GameCost; fame: number; pay: { steel: number; rods: number; tech: number }; first_bonus: number; dock: number; units: number; lock: "dock" | "units" | null; seconds: number }[];
   ship: { id: string; kind: GameShipKind | GameWarKind; war?: boolean; stage: number; left: number; stage_left?: number; ready: boolean; stage_seconds: number; speed: { tech: number; passes: number } } | null;
+  /** 군항 부두에서 만들고 있는 전투함 (도크의 상선과 따로) */
+  war_build?: GameState["ship"];
   delivered: GameShipKind[];
-  warships?: { kind: GameWarKind; cost: GameCost; hp: number; power: number; slots: number; dock: number; hq: number; lock: GameWarLock; seconds: number; /** 태울 수 있는 대원 자리 */ seats?: number }[];
+  warships?: { kind: GameWarKind; cost: GameCost; hp: number; power: number; slots: number; pier: number; hq: number; lock: GameWarLock; seconds: number; /** 태울 수 있는 대원 자리 */ seats?: number }[];
   fleet?: {
     cap: number;
     building: number;
@@ -1850,7 +1852,8 @@ export const gameCollect = () => post<GameState>("/game/collect", {}, GAME_TIMEO
 export const gameSpeedup = (target: string, using: "tech" | "pass") => post<GameState>("/game/speedup", { target, using }, GAME_TIMEOUT);
 export const gameReclaim = () => post<GameState>("/game/reclaim", {}, GAME_TIMEOUT);
 export const gameShipStart = (kind: GameShipKind | GameWarKind) => post<GameState>("/game/ship/start", { kind }, GAME_TIMEOUT);
-export const gameShipNext = () => post<GameState>("/game/ship/next", {}, GAME_TIMEOUT);
+/** 다 만든 배 내보내기: war=true 는 군항 부두의 전투함, false 는 도크의 상선 */
+export const gameShipNext = (war: boolean) => post<GameState>("/game/ship/next", { war }, GAME_TIMEOUT);
 export const gameGiftsSeen = (ids: string[]) => post<GameState>("/game/gifts/seen", { ids }, GAME_TIMEOUT);
 export const gameWeaponResearch = (kind: GameWeaponKind) => post<GameState>("/game/weapon/research", { kind }, GAME_TIMEOUT);
 export const gameWeaponUpgrade = (kind: GameWeaponKind) => post<GameState>("/game/weapon/upgrade", { kind }, GAME_TIMEOUT);
