@@ -2742,7 +2742,7 @@ function ShipPanel({
   );
   if (tab === "war") {
     const lockText = (x: NonNullable<GameState["warships"]>[number]) =>
-      x.lock === "soon" ? t("gm_warLockSoon") : x.lock === "hq" ? t("gm_needHq", { n: x.hq }) : x.lock === "dock" ? t("gm_shipLockDock", { n: x.dock })
+      x.lock === "soon" ? t("gm_warLockSoon", { hq: x.hq, dock: x.dock }) : x.lock === "hq" ? t("gm_needHq", { n: x.hq }) : x.lock === "dock" ? t("gm_shipLockDock", { n: x.dock })
         : x.lock === "pier" ? t("gm_warLockPier") : x.lock === "fleet_full" ? t("gm_warLockFull") : "";
     return (
       <Card style={{ gap: space.sm }}>

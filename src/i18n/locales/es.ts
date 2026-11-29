@@ -1488,7 +1488,7 @@ const es: Translation = {
   gm_warStats: "Vida {{hp}} · Ataque {{power}} · Ranuras de arma {{slots}}",
   gm_warBuilding: "Construyendo {{ship}} (buque de guerra)",
   gm_warCommission: "Enviar al muelle naval (alta en servicio)",
-  gm_warLockSoon: "Próximamente. Ahora puedes construir patrulleras, fragatas y buques de desembarco",
+  gm_warLockSoon: "Este barco aún está en preparación y no se puede construir. Cuando se abra hará falta sede nivel {{hq}} y dique nivel {{dock}}",
   gm_warLockPier: "Necesita muelle naval",
   gm_warLockFull: "La flota está llena (mejora el muelle naval)",
   gm_warIntro: "Los buques de guerra no se venden: atracan en el muelle naval y forman tu flota, que sale a las islas pirata desde el Mapa del mar. El dique construye un barco a la vez (mercante o de guerra).",

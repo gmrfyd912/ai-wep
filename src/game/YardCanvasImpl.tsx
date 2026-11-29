@@ -214,6 +214,27 @@ function SkForeman({ from, to, size, offset, clock }: { from: Pt; to: Pt; size: 
   return <Group transform={tr}><Figure s={s} color="#2B3A67" step={step} arm={{ from: armFrom, hand, head, spark }} /></Group>;
 }
 
+/** 배 만드는 일꾼 (보기용): 제자리에서 용접. 불빛이 불규칙하게 번쩍이고, 쉴 때는 팔을 내림 */
+function SkWelder({ at, size, dir, seed, clock }: { at: Pt; size: number; dir: number; seed: number; clock: SharedValue<number> }) {
+  const s = size;
+  const on = useDerivedValue<number>(() => (Math.sin((clock.value / 90 + seed * 13) / 9) > -0.2 ? 1 : 0));
+  const flick = useDerivedValue<number>(() => {
+    const t = clock.value / 90 + seed * 13;
+    return on.value * (0.35 + 0.65 * Math.abs(Math.sin(t * 1.7) * Math.sin(t * 0.61)));
+  });
+  const glow = useDerivedValue<number>(() => flick.value * 0.4);
+  const step = useDerivedValue<number>(() => 0);
+  const from = useDerivedValue(() => vec(dir * s * 0.16, -s * 0.6));
+  const hand = useDerivedValue(() => (on.value ? vec(dir * s * 0.44, -s * 0.36) : vec(dir * s * 0.24, -s * 0.3)));
+  const tip = useDerivedValue(() => (on.value ? vec(dir * s * 0.6, -s * 0.22) : vec(dir * s * 0.3, -s * 0.14)));
+  return (
+    <Group transform={[{ translateX: at[0] }, { translateY: at[1] }]}>
+      <Circle cx={dir * s * 0.6} cy={-s * 0.22} r={s * 0.38} color="#9FD8FF" opacity={glow} />
+      <Figure s={s} color="#E8792B" step={step} arm={{ from, hand, head: tip, spark: flick }} />
+    </Group>
+  );
+}
+
 /** 물 위에서 천천히 출렁임 */
 function Bob({ seed, amp, clock, children }: { seed: number; amp: number; clock: SharedValue<number>; children: ReactNode }) {
   const tr = useDerivedValue(() => [{ translateY: Math.sin(clock.value / 900 + seed) * amp }]);
@@ -238,13 +259,13 @@ function Spark({ x, y, W, seed, clock }: { x: number; y: number; W: number; seed
 
 /** 지게차: 칸 길을 따라 갔다가 되돌아옴. 가는 방향에 맞는 그림 4장 가운데 하나만 보임 */
 const LIFT = ["lift_px", "lift_nx", "lift_py", "lift_ny"];
-function Mover({ path, P, W, clock, images }: { path: [number, number][]; P: (x: number, y: number) => Pt; W: number; clock: SharedValue<number>; images: Record<string, SkImage | null> }) {
+function Mover({ path, P, W, clock, images, delay = 0 }: { path: [number, number][]; P: (x: number, y: number) => Pt; W: number; clock: SharedValue<number>; images: Record<string, SkImage | null>; /** 여러 대가 같은 박자로 움직이지 않게 늦추는 시간(ms) */ delay?: number }) {
   const pts = useMemo(() => path.map(([x, y]) => P(x + 0.5, y + 0.5)), [path, P]);
   const dirs = useMemo(() => path.slice(1).map(([x, y], i) => (x > path[i][0] ? 0 : x < path[i][0] ? 1 : y > path[i][1] ? 2 : 3)), [path]);
   const n = path.length - 1, STEP = 650, WAIT = 1800, total = 2 * (n * STEP + WAIT);
   // st = [x, y, 방향]
   const st = useDerivedValue(() => {
-    let t = clock.value % total;
+    let t = (clock.value + delay) % total;
     let back = false;
     if (t >= n * STEP + WAIT) { back = true; t -= n * STEP + WAIT; }
     const u = Math.min(n - 0.0001, t / STEP);                  // 끝에서는 잠깐 서 있음
@@ -334,6 +355,7 @@ function YardCanvasImpl({ width, height, map, fx = [], onReady }: YardCanvasProp
     Smoke: (p: any) => <Smoke {...p} clock={clock} />,
     Walker: (p: any) => <SkWalker {...p} clock={clock} />,
     Foreman: (p: any) => <SkForeman {...p} clock={clock} />,
+    Welder: (p: any) => <SkWelder {...p} clock={clock} />,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [ready]);
   return (

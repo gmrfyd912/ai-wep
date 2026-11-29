@@ -1503,7 +1503,7 @@ const ko = {
   gm_warStats: "체력 {{hp}} · 공격력 {{power}} · 무기 칸 {{slots}}",
   gm_warBuilding: "{{ship}} 건조 중 (전투함)",
   gm_warCommission: "군항 부두로 보내기 (취역)",
-  gm_warLockSoon: "곧 추가될 배예요. 지금은 고속정·호위함·상륙함을 만들 수 있어요",
+  gm_warLockSoon: "아직 준비 중인 배라 지금은 만들 수 없어요. 열리면 본관 {{hq}}레벨·도크 {{dock}}레벨이 필요해요",
   gm_warLockPier: "군항 부두 필요",
   gm_warLockFull: "함대가 가득 찼어요 (군항 부두를 올리세요)",
   gm_warIntro: "전투함은 판매하지 않고 군항 부두에 정박해 내 함대가 돼요. 함대로 '바다 지도'에서 해적 섬에 출격해요. 도크는 한 번에 한 척(상선이나 전투함)만 만들어요.",

@@ -1488,7 +1488,7 @@ const en: Translation = {
   gm_warStats: "HP {{hp}} · Attack {{power}} · Weapon slots {{slots}}",
   gm_warBuilding: "Building {{ship}} (warship)",
   gm_warCommission: "Send to naval pier (commission)",
-  gm_warLockSoon: "Coming soon. You can build patrol boats, frigates and landing ships now",
+  gm_warLockSoon: "This ship is still being prepared and can't be built yet. When it opens it will need HQ level {{hq}} and dock level {{dock}}",
   gm_warLockPier: "Needs a naval pier",
   gm_warLockFull: "Fleet is full (upgrade the naval pier)",
   gm_warIntro: "Warships are not sold. They berth at the naval pier and become your fleet, which sorties to pirate islands from the Sea map. The dock builds one ship at a time (merchant or warship).",

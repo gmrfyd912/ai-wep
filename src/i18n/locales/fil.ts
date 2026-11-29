@@ -1488,7 +1488,7 @@ const fil: Translation = {
   gm_warStats: "HP {{hp}} · Atake {{power}} · Puwang ng armas {{slots}}",
   gm_warBuilding: "Ginagawa ang {{ship}} (pandigma)",
   gm_warCommission: "Ipadala sa pantalan (commission)",
-  gm_warLockSoon: "Malapit nang idagdag. Patrol boat, frigate at landing ship ang puwede ngayon",
+  gm_warLockSoon: "Inihahanda pa ang barkong ito kaya hindi pa magagawa. Kapag nabuksan, kailangan ng HQ level {{hq}} at dock level {{dock}}",
   gm_warLockPier: "Kailangan ng pantalan",
   gm_warLockFull: "Puno na ang fleet (i-upgrade ang pantalan)",
   gm_warIntro: "Hindi ibinebenta ang barkong pandigma. Dumadaong ito sa naval pier at nagiging fleet mo, na lumalaban sa isla ng pirata mula sa Mapa ng dagat. Isang barko lang ang ginagawa ng dock kada oras (merchant o pandigma).",

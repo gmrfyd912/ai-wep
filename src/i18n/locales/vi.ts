@@ -1488,7 +1488,7 @@ const vi: Translation = {
   gm_warStats: "Máu {{hp}} · Tấn công {{power}} · Ô vũ khí {{slots}}",
   gm_warBuilding: "Đang đóng {{ship}} (tàu chiến)",
   gm_warCommission: "Đưa về cầu cảng quân sự (biên chế)",
-  gm_warLockSoon: "Sắp có. Hiện có thể đóng tàu tuần tra, khinh hạm và tàu đổ bộ",
+  gm_warLockSoon: "Tàu này còn đang chuẩn bị nên chưa đóng được. Khi mở sẽ cần trụ sở cấp {{hq}} và ụ tàu cấp {{dock}}",
   gm_warLockPier: "Cần cầu cảng quân sự",
   gm_warLockFull: "Hạm đội đã đầy (hãy nâng cấp cầu cảng)",
   gm_warIntro: "Tàu chiến không bán mà neo ở cầu cảng quân sự và trở thành hạm đội, xuất kích tới đảo hải tặc từ Bản đồ biển. Ụ tàu mỗi lần chỉ đóng một tàu (tàu buôn hoặc tàu chiến).",
