@@ -351,6 +351,12 @@ def main():
     r = c.patch(f"/manage/members/{ids['s1']}", headers=ha, json={"status": "active"})
     assert r.status_code == 200, r.text
     assert u1["status"] == "active" and c.post("/auth/login", json={"login_id": "s1", "password": "p"}).status_code == 200
+    # 레벨을 올리는 중인 방어 시설은 전투에서 쏘지 못함 (건물은 그대로 서 있음)
+    blds = [{"id": "h", "type": "hq", "level": 3, "x": 5, "y": 5}, {"id": "a", "type": "battery", "level": 2, "x": 9, "y": 2},
+            {"id": "b", "type": "battery", "level": 2, "x": 9, "y": 8, "busy_until": "2099-01-01T00:00:00+00:00"}]
+    bb, _ = gp.battle_base(blds, game.settings(), [], 14, 2)
+    on, off = bb[1], bb[2]
+    assert on["dmg"] > 0 and on["range"] > 0 and off["dmg"] == 0 and off["range"] == 0 and off["hp"] > 1, (on, off)
     print("pvp_check OK", {"stars": bt["stars"], "lost": bt["lost"]})
 
 

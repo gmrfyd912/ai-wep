@@ -31,7 +31,9 @@ export type LiveCtl = {
   end: (t?: number) => Promise<GameBattle | null>;
 };
 
-export function BattleReplay({ battle: first, onClose, defense = false, live, newArt = true }: {
+export function BattleReplay({ battle: first, onClose, onService, defense = false, live, newArt = true }: {
+  /** 결과 창의 [정비하러 가기]: 다친 배 수리·대원 보충 화면으로 */
+  onService?: () => void;
   battle: GameBattle; onClose: () => void; /** 내 조선소가 공격받은 전투 */ defense?: boolean;
   /** 새 그림 (비스듬히 내려다본 지도). 끄면 옛 도형 지도 */
   newArt?: boolean;
@@ -513,6 +515,7 @@ export function BattleReplay({ battle: first, onClose, defense = false, live, ne
                   <AppButton label={t("gm_partyOk")} icon="checkmark" onPress={onClose} />
                 </View>
               </View>
+              {onService ? <AppButton label={t("gm_serviceGo")} icon="construct-outline" variant="secondary" onPress={onService} /> : null}
             </View>
           </ScrollView>
         </View>
