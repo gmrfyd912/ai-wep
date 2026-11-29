@@ -21,8 +21,20 @@ def tick(sec):
     NOW[0] += timedelta(seconds=sec)
 
 
+BIG_STORE = set()   # 시험용으로 창고 한도보다 많은 자원을 넣어 쓰는 회원 (창고를 크게 쳐 줌)
+_caps0 = game.caps
+
+
+def _big_caps(buildings):
+    out = _caps0(buildings)
+    if any(b.get("user_id") in BIG_STORE for b in buildings):
+        out = {k: v + 1000000 for k, v in out.items()}
+    return out
+
+
 def main():
     db.install()
+    game.caps = _big_caps
     db.SETTINGS["signup"] = {"avatar_required": False}
     game._now = lambda: NOW[0]
     daily.today = lambda now=None: (now or NOW[0]).astimezone(KST).date()
@@ -409,6 +421,7 @@ def main():
 
     # G2a: 군항 부두·전투함·간척
     s8, S8 = user("s8", "student")
+    BIG_STORE.add(s8)
     d = c.get("/game/state", headers=S8).json()
     db.insert_rows("game_ledger", {"user_id": s8, "key": "test_gift", "steel": 30000, "rods": 15000, "tech": 0, "passes": 1,
                                    "fame": 0, "note": ""})
@@ -548,6 +561,7 @@ def g2b(c, user, A, T1, qs):
     """G2b-1: 방어 시설 6종·장 정답률·무기 연구/장착·선체·장벽."""
     import uuid as _u
     s10, S = user("s10", "student")
+    BIG_STORE.add(s10)
     c.get("/game/state", headers=S)
     db.insert_rows("game_ledger", {"user_id": s10, "key": "test_gift", "steel": 60000, "rods": 30000, "tech": 1000, "passes": 0,
                                    "fame": 0, "note": ""})
@@ -645,7 +659,9 @@ def g2b(c, user, A, T1, qs):
     assert d["grid"] == 32 and d["sea"] == 4 and d["reclaim"] is None, d["grid"]
     assert pos == {"hq": (15, 15), "dock": (30, 10), "pier": (30, 17), "battery": (31, 12), "mine": (32, 14), "wall": (33, 18),
                    "cutting": (11, 11)}, pos
-    assert d["resources"]["steel"] >= 1500 and d["builders"]["busy"] == 0, d["resources"]
+    # 돌려받는 강판도 창고 자리만큼만 (본관 기본 창고 1000, 박사 결정 2026-11-29)
+    assert d["resources"]["steel"] == game.HQ_CAP["steel"] and d["builders"]["busy"] == 0, d["resources"]
+    assert d["dropped"] and d["dropped"]["steel"] > 0, d.get("dropped")
     assert c.get("/game/state", headers=SO).json()["buildings"][0]["x"] == d["buildings"][0]["x"]   # 두 번 옮기지 않음
     assert c.post("/game/weapon/research", headers=T1, json={"kind": "gun"}).status_code == 403
     # ---- G2b-2: 해적 연습 전투·수리·다시 보기·태풍 대비 훈련 ----

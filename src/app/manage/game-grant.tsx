@@ -82,7 +82,10 @@ export default function GameGrantScreen() {
       setPv(r);
       setAmt({ steel: "", rods: "", tech: "", passes: "", fame: "" });
       setMemo("");
-      setMsg(t("gg_done", { name: r.player.name, what: summary }));
+      const lost = r.dropped;
+      const lostWhat = lost ? [lost.steel ? `${t("gm_steel")} ${lost.steel.toLocaleString()}` : "", lost.rods ? `${t("gm_rods")} ${lost.rods.toLocaleString()}` : ""].filter(Boolean).join(", ") : "";
+      // 강판·용접봉은 창고 자리만큼만 들어감: 못 들어간 양을 함께 알림
+      setMsg(t("gg_done", { name: r.player.name, what: summary }) + (lostWhat ? `\n${t("gg_dropped", { what: lostWhat })}` : ""));
     } catch (e) {
       setMsg(err(e));
     } finally {
@@ -131,6 +134,7 @@ export default function GameGrantScreen() {
 
           <Text style={styles.section}>{t("gg_amount")}</Text>
           <Text style={styles.hint}>{t("gg_amountHint")}</Text>
+          <Text style={styles.hint}>{t("gg_capHint", { steel: pv.caps.steel.toLocaleString(), rods: pv.caps.rods.toLocaleString() })}</Text>
           {RES.map((k) => (
             <View key={k} style={styles.row}>
               <View style={styles.rowStart}>
@@ -223,7 +227,9 @@ function PresetCard({ pv, err, onDone }: { pv: GamePlayerView; err: (e: unknown)
     setMsg("");
     try {
       const r = what === "apply" ? await gamePreset(id, level) : await gamePresetUndo(id);
-      setMsg(what === "apply" ? t("gp_done", { name: pv.player.name, n: level }) : t("gp_undone", { name: pv.player.name }));
+      const f = r.filled;
+      const fill = f && (f.steel || f.rods) ? `\n${t("gp_filled", { steel: `${f.steel > 0 ? "+" : ""}${f.steel.toLocaleString()}`, rods: `${f.rods > 0 ? "+" : ""}${f.rods.toLocaleString()}` })}` : "";
+      setMsg(what === "apply" ? t("gp_done", { name: pv.player.name, n: level }) + fill : t("gp_undone", { name: pv.player.name }));
       setInfo(r.plan ? r : await getGamePreset(id, level));
       onDone();
     } catch (e) {

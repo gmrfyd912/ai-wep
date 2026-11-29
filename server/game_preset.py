@@ -7,7 +7,8 @@
 - 전투함: 군항 부두 자리만큼 (만들 수 있는 종류로), 선체 레벨 = 본관 레벨, 무기 칸 채움
 - 대원: 집결장 자리만큼 (기술교육원 레벨로 열린 종류로, 장비는 자리의 1/4쯤), 부상은 지움
 - 승급 시험: 그 레벨까지 통과한 것으로 장부에 적음
-자원(강판·용접봉 등)·상선·전투 기록은 그대로 둔다.
+- 강판·용접봉: 그 레벨 창고 용량만큼 가득 채운다 (레벨을 낮추면 새 용량까지 덜어 냄, 박사 요청 2026-11-29)
+기술 포인트·완료권·명성·상선·전투 기록은 그대로 둔다. [되돌리기] 는 건물만 되돌리고, 창고가 작아지면 넘는 만큼 덜어 낸다.
 
 바꾸기 전 모습은 app_settings 'game_backup:<회원 id>' 에 한 벌 저장 → [되돌리기] 로 돌아감 (마지막 1번만).
 누가·언제·몇 레벨로 바꿨는지는 회원 장부에 'preset:' 줄(자원 0)로 남는다.
@@ -195,9 +196,21 @@ def preset_apply(body: PresetBody, user=Depends(need_admin)):
         rows.append({"key": f"preset:{uuid.uuid4()}", "created_at": iso,
                      "note": f"preset|{user.get('login_id') or ''}|{p['level']}|{old_hq['level'] if old_hq else 0}"})
         game._add(uid, rows)
+        # 4) 창고 가득 채우기 (그 레벨 창고 용량에 맞춤)
+        filled = _fit_store(uid, fill=True)
     import game_pvp
     game_pvp.clear_protection(uid)   # 관리자가 레벨을 맞추면 보호막·신입 보호 없앰 (박사 요청 2026-11-28)
-    return {"plan": summary(p), **player_info(uid)}
+    return {"plan": summary(p), "filled": filled, **player_info(uid)}
+
+
+def _fit_store(uid, fill):
+    """강판·용접봉을 지금 창고 용량에 맞춘다. 바뀐 양 {"steel", "rods"} (+ 채움, − 덜어 냄)."""
+    row = game.cap_fix_row(game.balance(game.ledger(uid)), game.caps(game._buildings(uid)), fill=fill)
+    if not row:
+        return {"steel": 0, "rods": 0}
+    game._add(uid, [dict(row)])
+    game.take_dropped(uid)
+    return {k: int(row.get(k) or 0) for k in game.STORE_KEYS}
 
 
 @router.post("/admin/game/preset/undo")
@@ -213,6 +226,7 @@ def preset_undo(body: PresetBody, user=Depends(need_admin)):
         game._add(uid, [{"key": f"preset:{uuid.uuid4()}", "created_at": game._iso(game._now()),
                          "note": f"preset|{user.get('login_id') or ''}|undo|{b.get('level') or 0}"}])
         store.delete("app_settings", {"key": f"eq.{_key(uid)}"})
+        _fit_store(uid, fill=False)   # 창고가 작아졌으면 넘는 만큼 덜어 냄
     import game_pvp
     game_pvp.clear_protection(uid)
     return info_after(uid)

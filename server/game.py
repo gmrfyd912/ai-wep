@@ -24,6 +24,7 @@ G2b-1(박사 승인 2026-11-28):
 G2b-2(해적 연습 전투·태풍 대비 훈련)·G2c(공격)·G3(대항전)는 다음 단계.
 """
 from typing import Optional
+import contextvars
 import math
 import random
 import threading
@@ -489,16 +490,80 @@ def balance(rows):
     return out
 
 
-def _add(uid, rows):
-    """새 장부 줄 쓰기. 같은 열쇠가 이미 있으면 그 줄은 무시 (두 번 받기 방지)."""
-    if not rows:
+# ---- 창고 지키기 (박사 결정 2026-11-29): 강판·용접봉은 어떤 길로 들어와도 창고 용량을 못 넘는다 ----
+# 자원은 모두 _add 한 곳으로만 장부에 들어가므로, 여기서 늘어나는 강판·용접봉을 창고 자리만큼 자른다.
+# 잘려서 버려진 양은 이번 요청 동안 기억해 두었다가 게임 상태(view)의 "dropped" 로 앱에 알린다
+# ("창고가 가득 차 강판 120이 버려졌어요"). 기술 포인트·완료권·명성은 창고와 상관없음.
+STORE_KEYS = ("steel", "rods")
+_DROPPED = contextvars.ContextVar("game_dropped", default=None)
+
+
+def note_drop(uid, lost):
+    """버려진 강판·용접봉 기억 (이번 요청 안에서만)."""
+    lost = {k: max(0, int((lost or {}).get(k) or 0)) for k in STORE_KEYS}
+    if not any(lost.values()):
         return
+    d = _DROPPED.get()
+    if d is None:
+        d = {}
+        _DROPPED.set(d)
+    cur = d.setdefault(uid, {k: 0 for k in STORE_KEYS})
+    for k in STORE_KEYS:
+        cur[k] += lost[k]
+
+
+def take_dropped(uid):
+    """이번 요청에서 버려진 양을 꺼낸다 (한 번 꺼내면 지워짐). 없으면 None."""
+    d = _DROPPED.get()
+    return d.pop(uid, None) if d else None
+
+
+def clip_for(uid, got, bal, cap):
+    """clip_storage + 잘린 만큼을 '버려짐'으로 기억 (보상을 받는 본인 것일 때)."""
+    out = clip_storage(got, bal, cap)
+    note_drop(uid, {k: int(got.get(k) or 0) - int(out.get(k) or 0) for k in STORE_KEYS})
+    return out
+
+
+def _add(uid, rows, room=None, cap_check=True):
+    """새 장부 줄 쓰기. 같은 열쇠가 이미 있으면 그 줄은 무시 (두 번 받기 방지).
+    강판·용접봉이 늘어나는 줄은 창고 자리만큼 잘라서 쓴다 (room = (잔액, 창고 용량)을 이미 알면 넘겨서 다시 안 읽음).
+    돌려주는 값: 창고가 차서 버려진 양 {"steel", "rods"}."""
+    lost = {k: 0 for k in STORE_KEYS}
+    if not rows:
+        return lost
     for r in rows:
         r["user_id"] = uid
         for k in ("steel", "rods", "tech", "passes", "fame"):
             r.setdefault(k, 0)
         r.setdefault("note", "")
+    if cap_check and any(int(r.get(k) or 0) > 0 for r in rows for k in STORE_KEYS):
+        bal, cap = room if room else (balance(ledger(uid)), caps(_buildings(uid)))
+        bal = dict(bal)
+        for r in rows:
+            for k in STORE_KEYS:
+                v = int(r.get(k) or 0)
+                if v > 0:
+                    keep = max(0, min(v, cap[k] - bal[k]))
+                    lost[k] += v - keep
+                    r[k] = keep
+                bal[k] += int(r.get(k) or 0)
+        note_drop(uid, lost)
     store.upsert("game_ledger", rows, on_conflict="user_id,key", ignore=True)
+    return lost
+
+
+def cap_fix_row(bal, cap, fill=False):
+    """창고 용량에 맞추는 장부 줄 (맞출 게 없으면 None).
+    용량을 넘은 만큼은 덜어 내고, fill 이면 모자란 만큼 채운다 (관리자 레벨 맞추기)."""
+    d = {}
+    for k in STORE_KEYS:
+        gap = cap[k] - bal[k]
+        if gap < 0 or (fill and gap > 0):
+            d[k] = gap
+    if not d:
+        return None
+    return {"key": f"{'cap_fill' if fill else 'cap_trim'}:{uuid.uuid4()}", **d, "note": "cap_fill" if fill else "cap_trim"}
 
 
 def _spend(uid, key, price, note):
@@ -955,8 +1020,14 @@ def load(user, sync=True):
             found = [r for r in found if r["key"] not in have]
             new_rows, waiting = fit_storage(found, balance(rows), caps(buildings))
             if new_rows:
-                _add(uid, [dict(r) for r in new_rows])
+                _add(uid, [dict(r) for r in new_rows], room=(balance(rows), caps(buildings)))
                 rows = rows + [{**r, "created_at": _iso(now)} for r in new_rows]
+        # 창고 용량을 넘은 강판·용접봉은 덜어 낸다 (예전 관리자 지급·레벨 낮추기 등으로 넘친 것, 박사 결정 2026-11-29)
+        trim = cap_fix_row(balance(rows), caps(buildings)) if buildings else None
+        if trim:
+            _add(uid, [dict(trim)])
+            rows = rows + [{**trim, "created_at": _iso(now)}]
+            note_drop(uid, {k: -int(trim.get(k) or 0) for k in STORE_KEYS})
         dlv = got["dlv"]
     return {"uid": uid, "st": st, "base": base, "new": new, "now": now, "buildings": buildings, "rows": rows,
             "book": book, "units": units, "new_rows": new_rows, "waiting": waiting, "ship": got["ship"]["dock"], "war_build": got["ship"]["pier"],
@@ -1342,6 +1413,7 @@ def view(s, lang="ko"):
     data = {
         "enabled": st["enabled"], "now": _iso(now), "resources": bal, "caps": cap, "pending": pending,
         "waiting": s.get("waiting") or {"steel": 0, "rods": 0},
+        "dropped": take_dropped(s["uid"]),   # 이번에 창고가 차서 버려진 강판·용접봉 (없으면 null)
         "builders": {"total": BUILDERS, "busy": busy_n}, "run_today": run_today,
         "hq_level": hq_lv, "grid": grid_of(base), "sea": sea_of(base), "buildings": out_b, "catalog": catalog,
         "ships": ships, "ship": ship_out, "war_build": war_out, "delivered": [d["kind"] for d in delivered],
@@ -1790,7 +1862,7 @@ def scrap_clear(body: IdBody, user=Depends(need_player)):
         if not any(p["id"] == body.id for p in scraps(uid, buildings, rows, grid_of(base))):
             _err(404, "not_found")
         bal, cap = balance(rows), caps(buildings)
-        got = {k: max(0, min(v, cap[k] - bal[k])) for k, v in SCRAP_REWARD.items()}
+        got = clip_for(uid, SCRAP_REWARD, bal, cap)
         _add(uid, [{"key": f"scrap:{body.id}", **got, "note": "scrap"}])
     return _fresh(user)
 
@@ -1817,9 +1889,10 @@ def _collect_one(uid, b, buildings, now, run_days=None, bal=None, cap=None):
         bal = bal if bal is not None else balance(ledger(uid))
         cap = cap if cap is not None else caps(buildings)
         room = max(0, cap[kind] - bal[kind])
+        note_drop(uid, {kind: amt - min(amt, room)})
         amt = min(amt, room)
     if amt > 0:
-        _add(uid, [{"key": f"collect:{b['id']}:{_iso(now)}", kind: amt, "note": "collect"}])
+        _add(uid, [{"key": f"collect:{b['id']}:{_iso(now)}", kind: amt, "note": "collect"}], room=(bal, cap))
         if bal is not None:
             bal[kind] += amt
     store.patch("game_buildings", {"id": f"eq.{b['id']}"}, {"collected_at": _iso(now)})
@@ -1849,7 +1922,7 @@ def collect(user=Depends(need_player)):
             base, _ = _base(uid)
             keys = {r["key"].split(":")[0] for r in ledger(uid)}
             if not base.get("tutorial_done") and "collect" not in keys:
-                got = clip_storage(TUTORIAL_COLLECT, balance(ledger(uid)), cap)
+                got = clip_for(uid, TUTORIAL_COLLECT, balance(ledger(uid)), cap)
                 _add(uid, [{"key": "collect:tutorial", **got, "note": "collect_first"}])
                 gift = True
     out = _fresh(user)
@@ -1987,7 +2060,7 @@ def ship_next(body: Optional[ShipNextBody] = None, user=Depends(need_player)):
             sp = SHIPS[ship["kind"]]
             keys = {r["key"] for r in ledger(uid)}
             first = f"first_ship:{ship['kind']}" not in keys
-            got = {"fame": sp["fame"], **clip_storage(sp["pay"], balance(ledger(uid)), caps(_buildings(uid)))}
+            got = {"fame": sp["fame"], **clip_for(uid, sp["pay"], balance(ledger(uid)), caps(_buildings(uid)))}
             rows = [{"key": f"deliver:{ship['id']}", **got, "note": ship["kind"]}]
             if first and FIRST_SHIP_PASSES:
                 rows.append({"key": f"first_ship:{ship['kind']}", "passes": FIRST_SHIP_PASSES, "note": "first_ship"})
@@ -2542,7 +2615,7 @@ def supply_submit(body: ExamSubmitBody, user=Depends(need_player)):
     earn = {"steel": right * int(st["supply_steel"]), "rods": right * int(st["supply_rods"])}
     with _lock(uid):
         buildings = _buildings(uid)
-        got = clip_storage(earn, balance(ledger(uid)), caps(buildings))
+        got = clip_for(uid, earn, balance(ledger(uid)), caps(buildings))
         day = _now().astimezone(KST).date().isoformat()
         # 낸 문제 id 를 메모에 남겨 서버가 다시 켜져도 같은 문제를 또 내지 않게
         _add(uid, [{"key": f"supply:{day}:{sp['id']}", **got, "note": "supply|" + ",".join(sp["qids"])}])
@@ -2629,7 +2702,8 @@ def put_game_settings(body: dict, user=Depends(need_admin)):
 
 
 # ---- 관리자: 계정에 자원 지급 (박사 요청 2026-11-28) ----
-# 장부에 'admin:' 열쇠로 한 줄 적는다 (누가·언제·메모가 남음). 창고 한도는 무시하고 그대로 들어간다.
+# 장부에 'admin:' 열쇠로 한 줄 적는다 (누가·언제·메모가 남음).
+# 강판·용접봉은 창고 자리만큼만 들어간다 (박사 결정 2026-11-29). 못 들어간 양은 응답 "dropped" 로 관리자 화면에 알림.
 # 음수를 넣으면 회수 (잔액보다 많이 빼지는 못함).
 GRANT_KEYS = ("steel", "rods", "tech", "passes", "fame")
 GRANT_MAX = 1000000
@@ -2700,12 +2774,15 @@ def admin_grant(body: GrantBody, user=Depends(need_admin)):
         if short:
             _err(400, "grant_below_zero", res=short[0], have=bal[short[0]])
         gid = str(uuid.uuid4())
-        _add(u["id"], [{"key": f"admin:{gid}", **amt, "created_at": _iso(_now()),
-                        "note": f"admin|{user.get('login_id') or user.get('name') or ''}|{memo}"}])
+        lost = _add(u["id"], [{"key": f"admin:{gid}", **amt, "created_at": _iso(_now()),
+                               "note": f"admin|{user.get('login_id') or user.get('name') or ''}|{memo}"}],
+                    room=(bal, caps(_buildings(u["id"]))))
+        take_dropped(u["id"])   # 관리자 요청에서 쓴 기억은 지움 (교육생 화면 알림이 아님)
     import game_pvp
     game_pvp.clear_protection(u["id"])   # 관리자가 자원을 바꾸면 보호막·신입 보호 없앰 (박사 요청 2026-11-28)
-    got = {k: v for k, v in amt.items() if v > 0}
+    got = {k: v - (lost.get(k, 0) if k in STORE_KEYS else 0) for k, v in amt.items() if v > 0}
+    got = {k: v for k, v in got.items() if v > 0}
     if got:
         _push_gift(u["id"], gid, got, memo)   # 교육생 앱 어디서든 "선생님이 보냈어요" 알림
-    return _player_view(u)
+    return {**_player_view(u), "dropped": lost if any(lost.values()) else None}
 

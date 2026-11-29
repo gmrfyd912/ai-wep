@@ -1692,6 +1692,8 @@ export type GameState = {
   pending: { steel: number; rods: number };
   /** 창고 자리가 없어 아직 못 들어온 공부 보상 (자리가 나면 들어옴) */
   waiting?: { steel: number; rods: number };
+  /** 이번에 창고가 가득 차서 버려진 강판·용접봉 (없으면 null) */
+  dropped?: { steel: number; rods: number } | null;
   builders: { total: number; busy: number };
   run_today: boolean;
   hq_level: number;
@@ -2135,6 +2137,8 @@ export type GamePlayerView = {
   resources: GameRes;
   caps: { steel: number; rods: number };
   grants: ({ at: string | null; by: string; memo: string } & Record<GameGrantRes, number>)[];
+  /** 지급할 때 창고가 차서 못 들어간 양 (지급 응답에만) */
+  dropped?: { steel: number; rods: number } | null;
 };
 export const getGamePlayers = (q: string) => request<{ players: GamePlayer[]; total: number }>(`/admin/game/players?q=${encodeURIComponent(q)}`);
 export const getGamePlayer = (id: string) => request<GamePlayerView>(`/admin/game/player/${id}`);
@@ -2155,6 +2159,8 @@ export type GamePresetInfo = {
   plan: GamePresetPlan | null;
   log: { at: string | null; by: string; what: string; from: string }[];
   backup: { at: string | null; level: number } | null;
+  /** 맞추기 응답에만: 창고 용량에 맞춰 바뀐 강판·용접봉 (+ 채움, − 덜어 냄) */
+  filled?: { steel: number; rods: number };
 };
 export const getGamePreset = (id: string, level: number) => request<GamePresetInfo>(`/admin/game/preset/${id}?level=${level}`);
 export const gamePreset = (id: string, level: number) => post<GamePresetInfo>("/admin/game/preset", { user_id: id, level }, GAME_TIMEOUT);
@@ -2174,7 +2180,15 @@ export type StudentHome = {
     photo: boolean | null;
     yard: { done: number; total: number; claimed: boolean } | null;
     /** 오늘 할 일 3가지를 다 하면 조선소 보너스 (관리자가 끄면 null) */
-    bonus?: { reward: { steel?: number; tech?: number }; ready: boolean; claimed: boolean } | null;
+    bonus?: {
+      reward: { steel?: number; tech?: number };
+      ready: boolean;
+      claimed: boolean;
+      /** 창고 남은 자리 */
+      room?: { steel: number; rods: number } | null;
+      /** 받을 때 창고가 차서 버려진 양 */
+      dropped?: { steel: number; rods: number } | null;
+    } | null;
   };
   practice: {
     photo_today: boolean;

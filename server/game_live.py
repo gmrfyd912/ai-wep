@@ -673,7 +673,7 @@ def apply_pirate(user, stage, res, month=None):
                 for k in got:
                     got[k] += int(rw[k] * share)
             if res["stars"] > prev:
-                room = game.clip_storage({"steel": got["steel"], "rods": got["rods"]}, game.balance(rows), game.caps(buildings))
+                room = game.clip_for(uid, {"steel": got["steel"], "rods": got["rods"]}, game.balance(rows), game.caps(buildings))
                 got.update(room)
                 game._add(uid, [{"key": f"pirate:{stage}:{res['stars']}", **got, "note": f"pirate {stage}"}])
         res["got"] = got
