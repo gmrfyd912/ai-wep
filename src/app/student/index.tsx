@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { Avatar } from "@/components/Avatar";
+import { EvalHomeCard } from "@/components/EvalHomeCard";
 import { ScoreSpark } from "@/components/ScoreSpark";
 import { AppButton, Card, ErrorRetry, LoadingView, Screen, type IconName } from "@/components/ui";
 import { claimHomeBonus, getStudentHome, type StudentHome } from "@/lib/api";
@@ -73,6 +74,7 @@ function HomeBody({ d, onChange }: { d: StudentHome; onChange: (d: StudentHome) 
 
   return (
     <>
+      <EvalHomeCard />
       {rows.length ? (
         <Card style={styles.card}>
           <Text style={styles.cardTitle}>{t("hm_today")}</Text>

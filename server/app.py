@@ -52,6 +52,7 @@ import game_staff
 import home
 import teacher_today
 import admin_home
+import assessment
 from engine.analyze import ENGINE_VERSION, analyze_image
 from engine.config import Config
 
@@ -78,6 +79,7 @@ app.include_router(daily.router)
 app.include_router(tutor.router)
 app.include_router(board.router)
 app.include_router(live.router)
+app.include_router(assessment.router)
 app.include_router(game.router)
 app.include_router(game_battle.router)
 app.include_router(game_sea.router)
@@ -141,6 +143,9 @@ def _summary(row):
     out = {k: row.get(k) for k in (
         "id", "status", "process", "position", "material", "created_at", "pipe_od_mm",
         "width_mean_mm", "straight_max_dev_mm", "defect_count")}
+    if row.get("eval_id"):  # 평가 사진: 확인 상태·확정 점수 (평가 E1)
+        out["eval"] = {"status": row.get("eval_status") or "pending", "score": row.get("eval_score"),
+                       "specimen_no": row.get("specimen_no")}
     out["work_type"] = row.get("work_type") or "plate"  # 예전 기록은 평판
     if row.get("back_status") or back_of(row):
         out["has_back"] = True  # 목록에 "정면·이면" 표시
@@ -216,6 +221,8 @@ async def analyze(
     job_id: str = Form(""),
     work_type: str = Form("plate"),
     pipe_od_mm: str = Form(""),
+    eval_id: str = Form(""),
+    specimen_no: str = Form(""),
     user=Depends(accounts.current_user),
 ):
     device_id = _device_or_none(device_id)
@@ -240,6 +247,10 @@ async def analyze(
             raise HTTPException(400, "pipe_od_required")
         if not 10 <= od <= 2000:
             raise HTTPException(400, "pipe_od_required")
+    ev = None
+    if eval_id:  # 평가로 올리기: 기간·조건·횟수 확인 (평가 E1)
+        ev = await run_in_threadpool(assessment.check_upload, user, eval_id, work_type, process, position, material,
+                                     back_photo is not None)
     img = await _read_photo(photo)
     back_img = await _read_photo(back_photo) if back_photo is not None else None
 
@@ -255,6 +266,8 @@ async def analyze(
         "position": position or None, "material": material or None,
         "work_type": work_type, "pipe_od_mm": od,
         "status": "processing", "photo_path": photo_path,
+        **({"eval_id": ev["id"], "eval_status": "pending", "eval_hide_until": ev["ends_at"],
+            "specimen_no": assessment.clean_specimen(specimen_no)} if ev else {}),
     })
 
     # 정면 분석
@@ -303,6 +316,9 @@ async def analyze(
         "straight_max_dev_mm": (bead.get("straightness") or {}).get("max_dev_mm"),
         "defect_count": len(res.get("defects") or []),
     }
+    if ev:  # 올릴 때의 AI 예비점수를 남긴다 (나중에 검사기준이 바뀌어도 교사 화면은 이 값)
+        sc = scoring.score_of_row({"status": update["status"], "result": res})
+        update["eval_ai_score"] = sc["score"] if sc else None
     row = await _step("save_result", store.update, sid, update)
     out = await _step("make_links", _detail, row, user)
     _set_progress(job_id, "done")
@@ -430,7 +446,7 @@ def list_student_submissions(uid: str, bg: BackgroundTasks, limit: int = 200, us
         raise HTTPException(404, "not_found")
     rows = store.list_by_user(uid, max(1, min(limit, 500)))
     if not manage.can_view_student(user, uid):
-        rows = [r for r in rows if r.get("status") == "ok" and not r.get("hidden")]
+        rows = [r for r in rows if r.get("status") == "ok" and not r.get("hidden") and not assessment.hidden_now(r)]
     return list_items(rows, bg, user)
 
 

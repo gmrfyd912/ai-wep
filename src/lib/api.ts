@@ -90,6 +90,8 @@ export type SubmissionSummary = {
   defect_count: number | null;
   /** 이면 사진도 올린 기록 (목록에 "정면·이면" 표시) */
   has_back?: boolean;
+  /** 평가로 올린 사진: 교사 확인 상태와 확정 점수 (평가 E1) */
+  eval?: { status: EvalStatus; score: number | null; specimen_no: string | null };
 };
 
 /** 내 기록 목록 한 줄: 요약 + 누적 분석(추이·비교·결함 통계)용 값 */
@@ -282,7 +284,16 @@ export async function wakeServer(): Promise<void> {
  * { uri } 형태 파일을 FormData 에 담는 방식을 지원하지 않는다.) */
 export async function analyzePhoto(
   uri: string,
-  info: { process: string; position: string; material: string; work_type: "plate" | "pipe"; pipe_od_mm?: string },
+  info: {
+    process: string;
+    position: string;
+    material: string;
+    work_type: "plate" | "pipe";
+    pipe_od_mm?: string;
+    /** 평가로 올리기 (평가 E1) */
+    eval_id?: string;
+    specimen_no?: string;
+  },
   opts: { jobId?: string; onUploadProgress?: (ratio: number) => void; backUri?: string | null } = {},
 ): Promise<Submission> {
   const form = new FormData();
@@ -293,6 +304,10 @@ export async function analyzePhoto(
   form.append("material", info.material);
   form.append("work_type", info.work_type);
   if (info.work_type === "pipe") form.append("pipe_od_mm", info.pipe_od_mm ?? "");
+  if (info.eval_id) {
+    form.append("eval_id", info.eval_id);
+    form.append("specimen_no", info.specimen_no ?? "");
+  }
   const addPhoto = async (field: string, u: string) => {
     if (Platform.OS === "web") {
       const blob = await (await fetch(u)).blob();
@@ -327,12 +342,16 @@ export async function analyzePhoto(
         console.warn(`[api] analyze 서버 오류 ${xhr.status}:`, xhr.responseText?.slice(0, 300));
         if (xhr.status === 401) onUnauthorized?.();
         let detail = "";
+        let obj: { code?: string } | null = null;
         try {
-          detail = String(JSON.parse(xhr.responseText)?.detail ?? "");
+          const d = JSON.parse(xhr.responseText)?.detail;
+          if (d && typeof d === "object") obj = d; // 예: { code: "eval_no_tries" } (평가로 올리기)
+          else detail = String(d ?? "");
         } catch {
           /* 본문이 JSON 이 아님 */
         }
-        reject(new NetworkError(`analyze: server ${xhr.status}${detail ? ` ${detail}` : ""}`));
+        const tail = obj?.code ?? detail;
+        reject(new NetworkError(`analyze: server ${xhr.status}${tail ? ` ${tail}` : ""}`, xhr.status, obj));
       }
     };
     xhr.onerror = () => {
@@ -2209,3 +2228,112 @@ export const claimHomeBonus = () => request<StudentHome>("/home/bonus", { method
 /** 관리자 첫 화면 현황 숫자 (센 값이 없으면 null) */
 export type AdminOverview = { pending: number | null; analyses_today: number | null; tutor_today: number | null; reported: number | null };
 export const getAdminOverview = () => request<AdminOverview>("/admin/overview", {}, BOARD_TIMEOUT);
+
+// ---- 평가 E1: 과정별 평가 항목(가중치) · 실습 평가 ----
+
+export type EvalStatus = "pending" | "confirmed" | "excluded";
+export type AssessKind = "theory" | "practice";
+export type EvalState = "upcoming" | "open" | "ended";
+export type PracticeEval = {
+  id: string;
+  item_id: string;
+  course_id: string;
+  work_type: "plate" | "pipe";
+  process: string | null;
+  position: string | null;
+  material: string | null;
+  starts_at: string;
+  ends_at: string;
+  max_tries: number;
+  back_required: boolean;
+  note: string;
+  closed_at: string | null;
+  state: EvalState;
+  item_name?: string;
+  weight?: number;
+  /** 교육생: 남은 올리기 횟수 */
+  tries_left?: number;
+  /** 교사 목록: 올린 사람 수·확정한 사람 수·확인 기다리는 사진 수 */
+  submitted?: number;
+  confirmed?: number;
+  waiting?: number;
+};
+export type AssessItem = { id: string; name: string; kind: AssessKind; weight: number; sort?: number; evals: PracticeEval[] };
+export type CourseAssess = {
+  course: { id: string; name: string };
+  items: AssessItem[];
+  weight_sum: number;
+  student_count: number;
+  can_edit: boolean;
+  can_grade: boolean;
+  reasons: string[];
+};
+export type EvalSub = {
+  id: string;
+  created_at: string;
+  status: Status;
+  specimen_no: string | null;
+  eval_status: EvalStatus;
+  ai_score: number | null;
+  score: number | null;
+  reasons: string[];
+  note: string;
+  has_back: boolean;
+  photo_url: string | null;
+  photo_key: string | null;
+};
+export type EvalDetail = {
+  eval: PracticeEval;
+  students: ({ id: string; name: string; subs: EvalSub[]; best: number | null } & AvatarFields)[];
+  can_grade: boolean;
+  reasons: string[];
+};
+export type AssessSheet = {
+  course: { id: string; name: string };
+  items: { id: string; name: string; kind: AssessKind; weight: number }[];
+  weight_sum: number;
+  rows: { id: string; name: string; scores: Record<string, { score: number; source: string; note: string }>; total: number; missing: number }[];
+  can_grade: boolean;
+};
+export type MyAssess = {
+  courses: {
+    course: { id: string; name: string };
+    weight_sum: number;
+    total: number;
+    items: { id: string; name: string; kind: AssessKind; weight: number; score: number | null; applied: number | null; waiting: boolean }[];
+  }[];
+  open: PracticeEval[];
+};
+export type EvalOpenBody = {
+  work_type: "plate" | "pipe";
+  process: string | null;
+  position: string | null;
+  material: string | null;
+  starts_at: string;
+  ends_at: string;
+  max_tries: number;
+  back_required: boolean;
+  note: string;
+};
+
+const jsonInit = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+export const getOpenEvals = () => request<{ evals: PracticeEval[] }>("/assess/open");
+export const getMyAssess = () => request<MyAssess>("/assess/me", {}, BOARD_TIMEOUT);
+export const getCourseAssess = (cid: string) => request<CourseAssess>(`/assess/courses/${cid}`, {}, BOARD_TIMEOUT);
+export const saveAssessItems = (cid: string, items: { id?: string; name: string; kind: AssessKind; weight: number }[]) =>
+  request<CourseAssess>(`/assess/courses/${cid}/items`, jsonInit("PUT", { items }), BOARD_TIMEOUT);
+export const openPracticeEval = (itemId: string, body: EvalOpenBody) =>
+  request<PracticeEval>(`/assess/items/${itemId}/evals`, jsonInit("POST", body));
+export const patchPracticeEval = (eid: string, body: { ends_at?: string; close?: boolean }) =>
+  request<PracticeEval>(`/assess/evals/${eid}`, jsonInit("PATCH", body));
+export const deletePracticeEval = (eid: string) => request<{ ok: boolean }>(`/assess/evals/${eid}`, { method: "DELETE" });
+export const getEvalDetail = (eid: string) => request<EvalDetail>(`/assess/evals/${eid}`, {}, BOARD_TIMEOUT);
+export const gradeEvalSub = (sid: string, body: { action: "confirm" | "exclude" | "reopen"; score?: number; reasons?: string[]; note?: string }) =>
+  request<{ ok: boolean; eval_status: EvalStatus; item_score: number | null }>(`/assess/submissions/${sid}/grade`, jsonInit("POST", body));
+export const getAssessSheet = (cid: string) => request<AssessSheet>(`/assess/courses/${cid}/sheet`, {}, BOARD_TIMEOUT);
+export const putAssessScore = (itemId: string, uid: string, score: number | null, note = "") =>
+  request<{ ok: boolean }>(`/assess/items/${itemId}/scores/${uid}`, jsonInit("PUT", { score, note }));
