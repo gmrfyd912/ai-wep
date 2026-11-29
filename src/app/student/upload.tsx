@@ -1,8 +1,8 @@
 import { Image } from "expo-image";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
-import { router } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
@@ -10,7 +10,9 @@ import { useTranslation } from "react-i18next";
 import { PipeOdTable } from "@/components/PipeOdTable";
 import { ShotGuide, type ShotKind } from "@/components/ShotGuide";
 import { AppButton, Body, Card, Chips, Label, Screen } from "@/components/ui";
-import { analyzePhoto, getProgress, NetworkError, newJobId, STAGES, STAGES_WITH_BACK, wakeServer, type Stage } from "@/lib/api";
+import { analyzePhoto, getOpenEvals, getProgress, NetworkError, newJobId, STAGES, STAGES_WITH_BACK, wakeServer, type PracticeEval, type Stage } from "@/lib/api";
+import { assessErrorKey, evalCondition, untilTime } from "@/lib/assess";
+import { useSession } from "@/state/session";
 import { PROCESSES, WORK_TYPES, getLastWeld, getLastWorkType, positionsOf, setLastWeld, setLastWorkType, type WorkType } from "@/lib/weld";
 import { colors, font, radius, space } from "@/theme";
 
@@ -36,6 +38,13 @@ async function shrink(p: Photo): Promise<Photo> {
 
 export default function UploadScreen() {
   const { t } = useTranslation();
+  const { user } = useSession();
+  // 평가로 올리기 (평가 E1): 지금 열린 실습 평가와 고른 평가
+  const params = useLocalSearchParams<{ eval?: string }>();
+  const [evals, setEvals] = useState<PracticeEval[]>([]);
+  const [evalId, setEvalId] = useState<string | null>(null);
+  const [specimen, setSpecimen] = useState("");
+  const [confirming, setConfirming] = useState(false);
   const [proc, setProc] = useState<string>("SMAW");
   const [pos, setPos] = useState<string>("1G");
   const [mat, setMat] = useState<string>("CS");
@@ -43,6 +52,9 @@ export default function UploadScreen() {
   const [od, setOd] = useState("");
   const [odTable, setOdTable] = useState(false);
   const [photo, setPhoto] = useState<Photo | null>(null);
+  // 평가 사진은 그 자리에서 앱 카메라로 찍은 것만 (사진첩에서 고른 사진이면 평가로 못 올림)
+  const [fromCam, setFromCam] = useState(false);
+  const [backFromCam, setBackFromCam] = useState(false);
   // 이면(뒷면) 사진: 선택. 평판 맞대기(G 자세)만
   const [backPhoto, setBackPhoto] = useState<Photo | null>(null);
   const [backPicking, setBackPicking] = useState(false);
@@ -64,10 +76,50 @@ export default function UploadScreen() {
     });
   }, []);
 
+  useFocusEffect(
+    useCallback(() => {
+      if (user?.role !== "student") return;
+      let alive = true;
+      getOpenEvals()
+        .then((r) => {
+          if (!alive) return;
+          setEvals(r.evals);
+          // 홈에서 평가를 눌러 들어왔으면 그 평가로 시작
+          if (params.eval && r.evals.some((e) => e.id === params.eval && (e.tries_left ?? 0) > 0)) pickEval(r.evals.find((e) => e.id === params.eval)!);
+          else setEvalId((cur) => (cur && r.evals.some((e) => e.id === cur && (e.tries_left ?? 0) > 0) ? cur : null));
+        })
+        .catch(() => alive && setEvals([]));
+      return () => {
+        alive = false;
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [user?.role, params.eval]),
+  );
+  const ev = evals.find((e) => e.id === evalId) ?? null;
+
+  /** 평가를 고르면 공정·자세·재질·형상을 평가 조건으로 맞춘다 */
+  function pickEval(e: PracticeEval | null) {
+    setError(null);
+    setConfirming(false);
+    if (!e) {
+      setEvalId(null);
+      return;
+    }
+    setEvalId(e.id);
+    setWork(e.work_type);
+    if (e.process) setProc(e.process);
+    if (e.position) setPos(e.position);
+    else if (!positionsOf(e.work_type).includes(pos)) setPos(positionsOf(e.work_type)[0]);
+    if (e.material) setMat(e.material);
+    // 사진첩에서 고른 사진은 평가로 못 올림
+    if (photo && !fromCam) setPhoto(null);
+    if (backPhoto && !backFromCam) setBackPhoto(null);
+  }
+
   const shot: ShotKind = pos.endsWith("F") ? "fillet" : work;
   // 촬영 그림을 누르면 그 종류로 (필렛 = 그 판/배관의 첫 필렛 자세)
   const pickShot = (k: ShotKind) => {
-    if (busy) return;
+    if (busy || ev) return; // 평가 중에는 평가 조건 그대로
     if (k === "fillet") {
       if (!pos.endsWith("F")) setPos(positionsOf(work).find((p) => p.endsWith("F")) ?? pos);
       return;
@@ -105,10 +157,13 @@ export default function UploadScreen() {
     const p = { uri: a.uri, width: a.width, height: a.height };
     if (side === "back") {
       setBackPhoto(p);
+      setBackFromCam(fromCamera);
       setBackPicking(false);
     } else {
       setPhoto(p);
+      setFromCam(fromCamera);
     }
+    setConfirming(false);
   }
 
   async function analyze() {
@@ -117,6 +172,23 @@ export default function UploadScreen() {
       setError(t("pipe_odRequired"));
       return;
     }
+    if (ev) {
+      if (!specimen.trim()) {
+        setError(t("as_up_specimenNeed"));
+        return;
+      }
+      if (ev.back_required && canBack && !back) {
+        setError(t("as_err_eval_back_required"));
+        return;
+      }
+      // 평가 사진은 다시 올릴 수 없으니 한 번 더 묻는다
+      if (!confirming) {
+        setConfirming(true);
+        setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 150);
+        return;
+      }
+    }
+    setConfirming(false);
     setBusy(true);
     setError(null);
     // 분석 단계 목록이 보이도록 화면 맨 아래로 내린다
@@ -151,7 +223,14 @@ export default function UploadScreen() {
       }, 1000);
       const res = await analyzePhoto(
         send.uri,
-        { process: proc, position: pos, material: mat, work_type: work, pipe_od_mm: od.replace(",", ".") },
+        {
+          process: proc,
+          position: pos,
+          material: mat,
+          work_type: work,
+          pipe_od_mm: od.replace(",", "."),
+          ...(ev ? { eval_id: ev.id, specimen_no: specimen.trim() } : {}),
+        },
         {
           jobId,
           backUri: sendBack?.uri ?? null,
@@ -164,13 +243,18 @@ export default function UploadScreen() {
       setPhoto(null);
       setBackPhoto(null);
       setBackPicking(false);
+      if (ev) {
+        setEvalId(null);
+        setSpecimen("");
+      }
       setLastWorkType(work);
       setLastWeld({ process: proc, position: pos, material: mat });
       router.push(`/result/${res.id}`);
     } catch (e) {
       const code = e instanceof NetworkError ? e.code : `app: ${(e as Error)?.message ?? String(e)}`;
       console.warn("[upload] 분석 실패:", code);
-      setError(`${t("error_network")}\n(${code})`);
+      const key = e instanceof NetworkError ? assessErrorKey(e.detail?.code) : "error_network";
+      setError(key === "error_network" ? `${t("error_network")}\n(${code})` : t(key));
     } finally {
       if (poll.current) clearInterval(poll.current);
       poll.current = null;
@@ -182,6 +266,61 @@ export default function UploadScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Screen scrollRef={scrollRef}>
+        {/* 평가로 올리기: 지금 열린 실습 평가가 있을 때만 */}
+        {evals.length ? (
+          <Card style={{ ...styles.step, ...styles.evalCard }}>
+            <View style={styles.stepHead}>
+              <Ionicons name="ribbon-outline" size={22} color={colors.primary} />
+              <Text style={styles.stepTitle}>{t("as_up_title")}</Text>
+            </View>
+            {evals.map((e) => {
+              const on = e.id === evalId;
+              const left = e.tries_left ?? 0;
+              return (
+                <Pressable
+                  key={e.id}
+                  onPress={() => left > 0 && !busy && pickEval(on ? null : e)}
+                  disabled={busy || left <= 0}
+                  style={[styles.evalRow, on && styles.evalRowOn, left <= 0 && { opacity: 0.5 }]}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on, disabled: left <= 0 }}
+                >
+                  <Ionicons name={on ? "checkbox" : "square-outline"} size={24} color={on ? colors.primary : colors.faint} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={styles.evalName}>{t("as_up_check", { name: e.item_name ?? "" })}</Text>
+                    <Text style={styles.hint}>{evalCondition(t, e)}</Text>
+                    <Text style={styles.hint}>
+                      {left > 0 ? t("as_up_until", { time: untilTime(e.ends_at), n: left }) : t("as_up_noTries")}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+            {ev ? (
+              <View style={styles.backBox}>
+                <View style={styles.odRow}>
+                  <Text style={styles.odLabel}>{t("as_up_specimen")}</Text>
+                  <TextInput
+                    style={[styles.odInput, { width: 130 }]}
+                    value={specimen}
+                    onChangeText={(v) => (setSpecimen(v), setError(null))}
+                    placeholder="A-12"
+                    placeholderTextColor={colors.faint}
+                    accessibilityLabel={t("as_up_specimen")}
+                    maxLength={20}
+                    autoCapitalize="characters"
+                  />
+                </View>
+                <Text style={styles.hint}>{t("as_up_rules")}</Text>
+                {ev.back_required && canBack ? <Text style={[styles.hint, { color: colors.warning }]}>{t("as_up_backNeed")}</Text> : null}
+                {ev.note ? <Text style={styles.hint}>{t("as_up_teacherNote", { note: ev.note })}</Text> : null}
+              </View>
+            ) : (
+              <Text style={styles.hint}>{t("as_up_offHint")}</Text>
+            )}
+          </Card>
+        ) : null}
+
         {/* ① 사진 */}
         <Card style={styles.step}>
           <StepHead n={1} title={t("upload_step1")} done={!!photo} />
@@ -218,9 +357,11 @@ export default function UploadScreen() {
             <View style={{ flex: 1 }}>
               <AppButton label={t("upload_takePhoto")} icon="camera-outline" variant="secondary" disabled={busy} onPress={() => choose(true)} />
             </View>
-            <View style={{ flex: 1 }}>
-              <AppButton label={t("upload_pickPhoto")} icon="images-outline" variant="secondary" disabled={busy} onPress={() => choose(false)} />
-            </View>
+            {!ev ? (
+              <View style={{ flex: 1 }}>
+                <AppButton label={t("upload_pickPhoto")} icon="images-outline" variant="secondary" disabled={busy} onPress={() => choose(false)} />
+              </View>
+            ) : null}
           </View>
 
           {/* 이면 사진 (선택): 정면 사진을 고른 뒤 + 버튼으로 추가 */}
@@ -233,9 +374,11 @@ export default function UploadScreen() {
                   <View style={{ flex: 1 }}>
                     <AppButton label={t("upload_takePhoto")} icon="camera-outline" variant="secondary" disabled={busy} onPress={() => choose(true, "back")} />
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <AppButton label={t("upload_pickPhoto")} icon="images-outline" variant="secondary" disabled={busy} onPress={() => choose(false, "back")} />
-                  </View>
+                  {!ev ? (
+                    <View style={{ flex: 1 }}>
+                      <AppButton label={t("upload_pickPhoto")} icon="images-outline" variant="secondary" disabled={busy} onPress={() => choose(false, "back")} />
+                    </View>
+                  ) : null}
                 </View>
                 <AppButton label={t("common_cancel")} variant="secondary" disabled={busy} onPress={() => setBackPicking(false)} />
               </View>
@@ -253,7 +396,7 @@ export default function UploadScreen() {
           <StepHead n={2} title={t("upload_infoTitle")} done={odOk} />
           <Label>{t("work_label")}</Label>
           <View style={styles.workRow}>
-            {WORK_TYPES.map((w) => {
+            {WORK_TYPES.filter((w) => !ev || w === ev.work_type).map((w) => {
               const on = work === w;
               return (
                 <Pressable
@@ -271,11 +414,12 @@ export default function UploadScreen() {
             })}
           </View>
           <Label>{t("upload_process")}</Label>
-          <Chips options={PROCESSES.map((v) => ({ value: v, label: v }))} value={proc} onChange={setProc} />
+          <Chips options={PROCESSES.filter((v) => !ev?.process || v === ev.process).map((v) => ({ value: v, label: v }))} value={proc} onChange={setProc} />
           <Label>{t("upload_position")}</Label>
-          <Chips options={positionsOf(work).map((v) => ({ value: v, label: v }))} value={pos} onChange={setPos} />
+          <Chips options={positionsOf(work).filter((v) => !ev?.position || v === ev.position).map((v) => ({ value: v, label: v }))} value={pos} onChange={setPos} />
           <Label>{t("upload_material")}</Label>
-          <Chips options={MATERIALS.map((v) => ({ value: v, label: v }))} value={mat} onChange={setMat} />
+          <Chips options={MATERIALS.filter((v) => !ev?.material || v === ev.material).map((v) => ({ value: v, label: v }))} value={mat} onChange={setMat} />
+          {ev ? <Text style={[styles.hint, { color: colors.primaryText }]}>{t("as_up_locked")}</Text> : null}
           {work === "pipe" ? (
             <View style={styles.backBox}>
               <View style={styles.odRow}>
@@ -348,13 +492,27 @@ export default function UploadScreen() {
 
       {/* 분석 시작: 화면 아래 고정 (스크롤하지 않아도 보임) */}
       <View style={styles.footer}>
-        <AppButton
-          label={busy ? t("upload_analyzing") : t("upload_analyze")}
-          icon="sparkles-outline"
-          disabled={busy || !photo}
-          soft={!busy && !!photo && !ready}
-          onPress={analyze}
-        />
+        {confirming && ev && !busy ? (
+          <View style={{ gap: space.sm }}>
+            <Text style={styles.confirmText}>{t("as_up_confirm", { name: ev.item_name ?? "", n: ev.tries_left ?? 0 })}</Text>
+            <View style={{ flexDirection: "row", gap: space.sm }}>
+              <View style={{ flex: 1 }}>
+                <AppButton label={t("common_cancel")} variant="secondary" onPress={() => setConfirming(false)} />
+              </View>
+              <View style={{ flex: 1.4 }}>
+                <AppButton label={t("as_up_send")} icon="ribbon-outline" onPress={analyze} />
+              </View>
+            </View>
+          </View>
+        ) : (
+          <AppButton
+            label={busy ? t("upload_analyzing") : ev ? t("as_up_analyze") : t("upload_analyze")}
+            icon={ev ? "ribbon-outline" : "sparkles-outline"}
+            disabled={busy || !photo}
+            soft={!busy && !!photo && !ready}
+            onPress={analyze}
+          />
+        )}
       </View>
     </View>
   );
@@ -446,4 +604,17 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   odUnit: { color: colors.muted, fontSize: 14 },
+  evalCard: { borderWidth: 1.5, borderColor: colors.primary },
+  evalRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: space.sm,
+    padding: space.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  evalRowOn: { borderColor: colors.primary, backgroundColor: colors.primaryDim },
+  evalName: { color: colors.text, fontSize: 16, fontWeight: "800" },
+  confirmText: { color: colors.text, fontSize: 14, lineHeight: 20, fontWeight: "700" },
 });

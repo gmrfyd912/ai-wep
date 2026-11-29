@@ -133,6 +133,15 @@ export function TeacherBoard({ courseId, quick = true }: { courseId: string; qui
         </View>
       ) : null}
 
+      {/* 평가 (평가 E1): 실습 평가 열기·점수 확정·평가표 */}
+      <MiniCard
+        icon="ribbon-outline"
+        tint={TINT.green}
+        title={t("as_manage_title")}
+        desc={t("as_board_desc")}
+        onPress={() => router.push({ pathname: "/assess", params: { course: courseId } })}
+      />
+
       {/* 도움이 필요한 교육생 */}
       <View style={styles.rowBetween}>
         <SectionTitle>{t("th_help")}</SectionTitle>
