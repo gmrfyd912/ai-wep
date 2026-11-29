@@ -198,6 +198,8 @@ def battle_base(buildings, st, units, grid, sea):
             o["hp"] = max(1, int(s["hp"] * _lv(lv) * (mult if t == "wall" else 1))) if s["hp"] else 1
             o["dmg"] = s["dmg"] * _lv(lv) * mult
             o["range"] = s["range"]
+            if b.get("busy_until"):   # 레벨을 올리는 중인 방어 시설은 전투에서 쏘지 못함 (박사 결정 2026-11-29). 건물은 그대로 서 있음
+                o["dmg"], o["range"], o["off"] = 0, 0, True
         elif t == "hq":
             o["hp"] = 300 + 150 * lv
         else:

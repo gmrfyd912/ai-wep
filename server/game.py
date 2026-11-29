@@ -696,11 +696,11 @@ def _finish_due(uid, buildings, ships, now):
     for b in buildings:
         end = _dt(b.get("busy_until"))
         if end and end <= now:
-            store.patch("game_buildings", {"id": f"eq.{b['id']}"},
-                        {"level": b["level"] + 1, "busy_until": None, "finished_at": _iso(end)})
-            b["level"] += 1
-            b["busy_until"] = None
-            b["finished_at"] = _iso(end)
+            fields = {"level": b["level"] + 1, "busy_until": None, "finished_at": _iso(end)}
+            if b["type"] in ("cutting", "welding"):
+                fields["collected_at"] = _iso(end)   # 레벨을 올리는 동안은 생산이 멈춤 → 공사 끝난 때부터 다시 쌓임
+            store.patch("game_buildings", {"id": f"eq.{b['id']}"}, fields)
+            b.update(fields)
 
 
 def _base(uid):
@@ -756,8 +756,8 @@ def _run_days(uid):
 
 def factory_pending(b, run_days, now):
     """공장에 쌓인 생산량 (매일 문제 다 푼 날만, 최대 FACTORY_BUFFER_H 시간)."""
-    if b["type"] not in ("cutting", "welding") or b["level"] < 1:
-        return 0
+    if b["type"] not in ("cutting", "welding") or b["level"] < 1 or b.get("busy_until"):
+        return 0   # 짓는 중·레벨 올리는 중에는 생산하지 않음 (박사 결정 2026-11-29)
     start = _dt(b.get("collected_at")) or now
     if start >= now:
         return 0
@@ -1137,6 +1137,23 @@ def ship_weapons(f):
     return [k for k in w if k in WEAPONS][:WARSHIPS[f["kind"]]["slots"]]
 
 
+def _seats(kind):
+    """전투함 한 척에 태울 수 있는 대원 자리."""
+    import game_raid
+    return game_raid.CAPACITY.get(kind, 0)
+
+
+def auto_arms(kind, wl, have=None):
+    """빈 무기 칸에 연구한 무기를 자동으로 채움 (이미 단 것은 그대로, 연구 순서대로)."""
+    arms = list(have or ["gun"])
+    for k in WEAPONS:
+        if len(arms) >= WARSHIPS[kind]["slots"]:
+            break
+        if wl.get(k) and k not in arms:
+            arms.append(k)
+    return arms
+
+
 def warship_stats(f, wl):
     """전투함 체력·공격력 (선체 레벨 + 단 무기 레벨)."""
     sp = WARSHIPS[f["kind"]]
@@ -1276,7 +1293,7 @@ def view(s, lang="ko"):
     warships = []
     for k, sp in WARSHIPS.items():
         warships.append({"kind": k, "cost": {"steel": sp["steel"], "rods": sp["rods"]}, "hp": sp["hp"], "power": sp["power"],
-                         "slots": sp["slots"], "dock": sp["dock"], "hq": sp["hq"],
+                         "slots": sp["slots"], "dock": sp["dock"], "hq": sp["hq"], "seats": _seats(k),
                          "lock": warship_block(k, buildings, hq_lv, len(fleet) + building_war, fcap),
                          "seconds": sum(ship_stage_seconds(k, i) for i in range(len(STAGES)))})
     count = {}
@@ -1295,7 +1312,7 @@ def view(s, lang="ko"):
         elif ws["damage"]:
             ws["repair"] = {"rods": ws["damage"] * 1, "seconds": ws["damage"] * 6}
         fleet_out.append({"id": f["id"], "kind": f["kind"], "no": count[f["kind"]], "hp": sp["hp"], "power": sp["power"],
-                          "slots": sp["slots"], **ws,
+                          "slots": sp["slots"], "seats": _seats(f["kind"]), **ws,
                           "hull_next": {"level": nh, "cost": hull_up_cost(f["kind"], ws["hull"]),
                                         "block": "max" if nh > MAX_LEVEL else "hq_level" if nh > hq_lv else None}})
     rewards = summarize(s["new_rows"])
@@ -1691,6 +1708,8 @@ def upgrade(body: IdBody, user=Depends(need_player)):
         why = upgrade_block(b, buildings, ledger(uid))
         if why:
             _err(400, why)
+        if b["type"] == "dock" and _ship(uid, now):
+            _err(400, "dock_ship")   # 배를 만드는 중에는 도크를 올릴 수 없음 (박사 결정 2026-11-29)
         instant = BUILDINGS[b["type"]].get("instant")
         if not instant and busy_count(buildings, base) >= BUILDERS:
             _err(400, "builders")
@@ -1913,8 +1932,12 @@ def ship_next(user=Depends(need_player)):
         stage = ship["stage"] + 1
         war = is_war(ship["kind"])
         if stage >= len(STAGES) and war:
-            # 전투함: 대금 대신 군항 부두로 (함대에 들어감)
-            store.patch("game_ships", {"id": f"eq.{ship['id']}"}, {"delivered_at": _iso(now), "stage_until": None})
+            # 전투함: 대금 대신 군항 부두로 (함대에 들어감). 연구해 둔 무기를 빈 칸에 자동으로 장착
+            fields = {"delivered_at": _iso(now), "stage_until": None}
+            arms = auto_arms(ship["kind"], weapon_levels(_base(uid)[0]))
+            if len(arms) > 1:
+                fields["weapons"] = arms
+            store.patch("game_ships", {"id": f"eq.{ship['id']}"}, fields)
             delivered = False
         elif stage >= len(STAGES):
             store.patch("game_ships", {"id": f"eq.{ship['id']}"}, {"delivered_at": _iso(now), "stage_until": None})
@@ -2012,6 +2035,11 @@ def weapon_research(body: KindBody, user=Depends(need_player)):
         new = {**(base.get("weapons") or {}), body.kind: 1}
         _sql17(lambda: store.patch("game_bases", {"user_id": f"eq.{uid}"}, {"weapons": new}))
         _spend(uid, f"research:{body.kind}", price, f"research {body.kind}")
+        # 새로 연구한 무기는 빈 칸이 있는 전투함에 자동으로 장착
+        for f in _fleet(uid):
+            arms = ship_weapons(f)
+            if body.kind not in arms and len(arms) < WARSHIPS[f["kind"]]["slots"]:
+                store.patch("game_ships", {"id": f"eq.{f['id']}"}, {"weapons": arms + [body.kind]})
     return _fresh(user)
 
 

@@ -1693,12 +1693,12 @@ export type GameState = {
   ships: { kind: GameShipKind; cost: GameCost; fame: number; pay: { steel: number; rods: number; tech: number }; first_bonus: number; dock: number; units: number; lock: "dock" | "units" | null; seconds: number }[];
   ship: { id: string; kind: GameShipKind | GameWarKind; war?: boolean; stage: number; left: number; stage_left?: number; ready: boolean; stage_seconds: number; speed: { tech: number; passes: number } } | null;
   delivered: GameShipKind[];
-  warships?: { kind: GameWarKind; cost: GameCost; hp: number; power: number; slots: number; dock: number; hq: number; lock: GameWarLock; seconds: number }[];
+  warships?: { kind: GameWarKind; cost: GameCost; hp: number; power: number; slots: number; dock: number; hq: number; lock: GameWarLock; seconds: number; /** 태울 수 있는 대원 자리 */ seats?: number }[];
   fleet?: {
     cap: number;
     building: number;
     ships: {
-      id: string; kind: GameWarKind; no: number; hp: number; power: number; slots: number;
+      id: string; kind: GameWarKind; no: number; hp: number; power: number; slots: number; seats?: number;
       hull?: number; weapons?: GameWeaponKind[]; max_hp?: number; attack?: number; damage?: number;
       hull_next?: { level: number; cost: GameCost & { tech: number }; block: "max" | "hq_level" | null };
       /** 수리 중이면 남은 초 */

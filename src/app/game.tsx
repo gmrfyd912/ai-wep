@@ -1577,7 +1577,7 @@ export default function GameScreen() {
             ) : mode === "ship" ? (
               <ShipPanel data={data} busy={busy} canPay={canPay} gone={gone()} tab={shipTab} setTab={setShipTab} onClose={() => setMode("home")}
                 onRepair={(id) => run(() => gameRepair(id))} onRepairSpeed={(id, using) => run(() => gameSpeedup(`repair:${id}`, using))}
-                onHull={(id) => run(() => gameWarshipHull(id))} onFit={(id, w) => run(() => gameWarshipFit(id, w))} onArms={() => setMode("arms")}
+                onHull={(id) => run(() => gameWarshipHull(id))} onFit={(id, w) => run(() => gameWarshipFit(id, w))} onArms={() => setMode("arms")} onCrew={openCrew}
                 onStart={(k) => run(() => gameShipStart(k))} onBuildPier={() => startPlace("pier")}
                 onNext={shipNext} onSpeed={(using) => run(() => gameSpeedup("ship", using))} />
             ) : mode === "battle" ? (
@@ -1791,7 +1791,8 @@ export default function GameScreen() {
       ) : null}
       {battle ? (
         <BattleReplay key={liveId ?? battle.id} battle={battle} defense={battleDef} live={liveCtl} newArt={newArt}
-          onClose={() => { setBattle(null); setLiveId(null); }} />
+          onClose={() => { setBattle(null); setLiveId(null); }}
+          onService={battleDef ? undefined : () => { setBattle(null); setLiveId(null); setSelected(null); setSeaOpen(false); setShipTab("war"); setMode("ship"); load(); }} />
       ) : null}
       {!party && data.gifts?.length ? (
         <View style={[StyleSheet.absoluteFill, styles.partyBg]}>
@@ -2568,9 +2569,11 @@ function ShipPanel({
   onHull,
   onFit,
   onArms,
+  onCrew,
   onRepair,
   onRepairSpeed,
 }: {
+  onCrew: () => void;
   data: GameState;
   busy: boolean;
   canPay: (c: GameCost) => boolean;
@@ -2593,7 +2596,8 @@ function ShipPanel({
   const fleet = data.fleet;
   const fleetBox = fleet ? (
     <View style={styles.next}>
-      <InfoTitle title={t("gm_fleetTitle", { n: fleet.ships.length, cap: fleet.cap })} info={fleet.ships.length ? t("gm_slotHint") : undefined} />
+      <InfoTitle title={t("gm_fleetTitle", { n: fleet.ships.length, cap: fleet.cap })} />
+      {fleet.ships.length ? <Text style={styles.small}>{t("gm_armsAuto")}</Text> : null}
       {fleet.cap === 0 ? <Text style={styles.small}>{t("gm_fleetNoPier")}</Text> : null}
       {fleet.ships.length === 0 && fleet.cap > 0 ? <Text style={styles.small}>{t("gm_fleetEmpty")}</Text> : null}
       {fleet.ships.map((f) => {
@@ -2616,9 +2620,15 @@ function ShipPanel({
             <View style={styles.rowStart}>
               <Ionicons name="boat" size={16} color={WAR_COLOR} />
               <Text style={styles.text}>{t("gm_fleetShip", { ship: t(`gm_ship_${f.kind}`), no: f.no })}</Text>
+              <Text style={[styles.stateTag, { backgroundColor: f.repair_left !== undefined ? "#B8860B" : f.repair ? "#B3261E" : "#1E8E4A" }]}>
+                {t(f.repair_left !== undefined ? "gm_fleetRepairing" : f.repair ? "gm_fleetNeedRepair" : "gm_fleetReady")}
+              </Text>
             </View>
-            <Text style={styles.small}>{t("gm_shipStats2", { hull: f.hull ?? 1, hp: f.max_hp ?? f.hp, attack: f.attack ?? f.power })}</Text>
+            <Text style={styles.small}>
+              {t("gm_shipStats2", { hull: f.hull ?? 1, hp: f.max_hp ?? f.hp, attack: f.attack ?? f.power })} · {f.seats ? t("gm_warSeats", { n: f.seats }) : t("gm_warNoSeats")}
+            </Text>
             <View style={styles.chips}>
+              <Text style={styles.small}>{t("gm_armsLabel")}</Text>
               {Array.from({ length: f.slots }, (_, i) => (
                 <Pressable key={i} disabled={busy || have.length === 0} onPress={() => cycle(i)} style={[styles.chip, !arms[i] && { borderStyle: "dashed" }]}>
                   <Text style={styles.chipText}>{arms[i] ? t(`gm_w_${arms[i]}`) : t("gm_slotEmpty")}</Text>
@@ -2664,6 +2674,17 @@ function ShipPanel({
         );
       })}
       {fleet.ships.length ? <AppButton label={t("gm_armsTitle")} icon="flask-outline" variant="secondary" onPress={onArms} /> : null}
+      {/* 대원: 전투 뒤 정비할 때 배 수리와 함께 한곳에서 보이게 */}
+      {data.crews ? (
+        <View style={styles.shipCard}>
+          <View style={styles.rowStart}>
+            <Ionicons name="people" size={16} color={WAR_COLOR} />
+            <Text style={styles.text}>{t("gm_serviceCrew", { n: Object.values(data.crews.have).reduce((a, n) => a + n, 0), cap: data.crews.cap })}</Text>
+          </View>
+          {data.crews.hurt > 0 ? <Text style={styles.warn}>{t("gm_rl_hurt", { n: data.crews.hurt })}</Text> : null}
+          <AppButton label={t("gm_serviceCrewBtn")} icon="school-outline" variant="secondary" onPress={onCrew} />
+        </View>
+      ) : null}
     </View>
   ) : null;
   if (s) {
@@ -2736,8 +2757,12 @@ function ShipPanel({
             <View key={x.kind} style={[styles.item, x.lock === "soon" && { opacity: 0.55 }]}>
               <Ionicons name="boat" size={22} color={x.lock ? colors.faint : WAR_COLOR} />
               <View style={{ flex: 1, gap: 2 }}>
-                <InfoTitle title={t(`gm_ship_${x.kind}`)} value={lock ? `🔒 ${lock}` : undefined} valueWarn info={t(`gm_warRole_${x.kind}`)} />
-                <Text style={styles.small}>{t("gm_warStats", { hp: x.hp, power: x.power, slots: x.slots })}</Text>
+                <InfoTitle title={t(`gm_ship_${x.kind}`)} value={lock ? `🔒 ${lock}` : undefined} valueWarn />
+                {/* 역할은 ⓘ 안에 숨기지 않고 바로 보이게 (박사 요청 2026-11-29: 어떤 배가 대원을 태우는지 알 수 없었음) */}
+                <Text style={styles.text}>{t(`gm_warRole_${x.kind}`)}</Text>
+                <Text style={styles.small}>
+                  {t("gm_warStats", { hp: x.hp, power: x.power, slots: x.slots })} · {x.seats ? t("gm_warSeats", { n: x.seats }) : t("gm_warNoSeats")}
+                </Text>
                 <CostIcons cost={x.cost} seconds={x.seconds} res={data.resources} />
               </View>
               <Pressable style={[styles.smallBtn, !ok && { opacity: 0.4 }]} disabled={!ok || busy} onPress={() => onStart(x.kind)}>
@@ -3426,6 +3451,7 @@ const styles = StyleSheet.create({
   fabText: { color: "#fff", fontSize: 7 },
   fabBadge: { position: "absolute", top: -5, right: -5, color: "#fff", backgroundColor: colors.danger, borderRadius: 7, paddingHorizontal: 3, minWidth: 13, textAlign: "center", fontSize: 8, overflow: "hidden" },
   sheet: { position: "absolute", ...panelBox },
+  stateTag: { color: "#fff", fontSize: 11, fontWeight: "700", borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1, overflow: "hidden", marginLeft: 4 },
   foldBar: { position: "absolute", flexDirection: "row", alignItems: "center", gap: 8 },
   foldBtn: { minWidth: 96 },
   foldBtnWide: { minWidth: 150 },

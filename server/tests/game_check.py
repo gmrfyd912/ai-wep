@@ -207,6 +207,16 @@ def main():
     dk["busy_until"] = None
     out = c.post("/game/ship/start", headers=S1, json={"kind": "barge"}).json()
     assert out["ship"]["stage"] == 0 and out["ship"]["left"] == sum(game.STAGE_SECONDS) and out["ship"]["stage_left"] == 60
+    # 배를 만드는 중에는 도크 레벨을 올릴 수 없음
+    assert c.post("/game/upgrade", headers=S1, json={"id": dk["id"]}).json()["detail"]["code"] in ("dock_ship", "hq_level", "builders")
+    dk2 = dict(dk, level=1)
+    assert game.upgrade_block(dk2, [dk2, {"type": "hq", "level": 5}], []) is None   # 다른 이유로는 안 막힘 → 위에서 막힌 것은 배 때문
+    # 레벨을 올리는 중인 공장은 생산하지 않고, 공사가 끝난 때부터 다시 쌓임
+    fac = {"type": "cutting", "level": 2, "collected_at": (NOW[0] - timedelta(hours=2)).isoformat(), "busy_until": (NOW[0] + timedelta(seconds=60)).isoformat()}
+    days = {(NOW[0].astimezone(KST).date()).isoformat()}
+    assert game.factory_pending(fac, days, NOW[0]) == 0
+    assert game.factory_pending(dict(fac, busy_until=None), days, NOW[0]) > 0
+    assert game.auto_arms("frigate", {"gun": 1, "sonar": 1, "torpedo": 1}) == ["gun", "sonar"] and game.auto_arms("patrol", {"gun": 1, "sonar": 1}) == ["gun"]
     bal1 = game.balance(game.ledger(s1))   # 시험용 자원을 다 빼서 진수 대금이 창고에 다 들어가게
     db.insert_rows("game_ledger", {"user_id": s1, "key": "test_trim", "steel": -bal1["steel"], "rods": -bal1["rods"]})
     assert c.post("/game/ship/next", headers=S1).json()["detail"]["code"] == "not_ready"
