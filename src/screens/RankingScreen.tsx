@@ -13,8 +13,10 @@ import {
 } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { Avatar, BeadStrip } from "@/components/Avatar";
-import { Body, Card, Screen } from "@/components/ui";
+import { Image } from "expo-image";
+
+import { Avatar } from "@/components/Avatar";
+import { Card, EmptyView, ErrorRetry, LoadingView, Screen } from "@/components/ui";
 import {
   getRanking,
   listCourses,
@@ -24,7 +26,7 @@ import {
 } from "@/lib/api";
 import { PROCESSES, WORK_TYPES, positionsOf, type WorkType } from "@/lib/weld";
 import { useSession } from "@/state/session";
-import { colors, radius, space } from "@/theme";
+import { colors, radius, scoreColor, space } from "@/theme";
 
 const MEDAL = ["🥇", "🥈", "🥉"];
 
@@ -46,6 +48,67 @@ const DEFAULT: Filters = {
 const KEY = "aiwep.rankingFilters";
 let saved: Filters | null = null; // 앱이 켜져 있는 동안은 바로 쓰고, 처음엔 저장해 둔 값을 읽는다
 
+/** 거름 단추 하나 (누르면 선택지 창). 갤러리·랭킹 공통 */
+export type Group = {
+  key: string;
+  title: string;
+  value: string;
+  def: string;
+  current: string;
+  options: { value: string; label: string }[];
+  pick: (v: string) => void;
+};
+export const mk = (
+  key: string,
+  title: string,
+  value: string,
+  def: string,
+  options: { value: string; label: string }[],
+  pick: (v: string) => void,
+): Group => ({
+  key,
+  title,
+  value,
+  def,
+  options,
+  pick,
+  current: options.find((o) => o.value === value)?.label ?? options[0]?.label ?? "",
+});
+
+/** 거름 단추 줄: "공정 전체 ▾"처럼 작은 단추, 바꾼 것은 주황. 누르면 아래에서 선택지 창 */
+export function FilterPills({ groups }: { groups: Group[] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <>
+      <View style={styles.pills}>
+        {groups.map((g) => (
+          <Pressable
+            key={g.key}
+            onPress={() => setOpen(g.key)}
+            style={[styles.pill, g.value !== g.def && styles.pillOn]}
+            accessibilityLabel={`${g.title} ${g.current}`}
+          >
+            <Text style={styles.pillTitle}>{g.title}</Text>
+            <Text style={[styles.pillValue, g.value !== g.def && { color: colors.primaryText }]} numberOfLines={1}>
+              {g.current}
+            </Text>
+            <Ionicons name="chevron-down" size={14} color={g.value !== g.def ? colors.primary : colors.muted} />
+          </Pressable>
+        ))}
+      </View>
+      <OptionSheet
+        group={groups.find((g) => g.key === open) ?? null}
+        onPick={(v) => {
+          const g = groups.find((x) => x.key === open);
+          setOpen(null);
+          if (g) g.pick(v);
+        }}
+        onClose={() => setOpen(null)}
+      />
+    </>
+  );
+}
+
 /** 랭킹: 교육생 순위 (기간 안 최고 점수). 기본은 전체·전과정·종합·전체·전체.
  * 필터는 작은 버튼 한두 줄(누르면 선택지 창). 공정·자세를 고르면 그것끼리만 비교. 사람을 누르면 그 사람의 기록 전체 */
 export function RankingScreen() {
@@ -61,7 +124,6 @@ export function RankingScreen() {
   } | null>(null);
   const [failed, setFailed] = useState(false);
   const req = useRef(0);
-  const [open, setOpen] = useState<string | null>(null);
 
   useEffect(() => {
     if (!saved) {
@@ -128,32 +190,6 @@ export function RankingScreen() {
       .filter((c) => !mine.includes(c.id))
       .map((c) => ({ value: c.id, label: c.name })),
   ];
-  type Group = {
-    key: string;
-    title: string;
-    value: string;
-    def: string;
-    current: string;
-    options: { value: string; label: string }[];
-    pick: (v: string) => void;
-  };
-  const mk = (
-    key: string,
-    title: string,
-    value: string,
-    def: string,
-    options: { value: string; label: string }[],
-    pick: (v: string) => void,
-  ): Group => ({
-    key,
-    title,
-    value,
-    def,
-    options,
-    pick,
-    current:
-      options.find((o) => o.value === value)?.label ?? options[0]?.label ?? "",
-  });
   const all = { value: "", label: t("common_all") };
   const groups: Group[] = f
     ? [
@@ -205,139 +241,114 @@ export function RankingScreen() {
   const meShown =
     data?.me && data.rows.some((r) => r.user_id === data.me!.user_id);
 
+  const mixed = !f?.work || !f?.proc || !f?.pos;
+  const rows = data?.rows ?? [];
+  const podium = rows.filter((r) => r.rank <= 3).slice(0, 3);
+  const rest = rows.filter((r) => !podium.includes(r));
+
   return (
-    <Screen>
-      {!f ? <ActivityIndicator color={colors.primary} /> : null}
-      {f ? (
-        <View style={styles.pills}>
-          {groups.map((g) => (
-            <Pressable
-              key={g.key}
-              onPress={() => setOpen(g.key)}
-              style={[styles.pill, g.value !== g.def && styles.pillOn]}
-              accessibilityLabel={`${g.title} ${g.current}`}
-            >
-              <Text style={styles.pillTitle}>{g.title}</Text>
-              <Text
-                style={[
-                  styles.pillValue,
-                  g.value !== g.def && { color: colors.primaryText },
-                ]}
-                numberOfLines={1}
-              >
-                {g.current}
-              </Text>
-              <Ionicons
-                name="chevron-down"
-                size={14}
-                color={g.value !== g.def ? colors.primary : colors.muted}
-              />
-            </Pressable>
-          ))}
+    <View style={{ flex: 1 }}>
+      <Screen>
+        {!f ? <ActivityIndicator color={colors.primary} /> : <FilterPills groups={groups} />}
+
+        {failed ? <ErrorRetry onRetry={load} /> : null}
+        {!data && !failed ? <LoadingView /> : null}
+        {data && rows.length === 0 ? <EmptyView icon="trophy-outline" text={t("ranking_empty")} /> : null}
+
+        {podium.length ? <Podium rows={podium} myId={user?.id} /> : null}
+        {rest.length ? (
+          <Card style={styles.listCard}>
+            {rest.map((r, i) => (
+              <RankLine key={r.user_id} r={r} me={r.user_id === user?.id} mixed={mixed} first={i === 0} />
+            ))}
+          </Card>
+        ) : null}
+        {data && data.total > data.rows.length ? (
+          <Text style={styles.hint}>{t("ranking_top", { n: data.rows.length, total: data.total })}</Text>
+        ) : null}
+        <Text style={styles.hint}>{t(f && f.work && f.proc && f.pos ? "ranking_rule" : "ranking_ruleAll")}</Text>
+      </Screen>
+
+      {/* 내 순위: 화면 아래에 고정 (목록 어디에 있어도 바로 보이게) */}
+      {data?.me ? (
+        <View style={styles.meBar}>
+          <RankLine r={data.me} me mixed={mixed} first bar />
         </View>
       ) : null}
-      <OptionSheet
-        group={groups.find((g) => g.key === open) ?? null}
-        onPick={(v) => {
-          const g = groups.find((x) => x.key === open);
-          setOpen(null);
-          if (g) g.pick(v);
-        }}
-        onClose={() => setOpen(null)}
-      />
-
-      {failed ? <Text style={styles.error}>{t("error_network")}</Text> : null}
-      {!data && !failed ? <ActivityIndicator color={colors.primary} /> : null}
-      {data?.me && !meShown ? (
-        <RankCard r={data.me} me mixed={!f?.work || !f?.proc || !f?.pos} />
-      ) : null}
-      {data && data.rows.length === 0 ? (
-        <Body muted>{t("ranking_empty")}</Body>
-      ) : null}
-      {data?.rows.map((r) => (
-        <RankCard
-          key={r.user_id}
-          r={r}
-          me={r.user_id === user?.id}
-          mixed={!f?.work || !f?.proc || !f?.pos}
-        />
-      ))}
-      {data && data.total > data.rows.length ? (
-        <Text style={styles.hint}>
-          {t("ranking_top", { n: data.rows.length, total: data.total })}
-        </Text>
-      ) : null}
-      <Text style={styles.hint}>
-        {t(f && f.work && f.proc && f.pos ? "ranking_rule" : "ranking_ruleAll")}
-      </Text>
-    </Screen>
+    </View>
   );
 }
 
-/** mixed: 공정·자세 전체로 볼 때는 최고 점수를 낸 공정·자세도 함께 보여 준다 */
-function RankCard({
-  r,
-  me,
-  mixed,
-}: {
-  r: RankRow;
-  me?: boolean;
-  mixed?: boolean;
-}) {
-  const { t, i18n } = useTranslation();
-  const date = new Date(r.created_at).toLocaleDateString(i18n.language, {
-    month: "numeric",
-    day: "numeric",
-  });
-  const c =
-    r.score >= 85
-      ? colors.success
-      : r.score >= 70
-        ? colors.warning
-        : colors.danger;
+/** 1~3위 시상대: 가운데 1위가 가장 높게 */
+function Podium({ rows, myId }: { rows: RankRow[]; myId?: string }) {
+  const { t } = useTranslation();
+  const order = [rows.find((r) => r.rank === 2), rows.find((r) => r.rank === 1), rows.find((r) => r.rank === 3)];
+  const H = { 1: 64, 2: 44, 3: 30 } as Record<number, number>;
   return (
-    <Card
-      style={me ? { ...styles.row, ...styles.me } : styles.row}
-      onPress={() =>
-        router.push({
-          pathname: "/student-view/[id]",
-          params: { id: r.user_id },
-        })
-      }
+    <Card style={styles.podiumCard}>
+      <View style={styles.podium}>
+        {order.map((r, i) =>
+          r ? (
+            <Pressable
+              key={r.user_id}
+              style={styles.podCol}
+              onPress={() => router.push({ pathname: "/student-view/[id]", params: { id: r.user_id } })}
+            >
+              <Text style={styles.podMedal}>{MEDAL[r.rank - 1]}</Text>
+              <View style={[styles.podAvatar, r.user_id === myId && { borderColor: colors.primary }]}>
+                <Avatar url={r.avatar_url} cacheKey={r.avatar_key} name={r.name} size={r.rank === 1 ? 60 : 48} />
+              </View>
+              <Text style={styles.podName} numberOfLines={1}>
+                {r.name}
+              </Text>
+              <Text style={[styles.podScore, { color: scoreColor(r.score) }]}>{t("common_points", { score: r.score })}</Text>
+              <View style={[styles.podStep, { height: H[r.rank] ?? 30 }, r.rank === 1 && { backgroundColor: colors.primary }]}>
+                <Text style={[styles.podRank, r.rank === 1 && { color: colors.onPrimary }]}>{r.rank}</Text>
+              </View>
+            </Pressable>
+          ) : (
+            <View key={`e${i}`} style={styles.podCol} />
+          ),
+        )}
+      </View>
+    </Card>
+  );
+}
+
+/** 4위부터 한 줄: 순위 · 사진 · 이름(반·공정) · 작은 비드 · 점수 */
+function RankLine({ r, me, mixed, first, bar }: { r: RankRow; me?: boolean; mixed?: boolean; first?: boolean; bar?: boolean }) {
+  const { t, i18n } = useTranslation();
+  const date = new Date(r.created_at).toLocaleDateString(i18n.language, { month: "numeric", day: "numeric" });
+  const meta = [
+    r.courses.join(", "),
+    mixed ? [r.work_type === "pipe" ? t("work_pipe") : t("work_plate"), r.process, r.position].filter(Boolean).join(" ") : null,
+    date,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: "/student-view/[id]", params: { id: r.user_id } })}
+      style={({ pressed }) => [styles.line, !first && styles.lineSep, me && !bar && styles.lineMe, pressed && { opacity: 0.7 }]}
     >
-      <View style={styles.top}>
-        <Text style={[styles.rank, r.rank <= 3 && styles.medal]}>
-          {r.rank <= 3
-            ? MEDAL[r.rank - 1]
-            : t("ranking_rank", { rank: r.rank })}
+      <Text style={styles.lineRank}>{r.rank <= 3 ? MEDAL[r.rank - 1] : r.rank}</Text>
+      <Avatar url={r.avatar_url} cacheKey={r.avatar_key} name={r.name} size={34} />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.name} numberOfLines={1}>
+          {r.name}
+          {me ? <Text style={styles.meTag}> {t("ranking_me")}</Text> : null}
         </Text>
-        <Avatar
-          url={r.avatar_url}
-          cacheKey={r.avatar_key}
-          name={r.name}
-          size={38}
-        />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.name} numberOfLines={1}>
-            {r.name}
-            {me ? <Text style={styles.meTag}> {t("ranking_me")}</Text> : null}
-          </Text>
-          <Text style={styles.meta} numberOfLines={1}>
-            {r.courses.join(", ")}
-          </Text>
-          <Text style={styles.meta} numberOfLines={1}>
-            {mixed
-              ? `${[r.work_type === "pipe" ? t("work_pipe") : t("work_plate"), r.process, r.position].filter(Boolean).join(" · ")} · `
-              : ""}
-            {t("ranking_bestOn", { date })}
-          </Text>
-        </View>
-        <Text style={[styles.score, { color: c }]}>
-          {t("common_points", { score: r.score })}
+        <Text style={styles.meta} numberOfLines={1}>
+          {meta}
         </Text>
       </View>
-      <BeadStrip url={r.bead_url} cacheKey={r.bead_key} ratio={r.bead_ratio} />
-    </Card>
+      {r.bead_url ? (
+        <View style={styles.lineBead}>
+          <Image source={{ uri: r.bead_url, cacheKey: r.bead_key ?? undefined }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
+        </View>
+      ) : null}
+      <Text style={[styles.score, { color: scoreColor(r.score) }]}>{t("common_points", { score: r.score })}</Text>
+    </Pressable>
   );
 }
 
@@ -460,7 +471,37 @@ const styles = StyleSheet.create({
   optionText: { color: colors.text, fontSize: 15 },
   optionOn: { color: colors.primaryText, fontWeight: "800" },
   error: { color: colors.danger },
-  row: { gap: space.sm, paddingVertical: space.md },
+  listCard: { paddingVertical: space.xs, gap: 0 },
+  line: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: 10 },
+  lineSep: { borderTopWidth: 1, borderTopColor: colors.border },
+  lineMe: { backgroundColor: colors.primaryDim, marginHorizontal: -space.lg, paddingHorizontal: space.lg },
+  lineRank: { width: 30, textAlign: "center", color: colors.muted, fontWeight: "800", fontSize: 15 },
+  lineBead: { width: 48, height: 24, borderRadius: 6, overflow: "hidden", backgroundColor: colors.cardAlt },
+  meBar: {
+    paddingHorizontal: space.lg,
+    paddingTop: space.xs,
+    paddingBottom: space.xs + 16, // 교육생 탭 가운데 큰 단추가 위로 솟아 있어 그만큼 띄움
+    backgroundColor: colors.primaryDim,
+    borderTopWidth: 1,
+    borderTopColor: colors.primary,
+  },
+  podiumCard: { paddingBottom: 0, overflow: "hidden" },
+  podium: { flexDirection: "row", alignItems: "flex-end", gap: space.sm },
+  podCol: { flex: 1, alignItems: "center", gap: 4 },
+  podMedal: { fontSize: 24 },
+  podAvatar: { borderRadius: 999, borderWidth: 3, borderColor: "transparent" },
+  podName: { color: colors.text, fontWeight: "800", fontSize: 15, maxWidth: "100%" },
+  podScore: { fontWeight: "900", fontSize: 18 },
+  podStep: {
+    alignSelf: "stretch",
+    marginTop: 4,
+    backgroundColor: colors.cardAlt,
+    borderTopLeftRadius: radius.sm,
+    borderTopRightRadius: radius.sm,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  podRank: { color: colors.muted, fontWeight: "900", fontSize: 18 },
   top: { flexDirection: "row", alignItems: "center", gap: space.sm },
   me: { borderColor: colors.primary, borderWidth: 1 },
   rank: {

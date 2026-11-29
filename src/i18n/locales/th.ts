@@ -2248,7 +2248,7 @@ const th: Translation = {
   hm_today: "งานวันนี้",
   hm_todayDaily: "ทำโจทย์ประจำวัน",
   hm_todayPhoto: "วิเคราะห์รูปงานเชื่อม 1 รูป",
-  hm_todayYard: "ทำงานในอู่ต่อเรือ",
+  hm_todayYard: "ทำงานใน{{name}}",
   hm_count: "{{done}}/{{total}}",
   hm_allDone: "ทำงานวันนี้ครบแล้ว เก่งมาก!",
   hm_practice: "การฝึกของฉัน",
@@ -2289,6 +2289,7 @@ const th: Translation = {
   records_trendNote: "คะแนน {{n}} ครั้งล่าสุด (สีจุด: 85 ขึ้นไปเขียว · 70–84 เหลือง · ต่ำกว่า 70 แดง, เส้นประ 85)",
   records_legendToggle: "วิธีอ่านสัญลักษณ์",
   result_scoreTabHint: "ดูวิธีคิดคะแนนได้ที่แท็บ '{{tab}}'",
+  gallery_howTo: "เกี่ยวกับแกลเลอรี",
 };
 
 export default th;

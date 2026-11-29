@@ -57,16 +57,16 @@ export default function StudentHome() {
 
 function HomeBody({ d }: { d: StudentHome }) {
   const { t } = useTranslation();
-  const rows: { key: string; label: string; done: boolean; sub?: string; icon: IconName; go: () => void }[] = [];
+  const rows: { key: string; label: string; done: boolean; sub?: string; icon: IconName; tint: [string, string]; go: () => void }[] = [];
   if (d.today.daily) {
-    rows.push({ key: "daily", label: t("hm_todayDaily"), done: d.today.daily.done >= d.today.daily.total, icon: "help-circle-outline",
+    rows.push({ key: "daily", label: t("hm_todayDaily"), done: d.today.daily.done >= d.today.daily.total, icon: "help-circle-outline", tint: TINT.blue,
       sub: t("hm_count", { done: d.today.daily.done, total: d.today.daily.total }), go: () => router.push("/daily") });
   }
   if (d.today.photo != null) {
-    rows.push({ key: "photo", label: t("hm_todayPhoto"), done: d.today.photo, icon: "camera-outline", go: () => router.push("/student/upload") });
+    rows.push({ key: "photo", label: t("hm_todayPhoto"), done: d.today.photo, icon: "camera-outline", tint: TINT.orange, go: () => router.push("/student/upload") });
   }
   if (d.today.yard) {
-    rows.push({ key: "yard", label: t("hm_todayYard"), done: d.today.yard.done >= d.today.yard.total, icon: "boat-outline",
+    rows.push({ key: "yard", label: t("hm_todayYard", { name: t("gm_title") }), done: d.today.yard.done >= d.today.yard.total, icon: "boat-outline", tint: TINT.navy,
       sub: t("hm_count", { done: d.today.yard.done, total: d.today.yard.total }), go: () => router.push("/game") });
   }
   const allDone = rows.length > 0 && rows.every((r) => r.done);
@@ -78,10 +78,16 @@ function HomeBody({ d }: { d: StudentHome }) {
           <Text style={styles.cardTitle}>{t("hm_today")}</Text>
           {rows.map((r) => (
             <Pressable key={r.key} onPress={r.go} style={({ pressed }) => [styles.todo, pressed && { opacity: 0.6 }]}>
-              <Ionicons name={r.done ? "checkmark-circle" : "ellipse-outline"} size={26} color={r.done ? colors.success : colors.faint} />
+              <View style={[styles.tile, { backgroundColor: r.tint[0] }]}>
+                <Ionicons name={r.icon} size={22} color={r.tint[1]} />
+              </View>
               <Text style={[styles.todoText, r.done && styles.todoDone]}>{r.label}</Text>
-              {r.sub ? <Text style={styles.todoSub}>{r.sub}</Text> : null}
-              {!r.done ? <Ionicons name="chevron-forward" size={18} color={colors.faint} /> : null}
+              {r.sub && !r.done ? <Text style={styles.todoSub}>{r.sub}</Text> : null}
+              {r.done ? (
+                <Ionicons name="checkmark-circle" size={26} color={colors.success} />
+              ) : (
+                <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+              )}
             </Pressable>
           ))}
           {allDone ? (
@@ -234,6 +240,13 @@ function News({ n }: { n: StudentHome["news"] }) {
   );
 }
 
+/** 할 일 칸 왼쪽 색 아이콘 (바탕색, 아이콘색) */
+const TINT: Record<"blue" | "orange" | "navy", [string, string]> = {
+  blue: ["#E8F0FE", "#2F6FDB"],
+  orange: [colors.primaryDim, colors.primary],
+  navy: ["#E6EBF5", colors.header],
+};
+
 function shortDate(iso: string) {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? "" : `${d.getMonth() + 1}. ${d.getDate()}.`;
@@ -252,7 +265,8 @@ const styles = StyleSheet.create({
   heroCourse: { color: "#C9D2E6", fontSize: font.sub, fontWeight: "600", marginTop: 2 },
   card: { gap: space.md },
   cardTitle: { color: colors.text, fontSize: font.title, fontWeight: "800" },
-  todo: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 44 },
+  todo: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 48 },
+  tile: { width: 40, height: 40, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
   todoText: { flex: 1, color: colors.text, fontSize: font.body, fontWeight: "600" },
   todoDone: { color: colors.muted, textDecorationLine: "line-through" },
   todoSub: { color: colors.muted, fontSize: font.sub, fontWeight: "700" },

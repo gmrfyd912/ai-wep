@@ -2248,7 +2248,7 @@ const fil: Translation = {
   hm_today: "Gawain ngayon",
   hm_todayDaily: "Sagutan ang quiz ngayon",
   hm_todayPhoto: "Suriin ang 1 larawan ng weld",
-  hm_todayYard: "Gawin ang gawain sa shipyard",
+  hm_todayYard: "Gawin ang gawain sa {{name}}",
   hm_count: "{{done}}/{{total}}",
   hm_allDone: "Tapos mo na lahat ngayong araw. Magaling!",
   hm_practice: "Aking praktis",
@@ -2289,6 +2289,7 @@ const fil: Translation = {
   records_trendNote: "Huling {{n}} iskor (kulay ng tuldok: 85 pataas berde · 70–84 dilaw · mababa sa 70 pula, putol-putol na linya 85)",
   records_legendToggle: "Paano basahin ang mga marka",
   result_scoreTabHint: "Tingnan kung paano kinuwenta ang iskor sa tab na '{{tab}}'.",
+  gallery_howTo: "Tungkol sa gallery",
 };
 
 export default fil;

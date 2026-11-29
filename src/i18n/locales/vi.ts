@@ -2248,7 +2248,7 @@ const vi: Translation = {
   hm_today: "Việc hôm nay",
   hm_todayDaily: "Giải câu hỏi hôm nay",
   hm_todayPhoto: "Phân tích 1 ảnh mối hàn",
-  hm_todayYard: "Làm việc ở xưởng tàu",
+  hm_todayYard: "Làm việc ở {{name}}",
   hm_count: "{{done}}/{{total}}",
   hm_allDone: "Bạn đã làm xong mọi việc hôm nay. Giỏi lắm!",
   hm_practice: "Thực hành của tôi",
@@ -2289,6 +2289,7 @@ const vi: Translation = {
   records_trendNote: "{{n}} lần gần nhất (màu chấm: từ 85 xanh · 70–84 vàng · dưới 70 đỏ, đường chấm 85)",
   records_legendToggle: "Cách đọc ký hiệu",
   result_scoreTabHint: "Xem cách tính điểm ở thẻ '{{tab}}'.",
+  gallery_howTo: "Giới thiệu thư viện",
 };
 
 export default vi;

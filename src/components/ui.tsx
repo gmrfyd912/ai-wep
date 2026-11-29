@@ -342,7 +342,9 @@ export function ListRow({
   const { s: styles, c: colors } = useStyles();
   return (
     <Card onPress={onPress} style={styles.listRow}>
-      <Ionicons name={icon} size={22} color={danger ? colors.danger : colors.primary} />
+      <View style={[styles.iconTile, { backgroundColor: danger ? colors.dangerDim : colors.primaryDim }]}>
+        <Ionicons name={icon} size={22} color={danger ? colors.danger : colors.primary} />
+      </View>
       <View style={{ flex: 1 }}>
         <Text style={[styles.listTitle, danger && { color: colors.danger }]}>{title}</Text>
         {desc ? <Text style={styles.listDesc}>{desc}</Text> : null}
@@ -441,14 +443,32 @@ const makeStyles = (colors: Palette) =>
   subtitle: { fontSize: 16, color: colors.muted, lineHeight: 23 },
   sectionTitle: { fontSize: 18, fontWeight: "800", color: colors.text, marginTop: space.sm },
   body: { fontSize: 16, color: colors.text, lineHeight: 24 },
-  card: {
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.lg,
-    padding: space.lg,
-    gap: space.sm,
-  },
+  // 밝은 화면: 연한 바탕 위 흰 카드 + 부드러운 그림자 (박사 의견 2026-11-29: 음영이 있어야 칸이 잘 구분됨)
+  // 게임 화면(어두운 색)은 예전처럼 테두리만
+  card:
+    colors === lightColors
+      ? {
+          backgroundColor: colors.card,
+          borderColor: "#EDF0F5",
+          borderWidth: 1,
+          borderRadius: radius.lg,
+          padding: space.lg,
+          gap: space.sm,
+          shadowColor: "#1E2A4A",
+          shadowOpacity: 0.08,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: 3,
+        }
+      : {
+          backgroundColor: colors.card,
+          borderColor: colors.border,
+          borderWidth: 1,
+          borderRadius: radius.lg,
+          padding: space.lg,
+          gap: space.sm,
+        },
+  iconTile: { width: 40, height: 40, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
   button: {
     flexDirection: "row",
     alignItems: "center",

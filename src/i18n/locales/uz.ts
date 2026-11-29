@@ -2248,7 +2248,7 @@ const uz: Translation = {
   hm_today: "Bugungi vazifalar",
   hm_todayDaily: "Bugungi savollarni yechish",
   hm_todayPhoto: "1 ta payvand rasmini tahlil qilish",
-  hm_todayYard: "Kemasozlik vazifalarini bajarish",
+  hm_todayYard: "«{{name}}» vazifalarini bajarish",
   hm_count: "{{done}}/{{total}}",
   hm_allDone: "Bugungi hamma vazifani bajardingiz. Barakalla!",
   hm_practice: "Mening amaliyotim",
@@ -2289,6 +2289,7 @@ const uz: Translation = {
   records_trendNote: "Oxirgi {{n}} ta ball (nuqta rangi: 85 dan yuqori yashil · 70–84 sariq · 70 dan past qizil, uzuq chiziq 85)",
   records_legendToggle: "Belgilarni qanday o'qish",
   result_scoreTabHint: "Ball qanday hisoblanganini '{{tab}}' bo'limida ko'ring.",
+  gallery_howTo: "Galereya haqida",
 };
 
 export default uz;
