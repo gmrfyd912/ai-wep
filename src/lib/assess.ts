@@ -58,3 +58,17 @@ export function assessErrorKey(code?: string): string {
       return "error_network";
   }
 }
+
+/** 이론 시험(E2) 서버 오류 코드 → 화면 문구 열쇠 */
+export function examErrorKey(code?: string): string {
+  if (!code) return "error_network";
+  if (code === "ai_not_configured" || code === "ai_key_invalid") return "ex_err_ai_setup";
+  if (code === "ai_busy" || code === "dq_ai_failed") return "ex_err_ai_failed";
+  if (code === "bad_time") return "as_err_bad_time";
+  const known = [
+    "ex_title_required", "ex_bad_item", "ex_bad_book", "ex_too_many", "ex_diff_sum", "ex_question_required",
+    "ex_answer_required", "ex_choices_4", "ex_rubric_required", "ex_locked_kind", "ex_no_range", "ex_no_counts",
+    "ex_bank_empty", "ex_empty", "ex_unchecked", "exam_locked", "exam_generating",
+  ];
+  return known.includes(code) ? `ex_err_${code}` : "error_network";
+}
