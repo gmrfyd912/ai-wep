@@ -1468,7 +1468,7 @@ const uz: Translation = {
   gm_ship_landing: "Desant kemasi",
   gm_warRole_patrol: "Razvedka va oldingi safda. Tez va arzon, lekin jon kam.",
   gm_warRole_frigate: "Muvozanatli asosiy kema. Mina maydoni va qirg'oq to'plariga kuchli.",
-  gm_warRole_destroyer: "O'q kuchi yuqori asosiy kema. Mudofaaga kuchli, suv osti kemasiga zaif.",
+  gm_warRole_destroyer: "O'q kuchi va chidamliligi eng yuqori asosiy kema. 3 ta qurol o'rni bor.",
   gm_warRole_submarine: "Yashirinib yaqinlashadi. To'lqin to'sig'i ostidan o'tadi.",
   gm_warRole_landing: "Quruqlikdagi binolarga to'g'ridan-to'g'ri hujum qiladi. Qirg'oq to'plariga zaif.",
   gm_stage_4w: "Safga kiritish",

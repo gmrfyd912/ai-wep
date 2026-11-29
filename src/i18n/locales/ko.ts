@@ -1483,7 +1483,7 @@ const ko = {
   gm_ship_landing: "상륙함",
   gm_warRole_patrol: "정찰·선발. 빠르고 값이 싸지만 체력이 낮아요.",
   gm_warRole_frigate: "균형 잡힌 기본 함. 기뢰밭·해안포에 강해요.",
-  gm_warRole_destroyer: "화력 높은 주력함. 방어 시설에 강하고 잠수함에 약해요.",
+  gm_warRole_destroyer: "화력과 체력이 가장 높은 주력함. 무기 칸이 3개예요.",
   gm_warRole_submarine: "모습을 숨기고 접근해요. 방파 장벽 밑으로 지나가요.",
   gm_warRole_landing: "육지의 건물을 직접 공격해요. 해안포에 약해요.",
   gm_stage_4w: "취역",
