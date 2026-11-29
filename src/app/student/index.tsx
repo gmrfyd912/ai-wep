@@ -129,18 +129,34 @@ function Bonus({ b, onChange }: { b: NonNullable<StudentHome["today"]["bonus"]>;
     }
   };
   if (b.claimed) {
+    const lost = b.dropped?.steel ?? 0;
     return (
-      <View style={styles.cheer}>
-        <Ionicons name="gift" size={18} color={colors.success} />
-        <Text style={styles.cheerText}>{t("hm_bonusGot", { reward })}</Text>
+      <View style={{ gap: space.xs }}>
+        <View style={styles.cheer}>
+          <Ionicons name="gift" size={18} color={colors.success} />
+          <Text style={styles.cheerText}>{t("hm_bonusGot", { reward })}</Text>
+        </View>
+        {lost > 0 ? <Text style={[styles.small, { color: colors.warning, textAlign: "center" }]}>{t("hm_bonusDropped", { n: lost.toLocaleString() })}</Text> : null}
       </View>
     );
   }
   if (b.ready) {
+    // 창고 남은 자리: 강판 보상이 있는데 자리가 0이면 단추를 흐리게 (기술 포인트만 있으면 상관없음)
+    const want = b.reward.steel ?? 0;
+    const room = b.room?.steel;
+    const full = want > 0 && room !== undefined && room <= 0;
     return (
       <View style={{ gap: space.xs }}>
-        <AppButton label={busy ? t("auth_working") : t("hm_bonusClaim")} icon="gift-outline" onPress={claim} disabled={busy} />
+        <AppButton label={busy ? t("auth_working") : t("hm_bonusClaim")} icon="gift-outline" onPress={claim} disabled={busy || full} />
         <Text style={[styles.small, { textAlign: "center" }]}>{reward}</Text>
+        {full ? (
+          <Text style={[styles.small, { color: colors.warning, textAlign: "center" }]}>{t("hm_bonusFull")}</Text>
+        ) : want > 0 && room !== undefined ? (
+          <Text style={[styles.small, { textAlign: "center" }, want > room && { color: colors.warning }]}>
+            {t("hm_bonusRoom", { n: room.toLocaleString() })}
+            {want > room ? ` · ${t("gm_roomLost", { n: (want - room).toLocaleString() })}` : ""}
+          </Text>
+        ) : null}
         {err ? <Text style={[styles.small, { color: colors.danger }]}>{err}</Text> : null}
       </View>
     );

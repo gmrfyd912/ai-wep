@@ -202,6 +202,7 @@ function GameScreenInner() {
   }, [data]);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
+  const [dropMsg, setDropMsg] = useState("");   // 창고가 가득 차 버려진 자원 안내 (다른 알림과 따로)
   const [why, setWhy] = useState<Why | null>(null);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<Mode>("home");
@@ -310,7 +311,13 @@ function GameScreenInner() {
     fetchedAt.current = Date.now();
     setData(d);
     setError("");
-  }, []);
+    const lost = d.dropped;
+    if (lost && lost.steel + lost.rods > 0) {
+      const what = [lost.steel ? `${t("gm_steel")} ${lost.steel.toLocaleString()}` : "", lost.rods ? `${t("gm_rods")} ${lost.rods.toLocaleString()}` : ""]
+        .filter(Boolean).join(", ");
+      setDropMsg(t("gm_dropped", { what }));
+    }
+  }, [t]);
 
   const flushWalls = useCallback(async () => {
     if (wallTimer.current) {
@@ -387,6 +394,11 @@ function GameScreenInner() {
     const id = setTimeout(() => setMsg(""), 5000);
     return () => clearTimeout(id);
   }, [msg]);
+  useEffect(() => {
+    if (!dropMsg) return;
+    const id = setTimeout(() => setDropMsg(""), 7000);
+    return () => clearTimeout(id);
+  }, [dropMsg]);
   useEffect(() => {
     if (!rewards) return;
     fx("notify");
@@ -1340,6 +1352,10 @@ function GameScreenInner() {
               <Text style={styles.infoText}>{t(`gm_info_${info}`, { m: data.speed_rule.tech_minutes, h: data.speed_rule.pass_hours })}</Text>
               {(info === "steel" || info === "rods") && res[info] >= data.caps[info] ? (
                 <Text style={[styles.infoSmall, { color: "#FFD166" }]}>{t("gm_infoFull", { cap: data.caps[info] })}</Text>
+              ) : (info === "steel" || info === "rods") && nearFull(res[info], data.caps[info]) ? (
+                <Text style={[styles.infoSmall, { color: NEAR_FULL }]}>
+                  {t("gm_infoNearFull", { pct: Math.floor((res[info] / Math.max(1, data.caps[info])) * 100), b: t(info === "steel" ? "gm_b_yard" : "gm_b_rodstore") })}
+                </Text>
               ) : null}
               {(info === "steel" || info === "rods") && (data.waiting?.[info] ?? 0) > 0 ? (
                 <Text style={styles.infoSmall}>{t("gm_infoWaiting", { n: data.waiting![info] })}</Text>
@@ -1357,7 +1373,7 @@ function GameScreenInner() {
       ) : null}
 
       {/* 가운데 위: 알림 (몇 초 뒤 사라짐) */}
-      {msg || rewards ? (
+      {msg || rewards || dropMsg ? (
         <View style={[styles.toastWrap, { top: 8 + insets.top, left: 200, right: panelOpen ? sheetW + 16 : 150 }]} pointerEvents="box-none">
           {rewards ? (
             <Pressable onPress={() => setRewards(null)} style={[styles.toast, { borderColor: colors.success }]}>
@@ -1369,6 +1385,11 @@ function GameScreenInner() {
           {msg ? (
             <Pressable onPress={() => setMsg("")} style={styles.toast}>
               <Text style={styles.toastText}>{msg}</Text>
+            </Pressable>
+          ) : null}
+          {dropMsg ? (
+            <Pressable onPress={() => setDropMsg("")} style={[styles.toast, { borderColor: NEAR_FULL }]}>
+              <Text style={styles.toastText}>{dropMsg}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -1697,10 +1718,14 @@ function GameScreenInner() {
                   </View>
                 ))}
                 <Text style={styles.small}>{t("gm_todoReward", { tech: data.todo.reward.tech, steel: data.todo.reward.steel })}</Text>
+                {!data.todo.claimed && data.todo.reward.steel > 0 ? (
+                  <RoomLine room={Math.max(0, data.caps.steel - res.steel)} want={data.todo.reward.steel} />
+                ) : null}
                 {data.todo.claimed ? (
                   <Text style={[styles.text, { color: "#4CD07D" }]}>{t("gm_todoClaimed")}</Text>
                 ) : (
-                  <GBtn label={t("gm_todoClaim")} icon="gift" disabled={busy} why={data.todo.items.every((i) => i.done) ? null : whyKit.say(t("gm_whyTodo"))} onPress={claimTodo} />
+                  <GBtn label={t("gm_todoClaim")} icon="gift" disabled={busy} why={!data.todo.items.every((i) => i.done) ? whyKit.say(t("gm_whyTodo"))
+                    : data.todo.reward.steel > 0 && res.steel >= data.caps.steel ? whyKit.say(t("gm_whyStoreFull", { b: t("gm_b_yard") })) : null} onPress={claimTodo} />
                 )}
                 <ClassGift onState={apply} errorText={(e) => gameError(t, e)} />
               </Card>
@@ -2214,18 +2239,37 @@ function ActionBar({
 /** 오른쪽 위 자원 막대 (창고가 있는 자원은 얼마나 찼는지 색 막대) */
 function ResBar({ color, label, value, cap, on, onPress }: { color: string; label: string; value: number; cap?: number; on?: boolean; onPress: () => void }) {
   const pct = cap ? Math.min(1, value / Math.max(1, cap)) : 0;
+  const near = !!cap && nearFull(value, cap);   // 90% 넘게 참: 주황색으로 "곧 가득 차요"
   return (
-    <Pressable onPress={onPress} style={[styles.resBar, on && styles.resOn, !cap && { width: 82 }]} accessibilityLabel={label}>
-      {cap ? <View style={[styles.resFill, { width: `${pct * 100}%`, backgroundColor: color + (pct >= 1 ? "" : "AA") }]} /> : null}
+    <Pressable onPress={onPress} style={[styles.resBar, on && styles.resOn, !cap && { width: 82 }, near && { borderColor: NEAR_FULL, borderWidth: 1 }]} accessibilityLabel={label}>
+      {cap ? <View style={[styles.resFill, { width: `${pct * 100}%`, backgroundColor: near ? NEAR_FULL + "CC" : color + (pct >= 1 ? "" : "AA") }]} /> : null}
       {resOfColor(color) ? <ResIcon kind={resOfColor(color)!} size={13} /> : <View style={[styles.dot, { backgroundColor: color, width: 5, height: 5, borderRadius: 1 }]} />}
       <Text style={styles.resLabel} numberOfLines={1}>
         {label}
       </Text>
       <View style={{ flex: 1 }} />
-      <Text style={[styles.resValue, !!cap && value >= cap && { color: "#FFD166" }]}>{value}</Text>
+      <Text style={[styles.resValue, near && { color: NEAR_FULL }, !!cap && value >= cap && { color: "#FFD166" }]}>{value}</Text>
       {cap ? <Text style={styles.resSub}>/{cap}</Text> : null}
     </Pressable>
   );
+}
+
+/** 보상 받기 단추 옆: "창고 남은 자리 강판 300" (모자라면 버려질 양도) */
+function RoomLine({ room, want }: { room: number; want: number }) {
+  const { t } = useTranslation();
+  const short = want > room;
+  return (
+    <Text style={[styles.small, short && { color: NEAR_FULL }]}>
+      {t("gm_roomLeft", { n: room.toLocaleString() })}
+      {short && room > 0 ? ` · ${t("gm_roomLost", { n: (want - room).toLocaleString() })}` : ""}
+    </Text>
+  );
+}
+
+/** 창고가 90% 넘게 찼지만 아직 가득은 아님 */
+const NEAR_FULL = "#FF9F43";
+function nearFull(value: number, cap: number) {
+  return cap > 0 && value >= cap * 0.9 && value < cap;
 }
 
 /** 왼쪽 세로 작은 단추 */

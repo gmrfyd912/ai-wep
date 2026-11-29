@@ -412,6 +412,7 @@ def claim(body: ClaimBody, user=Depends(need_player)):
         if not body.force and (room["steel"] < got["steel"] or room["rods"] < got["rods"]):
             # 자리가 모자라면 먼저 알려 줌 (2주 안에 다시 받을 수 있음)
             _err(400, "contest_full", steel=room["steel"], rods=room["rods"])
+        game.note_drop(uid, {k: got[k] - room[k] for k in ("steel", "rods")})   # [그래도 받기] 로 버려진 만큼
         game._add(uid, [{"key": _claim_key(row), "steel": room["steel"], "rods": room["rods"], "fame": got["fame"],
                          "note": "contest_win" if row.get("won") else "contest_join"}])
     return {"contest": view(user), "state": game._fresh(user), "got": {**got, **room}}

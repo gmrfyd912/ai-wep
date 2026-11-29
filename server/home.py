@@ -93,7 +93,14 @@ def _yard(user):
     return {"started": True, "hq_level": hq["level"] if hq else 1, "factory_on": bool(run_today),
             "todo_done": sum(1 for i in todo["items"] if i["done"]), "todo_total": len(todo["items"]),
             "todo_claimed": todo["claimed"],
-            "bonus_claimed": any(r["key"] == bonus_key() for r in rows)}
+            "bonus_claimed": any(r["key"] == bonus_key() for r in rows),
+            "room": _room(rows, buildings)}
+
+
+def _room(rows, buildings):
+    """창고에 남은 자리 (강판·용접봉). 받기 단추에 '창고 자리 ○○ 남음'으로 보여 줌."""
+    bal, cap = game.balance(rows), game.caps(buildings)
+    return {k: max(0, cap[k] - bal[k]) for k in game.STORE_KEYS}
 
 
 def _contest(user):
@@ -154,7 +161,7 @@ def _bonus_view(today, y):
         return None
     d, yd = today.get("daily"), today.get("yard")
     ready = bool(d and d["done"] >= d["total"] and today.get("photo") and yd and yd["done"] >= yd["total"])
-    return {"reward": _bonus_reward(st), "ready": ready, "claimed": bool(y.get("bonus_claimed"))}
+    return {"reward": _bonus_reward(st), "ready": ready, "claimed": bool(y.get("bonus_claimed")), "room": y.get("room")}
 
 
 def claim_bonus(user, list_item):
@@ -169,7 +176,7 @@ def claim_bonus(user, list_item):
             raise HTTPException(400, {"code": "bonus_not_ready"})
         uid = user["id"]
         buildings = game._buildings(uid)
-        got = game.clip_storage(b["reward"], game.balance(game.ledger(uid)), game.caps(buildings))
+        got = game.clip_for(uid, b["reward"], game.balance(game.ledger(uid)), game.caps(buildings))
         game._add(uid, [{"key": bonus_key(), **got, "note": "home_bonus"}])   # 같은 열쇠는 두 번 안 써짐
-    h["today"]["bonus"] = {**b, "claimed": True, "got": got}
+    h["today"]["bonus"] = {**b, "claimed": True, "got": got, "dropped": game.take_dropped(uid)}
     return h

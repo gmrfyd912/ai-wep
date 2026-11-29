@@ -500,7 +500,7 @@ def typhoon_submit(body: SubmitBody, user=Depends(need_player)):
         quiz = (right / max(len(results), 1)) * (100 - TYPHOON["wall_part"])
         pct = int(round(wall + quiz))
         earn = {"steel": TYPHOON["steel"] * pct // 100, "rods": TYPHOON["rods"] * pct // 100}
-        got = game.clip_storage(earn, game.balance(rows), game.caps(buildings))
+        got = game.clip_for(uid, earn, game.balance(rows), game.caps(buildings))
         got["tech"] = TYPHOON["tech"] if pct >= 80 else 0
         game._add(uid, [{"key": f"typhoon:{_today(now)}", **got, "note": f"typhoon {pct}"}])
     return {"pct": pct, "wall_pct": int(round(wall)), "quiz_pct": int(round(quiz)), "right": right, "total": len(results),
