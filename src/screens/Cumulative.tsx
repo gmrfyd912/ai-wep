@@ -4,14 +4,14 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { BeadStrip } from "@/components/Avatar";
+import { Image } from "expo-image";
 import { BarList, LineChart, type YBand } from "@/components/charts";
 import { Card, Chips, SectionTitle } from "@/components/ui";
 import type { SubmissionListItem } from "@/lib/api";
 import { defectName } from "@/lib/defects";
 import { SIGNAL_RULES, defectSignal, isCrack, straightSignal, widthSignal, type Signal } from "@/lib/signals";
 import { SignalDot } from "@/screens/ResultCharts";
-import { colors, space } from "@/theme";
+import { colors, radius, scoreColor, space } from "@/theme";
 
 type Tab = "trend" | "defects" | "compare";
 type Row = SubmissionListItem;
@@ -247,43 +247,58 @@ export function DatedRecords({ rows }: { rows: Row[] }) {
   return <>{out}</>;
 }
 
-/** 분석 기록 한 줄 (누르면 그 결과 화면). current = 지금 보고 있는 것 */
+/** 분석 기록 한 줄 (누르면 그 결과 화면): 작은 사진 · 공정·자세 · 날짜 · 점수·합격. current = 지금 보고 있는 것 */
 export function RecordRow({ r, current, showInfo = true }: { r: Row; current?: boolean; showInfo?: boolean }) {
   const { t, i18n } = useTranslation();
-  const date = new Date(r.created_at).toLocaleString(i18n.language);
+  const date = new Date(r.created_at).toLocaleString(i18n.language, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
   const info =
     [r.work_type === "pipe" ? t("work_pipe") : null, r.process, r.position, r.material].filter(Boolean).join(" · ") ||
     t("result_title");
+  const ok = r.status === "ok";
+  const sc = ok && r.score != null ? r.score : null;
   return (
     <Card
       onPress={current ? undefined : () => router.push(`/result/${r.id}`)}
       style={current ? { ...styles.rowCard, ...styles.rowCurrent } : styles.rowCard}
     >
       <View style={styles.row}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.title}>{showInfo ? info : date}</Text>
+        <View style={styles.thumb}>
+          {ok && r.bead_url ? (
+            <Image source={{ uri: r.bead_url, cacheKey: r.bead_key ?? undefined }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
+          ) : (
+            <Ionicons name={ok ? "image-outline" : "alert-circle-outline"} size={22} color={ok ? colors.faint : colors.danger} />
+          )}
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={styles.title} numberOfLines={1}>{showInfo ? info : date}</Text>
           <Text style={styles.meta}>
             {showInfo ? date : ""}
             {current ? `${showInfo ? "  " : ""}${t("cum_viewing")}` : ""}
           </Text>
-          {r.outline_check ? <Text style={styles.outlineBadge}>{t("outline_badge")}</Text> : null}
-          {r.has_back ? <Text style={styles.backBadge}>{t("side_badge")}</Text> : null}
-        </View>
-        {r.status === "ok" ? (
-          <View style={{ alignItems: "flex-end", gap: 4 }}>
-            <Text style={styles.value}>{r.width_mean_mm != null ? `${Number(r.width_mean_mm).toFixed(1)} mm` : "—"}</Text>
+          {ok ? (
             <View style={styles.dots}>
               <LabeledDot label={t("dot_width")} signal={widthSignal(num(r.width_min_mm), num(r.width_max_mm))} />
               <LabeledDot label={t("dot_straight")} signal={straightSignal(num(r.straight_max_dev_mm))} />
               <LabeledDot label={t("dot_defects")} signal={defectSignal(r.defect_types)} />
             </View>
+          ) : null}
+          {r.outline_check ? <Text style={styles.outlineBadge}>{t("outline_badge")}</Text> : null}
+          {r.has_back ? <Text style={styles.backBadge}>{t("side_badge")}</Text> : null}
+        </View>
+        {ok ? (
+          <View style={{ alignItems: "flex-end", gap: 4 }}>
+            {sc != null ? <Text style={[styles.score, { color: scoreColor(sc) }]}>{t("common_points", { score: sc })}</Text> : null}
+            {r.verdict ? (
+              <Text style={[styles.verdict, { color: r.verdict === "pass" ? colors.success : colors.danger }]}>
+                {t(r.verdict === "pass" ? "report_pass" : "report_fail")}
+              </Text>
+            ) : null}
+            <Text style={styles.meta}>{r.width_mean_mm != null ? `${t("dot_width")} ${Number(r.width_mean_mm).toFixed(1)} mm` : ""}</Text>
           </View>
         ) : (
           <Text style={styles.bad}>{t(r.status === "processing" ? "status_processing" : "status_short_failed")}</Text>
         )}
       </View>
-      {/* 비드 그림 (결과 화면 확인 그림을 줄인 것) */}
-      {r.status === "ok" ? <BeadStrip url={r.bead_url} cacheKey={r.bead_key} ratio={r.bead_ratio} /> : null}
     </Card>
   );
 }
@@ -303,6 +318,9 @@ const styles = StyleSheet.create({
   cmpWord: { fontSize: 13 },
   rowCard: { gap: space.sm },
   row: { flexDirection: "row", alignItems: "center", gap: space.md },
+  thumb: { width: 64, height: 64, borderRadius: radius.sm, backgroundColor: colors.cardAlt, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  score: { fontSize: 18, fontWeight: "900" },
+  verdict: { fontSize: 13, fontWeight: "800" },
   rowCurrent: { borderColor: colors.primary, borderWidth: 1 },
   title: { color: colors.text, fontWeight: "700", fontSize: 15 },
   meta: { color: colors.muted, fontSize: 13, marginTop: 2 },

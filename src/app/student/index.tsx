@@ -1,11 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import Svg, { Circle, Line, Polyline, Text as SvgText } from "react-native-svg";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { Avatar } from "@/components/Avatar";
+import { ScoreSpark } from "@/components/ScoreSpark";
 import { AppButton, Card, ErrorRetry, LoadingView, Screen, type IconName } from "@/components/ui";
 import { getStudentHome, type StudentHome } from "@/lib/api";
 import { ProgressBar } from "@/screens/TextbookParts";
@@ -134,42 +134,11 @@ function Practice({ p }: { p: StudentHome["practice"] }) {
       {p && p.recent.length >= 2 ? (
         <View style={{ gap: 4 }}>
           <Text style={styles.small}>{t("hm_trend", { n: p.recent.length })}</Text>
-          <Spark scores={p.recent.map((r) => r.score)} />
+          <ScoreSpark scores={p.recent.map((r) => r.score)} />
         </View>
       ) : null}
       <AppButton label={t("home_uploadCta")} icon="camera" onPress={() => router.push("/student/upload")} />
     </Card>
-  );
-}
-
-/** 최근 점수 작은 선그래프 (점 위에 점수, 색은 점수 색 기준) */
-function Spark({ scores }: { scores: number[] }) {
-  const [w, setW] = useState(0);
-  const h = 74;
-  const padX = 18;
-  const top = 20;
-  const bottom = 10;
-  const lo = Math.min(60, ...scores);
-  const hi = 100;
-  const x = (i: number) => padX + (i * (w - padX * 2)) / Math.max(1, scores.length - 1);
-  const y = (v: number) => top + ((hi - v) * (h - top - bottom)) / Math.max(1, hi - lo);
-  return (
-    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: h }}>
-      {w > 0 ? (
-        <Svg width={w} height={h}>
-          <Line x1={padX} x2={w - padX} y1={y(85)} y2={y(85)} stroke={colors.border} strokeDasharray="4 4" />
-          <Polyline points={scores.map((v, i) => `${x(i)},${y(v)}`).join(" ")} fill="none" stroke={colors.header} strokeWidth={2.5} />
-          {scores.map((v, i) => (
-            <Circle key={i} cx={x(i)} cy={y(v)} r={5} fill={scoreColor(v)} stroke="#fff" strokeWidth={2} />
-          ))}
-          {scores.map((v, i) => (
-            <SvgText key={`t${i}`} x={x(i)} y={y(v) - 9} fontSize={13} fontWeight="700" fontFamily={Platform.OS === "web" ? "sans-serif" : undefined} fill={colors.text} textAnchor="middle">
-              {v}
-            </SvgText>
-          ))}
-        </Svg>
-      ) : null}
-    </View>
   );
 }
 

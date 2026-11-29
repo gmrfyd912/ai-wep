@@ -50,3 +50,20 @@ export function setLastWorkType(w: WorkType) {
   last = w;
   AsyncStorage.setItem(KEY, w).catch(() => {});
 }
+
+// 마지막으로 고른 공정·자세·재질 (다음 사진 분석 때 그대로 시작, 디자인 4단계)
+const WELD_KEY = "aiwep.lastWeld";
+export type LastWeld = { process: string; position: string; material: string };
+
+export async function getLastWeld(): Promise<LastWeld | null> {
+  try {
+    const v = JSON.parse((await AsyncStorage.getItem(WELD_KEY)) ?? "null");
+    return v && typeof v.process === "string" && typeof v.position === "string" && typeof v.material === "string" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setLastWeld(v: LastWeld) {
+  AsyncStorage.setItem(WELD_KEY, JSON.stringify(v)).catch(() => {});
+}

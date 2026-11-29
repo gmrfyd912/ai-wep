@@ -8,14 +8,14 @@ import { Avatar } from "@/components/Avatar";
 import { ClassJudgmentCard } from "@/components/ClassJudgmentCard";
 import { AppButton, Body, Card, Chips, Screen, SectionTitle } from "@/components/ui";
 import { ZoomImage } from "@/components/ZoomImage";
-import { getSubmission, listStudentSubmissions, listSubmissions, statusKey, type Submission, type SubmissionListItem } from "@/lib/api";
+import { getSubmission, listStudentSubmissions, listSubmissions, statusKey, type ScoreInfo, type Submission, type SubmissionListItem } from "@/lib/api";
 import { defectName } from "@/lib/defects";
 import { AiReport } from "@/screens/AiReport";
 import { Cumulative, RecordLegend, RecordRow, groupOf } from "@/screens/Cumulative";
 import { ResultCharts } from "@/screens/ResultCharts";
 import { ResultSocial } from "@/screens/ResultSocial";
 import { useSession } from "@/state/session";
-import { colors, radius, space } from "@/theme";
+import { colors, radius, scoreColor, space } from "@/theme";
 
 type Tab = "metrics" | "report";
 type Side = "front" | "back";
@@ -122,6 +122,8 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
         <Text style={styles.meta}>{date}</Text>
       </View>
 
+      {data.status === "ok" ? <ScoreSummary sc={side === "back" && back ? back.score : data.score} /> : null}
+
       {back ? (
         <View style={styles.sideRow}>
           {(["front", "back"] as const).map((v) => {
@@ -214,7 +216,8 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
               <ZoomImage uri={view.check_url} visible={zoom} onClose={() => setZoom(false)} />
             </>
           ) : null}
-          <Metric label={t("result_widthMean")} value={mm(bead?.width.mean_mm)} big />
+          <Card style={styles.metricCard}>
+          <Metric label={t("result_widthMean")} value={mm(bead?.width.mean_mm)} big first />
           <Metric label={t("result_widthMin")} value={mm(bead?.width.min_mm)} sub={at(bead?.width.min_pos_mm, bead?.width.min_pos_arc_mm)} colors={[C.min]} />
           <Metric label={t("result_widthMax")} value={mm(bead?.width.max_mm)} sub={at(bead?.width.max_pos_mm, bead?.width.max_pos_arc_mm)} colors={[C.max]} />
           <Metric label={t("result_widthStd")} value={mm(bead?.width.std_mm)} />
@@ -234,6 +237,7 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
                 : t("defect_none")
             }
           />
+          </Card>
           {view.class_judgment ? <ClassJudgmentCard cj={view.class_judgment} /> : null}
           {res?.warnings?.length ? (
             <Card>
@@ -319,21 +323,24 @@ function Dot({ color }: { color: string }) {
   return <View style={[styles.dot, { backgroundColor: color }]} />;
 }
 
+/** 측정값 한 줄 (모두 한 카드 안에, 줄 사이 가는 선) */
 function Metric({
   label,
   value,
   big,
   sub,
+  first,
   colors: dots = [],
 }: {
   label: string;
   value: string;
   big?: boolean;
   sub?: string;
+  first?: boolean;
   colors?: string[];
 }) {
   return (
-    <Card style={styles.metric}>
+    <View style={[styles.metric, !first && styles.metricLine]}>
       <View style={{ flex: 1, gap: 2 }}>
         <View style={styles.labelRow}>
           {dots.map((c) => (
@@ -344,6 +351,47 @@ function Metric({
         {sub ? <Text style={styles.sub}>{sub}</Text> : null}
       </View>
       <Text style={[styles.metricValue, big && { fontSize: 20 }]}>{value}</Text>
+    </View>
+  );
+}
+
+/** 맨 위 점수 요약: 큰 점수 + AI 예비판정 + 점수 나눔 (폭 균일·직진도·결함) */
+function ScoreSummary({ sc }: { sc?: ScoreInfo | null }) {
+  const { t } = useTranslation();
+  if (!sc) return null;
+  const c = scoreColor(sc.score);
+  const pass = sc.verdict === "pass";
+  const parts = [
+    { k: "width", label: t("dot_width"), p: sc.parts.width },
+    { k: "straight", label: t("dot_straight"), p: sc.parts.straight },
+    { k: "defects", label: t("dot_defects"), p: sc.parts.defects },
+  ];
+  return (
+    <Card style={styles.sumCard}>
+      <View style={styles.sumTop}>
+        <Text style={[styles.sumScore, { color: c }]}>
+          {sc.score}
+          <Text style={styles.sumUnit}> {t("hm_points")}</Text>
+        </Text>
+        <View style={{ flex: 1, alignItems: "flex-end", gap: 4 }}>
+          <Text style={styles.sumLabel}>{t("report_verdictLabel")}</Text>
+          <View style={[styles.sumPill, { backgroundColor: pass ? colors.successDim : colors.dangerDim }]}>
+            <Text style={[styles.sumPillText, { color: pass ? colors.success : colors.danger }]}>{t(pass ? "report_pass" : "report_fail")}</Text>
+          </View>
+        </View>
+      </View>
+      <View style={styles.sumParts}>
+        {parts.map(({ k, label, p }) => (
+          <View key={k} style={styles.sumPart}>
+            <Text style={styles.sumPartVal}>
+              {p.points}
+              <Text style={styles.sumPartMax}>/{p.max}</Text>
+            </Text>
+            <Text style={styles.sumLabel}>{label}</Text>
+          </View>
+        ))}
+      </View>
+      <Text style={styles.sumNote}>{t("result_scoreTabHint", { tab: t("result_tabReport") })}</Text>
     </Card>
   );
 }
@@ -377,7 +425,21 @@ const styles = StyleSheet.create({
   outlineCard: { borderColor: colors.warning, borderWidth: 1 },
   outlineTitle: { color: colors.warning, fontWeight: "800", fontSize: 15 },
   note: { color: colors.faint, fontSize: 13, textAlign: "center" },
-  metric: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md },
+  metric: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md, paddingVertical: space.md },
+  metricLine: { borderTopWidth: 1, borderTopColor: colors.border },
+  metricCard: { paddingVertical: space.xs, gap: 0 },
+  sumCard: { gap: space.md },
+  sumTop: { flexDirection: "row", alignItems: "center", gap: space.md },
+  sumScore: { fontSize: 48, fontWeight: "900", lineHeight: 54 },
+  sumUnit: { fontSize: 16, fontWeight: "700", color: colors.muted },
+  sumLabel: { color: colors.muted, fontSize: 13 },
+  sumPill: { borderRadius: 999, paddingHorizontal: space.md, paddingVertical: 4 },
+  sumPillText: { fontSize: 15, fontWeight: "800" },
+  sumParts: { flexDirection: "row", gap: space.sm },
+  sumPart: { flex: 1, alignItems: "center", backgroundColor: colors.cardAlt, borderRadius: radius.md, paddingVertical: space.sm },
+  sumPartVal: { color: colors.text, fontSize: 20, fontWeight: "800" },
+  sumPartMax: { color: colors.muted, fontSize: 13, fontWeight: "600" },
+  sumNote: { color: colors.faint, fontSize: 13 },
   metricLabel: { color: colors.muted, fontSize: 14, flexShrink: 1 },
   labelRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   sub: { color: colors.faint, fontSize: 13 },
