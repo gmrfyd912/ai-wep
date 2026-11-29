@@ -32,6 +32,10 @@ const es: Translation = {
   login_previewDesc: "Botones temporales para ver las pantallas de cada rol hasta que se conecte el inicio de sesión.",
 
   signup_title: "Registrarse",
+
+  signup_stepWho: "Rol y curso",
+
+  signup_stepAccount: "Cuenta",
   signup_roleLabel: "Tipo de cuenta",
   signup_name: "Nombre",
   signup_passwordConfirm: "Confirmar contraseña",

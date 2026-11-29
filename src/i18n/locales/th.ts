@@ -32,6 +32,10 @@ const th: Translation = {
   login_previewDesc: "ปุ่มชั่วคราวสำหรับดูหน้าจอของแต่ละบทบาทจนกว่าจะเชื่อมต่อระบบเข้าสู่ระบบ",
 
   signup_title: "สมัครสมาชิก",
+
+  signup_stepWho: "บทบาทและหลักสูตร",
+
+  signup_stepAccount: "บัญชี",
   signup_roleLabel: "ประเภทบัญชี",
   signup_name: "ชื่อ",
   signup_passwordConfirm: "ยืนยันรหัสผ่าน",

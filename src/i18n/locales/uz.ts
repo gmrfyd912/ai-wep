@@ -32,6 +32,10 @@ const uz: Translation = {
   login_previewDesc: "Kirish funksiyasi ulanguncha har bir rol ekranlarini ko'rish uchun vaqtinchalik tugmalar.",
 
   signup_title: "Ro'yxatdan o'tish",
+
+  signup_stepWho: "Rol va kurs",
+
+  signup_stepAccount: "Hisob",
   signup_roleLabel: "Hisob turi",
   signup_name: "Ism",
   signup_passwordConfirm: "Parolni tasdiqlang",
