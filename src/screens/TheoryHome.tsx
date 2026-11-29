@@ -10,9 +10,9 @@ import { AppButton, Body, Card, Screen, SectionTitle } from "@/components/ui";
 import { getLastWeek, getMyDaily, getMyTextbookAfterSave, type LastWeek, type MyDaily, type MyTextbook, type TocPart } from "@/lib/api";
 import { ProgressBar, textbookError } from "@/screens/TextbookParts";
 import { useSession } from "@/state/session";
-import { colors, space } from "@/theme";
+import { colors, font, radius, space } from "@/theme";
 
-/** 이론 탭 (교육생·교사 같이 씀): AI 학습 보조 인사 + 이어서 보기 + 편·장별 진도 */
+/** 이론 탭 (교육생·교사 같이 씀): 웰디 인사 → 오늘의 문제 → 이어서 보기 → 작은 카드 둘 → 편·장별 진도 */
 export function TheoryHome() {
   const { t, i18n } = useTranslation();
   const { user } = useSession();
@@ -62,124 +62,175 @@ export function TheoryHome() {
     router.push(`/book?id=${book.book.id}&page=${page}`);
   };
 
+  const isStaff = user ? user.role === "teacher" || user.role === "admin" : false;
+  const dailyDone = todayQ ? todayQ.done >= todayQ.total : false;
+
   return (
     <Screen>
-      <Card style={{ gap: space.sm }}>
-        {line ? (
-          <StudyBuddy text={line} onPress={() => router.push("/tutor")} hint={t("tutor_tapToTalk")} />
-        ) : (
-          <ActivityIndicator color={colors.primary} />
-        )}
-        {book && book.can_view ? (
-          <AppButton label={t("tutor_talk")} icon="chatbubble-ellipses-outline" variant="secondary" onPress={() => router.push("/tutor")} />
-        ) : null}
-      </Card>
+      {/* 웰디: 작은 얼굴 + 말풍선 (말은 끝까지), 누르면 대화 */}
+      {line ? (
+        <StudyBuddy text={line} compact size={64} onPress={() => router.push("/tutor")} />
+      ) : (
+        <ActivityIndicator color={colors.primary} />
+      )}
+      {book && book.can_view ? (
+        <Pressable style={styles.askRow} onPress={() => router.push("/tutor")} accessibilityRole="button">
+          <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.primary} />
+          <Text style={styles.askText}>{t("tutor_talk")}</Text>
+          <Ionicons name="chevron-forward" size={16} color={colors.primary} />
+        </Pressable>
+      ) : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
+      {/* ① 오늘의 문제 */}
       {todayQ ? (
-        <Card onPress={() => router.push("/daily")} style={{ gap: space.sm }}>
-          <View style={styles.rowBetween}>
-            <Text style={styles.bookTitle}>{t("dq_title")}</Text>
-            <Text style={styles.small}>{todayQ.streak > 0 ? t("dq_streak", { n: todayQ.streak }) : ""}</Text>
+        <Card onPress={() => router.push("/daily")} style={styles.card}>
+          <View style={styles.headRow}>
+            <Tile icon="help-circle-outline" tint={TINT.blue} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardTitle}>{t("dq_title")}</Text>
+              <Text style={[styles.small, dailyDone && { color: colors.success }]}>
+                {dailyDone
+                  ? t("theory_dailyAllDone", { score: todayQ.score, max: todayQ.max_score })
+                  : t("theory_dailyLeft", { n: todayQ.total - todayQ.done })}
+              </Text>
+            </View>
+            {todayQ.streak > 0 ? <Text style={styles.streak}>{t("dq_streak", { n: todayQ.streak })}</Text> : null}
           </View>
           <View style={styles.unitRow}>
             <View style={{ flex: 1 }}>
-              <ProgressBar ratio={todayQ.total ? todayQ.done / todayQ.total : 0} color={todayQ.done >= todayQ.total ? colors.success : colors.primary} />
+              <ProgressBar ratio={todayQ.total ? todayQ.done / todayQ.total : 0} color={dailyDone ? colors.success : colors.primary} />
             </View>
             <Text style={styles.small}>{t("dq_dayDone", { done: todayQ.done, total: todayQ.total })}</Text>
           </View>
           <AppButton
-            label={todayQ.done >= todayQ.total ? t("dq_reviewToday", { score: todayQ.score, max: todayQ.max_score }) : t("dq_start")}
-            icon={todayQ.done >= todayQ.total ? "checkmark-done-outline" : "create-outline"}
-            variant={todayQ.done >= todayQ.total ? "secondary" : "primary"}
+            label={dailyDone ? t("dq_review") : t("dq_start")}
+            icon={dailyDone ? "checkmark-done-outline" : "create-outline"}
+            variant={dailyDone ? "secondary" : "primary"}
             onPress={() => router.push("/daily")}
           />
         </Card>
       ) : null}
 
-      {user && (user.role === "teacher" || user.role === "admin") ? (
-        <AppButton label={t("lo_teacherTitle")} icon="flash-outline" onPress={() => router.push("/live-ox")} />
-      ) : null}
-
-      {user && user.role === "student" ? (
-        <Card onPress={() => router.push("/game")} style={{ gap: space.xs }}>
-          <View style={styles.rowBetween}>
-            <Text style={styles.bookTitle}>{t("gm_title")}</Text>
-            <Ionicons name="boat-outline" size={22} color={colors.primary} />
-          </View>
-          <Text style={styles.small}>{t("gm_entryDesc")}</Text>
-        </Card>
-      ) : null}
-
-      {data?.book ? (
-        <AppButton label={t("sb_title")} icon="podium-outline" variant="secondary" onPress={() => router.push("/study-board")} />
-      ) : null}
-
       {data && !data.book ? <Body muted>{t("theory_noBook")}</Body> : null}
       {book && !book.can_view ? <Body muted>{t("theory_hidden")}</Body> : null}
 
+      {/* ② 이어서 보기 */}
       {book && book.can_view ? (
-        <>
-          <Card style={{ gap: space.sm }}>
-            <Text style={styles.bookTitle}>{book.book.title}</Text>
-            <View style={styles.rowBetween}>
-              <Text style={styles.small}>{t("theory_overall")}</Text>
+        <Card style={styles.card}>
+          <View style={styles.headRow}>
+            <Tile icon="book-outline" tint={TINT.orange} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardTitle} numberOfLines={1}>{book.book.title}</Text>
               <Text style={styles.small}>
-                {t("theory_pagesDone", { done: book.done_count, pages: book.book.pages })} ·{" "}
-                {pct(book.done_count, book.book.pages)}%
+                {t("theory_pagesDone", { done: book.done_count, pages: book.book.pages })} · {pct(book.done_count, book.book.pages)}%
               </Text>
             </View>
-            <ProgressBar ratio={book.book.pages ? book.done_count / book.book.pages : 0} />
-            {book.last_page ? (
-              <AppButton
-                label={t("theory_continue", { page: printed(book.last_page, book.book.page_offset) })}
-                icon="book-outline"
-                onPress={() => openAt(book.last_page!)}
-              />
-            ) : null}
-            <AppButton
-              label={t("theory_start")}
-              icon="play-skip-back-outline"
-              variant={book.last_page ? "secondary" : "primary"}
-              onPress={() => openAt(firstPage(book.toc))}
-            />
-          </Card>
+          </View>
+          <ProgressBar ratio={book.book.pages ? book.done_count / book.book.pages : 0} />
+          <AppButton
+            label={book.last_page ? t("theory_continue", { page: printed(book.last_page, book.book.page_offset) }) : t("theory_start")}
+            icon="book-outline"
+            variant={todayQ && !dailyDone ? "secondary" : "primary"}
+            onPress={() => openAt(book.last_page ?? firstPage(book.toc))}
+          />
+          {book.last_page ? (
+            <Pressable onPress={() => openAt(firstPage(book.toc))} hitSlop={8} style={styles.linkRow}>
+              <Ionicons name="play-skip-back-outline" size={14} color={colors.muted} />
+              <Text style={styles.link}>{t("theory_start")}</Text>
+            </Pressable>
+          ) : null}
+        </Card>
+      ) : null}
 
+      {/* ③ 작은 카드 두 개: 교육생 = 학습 보드·조선소, 교사 = 돌발 OX·학습 보드 */}
+      {data?.book || isStaff || user?.role === "student" ? (
+        <View style={styles.pair}>
+          {isStaff ? (
+            <MiniCard icon="flash-outline" tint={TINT.orange} title={t("lo_teacherTitle").replace("⚡", "").trim()} desc={t("theory_oxDesc")} onPress={() => router.push("/live-ox")} />
+          ) : null}
+          {data?.book ? (
+            <MiniCard icon="podium-outline" tint={TINT.blue} title={t("sb_title")} desc={t("theory_sbDesc")} onPress={() => router.push("/study-board")} />
+          ) : null}
+          {user?.role === "student" ? (
+            <MiniCard icon="boat-outline" tint={TINT.navy} title={t("gm_title")} desc={t("theory_yardDesc")} onPress={() => router.push("/game")} />
+          ) : null}
+        </View>
+      ) : null}
+
+      {/* ④ 단원 목록 */}
+      {book && book.can_view ? (
+        <>
           <SectionTitle>{t("theory_units")}</SectionTitle>
           <Legend />
           {book.toc.length === 0 ? <Body muted>{t("theory_noToc")}</Body> : null}
-          {book.toc.map((part, pi) => (
-            <Card key={pi} style={{ gap: space.sm }}>
-              <Pressable style={styles.rowBetween} onPress={() => setOpen(open === pi ? null : pi)}>
-                <Text style={styles.partTitle} numberOfLines={2}>
-                  {part.title}
-                </Text>
-                <Ionicons name={open === pi ? "chevron-up" : "chevron-down"} size={18} color={colors.faint} />
-              </Pressable>
-              <UnitBar done={part.done ?? 0} total={part.total ?? 0} />
-              {open === pi || part.chapters.length === 0 ? (
-                <View style={{ gap: space.sm }}>
-                  {part.chapters.length === 0 && part.pdf_page ? (
-                    <AppButton label={t("theory_open")} variant="secondary" onPress={() => openAt(part.pdf_page!)} />
+          {book.toc.length > 0 ? (
+            <Card style={{ gap: 0, paddingVertical: space.xs }}>
+              {book.toc.map((part, pi) => (
+                <View key={pi} style={[styles.part, pi > 0 && styles.partLine]}>
+                  <Pressable
+                    style={styles.rowBetween}
+                    onPress={() => (part.chapters.length === 0 ? part.pdf_page && openAt(part.pdf_page) : setOpen(open === pi ? null : pi))}
+                  >
+                    <Text style={styles.partTitle} numberOfLines={2}>
+                      {part.title}
+                    </Text>
+                    <Ionicons
+                      name={part.chapters.length === 0 ? "chevron-forward" : open === pi ? "chevron-up" : "chevron-down"}
+                      size={18}
+                      color={colors.faint}
+                    />
+                  </Pressable>
+                  <UnitBar done={part.done ?? 0} total={part.total ?? 0} />
+                  {open === pi && part.chapters.length > 0 ? (
+                    <View style={{ gap: space.xs, marginTop: space.xs }}>
+                      {part.chapters.map((ch, ci) => (
+                        <Pressable key={ci} style={styles.chapter} onPress={() => ch.pdf_page && openAt(ch.pdf_page)} disabled={!ch.pdf_page}>
+                          <View style={styles.rowBetween}>
+                            <Text style={styles.chTitle} numberOfLines={2}>
+                              {ch.title}
+                            </Text>
+                            {ch.page !== null ? <Text style={styles.small}>p.{ch.page}</Text> : null}
+                          </View>
+                          <UnitBar done={ch.done ?? 0} total={ch.total ?? 0} />
+                        </Pressable>
+                      ))}
+                    </View>
                   ) : null}
-                  {part.chapters.map((ch, ci) => (
-                    <Pressable key={ci} style={styles.chapter} onPress={() => ch.pdf_page && openAt(ch.pdf_page)} disabled={!ch.pdf_page}>
-                      <View style={styles.rowBetween}>
-                        <Text style={styles.chTitle} numberOfLines={2}>
-                          {ch.title}
-                        </Text>
-                        {ch.page !== null ? <Text style={styles.small}>p.{ch.page}</Text> : null}
-                      </View>
-                      <UnitBar done={ch.done ?? 0} total={ch.total ?? 0} />
-                    </Pressable>
-                  ))}
                 </View>
-              ) : null}
+              ))}
             </Card>
-          ))}
+          ) : null}
         </>
       ) : null}
     </Screen>
+  );
+}
+
+type Tint = [string, string];
+/** 카드 왼쪽 색 아이콘 칸 (홈 화면과 같은 색) */
+const TINT: Record<"blue" | "orange" | "navy", Tint> = {
+  blue: ["#E8F0FE", "#2F6FDB"],
+  orange: [colors.primaryDim, colors.primary],
+  navy: ["#E6EBF5", colors.header],
+};
+
+function Tile({ icon, tint }: { icon: keyof typeof Ionicons.glyphMap; tint: Tint }) {
+  return (
+    <View style={[styles.tile, { backgroundColor: tint[0] }]}>
+      <Ionicons name={icon} size={22} color={tint[1]} />
+    </View>
+  );
+}
+
+/** 나란히 놓는 작은 카드: 아이콘 + 이름 + 한 줄 설명 */
+function MiniCard({ icon, tint, title, desc, onPress }: { icon: keyof typeof Ionicons.glyphMap; tint: Tint; title: string; desc: string; onPress: () => void }) {
+  return (
+    <Card onPress={onPress} style={styles.mini}>
+      <Tile icon={icon} tint={tint} />
+      <Text style={styles.miniTitle} numberOfLines={1}>{title}</Text>
+      <Text style={styles.small} numberOfLines={2}>{desc}</Text>
+    </Card>
   );
 }
 
@@ -249,7 +300,20 @@ const firstPage = (toc: TocPart[]) => {
 
 const styles = StyleSheet.create({
   error: { color: colors.danger },
-  bookTitle: { color: colors.text, fontSize: 16, fontWeight: "700" },
+  card: { gap: space.md },
+  headRow: { flexDirection: "row", alignItems: "center", gap: space.md },
+  tile: { width: 40, height: 40, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
+  cardTitle: { color: colors.text, fontSize: font.title, fontWeight: "800" },
+  streak: { color: colors.primaryText, fontSize: font.min, fontWeight: "700" },
+  askRow: { flexDirection: "row", alignItems: "center", alignSelf: "flex-end", gap: 6, marginTop: -space.xs, paddingVertical: 4 },
+  askText: { color: colors.primary, fontSize: font.sub, fontWeight: "700" },
+  linkRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, marginTop: -space.xs },
+  link: { color: colors.muted, fontSize: font.sub, fontWeight: "600" },
+  pair: { flexDirection: "row", gap: space.md },
+  mini: { flex: 1, gap: 6 },
+  miniTitle: { color: colors.text, fontSize: font.body, fontWeight: "800", marginTop: 2 },
+  part: { gap: 6, paddingVertical: space.sm },
+  partLine: { borderTopWidth: 1, borderTopColor: colors.border },
   partTitle: { color: colors.text, fontSize: 15, fontWeight: "700", flex: 1 },
   chTitle: { color: colors.text, fontSize: 14, flex: 1 },
   chapter: { gap: 6, paddingVertical: 6, paddingLeft: space.sm, borderLeftWidth: 2, borderLeftColor: colors.border },

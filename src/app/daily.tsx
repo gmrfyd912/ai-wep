@@ -73,7 +73,11 @@ export default function DailyScreen() {
       <View style={styles.dots}>
         {data.items.map((it, i) => (
           <Pressable key={it.id} onPress={() => setAt(i)} style={[styles.dot, { borderColor: i === at ? colors.text : "transparent", backgroundColor: dotColor(it) }]}>
-            <Text style={styles.dotText}>{i + 1}</Text>
+            {it.result && it.result.graded_by !== "missed" ? (
+              <Ionicons name={dotIcon(it)} size={18} color="#FFFFFF" />
+            ) : (
+              <Text style={styles.dotText}>{i + 1}</Text>
+            )}
           </Pressable>
         ))}
         <View style={{ flex: 1 }} />
@@ -147,6 +151,12 @@ function dotColor(it: DailyItem) {
   if (!r || r.graded_by === "missed") return colors.border;
   if (r.graded_by === "pending") return colors.warning;
   return r.correct ? colors.success : colors.danger;
+}
+
+function dotIcon(it: DailyItem): keyof typeof Ionicons.glyphMap {
+  const r = it.result!;
+  if (r.graded_by === "pending") return "time-outline";
+  return r.correct ? "checkmark" : "close";
 }
 
 function Legend() {
@@ -252,9 +262,11 @@ function QuestionCard({
                   pressed && { opacity: 0.7 },
                 ]}
               >
-                <Text style={styles.choiceText}>
+                <Text style={[styles.choiceText, { flex: 1 }]}>
                   {MARK[i]} {c}
                 </Text>
+                {isRight ? <Ionicons name="checkmark-circle" size={22} color={colors.success} /> : null}
+                {isWrongPick ? <Ionicons name="close-circle" size={22} color={colors.danger} /> : null}
               </Pressable>
             );
           })
@@ -369,21 +381,35 @@ function QuestionCard({
 function ResultLine({ item }: { item: DailyItem }) {
   const { t } = useTranslation();
   const r = item.result!;
-  if (r.graded_by === "pending") return <Text style={[styles.result, { color: colors.warning }]}>{t("dq_pending")}</Text>;
+  if (r.graded_by === "pending") return <Banner color={colors.warning} bg={colors.warningDim} icon="time-outline" text={t("dq_pending")} />;
   if (item.kind === "mc" || item.kind === "ox" || item.kind === "word") {
     const answer = item.kind === "mc" ? MARK[r.correct_choice ?? 0] : item.kind === "ox" ? OX[r.correct_choice ?? 0] : r.model_answer;
     return (
-      <Text style={[styles.result, { color: r.correct ? colors.success : colors.danger }]}>
-        {r.correct ? t("dq_right") : t("dq_wrong", { answer })}
-        {r.graded_by === "teacher" ? `  (${t("dq_byTeacher")})` : ""}
-      </Text>
+      <Banner
+        color={r.correct ? colors.success : colors.danger}
+        bg={r.correct ? colors.successDim : colors.dangerDim}
+        icon={r.correct ? "checkmark-circle" : "close-circle"}
+        text={(r.correct ? t("dq_right") : t("dq_wrong", { answer })) + (r.graded_by === "teacher" ? `  (${t("dq_byTeacher")})` : "")}
+      />
     );
   }
   return (
-    <Text style={[styles.result, { color: r.correct ? colors.success : colors.danger }]}>
-      {t("dq_shortScore", { score: r.score })}
-      {r.graded_by === "teacher" ? `  (${t("dq_byTeacher")})` : ""}
-    </Text>
+    <Banner
+      color={r.correct ? colors.success : colors.danger}
+      bg={r.correct ? colors.successDim : colors.dangerDim}
+      icon={r.correct ? "checkmark-circle" : "alert-circle"}
+      text={t("dq_shortScore", { score: r.score }) + (r.graded_by === "teacher" ? `  (${t("dq_byTeacher")})` : "")}
+    />
+  );
+}
+
+/** 채점 결과 띠: 색 바탕 + 아이콘 + 글 (색만으로 구분하지 않게 아이콘도) */
+function Banner({ color, bg, icon, text }: { color: string; bg: string; icon: keyof typeof Ionicons.glyphMap; text: string }) {
+  return (
+    <View style={[styles.banner, { backgroundColor: bg }]}>
+      <Ionicons name={icon} size={22} color={color} />
+      <Text style={[styles.result, { color, flex: 1 }]}>{text}</Text>
+    </View>
   );
 }
 
@@ -392,6 +418,7 @@ const styles = StyleSheet.create({
   dots: { flexDirection: "row", alignItems: "center", gap: space.sm },
   dot: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", borderWidth: 2 },
   dotText: { color: colors.text, fontWeight: "700" },
+  banner: { flexDirection: "row", alignItems: "center", gap: space.sm, borderRadius: radius.md, padding: space.md },
   langBtn: { flexDirection: "row", alignItems: "center", gap: 4 },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 4 },
@@ -402,7 +429,17 @@ const styles = StyleSheet.create({
   tag: { color: colors.primaryText, fontSize: 13, fontWeight: "700" },
   unit: { color: colors.muted, fontSize: 13, flexShrink: 1 },
   question: { color: colors.text, fontSize: 17, lineHeight: 25, fontWeight: "600" },
-  choice: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: space.md, backgroundColor: colors.cardAlt },
+  choice: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    minHeight: 52,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: space.md,
+    backgroundColor: colors.card,
+  },
   choiceText: { color: colors.text, fontSize: 15, lineHeight: 22 },
   oxRow: { flexDirection: "row", gap: space.md },
   oxBtn: {
