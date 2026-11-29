@@ -1,4 +1,4 @@
-# 임시 (2): 실패한 EAS 빌드 기록 보기 (확인 후 지움)
+# 임시 (3): 실패한 EAS 빌드 기록 보기 (확인 후 지움)
 name: eas-log-tmp
 on:
   push:
@@ -10,8 +10,11 @@ jobs:
     env:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
       - run: |
-          mkdir -p /tmp/x && cd /tmp/x
           npx -y eas-cli@latest build:view 4ef9d008-57ed-42fe-b44b-444ad0dedaff --json > b.json || true
           node -e "const b=require('./b.json');console.log(JSON.stringify({status:b.status,error:b.error},null,1));for(const u of (b.logFiles||[]))console.log('LOG',u)" > info.txt
           cat info.txt | grep -v '^LOG'
