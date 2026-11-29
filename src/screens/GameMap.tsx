@@ -495,7 +495,7 @@ export function GameMap({
       fleet.slice(0, 6).forEach((kind, i) => {
         const col = Math.floor(i / b.h), row = i % b.h;
         const sx = b.x + b.w + 0.1 + col * 1.05, sy = b.y + row + 0.2;
-        const len = kind === "landing" ? 1.0 : kind === "frigate" ? 0.95 : 0.75;
+        const len = kind === "landing" || kind === "destroyer" ? 1.0 : kind === "frigate" ? 0.95 : 0.75;
         // 새 그림: 2칸 길이로 부두에 나란히 (둘째 줄은 그 바깥)
         const warArt = spr(`war_${kind}`, b.x + b.w + 0.1 + col * 2.05, b.y + row, `wa${i}`);
         if (warArt) {

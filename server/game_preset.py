@@ -41,7 +41,7 @@ def _fleet_plan(lv, dock_lv, cap):
     out = []
     if "landing" in kinds and cap:
         out.append("landing")
-    rest = [k for k in ("frigate", "patrol") if k in kinds]
+    rest = [k for k in ("destroyer", "frigate", "patrol") if k in kinds]
     i = 0
     while rest and len(out) < cap:
         out.append(rest[i % len(rest)])

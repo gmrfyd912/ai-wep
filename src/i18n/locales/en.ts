@@ -1468,7 +1468,7 @@ const en: Translation = {
   gm_ship_landing: "Landing ship",
   gm_warRole_patrol: "Scout and vanguard. Fast and cheap, but low HP.",
   gm_warRole_frigate: "Balanced basic ship. Strong against minefields and coastal batteries.",
-  gm_warRole_destroyer: "Heavy-firepower main ship. Strong against defenses, weak against submarines.",
+  gm_warRole_destroyer: "Main ship with the highest firepower and hull strength. Has 3 weapon slots.",
   gm_warRole_submarine: "Approaches hidden. Passes under breakwater walls.",
   gm_warRole_landing: "Attacks buildings on land directly. Weak against coastal batteries.",
   gm_stage_4w: "Commission",

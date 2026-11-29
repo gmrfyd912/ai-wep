@@ -1468,7 +1468,7 @@ const es: Translation = {
   gm_ship_landing: "Buque de desembarco",
   gm_warRole_patrol: "Exploración y vanguardia. Rápido y barato, pero con poca vida.",
   gm_warRole_frigate: "Buque básico equilibrado. Fuerte contra campos de minas y baterías costeras.",
-  gm_warRole_destroyer: "Buque principal de gran potencia de fuego. Fuerte contra defensas, débil contra submarinos.",
+  gm_warRole_destroyer: "Buque principal con la mayor potencia de fuego y resistencia. Tiene 3 espacios de armas.",
   gm_warRole_submarine: "Se acerca oculto. Pasa por debajo de los rompeolas.",
   gm_warRole_landing: "Ataca directamente los edificios en tierra. Débil contra baterías costeras.",
   gm_stage_4w: "Alta en servicio",
