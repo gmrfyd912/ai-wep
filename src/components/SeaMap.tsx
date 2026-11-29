@@ -15,6 +15,7 @@ import { SeaCanvas } from "@/game/SeaCanvas";
 import { gameScout, getSea, type GameScout, type GameSea, type SeaTier } from "@/lib/api";
 import { BUILDING_COLOR, RES_COLOR } from "@/screens/GameMap";
 import { gameColors as colors, radius, space } from "@/theme";
+import { fixedStyles } from "@/lib/fontScale";
 
 /** 섬 색 = 내 조선소와 비교한 힘 (범례와 같음) */
 export const TIER_COLOR: Record<SeaTier, string> = { easy: "#2E9D5B", even: "#E0B23A", hard: "#D0453A" };
@@ -392,7 +393,8 @@ function MiniBase({ s, newArt }: { s: GameScout; newArt: boolean }) {
 }
 
 const HUD = "#0B2033D9";
-const styles = StyleSheet.create({
+// 게임 화면은 글자 크게 보기와 상관없이 그대로 (그림·칸 크기가 정해져 있음)
+const styles = fixedStyles({
   bg: { backgroundColor: "#2280C6" },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   hud: { position: "absolute", gap: 6, maxWidth: 560 },

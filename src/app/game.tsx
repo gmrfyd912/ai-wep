@@ -94,6 +94,7 @@ import { YardCanvas } from "@/game/YardCanvas";
 import type { YardFxItem, YardFxKind } from "@/game/YardFx";
 import { bgmOn, fx, fxOn, music, musicHold, setBgmOn, setFxOn, type Fx } from "@/lib/fx";
 import { gameColors as colors, PaletteContext, radius, space } from "@/theme";
+import { fixedStyles } from "@/lib/fontScale";
 
 type Mode = "home" | "build" | "place" | "ship" | "earn" | "exam" | "supply" | "arms" | "battle" | "typhoon" | "todo" | "layout" | "contest" | "season";
 // 지도 빈 곳을 눌러도 닫지 않는 창: 문제 푸는 창(적던 답 보호)과 놓기 모드
@@ -3486,7 +3487,8 @@ function splitPages(text: string, width: number, lines: number): string[] {
   if (page) out.push(page);
   return out.length ? out : [text];
 }
-const styles = StyleSheet.create({
+// 게임 화면은 글자 크게 보기와 상관없이 그대로 (그림·칸 크기가 정해져 있음)
+const styles = fixedStyles({
   full: { flex: 1, backgroundColor: "#1F6FA8", overflow: "hidden", userSelect: "none" },
   center: { alignItems: "center", justifyContent: "center", backgroundColor: colors.bg },
   trainCard: { backgroundColor: "#0F2236", borderRadius: radius.md, borderWidth: 1, borderColor: "#FFFFFF22", padding: space.sm, gap: space.sm, width: 520, maxWidth: "100%" },

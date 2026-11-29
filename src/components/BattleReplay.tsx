@@ -15,6 +15,7 @@ import { CREW_KINDS, type GameBattle } from "@/lib/api";
 import { fx, type Fx } from "@/lib/fx";
 import { BUILDING_COLOR, RES_COLOR, WAR_COLOR } from "@/screens/GameMap";
 import { gameColors as colors, radius, space } from "@/theme";
+import { fixedStyles } from "@/lib/fontScale";
 
 const PIRATE_COLOR: Record<string, string> = { hq: "#3B2A2A", hut: "#7A5A3A" };
 const SHORT: Record<string, string> = { battery: "B", missile: "M", asw: "A", radar: "R", hq: "☠", hut: "" };
@@ -533,7 +534,8 @@ function Leg({ color, label, ring = false }: { color: string; label: string; /**
   );
 }
 
-const styles = StyleSheet.create({
+// 게임 화면은 글자 크게 보기와 상관없이 그대로 (그림·칸 크기가 정해져 있음)
+const styles = fixedStyles({
   bg: { backgroundColor: "#0B1A2A", alignItems: "center", paddingTop: 8, zIndex: 60 },
   top: { flexDirection: "row", alignItems: "center", gap: 8, width: "94%" },
   title: { color: "#FFD166", fontSize: 16, fontWeight: "800" },

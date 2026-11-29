@@ -1,5 +1,10 @@
 import { createContext, useContext } from "react";
 
+import { installFontScale } from "@/lib/fontScale";
+
+// 글자 크게 보기: theme 을 쓰는 파일들이 스타일을 만들기 전에 먼저 설치
+installFontScale();
+
 /**
  * 앱 색 (밝은 화면, 박사 결정 2026-11-29).
  * - primary(주황) = 한 화면에 하나뿐인 주 단추·선택 표시

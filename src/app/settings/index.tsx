@@ -1,18 +1,29 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { Text } from "react-native";
+import { useState } from "react";
+import { Platform, StyleSheet, Switch, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { Body, Card, ListRow, Screen } from "@/components/ui";
+import { Avatar } from "@/components/Avatar";
+import { Card, ListRow, Screen } from "@/components/ui";
 import { LANGUAGES } from "@/i18n";
 import { logout as serverLogout } from "@/lib/api";
 import { GAME_BUILD } from "@/game/build";
 import { useSession } from "@/state/session";
-import { colors } from "@/theme";
+import { isBigText, setBigText } from "@/lib/fontScale";
+import { colors, font, radius, space } from "@/theme";
 
 export default function SettingsScreen() {
   const { t, i18n } = useTranslation();
   const { user, signOut } = useSession();
   const langName = LANGUAGES.find((l) => l.code === i18n.language)?.nativeName;
+  const [big, setBig] = useState(isBigText());
+
+  const toggleBig = async (v: boolean) => {
+    setBig(v);
+    await setBigText(v); // 화면 전체를 다시 그림 (휴대폰에서는 첫 화면으로 돌아가므로 설정을 다시 엶)
+    if (Platform.OS !== "web") setTimeout(() => router.push("/settings"), 300);
+  };
 
   const logout = async () => {
     await serverLogout().catch(() => null); // 서버가 잠들어 있어도 휴대폰에서는 바로 로그아웃
@@ -24,19 +35,75 @@ export default function SettingsScreen() {
   return (
     <Screen>
       {user ? (
-        <Card>
-          <Body>{user.name}</Body>
-          <Body muted>
-            {user.login_id} · {t(`role_${user.role}`)}
-          </Body>
+        <Card onPress={() => router.push("/settings/profile")} style={styles.profile}>
+          <Avatar url={user.avatar_url} cacheKey={user.avatar_key} name={user.name} size={56} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.name}>{user.name}</Text>
+            <Text style={styles.meta}>
+              {user.login_id} · {t(`role_${user.role}`)}
+            </Text>
+            <Text style={styles.link}>{t("settings_editProfile")}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.faint} />
         </Card>
       ) : null}
+      <Text style={styles.section}>{t("settings_display")}</Text>
+      <Card style={styles.row}>
+        <View style={styles.tile}>
+          <Ionicons name="text-outline" size={22} color={colors.primary} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.rowTitle}>{t("settings_bigText")}</Text>
+          <Text style={styles.meta}>{t("settings_bigTextHint")}</Text>
+        </View>
+        <Switch
+          value={big}
+          onValueChange={toggleBig}
+          trackColor={{ true: colors.primary, false: colors.border }}
+          thumbColor={colors.card}
+          accessibilityLabel={t("settings_bigText")}
+        />
+      </Card>
       <ListRow icon="globe-outline" title={t("settings_language")} desc={langName} onPress={() => router.push("/language")} />
-      <ListRow icon="person-circle-outline" title={t("settings_profile")} onPress={() => router.push("/settings/profile")} />
+      <Text style={styles.section}>{t("settings_account")}</Text>
       <ListRow icon="key-outline" title={t("pw_title")} onPress={() => router.push("/change-password")} />
       <ListRow icon="shield-outline" title={t("settings_privacy")} onPress={() => router.push("/settings/privacy")} />
-      <ListRow icon="log-out-outline" title={t("settings_logout")} onPress={logout} />
-      <Text style={{ alignSelf: "center", color: colors.faint, fontSize: 13, marginTop: 8 }}>ver {GAME_BUILD}</Text>
+      <ListRow icon="log-out-outline" title={t("settings_logout")} onPress={logout} danger />
+      <Text style={styles.ver}>ver {GAME_BUILD}</Text>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  profile: { flexDirection: "row", alignItems: "center", gap: space.md },
+  name: { color: colors.text, fontSize: font.title, fontWeight: "800" },
+  meta: { color: colors.muted, fontSize: font.min, marginTop: 2 },
+  link: {
+    color: colors.primaryText,
+    fontSize: font.sub,
+    fontWeight: "700",
+    marginTop: space.xs,
+  },
+  section: {
+    color: colors.muted,
+    fontSize: font.sub,
+    fontWeight: "700",
+    marginTop: space.sm,
+  },
+  row: { flexDirection: "row", alignItems: "center", gap: space.md },
+  tile: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    backgroundColor: colors.primaryDim,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rowTitle: { color: colors.text, fontSize: font.body, fontWeight: "700" },
+  ver: {
+    alignSelf: "center",
+    color: colors.faint,
+    fontSize: font.min,
+    marginTop: space.sm,
+  },
+});
