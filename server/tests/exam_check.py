@@ -200,8 +200,18 @@ def main():
     # ---- 확정 ----
     r = c.post(f"/exams/{eid}/lock", headers=T1)
     assert r.status_code == 409 and r.json()["detail"]["code"] == "ex_unchecked" and r.json()["detail"]["n"] == 14, r.text
-    for q in c.get(f"/exams/{eid}", headers=T1).json()["questions"]:
-        assert c.post(f"/exams/{eid}/questions/{q['id']}/check", json={}, headers=T1).status_code == 200
+    # 한꺼번에 확인: 채점 기준 없는 서술형은 건너뜀, 학생·다른 반 교사 막힘, 확인 취소도 됨
+    r = c.post(f"/exams/{eid}/questions", json={"kind": "short", "question": "기준 없는 서술형", "model_answer": "답"}, headers=T1)
+    norub = r.json()["id"]
+    all_ids = [q["id"] for q in c.get(f"/exams/{eid}", headers=T1).json()["questions"]]
+    assert c.post(f"/exams/{eid}/questions/check-many", json={"ids": all_ids}, headers=S0).status_code == 403
+    r = c.post(f"/exams/{eid}/questions/check-many", json={"ids": all_ids}, headers=T1)
+    assert r.status_code == 200 and r.json() == {"done": 14, "skipped": [norub]}, r.text
+    assert c.get(f"/exams/{eid}", headers=T1).json()["exam"]["checked"] == 14
+    r = c.post(f"/exams/{eid}/questions/check-many", json={"ids": all_ids[:2], "checked": False}, headers=T1)
+    assert r.json()["done"] == 2 and c.get(f"/exams/{eid}", headers=T1).json()["exam"]["checked"] == 12
+    assert c.delete(f"/exams/{eid}/questions/{norub}", headers=T1).status_code == 200
+    c.post(f"/exams/{eid}/questions/check-many", json={"ids": all_ids[:2]}, headers=T1)
     assert c.post(f"/exams/{eid}/lock", headers=T1).status_code == 200
     d = c.get(f"/exams/{eid}", headers=T1).json()
     assert d["exam"]["status"] == "locked" and d["exam"]["forms_ready"] and d["exam"]["checked"] == 14

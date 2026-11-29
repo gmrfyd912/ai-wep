@@ -14,6 +14,7 @@ import {
   addExamQuestion,
   bankExamQuestion,
   checkExamQuestion,
+  checkExamQuestions,
   deleteExamQuestion,
   editExamQuestion,
   generateExam,
@@ -48,6 +49,8 @@ export default function ExamReview() {
   const [page, setPage] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [note, setNote] = useState("");
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const load = useCallback(() => {
@@ -74,6 +77,34 @@ export default function ExamReview() {
   const locked = e.status === "locked";
   const qs = d.questions.filter((q) => (filter === "todo" ? !q.checked : filter === "flag" ? q.flags.length > 0 : true));
   const left = d.questions.filter((q) => !q.checked).length;
+  const canSelect = !locked && !generating;
+  const picked = d.questions.filter((q) => sel.has(q.id));
+  const pickedFlag = picked.filter((q) => q.flags.length > 0).length;
+  const pickedTodo = picked.filter((q) => !q.checked).length;
+  const pickedDone = picked.length - pickedTodo;
+  const allOn = qs.length > 0 && qs.every((q) => sel.has(q.id));
+  const toggle = (qid: string) =>
+    setSel((s) => {
+      const n = new Set(s);
+      if (n.has(qid)) n.delete(qid);
+      else n.add(qid);
+      return n;
+    });
+  const toggleAll = () =>
+    setSel((s) => {
+      const n = new Set(s);
+      if (allOn) qs.forEach((q) => n.delete(q.id));
+      else qs.forEach((q) => n.add(q.id));
+      return n;
+    });
+  const bulk = (checked: boolean) =>
+    act(async () => {
+      setNote("");
+      const ids = picked.filter((q) => q.checked !== checked).map((q) => q.id);
+      const r = await checkExamQuestions(id, ids, checked);
+      setSel(new Set(r.skipped));
+      setNote(r.skipped.length ? t("ex_bulk_skipped", { n: r.skipped.length }) : t(checked ? "ex_bulk_doneOk" : "ex_bulk_undoneOk", { n: r.done }));
+    });
   const mismatch = KINDS.filter((k) => d.stats.by_kind[k].have !== d.stats.by_kind[k].target)
     .map((k) => `${t(`ex_kind_${k}`)} ${d.stats.by_kind[k].have}/${d.stats.by_kind[k].target}`)
     .join(", ");
@@ -157,8 +188,43 @@ export default function ExamReview() {
             value={filter}
             onChange={setFilter}
           />
+          {canSelect && qs.length ? (
+            <Card style={{ gap: space.sm }}>
+              <Pressable onPress={toggleAll} style={styles.selAll} accessibilityRole="checkbox" accessibilityState={{ checked: allOn }}>
+                <Ionicons name={allOn ? "checkbox" : "square-outline"} size={24} color={allOn ? colors.primary : colors.muted} />
+                <Text style={[styles.name, { flex: 1 }]}>{t("ex_bulk_all", { n: qs.length })}</Text>
+                <Text style={styles.small}>{t("ex_bulk_picked", { n: picked.length })}</Text>
+              </Pressable>
+              {pickedFlag > 0 ? (
+                <View style={styles.flag}>
+                  <Ionicons name="warning-outline" size={15} color={colors.warning} />
+                  <Text style={styles.flagText}>{t("ex_bulk_flagWarn", { n: pickedFlag })}</Text>
+                </View>
+              ) : null}
+              <AppButton
+                label={t("ex_bulk_check", { n: pickedTodo })}
+                icon="checkmark-done-outline"
+                disabled={busy || pickedTodo === 0}
+                onPress={() => bulk(true)}
+              />
+              {pickedDone > 0 ? (
+                <AppButton label={t("ex_bulk_uncheck", { n: pickedDone })} icon="arrow-undo-outline" variant="secondary" disabled={busy} onPress={() => bulk(false)} />
+              ) : null}
+              {note ? <Text style={styles.small}>{note}</Text> : null}
+            </Card>
+          ) : null}
           {qs.map((q) => (
-            <QuestionCard key={q.id} q={q} d={d} locked={locked} disabled={busy || generating} onPage={setPage} onChanged={load} />
+            <QuestionCard
+              key={q.id}
+              q={q}
+              d={d}
+              locked={locked}
+              disabled={busy || generating}
+              onPage={setPage}
+              onChanged={load}
+              selected={canSelect ? sel.has(q.id) : undefined}
+              onToggle={() => toggle(q.id)}
+            />
           ))}
         </>
       ) : null}
@@ -318,6 +384,8 @@ function QuestionCard({
   disabled,
   onPage,
   onChanged,
+  selected,
+  onToggle,
 }: {
   q: ExamQuestion;
   d: ExamDetail;
@@ -325,6 +393,8 @@ function QuestionCard({
   disabled: boolean;
   onPage: (p: number) => void;
   onChanged: () => void;
+  selected?: boolean;
+  onToggle?: () => void;
 }) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
@@ -349,6 +419,11 @@ function QuestionCard({
   return (
     <Card style={{ gap: space.sm, ...(q.checked ? { borderWidth: 1.5, borderColor: colors.success } : {}) }}>
       <View style={styles.qHead}>
+        {selected !== undefined ? (
+          <Pressable onPress={onToggle} hitSlop={8} accessibilityRole="checkbox" accessibilityState={{ checked: selected }} accessibilityLabel={t("ex_bulk_pick", { n: q.sort })}>
+            <Ionicons name={selected ? "checkbox" : "square-outline"} size={24} color={selected ? colors.primary : colors.muted} />
+          </Pressable>
+        ) : null}
         <Text style={styles.qNo}>{q.sort}</Text>
         <View style={styles.tag}><Text style={styles.tagText}>{t(`ex_kind_${q.kind}`)}</Text></View>
         <View style={styles.tag}><Text style={styles.tagText}>{t(`ex_diff_${q.difficulty}`)}</Text></View>
@@ -622,6 +697,7 @@ const styles = StyleSheet.create({
   statLabel: { color: colors.muted, fontSize: 12, fontWeight: "700" },
   statValue: { color: colors.text, fontSize: font.body, fontWeight: "800" },
   unitLine: { flexDirection: "row", alignItems: "center", gap: 6 },
+  selAll: { flexDirection: "row", alignItems: "center", gap: 8 },
   qHead: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
   qNo: { color: colors.text, fontSize: font.body, fontWeight: "900", minWidth: 22 },
   tag: { backgroundColor: colors.cardAlt, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 },

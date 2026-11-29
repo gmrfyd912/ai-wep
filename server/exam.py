@@ -950,6 +950,28 @@ def check_question(eid: str, qid: str, body: CheckBody, user=Depends(accounts.cu
     return {"ok": True}
 
 
+class CheckManyBody(BaseModel):
+    ids: list[str]
+    checked: bool = True
+
+
+@router.post("/exams/{eid}/questions/check-many")
+def check_many(eid: str, body: CheckManyBody, user=Depends(accounts.current_user)):
+    """여러 문항을 한 번에 확인(또는 확인 취소). 서술형인데 채점 기준이 없으면 건너뛴다."""
+    exam = _exam(eid)
+    _guard(user, exam)
+    _not_locked(exam)
+    want = set(body.ids)
+    qs = [q for q in _questions(exam["id"]) if q["id"] in want]
+    skipped = [q["id"] for q in qs if body.checked and q["kind"] == "short" and not q.get("rubric")]
+    ok = [q["id"] for q in qs if q["id"] not in skipped]
+    if ok:
+        store.patch("exam_questions", {"id": _in(ok)}, {
+            "checked": body.checked, "checked_by": user["id"] if body.checked else None,
+            "checked_at": _now() if body.checked else None})
+    return {"done": len(ok), "skipped": skipped}
+
+
 def _replace_content(q, c):
     c.update({"checked": False, "checked_by": None, "checked_at": None, "updated_at": _now()})
     store.patch("exam_questions", {"id": f"eq.{q['id']}"}, c)
