@@ -67,7 +67,7 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   hint: { color: colors.muted, fontSize: 13 },
   photo: { alignItems: "center", gap: space.xs, paddingVertical: space.sm },
-  photoText: { color: colors.primary, fontSize: 13, fontWeight: "700" },
+  photoText: { color: colors.primaryText, fontSize: 13, fontWeight: "700" },
   deleteBox: { marginTop: space.xl * 2, paddingTop: space.lg, borderTopWidth: 1, borderTopColor: colors.border, alignItems: "center" },
   deleteBtn: { flexDirection: "row", alignItems: "center", gap: 6, padding: space.sm },
   deleteText: { color: colors.danger, fontSize: 14 },

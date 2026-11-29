@@ -54,5 +54,5 @@ export default function QuizScreen() {
 
 const styles = StyleSheet.create({
   error: { color: colors.danger },
-  small: { color: colors.muted, fontSize: 12 },
+  small: { color: colors.muted, fontSize: 13 },
 });

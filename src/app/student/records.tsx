@@ -46,6 +46,6 @@ export default function RecordsScreen() {
 }
 
 const styles = StyleSheet.create({
-  hint: { color: colors.faint, fontSize: 12 },
+  hint: { color: colors.faint, fontSize: 13 },
   error: { color: colors.danger, fontSize: 14 },
 });

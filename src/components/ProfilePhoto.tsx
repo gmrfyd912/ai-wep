@@ -78,6 +78,6 @@ export function ProfilePhotoPicker({
 
 const styles = StyleSheet.create({
   wrap: { alignItems: "center", gap: space.sm },
-  hint: { color: colors.faint, fontSize: 12 },
+  hint: { color: colors.faint, fontSize: 13 },
   buttons: { flexDirection: "row", gap: space.sm, alignSelf: "stretch" },
 });

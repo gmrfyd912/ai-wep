@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
   partTitle: { color: colors.text, fontSize: 15, fontWeight: "700", flex: 1 },
   chTitle: { color: colors.text, fontSize: 14, flex: 1 },
   chapter: { gap: 6, paddingVertical: 6, paddingLeft: space.sm, borderLeftWidth: 2, borderLeftColor: colors.border },
-  small: { color: colors.muted, fontSize: 12 },
+  small: { color: colors.muted, fontSize: 13 },
   rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
   unitRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   legend: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.md },

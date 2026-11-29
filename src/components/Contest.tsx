@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { AppButton } from "@/components/ui";
 import { gameContestClaim, NetworkError, type GameContest, type GameState } from "@/lib/api";
-import { colors, radius, space } from "@/theme";
+import { gameColors as colors, radius, space } from "@/theme";
 
 const DAY = 24 * 3600 * 1000;
 

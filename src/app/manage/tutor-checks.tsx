@@ -272,13 +272,13 @@ export default function TutorChecksScreen() {
 
 const styles = StyleSheet.create({
   error: { color: colors.danger },
-  legend: { color: colors.faint, fontSize: 12, lineHeight: 18 },
+  legend: { color: colors.faint, fontSize: 13, lineHeight: 18 },
   summary: { color: colors.text, fontSize: 16, fontWeight: "700" },
-  small: { color: colors.muted, fontSize: 12, lineHeight: 18 },
+  small: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm },
   sign: { fontSize: 18, fontWeight: "800", minWidth: 20 },
   q: { color: colors.text, fontSize: 14, fontWeight: "600" },
-  hint: { fontSize: 12, lineHeight: 18, fontWeight: "600" },
+  hint: { fontSize: 13, lineHeight: 18, fontWeight: "600" },
   reply: { color: colors.text, fontSize: 13, lineHeight: 19 },
   danger: { color: colors.danger, fontSize: 13 },
 });

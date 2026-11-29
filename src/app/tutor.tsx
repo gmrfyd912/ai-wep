@@ -564,7 +564,7 @@ export default function TutorScreen() {
 
       <View style={styles.bottom}>
         <View style={styles.statusRow}>
-          <Text style={[styles.status, phase === "follow" && { color: colors.primary }]} numberOfLines={1}>
+          <Text style={[styles.status, phase === "follow" && { color: colors.primaryText }]} numberOfLines={1}>
             {status}
           </Text>
           {left !== null && left <= 10 ? <Text style={styles.small}>{t("tutor_left", { n: left })}</Text> : null}
@@ -594,7 +594,7 @@ export default function TutorScreen() {
               style={({ pressed }) => [styles.micBtn, (pressed || phase === "thinking") && { opacity: 0.6 }]}
               accessibilityLabel={t("tutor_mic")}
             >
-              <Ionicons name="mic" size={24} color={colors.text} />
+              <Ionicons name="mic" size={24} color={colors.onPrimary} />
             </Pressable>
           ) : null}
           {ANDROID && !noVoice && !text.trim() ? null : (
@@ -604,7 +604,7 @@ export default function TutorScreen() {
               style={[styles.sendBtn, (!text.trim() || phase === "thinking") && { opacity: 0.4 }]}
               accessibilityLabel={t("tutor_send")}
             >
-              <Ionicons name="arrow-up" size={20} color={colors.text} />
+              <Ionicons name="arrow-up" size={20} color={colors.onPrimary} />
             </Pressable>
           )}
         </View>
@@ -708,7 +708,7 @@ function QuizCard({
               disabled={!word.trim() || busy}
               accessibilityLabel={t("dq_submit")}
             >
-              <Ionicons name="arrow-up" size={20} color={colors.text} />
+              <Ionicons name="arrow-up" size={20} color={colors.onPrimary} />
             </Pressable>
           </View>
         )
@@ -754,38 +754,38 @@ const styles = StyleSheet.create({
   meText: { color: colors.text, fontSize: 15 },
   buddyBox: { alignSelf: "flex-start", maxWidth: "92%", backgroundColor: colors.cardAlt, borderRadius: radius.md, borderBottomLeftRadius: 2, padding: space.md, gap: space.sm },
   buddyText: { color: colors.text, fontSize: 15, lineHeight: 22 },
-  outside: { color: colors.warning, fontSize: 12 },
+  outside: { color: colors.warning, fontSize: 13 },
   chipRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm },
   chip: { flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderColor: colors.primary, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  chipText: { color: colors.primary, fontSize: 12, fontWeight: "600" },
+  chipText: { color: colors.primaryText, fontSize: 13, fontWeight: "600" },
   flag: { flexDirection: "row", alignItems: "center", gap: 3, marginLeft: "auto" },
-  flagText: { color: colors.faint, fontSize: 11 },
+  flagText: { color: colors.faint, fontSize: 13 },
   bottom: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, backgroundColor: colors.card, paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: space.sm, gap: 6 },
   statusRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
-  status: { color: colors.muted, fontSize: 12, flex: 1 },
-  small: { color: colors.muted, fontSize: 12 },
+  status: { color: colors.muted, fontSize: 13, flex: 1 },
+  small: { color: colors.muted, fontSize: 13 },
   inputRow: { flexDirection: "row", alignItems: "flex-end", gap: space.sm },
   input: { flex: 1, color: colors.text, backgroundColor: colors.cardAlt, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: 10, fontSize: 16, maxHeight: 110 },
   micBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" },
   sendBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" },
-  micHint: { color: colors.faint, fontSize: 11 },
+  micHint: { color: colors.faint, fontSize: 13 },
   toggles: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
   toggle: { flexDirection: "row", alignItems: "center", gap: 4 },
   toggleOn: {},
-  toggleText: { color: colors.muted, fontSize: 12 },
-  legend: { color: colors.faint, fontSize: 11, lineHeight: 16 },
+  toggleText: { color: colors.muted, fontSize: 13 },
+  legend: { color: colors.faint, fontSize: 13, lineHeight: 16 },
   quiz: { gap: space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: space.sm },
-  quizKind: { color: colors.primary, fontSize: 12, fontWeight: "700" },
+  quizKind: { color: colors.primaryText, fontSize: 13, fontWeight: "700" },
   quizQ: { color: colors.text, fontSize: 15, lineHeight: 22, fontWeight: "600" },
   oxRow: { flexDirection: "row", gap: space.md },
   oxBtn: { flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, paddingVertical: space.md, alignItems: "center", backgroundColor: colors.card },
   oxText: { color: colors.text, fontSize: 26, fontWeight: "800" },
   opt: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, padding: space.sm, backgroundColor: colors.card },
   optText: { color: colors.text, fontSize: 14 },
-  optRight: { borderColor: colors.success, backgroundColor: "#12301F" },
-  optWrong: { borderColor: colors.danger, backgroundColor: "#3A1414" },
+  optRight: { borderColor: colors.success, backgroundColor: colors.successDim },
+  optWrong: { borderColor: colors.danger, backgroundColor: colors.dangerDim },
   quizRes: { fontSize: 13, lineHeight: 19 },
-  tag: { color: colors.primary, fontSize: 12 },
+  tag: { color: colors.primaryText, fontSize: 13 },
   wordRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   wordInput: { flex: 1, color: colors.text, backgroundColor: colors.card, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, paddingHorizontal: space.md, paddingVertical: 8, fontSize: 15 },
 });

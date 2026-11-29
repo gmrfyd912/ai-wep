@@ -45,7 +45,7 @@ export function NotificationBell() {
   }, []);
   return (
     <Pressable onPress={() => router.push("/notifications")} hitSlop={10} style={{ paddingHorizontal: space.sm }}>
-      <Ionicons name={n ? "notifications" : "notifications-outline"} size={22} color={colors.text} />
+      <Ionicons name={n ? "notifications" : "notifications-outline"} size={22} color={colors.headerText} />
       {n ? (
         <View
           style={{

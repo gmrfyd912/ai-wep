@@ -246,7 +246,7 @@ function LiveOxPoller() {
                 </Pressable>
               ) : null}
               <Pressable style={styles.primary} onPress={close}>
-                <Text style={styles.btnText}>{t("lo_close")}</Text>
+                <Text style={[styles.btnText, { color: colors.onPrimary }]}>{t("lo_close")}</Text>
               </Pressable>
             </>
           ) : null}
@@ -293,12 +293,12 @@ const styles = StyleSheet.create({
   },
   newsBuddy: { width: 34, height: 50 },
   gift: { borderColor: "#E05A9B" },
-  giftTap: { color: "#FFD166", fontSize: 11, marginTop: 2 },
+  giftTap: { color: "#FFD166", fontSize: 13, marginTop: 2 },
   newsTitle: { color: "#FFD166", fontSize: 13, fontWeight: "800" },
   newsText: { color: "#fff", fontSize: 13, lineHeight: 18 },
   wrap: { flex: 1, backgroundColor: colors.bg },
   body: { padding: space.lg, gap: space.md, flexGrow: 1, justifyContent: "center" },
-  head: { color: colors.primary, fontSize: 22, fontWeight: "800", textAlign: "center" },
+  head: { color: colors.primaryText, fontSize: 22, fontWeight: "800", textAlign: "center" },
   question: { color: colors.text, fontSize: 22, fontWeight: "700", lineHeight: 32, textAlign: "center", marginVertical: space.md },
   small: { color: colors.muted, fontSize: 13, textAlign: "center" },
   timer: { flexDirection: "row", height: 10, borderRadius: 5, backgroundColor: colors.cardAlt, overflow: "hidden" },
@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
   box: { backgroundColor: colors.card, borderRadius: radius.md, padding: space.md, gap: 4 },
   buddyBox: { flexDirection: "row", gap: space.md, alignItems: "flex-start", borderWidth: 1, borderColor: colors.primary },
   buddy: { width: 56, height: 85 },
-  boxHead: { color: colors.primary, fontSize: 14, fontWeight: "700" },
+  boxHead: { color: colors.primaryText, fontSize: 14, fontWeight: "700" },
   text: { color: colors.text, fontSize: 15, lineHeight: 22 },
   primary: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 14, alignItems: "center" },
   secondary: {

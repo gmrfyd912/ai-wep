@@ -135,7 +135,7 @@ export default function SignupScreen() {
                     setOpen(false);
                   }}
                 >
-                  <Text style={[styles.dropdownText, course === c.id && { color: colors.primary }]}>{c.name}</Text>
+                  <Text style={[styles.dropdownText, course === c.id && { color: colors.primaryText }]}>{c.name}</Text>
                 </Pressable>
               ))}
             </View>

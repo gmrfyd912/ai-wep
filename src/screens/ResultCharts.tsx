@@ -285,18 +285,18 @@ function Legend({ items }: { items: LegendItem[] }) {
 }
 
 const styles = StyleSheet.create({
-  axis: { color: colors.muted, fontSize: 11 },
-  zoomHint: { color: colors.faint, fontSize: 11, textAlign: "center", marginTop: 4 },
+  axis: { color: colors.muted, fontSize: 13 },
+  zoomHint: { color: colors.faint, fontSize: 13, textAlign: "center", marginTop: 4 },
   empty: { color: colors.muted, fontSize: 14, lineHeight: 20, paddingVertical: space.lg, textAlign: "center" },
-  note: { color: colors.faint, fontSize: 11 },
+  note: { color: colors.faint, fontSize: 13 },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 4 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 4 },
   swatch: { width: 10, height: 10, borderRadius: 5 },
-  legendText: { color: colors.muted, fontSize: 12 },
+  legendText: { color: colors.muted, fontSize: 13 },
   sigRow: { flexDirection: "row", gap: space.md, alignItems: "flex-start" },
   sigHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: space.sm },
   sigTitle: { color: colors.text, fontSize: 15, fontWeight: "700" },
   sigValue: { color: colors.text, fontSize: 14, fontWeight: "700" },
   sigDetail: { color: colors.muted, fontSize: 13 },
-  sigRule: { color: colors.faint, fontSize: 11, lineHeight: 15 },
+  sigRule: { color: colors.faint, fontSize: 13, lineHeight: 15 },
 });

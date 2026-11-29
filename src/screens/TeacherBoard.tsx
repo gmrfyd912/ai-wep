@@ -132,8 +132,8 @@ function Stat({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   summary: { flexDirection: "row", gap: space.sm },
   stat: { flex: 1, alignItems: "center", padding: space.md },
-  statValue: { color: colors.primary, fontSize: 22, fontWeight: "800" },
-  statLabel: { color: colors.muted, fontSize: 12, textAlign: "center" },
+  statValue: { color: colors.primaryText, fontSize: 22, fontWeight: "800" },
+  statLabel: { color: colors.muted, fontSize: 13, textAlign: "center" },
   cardTop: { flexDirection: "row", alignItems: "center", gap: space.sm },
   name: { color: colors.text, fontWeight: "700", fontSize: 16 },
   meta: { color: colors.muted, fontSize: 13 },

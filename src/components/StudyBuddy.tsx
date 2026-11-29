@@ -236,9 +236,9 @@ const styles = StyleSheet.create({
   textSmall: { flex: 1, color: "#17263A", fontSize: 13, lineHeight: 18, fontWeight: "600" },
   soundSmall: { paddingTop: 1 },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  name: { color: colors.primary, fontSize: 13, fontWeight: "700" },
+  name: { color: colors.primaryText, fontSize: 13, fontWeight: "700" },
   soundBtn: { flexDirection: "row", alignItems: "center", gap: 4 },
-  soundText: { color: colors.muted, fontSize: 12 },
+  soundText: { color: colors.muted, fontSize: 13 },
   bubble: {
     backgroundColor: colors.cardAlt,
     borderRadius: radius.md,
@@ -247,5 +247,5 @@ const styles = StyleSheet.create({
     minHeight: 96,
   },
   text: { color: colors.text, fontSize: 15, lineHeight: 22 },
-  hint: { color: colors.faint, fontSize: 11 },
+  hint: { color: colors.faint, fontSize: 13 },
 });

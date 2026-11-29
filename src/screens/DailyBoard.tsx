@@ -149,10 +149,10 @@ function AnswerRow({ item, index, userId, day, onSaved }: { item: DailyItem; ind
 }
 
 const styles = StyleSheet.create({
-  small: { color: colors.muted, fontSize: 12, lineHeight: 18 },
+  small: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   label: { color: colors.text, fontSize: 13, fontWeight: "700" },
   name: { color: colors.text, fontSize: 15, fontWeight: "600" },
-  warn: { color: colors.warning, fontSize: 12 },
+  warn: { color: colors.warning, fontSize: 13 },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm },
   indent: { marginLeft: space.lg, marginTop: space.xs },
   q: { color: colors.text, fontSize: 13, lineHeight: 19 },

@@ -125,11 +125,11 @@ export default function TutorReportsScreen() {
 
 const styles = StyleSheet.create({
   error: { color: colors.danger },
-  small: { color: colors.muted, fontSize: 12 },
-  label: { color: colors.primary, fontSize: 12, fontWeight: "700" },
+  small: { color: colors.muted, fontSize: 13 },
+  label: { color: colors.primaryText, fontSize: 13, fontWeight: "700" },
   text: { color: colors.text, fontSize: 14, lineHeight: 20 },
   note: { color: colors.warning, fontSize: 13 },
   faqHead: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
-  rank: { color: colors.primary, fontSize: 18, fontWeight: "800", minWidth: 24 },
-  count: { color: colors.primary, fontSize: 12, fontWeight: "700" },
+  rank: { color: colors.primaryText, fontSize: 18, fontWeight: "800", minWidth: 24 },
+  count: { color: colors.primaryText, fontSize: 13, fontWeight: "700" },
 });

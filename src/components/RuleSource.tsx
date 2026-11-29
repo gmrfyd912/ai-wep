@@ -23,7 +23,7 @@ export function SourceLine({ source }: { source: RuleSource }) {
 
 const styles = StyleSheet.create({
   sourceBox: { backgroundColor: colors.cardAlt, borderRadius: 8, padding: space.sm, gap: 2 },
-  sourceWhere: { color: colors.muted, fontSize: 12, fontWeight: "700" },
-  quote: { color: colors.muted, fontSize: 12, fontStyle: "italic", lineHeight: 17 },
-  noSource: { color: colors.faint, fontSize: 12 },
+  sourceWhere: { color: colors.muted, fontSize: 13, fontWeight: "700" },
+  quote: { color: colors.muted, fontSize: 13, fontStyle: "italic", lineHeight: 17 },
+  noSource: { color: colors.faint, fontSize: 13 },
 });

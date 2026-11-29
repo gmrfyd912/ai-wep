@@ -196,7 +196,7 @@ export default function RulesScreen() {
 }
 
 const styles = StyleSheet.create({
-  hint: { color: colors.muted, fontSize: 12, lineHeight: 18 },
+  hint: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   label: { color: colors.text, fontSize: 13, fontWeight: "700" },
   error: { color: colors.danger, fontSize: 14 },
   btnRow: { flexDirection: "row", gap: space.sm },
@@ -204,9 +204,9 @@ const styles = StyleSheet.create({
   fileName: { color: colors.text, fontSize: 13, flex: 1 },
   busy: { flexDirection: "row", alignItems: "center", gap: space.sm },
   linkBtn: { alignSelf: "center", paddingVertical: 6 },
-  link: { color: colors.primary, fontSize: 13, textDecorationLine: "underline" },
+  link: { color: colors.primaryText, fontSize: 13, textDecorationLine: "underline" },
   titleRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   title: { color: colors.text, fontSize: 15, fontWeight: "700", flex: 1 },
   activeBadge: { backgroundColor: colors.success, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
-  activeText: { color: "#04130A", fontSize: 11, fontWeight: "800" },
+  activeText: { color: "#04130A", fontSize: 13, fontWeight: "800" },
 });

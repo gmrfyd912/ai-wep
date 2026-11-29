@@ -15,7 +15,7 @@ export function ClassJudgmentCard({ cj }: { cj: ClassJudgment }) {
   const pass = cj.verdict === "pass";
   const review = cj.verdict === "review";
   const vc = cj.verdict == null ? colors.muted : pass ? colors.success : review ? colors.warning : colors.danger;
-  const vbg = cj.verdict == null ? colors.cardAlt : pass ? "#0F2A1A" : review ? "#2A2210" : "#2A1212";
+  const vbg = cj.verdict == null ? colors.cardAlt : pass ? colors.successDim : review ? colors.warningDim : colors.dangerDim;
   const vText =
     cj.verdict == null ? t("rules_noVerdict") : review ? t("rules_review") : t(pass ? "report_pass" : "report_fail");
   const unit = (it: ClassJudgmentItem, v: number) => (it.unit === "mm" ? `${v} mm` : t("rules_countN", { n: v }));
@@ -117,24 +117,24 @@ export function ClassJudgmentCard({ cj }: { cj: ClassJudgment }) {
 
 const styles = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", gap: space.sm },
-  label: { color: colors.faint, fontSize: 11 },
+  label: { color: colors.faint, fontSize: 13 },
   setName: { color: colors.text, fontSize: 15, fontWeight: "700" },
   verdict: { borderWidth: 1.5, borderRadius: radius.sm, paddingHorizontal: 12, paddingVertical: 4 },
   verdictText: { fontSize: 16, fontWeight: "800" },
   legendRow: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingLeft: 26 },
-  colHead: { color: colors.faint, fontSize: 11 },
+  colHead: { color: colors.faint, fontSize: 13 },
   colValue: { width: 64, flexShrink: 0, textAlign: "right" },
   colLimit: { width: 96, flexShrink: 0, textAlign: "right" },
   item: { gap: 4, paddingVertical: 2 },
   itemRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   what: { color: colors.text, fontSize: 14, flex: 1 },
   value: { color: colors.text, fontSize: 14, fontWeight: "700" },
-  limit: { color: colors.muted, fontSize: 12 },
+  limit: { color: colors.muted, fontSize: 13 },
   manual: { gap: 4, borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.sm },
   manualTitle: { color: colors.warning, fontSize: 13, fontWeight: "700", flex: 1 },
   manualItem: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   manualLimit: { color: colors.warning, fontSize: 13, fontWeight: "700", paddingLeft: 12 },
-  scope: { color: colors.muted, fontSize: 12, lineHeight: 17 },
-  next: { color: colors.text, fontSize: 12, lineHeight: 17 },
-  note: { color: colors.faint, fontSize: 11, lineHeight: 16 },
+  scope: { color: colors.muted, fontSize: 13, lineHeight: 17 },
+  next: { color: colors.text, fontSize: 13, lineHeight: 17 },
+  note: { color: colors.faint, fontSize: 13, lineHeight: 16 },
 });

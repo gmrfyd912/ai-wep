@@ -72,10 +72,10 @@ function Stat({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", gap: 6 },
   name: { color: colors.text, fontSize: 18, fontWeight: "800" },
-  pending: { color: colors.warning, fontSize: 12, fontWeight: "700" },
-  link: { color: colors.primary, fontSize: 13, fontWeight: "600" },
+  pending: { color: colors.warning, fontSize: 13, fontWeight: "700" },
+  link: { color: colors.primaryText, fontSize: 13, fontWeight: "600" },
   stats: { flexDirection: "row", gap: space.sm },
   stat: { flex: 1, alignItems: "center", backgroundColor: colors.cardAlt, borderRadius: 10, paddingVertical: space.sm },
-  statValue: { color: colors.primary, fontSize: 20, fontWeight: "800" },
-  statLabel: { color: colors.muted, fontSize: 11, textAlign: "center" },
+  statValue: { color: colors.primaryText, fontSize: 20, fontWeight: "800" },
+  statLabel: { color: colors.muted, fontSize: 13, textAlign: "center" },
 });

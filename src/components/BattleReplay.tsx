@@ -14,7 +14,7 @@ import { battleGeom } from "@/game/battleGeom";
 import { CREW_KINDS, type GameBattle } from "@/lib/api";
 import { fx, type Fx } from "@/lib/fx";
 import { BUILDING_COLOR, RES_COLOR, WAR_COLOR } from "@/screens/GameMap";
-import { colors, radius, space } from "@/theme";
+import { gameColors as colors, radius, space } from "@/theme";
 
 const PIRATE_COLOR: Record<string, string> = { hq: "#3B2A2A", hut: "#7A5A3A" };
 const SHORT: Record<string, string> = { battery: "B", missile: "M", asw: "A", radar: "R", hq: "☠", hut: "" };

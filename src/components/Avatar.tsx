@@ -53,6 +53,6 @@ export function BeadStrip({ url, cacheKey, ratio }: { url?: string | null; cache
 const styles = StyleSheet.create({
   img: { backgroundColor: colors.cardAlt },
   fallback: { backgroundColor: colors.primaryDim, alignItems: "center", justifyContent: "center" },
-  letter: { color: colors.primary, fontWeight: "800" },
+  letter: { color: colors.primaryText, fontWeight: "800" },
   bead: { width: "100%", borderRadius: 6 },
 });

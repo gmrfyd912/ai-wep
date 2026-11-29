@@ -266,7 +266,7 @@ function GalleryCard({
 }
 
 const styles = StyleSheet.create({
-  hint: { color: colors.faint, fontSize: 12 },
+  hint: { color: colors.faint, fontSize: 13 },
   error: { color: colors.danger },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
   item: { width: "47%", padding: 0, overflow: "hidden", gap: 0 },
@@ -278,7 +278,7 @@ const styles = StyleSheet.create({
     bottom: 4,
     flexDirection: "row",
     justifyContent: "space-between",
-    backgroundColor: "rgba(10,14,26,0.92)",
+    backgroundColor: "rgba(255,255,255,0.96)",
     borderRadius: 18,
     paddingHorizontal: 4,
     paddingVertical: 3,
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: "row", alignItems: "center", gap: 5 },
   name: { color: colors.text, fontWeight: "700", fontSize: 14, flex: 1 },
   score: { fontWeight: "800", fontSize: 13 },
-  meta: { color: colors.muted, fontSize: 11 },
+  meta: { color: colors.muted, fontSize: 13 },
   social: {
     flexDirection: "row",
     alignItems: "center",
@@ -313,7 +313,7 @@ const styles = StyleSheet.create({
   },
   socialBtnOn: { borderColor: colors.primary, backgroundColor: colors.primaryDim },
   socialChar: { fontSize: 14 },
-  plus: { color: colors.muted, fontSize: 11, fontWeight: "800" },
-  socialCount: { color: colors.muted, fontSize: 11, fontWeight: "700" },
-  socialText: { color: colors.muted, fontSize: 11, flex: 1 },
+  plus: { color: colors.muted, fontSize: 13, fontWeight: "800" },
+  socialCount: { color: colors.muted, fontSize: 13, fontWeight: "700" },
+  socialText: { color: colors.muted, fontSize: 13, flex: 1 },
 });

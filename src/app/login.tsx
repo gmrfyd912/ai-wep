@@ -1,5 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -43,6 +44,8 @@ export default function LoginScreen() {
 
   return (
     <Screen safeTop>
+      {/* 맨 위 남색 띠가 없는 화면: 상태 표시줄 글자를 어둡게 */}
+      <StatusBar style="dark" />
       <Pressable style={styles.lang} onPress={() => router.push("/language")}>
         <Ionicons name="globe-outline" size={18} color={colors.muted} />
         <Text style={styles.langText}>{langName}</Text>
@@ -87,7 +90,7 @@ const styles = StyleSheet.create({
   sub: { color: colors.muted, fontSize: 14, marginTop: 6 },
   signupRow: { flexDirection: "row", justifyContent: "center", gap: space.sm },
   muted: { color: colors.muted, textAlign: "center" },
-  link: { color: colors.primary, fontWeight: "700" },
+  link: { color: colors.primaryText, fontWeight: "700" },
   notice: { flexDirection: "row", alignItems: "center", gap: space.sm, padding: space.md, borderRadius: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.primary },
   noticeText: { color: colors.text, fontSize: 14, flex: 1 },
   error: { color: colors.danger, fontSize: 14 },

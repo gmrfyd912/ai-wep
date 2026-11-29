@@ -349,7 +349,7 @@ function TocLine({
   const { t } = useTranslation();
   return (
     <View style={[styles.line, { marginLeft: level * 14 }]}>
-      <Text style={[styles.tag, level === 0 && { color: colors.primary }]}>{t(LEVEL_TAG[level])}</Text>
+      <Text style={[styles.tag, level === 0 && { color: colors.primaryText }]}>{t(LEVEL_TAG[level])}</Text>
       <TextInput
         value={title}
         onChangeText={onTitle}
@@ -385,14 +385,14 @@ function AddLink({ level, label, onPress }: { level: number; label: string; onPr
 
 const styles = StyleSheet.create({
   bookTitle: { color: colors.text, fontSize: 17, fontWeight: "700" },
-  small: { color: colors.muted, fontSize: 12, lineHeight: 18 },
+  small: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   label: { color: colors.text, fontSize: 15 },
   error: { color: colors.danger },
   notice: { color: colors.success },
   switchRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: 8 },
   legend: { paddingHorizontal: space.xs },
   line: { flexDirection: "row", alignItems: "center", gap: 6 },
-  tag: { color: colors.muted, fontSize: 11, width: 22 },
+  tag: { color: colors.muted, fontSize: 13, width: 22 },
   input: {
     color: colors.text,
     backgroundColor: colors.cardAlt,
@@ -403,6 +403,6 @@ const styles = StyleSheet.create({
   },
   page: { width: 56, textAlign: "center" },
   add: { flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 4 },
-  addText: { color: colors.primary, fontSize: 13 },
+  addText: { color: colors.primaryText, fontSize: 13 },
   danger: { marginTop: space.xl, gap: space.sm, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: space.md },
 });

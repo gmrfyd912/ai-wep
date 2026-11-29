@@ -24,7 +24,7 @@ export default function LanguageScreen() {
         const on = i18n.language === l.code;
         return (
           <Pressable key={l.code} onPress={() => choose(l.code)} style={[styles.row, on && styles.rowOn]}>
-            <Text style={[styles.text, on && { color: colors.primary }]}>{l.nativeName}</Text>
+            <Text style={[styles.text, on && { color: colors.primaryText }]}>{l.nativeName}</Text>
             {on ? <Ionicons name="checkmark-circle" size={22} color={colors.primary} /> : null}
           </Pressable>
         );

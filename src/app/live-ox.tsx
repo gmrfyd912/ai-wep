@@ -410,7 +410,7 @@ function Bar({ label, n, total, color, right }: { label: string; n: number; tota
 
 const styles = StyleSheet.create({
   error: { color: colors.danger },
-  small: { color: colors.muted, fontSize: 12 },
+  small: { color: colors.muted, fontSize: 13 },
   item: { padding: space.sm, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, gap: 2 },
   itemOn: { borderColor: colors.primary, backgroundColor: colors.primaryDim },
   itemText: { color: colors.text, fontSize: 14, lineHeight: 20 },
@@ -425,7 +425,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     textAlignVertical: "top",
   },
-  phase: { color: colors.primary, fontSize: 16, fontWeight: "800" },
+  phase: { color: colors.primaryText, fontSize: 16, fontWeight: "800" },
   count: { color: colors.text, fontSize: 20, fontWeight: "800" },
   barRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   barLabel: { color: colors.text, width: 44, fontSize: 14 },

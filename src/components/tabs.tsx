@@ -6,9 +6,9 @@ import { colors } from "@/theme";
 
 /** 역할별 탭 화면에서 공통으로 쓰는 탭 스타일 */
 export const tabScreenOptions = {
-  headerStyle: { backgroundColor: colors.bg },
-  headerTintColor: colors.text,
-  headerTitleStyle: { fontWeight: "700" as const },
+  headerStyle: { backgroundColor: colors.header },
+  headerTintColor: colors.headerText,
+  headerTitleStyle: { fontWeight: "700" as const, fontSize: 18 },
   headerShadowVisible: false,
   headerRight: () => <SettingsButton />,
   sceneStyle: { backgroundColor: colors.bg },

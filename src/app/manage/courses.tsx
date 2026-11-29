@@ -78,7 +78,7 @@ export default function ManageCourses() {
 const styles = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", gap: space.sm },
   name: { color: colors.text, fontSize: 17, fontWeight: "700" },
-  badge: { fontSize: 12, fontWeight: "700" },
+  badge: { fontSize: 13, fontWeight: "700" },
   meta: { color: colors.muted, fontSize: 13 },
   error: { color: colors.danger },
 });

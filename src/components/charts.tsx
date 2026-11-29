@@ -14,6 +14,8 @@ export type Marker = { x: number; y: number; color: string; r?: number };
 export type VLine = { x: number; color: string };
 
 export const PAD = { l: 40, r: 20, t: 10, b: 26 };
+/** 그래프 칸 바탕 */
+export const PLOT_BG = "#1E2A4A";
 
 function niceStep(range: number, count: number) {
   const raw = range / Math.max(count, 1);
@@ -103,6 +105,8 @@ export function LineChart({
               <Rect x={PAD.l} y={PAD.t} width={iw} height={ih} />
             </ClipPath>
           </Defs>
+          {/* 그래프 칸은 어두운 남색: 선 색을 확인 그림(사진 위 선)과 같게 쓰기 위해 */}
+          <Rect x={PAD.l} y={PAD.t} width={iw} height={ih} fill={PLOT_BG} rx={4} />
           {ybands.map((b, i) => (
             <Rect key={`yb${i}`} x={PAD.l} width={iw} y={sy(clampY(b.y1))}
               height={Math.max(sy(clampY(b.y0)) - sy(clampY(b.y1)), 0)} fill={b.color} />
@@ -115,7 +119,7 @@ export function LineChart({
             <G key={`y${v}`} y={sy(v)} label={fmt(v)} x={PAD.l} x2={PAD.l + iw} />
           ))}
           {(xTicksAt ?? ticks(x0, x1, xTickCount)).map((v) => (
-            <SvgText key={`x${v}`} x={sx(v)} y={height - 8} fontSize={10} fill={colors.muted} textAnchor="middle">
+            <SvgText key={`x${v}`} x={sx(v)} y={height - 8} fontSize={11} fill={colors.muted} textAnchor="middle">
               {xLabel(v)}
             </SvgText>
           ))}
@@ -128,7 +132,7 @@ export function LineChart({
               strokeWidth={1.5} strokeDasharray={h.dashed ? "5,4" : undefined} />
           ))}
           {hlines.filter((h) => h.label).map((h, i) => (
-            <SvgText key={`hl${i}`} x={PAD.l + iw - 2} y={sy(h.y) - 4} fontSize={10} fill={h.color} textAnchor="end">
+            <SvgText key={`hl${i}`} x={PAD.l + iw - 2} y={sy(h.y) - 4} fontSize={11} fill={h.color} textAnchor="end">
               {h.label}
             </SvgText>
           ))}
@@ -155,8 +159,8 @@ export function LineChart({
 function G({ y, label, x, x2 }: { y: number; label: string; x: number; x2: number }) {
   return (
     <>
-      <Line x1={x} x2={x2} y1={y} y2={y} stroke={colors.border} strokeWidth={1} />
-      <SvgText x={x - 4} y={y + 3} fontSize={10} fill={colors.muted} textAnchor="end">
+      <Line x1={x} x2={x2} y1={y} y2={y} stroke="rgba(255,255,255,0.14)" strokeWidth={1} />
+      <SvgText x={x - 4} y={y + 3} fontSize={11} fill={colors.muted} textAnchor="end">
         {label}
       </SvgText>
     </>
@@ -182,7 +186,7 @@ export function BarList({ items }: { items: { label: string; value: number; colo
 }
 
 const styles = StyleSheet.create({
-  caption: { color: colors.faint, fontSize: 11, textAlign: "center", marginTop: 2 },
+  caption: { color: colors.muted, fontSize: 13, textAlign: "center", marginTop: 2 },
   barRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   barLabel: { color: colors.muted, fontSize: 13, width: 80 },
   barTrack: { flex: 1, height: 14, backgroundColor: colors.cardAlt, borderRadius: 7, overflow: "hidden" },

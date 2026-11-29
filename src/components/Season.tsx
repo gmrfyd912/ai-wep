@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import { useTranslation } from "react-i18next";
 
 import { getGameSeason, type GameSeason } from "@/lib/api";
-import { colors, radius, space } from "@/theme";
+import { gameColors as colors, radius, space } from "@/theme";
 
 const DAY = 24 * 3600 * 1000;
 export const BADGE_ICON: Record<string, string> = { gold: "🥇", silver: "🥈", bronze: "🥉", join: "🎖️" };

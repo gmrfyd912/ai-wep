@@ -485,11 +485,11 @@ export default function RuleEditor() {
 }
 
 const styles = StyleSheet.create({
-  hint: { color: colors.muted, fontSize: 12, lineHeight: 18 },
-  preview: { color: colors.primary, fontSize: 13, fontWeight: "700", lineHeight: 19 },
+  hint: { color: colors.muted, fontSize: 13, lineHeight: 18 },
+  preview: { color: colors.primaryText, fontSize: 13, fontWeight: "700", lineHeight: 19 },
   calcBox: { gap: space.xs, padding: space.sm, borderRadius: 8, borderWidth: 1, borderColor: colors.border },
   badge: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10, borderWidth: 1, borderColor: colors.primary },
-  badgeText: { color: colors.primary, fontSize: 11, fontWeight: "700" },
+  badgeText: { color: colors.primaryText, fontSize: 13, fontWeight: "700" },
   warn: { color: colors.warning, fontSize: 13, lineHeight: 19 },
   error: { color: colors.danger, fontSize: 14 },
   label: { color: colors.text, fontSize: 13, fontWeight: "700", flex: 1 },
