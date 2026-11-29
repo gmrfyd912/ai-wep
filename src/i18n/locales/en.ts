@@ -32,6 +32,10 @@ const en: Translation = {
   login_previewDesc: "Temporary buttons to look around each role's screens until login is connected.",
 
   signup_title: "Sign up",
+
+  signup_stepWho: "Role and course",
+
+  signup_stepAccount: "Account",
   signup_roleLabel: "Account type",
   signup_name: "Name",
   signup_passwordConfirm: "Confirm password",

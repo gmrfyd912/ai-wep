@@ -9,6 +9,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useTranslation } from "react-i18next";
 
 import { LiveOxPopup } from "@/components/LiveOxPopup";
+import { Logo } from "@/components/Logo";
 import { headerOptions } from "@/components/ui";
 import { preloadYard } from "@/game/yardPreload";
 import { loadSavedLanguage } from "@/i18n";
@@ -26,13 +27,7 @@ export default function RootLayout() {
       .finally(() => setReady(true));
   }, []);
 
-  if (!ready) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.bg, justifyContent: "center" }}>
-        <ActivityIndicator color={colors.primary} />
-      </View>
-    );
-  }
+  if (!ready) return <StartingView />;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -55,13 +50,7 @@ function RootStack() {
     return () => clearTimeout(id);
   }, [signedIn]);
   // 저장된 로그인 정보를 읽기 전에는 화면을 그리지 않는다
-  if (!ready) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.bg, justifyContent: "center" }}>
-        <ActivityIndicator color={colors.primary} />
-      </View>
-    );
-  }
+  if (!ready) return <StartingView />;
   return (
     <>
     <Stack screenOptions={{ ...headerOptions, headerBackButtonDisplayMode: "minimal" }}>
@@ -99,5 +88,16 @@ function RootStack() {
     {/* 수업 중 돌발 OX: 교육생은 어느 화면에서든 문제가 뜬다 */}
     <LiveOxPopup />
     </>
+  );
+}
+
+/** 앱을 켤 때 잠깐 보이는 화면: 시작 그림(남색 + 로고)과 같게 이어지도록 */
+function StartingView() {
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.header, justifyContent: "center", alignItems: "center", gap: 24 }}>
+      <StatusBar style="light" />
+      <Logo size={120} animate={false} />
+      <ActivityIndicator color={colors.primary} />
+    </View>
   );
 }

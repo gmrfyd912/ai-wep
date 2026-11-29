@@ -32,6 +32,10 @@ const fil: Translation = {
   login_previewDesc: "Pansamantalang mga button para makita ang screen ng bawat tungkulin habang wala pang login.",
 
   signup_title: "Mag-sign up",
+
+  signup_stepWho: "Tungkulin at kurso",
+
+  signup_stepAccount: "Account",
   signup_roleLabel: "Uri ng account",
   signup_name: "Pangalan",
   signup_passwordConfirm: "Kumpirmahin ang password",

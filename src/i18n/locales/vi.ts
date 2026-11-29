@@ -32,6 +32,10 @@ const vi: Translation = {
   login_previewDesc: "Nút tạm thời để xem màn hình của từng vai trò cho đến khi kết nối chức năng đăng nhập.",
 
   signup_title: "Đăng ký",
+
+  signup_stepWho: "Vai trò và khóa học",
+
+  signup_stepAccount: "Tài khoản",
   signup_roleLabel: "Loại tài khoản",
   signup_name: "Họ tên",
   signup_passwordConfirm: "Xác nhận mật khẩu",

@@ -32,6 +32,10 @@ const id: Translation = {
   login_previewDesc: "Tombol sementara untuk melihat layar setiap peran sampai fitur masuk terhubung.",
 
   signup_title: "Daftar",
+
+  signup_stepWho: "Peran dan kursus",
+
+  signup_stepAccount: "Akun",
   signup_roleLabel: "Jenis akun",
   signup_name: "Nama",
   signup_passwordConfirm: "Konfirmasi kata sandi",

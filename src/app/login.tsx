@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { AppButton, Field, Screen } from "@/components/ui";
+import { Logo } from "@/components/Logo";
+import { AppButton, Card, Field, Screen } from "@/components/ui";
 import { LANGUAGES } from "@/i18n";
 import { goAfterLogin } from "@/lib/afterLogin";
 import { authErrorKey, login } from "@/lib/api";
@@ -47,26 +48,30 @@ export default function LoginScreen() {
       {/* 맨 위 남색 띠가 없는 화면: 상태 표시줄 글자를 어둡게 */}
       <StatusBar style="dark" />
       <Pressable style={styles.lang} onPress={() => router.push("/language")}>
-        <Ionicons name="globe-outline" size={18} color={colors.muted} />
+        <Ionicons name="globe-outline" size={20} color={colors.muted} />
         <Text style={styles.langText}>{langName}</Text>
       </Pressable>
 
       <View style={styles.brand}>
+        {/* 서버를 기다리는 동안 불꽃이 반짝임 */}
+        <Logo size={104} waiting={busy} />
         <Text style={styles.logo}>AI W.E.P</Text>
         <Text style={styles.sub}>{t("common_appSubtitle")}</Text>
       </View>
 
       {notice ? (
         <View style={styles.notice}>
-          <Ionicons name="information-circle-outline" size={18} color={colors.primary} />
+          <Ionicons name="information-circle-outline" size={20} color={colors.primary} />
           <Text style={styles.noticeText}>{t(notice === "updated" ? "login_reloginUpdated" : "login_reloginChanged")}</Text>
         </View>
       ) : null}
-      <Field label={t("login_id")} value={id} onChangeText={setId} autoCorrect={false} />
-      <Field label={t("login_password")} value={pw} onChangeText={setPw} secureTextEntry onSubmitEditing={submit} />
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      <AppButton label={busy ? t("auth_working") : t("login_button")} onPress={submit} disabled={busy} />
-      {busy ? <Text style={styles.muted}>{t("auth_waking")}</Text> : null}
+      <Card style={styles.form}>
+        <Field label={t("login_id")} value={id} onChangeText={setId} autoCorrect={false} />
+        <Field label={t("login_password")} value={pw} onChangeText={setPw} secureTextEntry onSubmitEditing={submit} />
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        <AppButton label={busy ? t("auth_working") : t("login_button")} onPress={submit} disabled={busy} />
+        {busy ? <Text style={styles.muted}>{t("auth_waking")}</Text> : null}
+      </Card>
 
       <Pressable onPress={() => router.push("/forgot")} style={{ alignSelf: "center" }}>
         <Text style={styles.link}>{t("login_forgot")}</Text>
@@ -83,15 +88,16 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  lang: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-end" },
-  langText: { color: colors.muted, fontSize: 14 },
-  brand: { alignItems: "center", marginVertical: space.xl },
-  logo: { color: colors.text, fontSize: 40, fontWeight: "800", letterSpacing: 2 },
-  sub: { color: colors.muted, fontSize: 14, marginTop: 6 },
-  signupRow: { flexDirection: "row", justifyContent: "center", gap: space.sm },
-  muted: { color: colors.muted, textAlign: "center" },
-  link: { color: colors.primaryText, fontWeight: "700" },
-  notice: { flexDirection: "row", alignItems: "center", gap: space.sm, padding: space.md, borderRadius: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.primary },
-  noticeText: { color: colors.text, fontSize: 14, flex: 1 },
+  lang: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-end", minHeight: 40, paddingHorizontal: space.sm },
+  langText: { color: colors.muted, fontSize: 15 },
+  brand: { alignItems: "center", marginTop: space.md, marginBottom: space.lg, gap: 6 },
+  logo: { color: colors.header, fontSize: 34, fontWeight: "900", letterSpacing: 1.5, marginTop: space.sm },
+  sub: { color: colors.muted, fontSize: 15 },
+  form: { gap: space.md, padding: space.lg },
+  signupRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: space.sm, minHeight: 44 },
+  muted: { color: colors.muted, textAlign: "center", fontSize: 14, lineHeight: 20 },
+  link: { color: colors.primaryText, fontWeight: "800", fontSize: 15, paddingVertical: space.sm },
+  notice: { flexDirection: "row", alignItems: "center", gap: space.sm, padding: space.md, borderRadius: 12, backgroundColor: colors.primaryDim, borderWidth: 1, borderColor: colors.primary },
+  noticeText: { color: colors.text, fontSize: 14, flex: 1, lineHeight: 20 },
   error: { color: colors.danger, fontSize: 14 },
 });

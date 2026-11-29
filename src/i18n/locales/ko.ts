@@ -36,6 +36,8 @@ const ko = {
 
   // 회원가입
   signup_title: "회원가입",
+  signup_stepWho: "역할과 과정",
+  signup_stepAccount: "계정 정보",
   signup_roleLabel: "가입 유형",
   signup_name: "이름",
   signup_passwordConfirm: "비밀번호 확인",
