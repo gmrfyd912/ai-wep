@@ -1132,6 +1132,8 @@ export type DailyItem = {
   result: DailyResult | null;
   /** 반 정답률이 낮았던 수업 중 돌발 OX 를 다시 내는 문제 */
   review?: boolean;
+  /** 틀린 개념 복습: 시험에서 반이 많이 틀린 장의 문제 */
+  exam_review?: boolean;
 };
 export type MyDaily =
   | { ready: false; reason: "no_book" | "no_questions"; day: string }
@@ -1374,6 +1376,18 @@ export type TutorReport = {
   reported_at: string;
   lang: string;
 };
+/** 틀린 개념 복습: 시험에서 반이 많이 틀린 장 (웰디 화면 추천 질문) */
+export type ReviewUnit = { key: string; name: string; rate: number };
+export const getTutorReview = () => request<{ units: ReviewUnit[] }>("/tutor/review", {}, BOARD_TIMEOUT);
+export type ExamReview = {
+  units: { key: string; title: string; rate: number }[];
+  until: string;
+  taken: number;
+  min: number;
+  active: boolean;
+  same_book: boolean;
+};
+
 export const listTutorReports = () => request<{ items: TutorReport[] }>("/admin/tutor/reports", {}, BOARD_TIMEOUT);
 export const clearTutorReport = (id: string) =>
   request<{ ok: boolean }>(`/admin/tutor/reports/${id}`, { method: "DELETE" }, BOARD_TIMEOUT);
@@ -2465,6 +2479,8 @@ export type ExamDetail = {
     app_status?: "closed" | "open" | "ended";
     allow_translate?: boolean;
     translate_on?: boolean;
+    /** 틀린 개념 복습: 반에서 많이 틀린 장 (시험을 치른 뒤) */
+    review?: ExamReview | null;
   };
   questions: ExamQuestion[];
   stats: {

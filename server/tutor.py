@@ -552,7 +552,13 @@ def pick_quiz(user, book, rng=random, unit_range=None, kinds=QUIZ_KINDS, strict=
         cands = inside or pool
     fresh = [q for q in cands if q["id"] not in recent]
     cands = fresh or cands
-    if not unit_range:  # 범위를 안 말했으면 많이 틀린 장 쪽으로
+    if not unit_range:  # 범위를 안 말했으면 시험에서 반이 많이 틀린 장 → 내가 많이 틀린 장 쪽으로
+        import exam_review
+        focus = exam_review.focus_for(user["id"], book["id"])
+        if focus:
+            hot = [q for q in cands if q.get("unit_key") in focus]
+            if hot and rng.random() < 0.5:
+                return rng.choice(hot)
         wrong = daily._wrong_units(user["id"], book["id"])
         if wrong:
             weak = [q for q in cands if wrong.get(q.get("unit_key"), 0) > 0]
@@ -1008,8 +1014,8 @@ def run(body: AskBody, user):
             bank_range, make_range = (max(1, spot - 1), min(pages, spot + 1)), (spot, spot)
         elif intent["range"]:
             bank_range = make_range = intent["range"]
-        else:
-            bank_range, make_range = None, None
+        else:  # "용접 결함 문제 내 줘"처럼 장 이름을 말했으면 그 장 (웰디 화면 '시험 복습' 추천 질문)
+            bank_range = make_range = toc_range(book, text) if not intent["that"] else None
         if not intent["new"]:
             q = (pick_quiz(user, book, unit_range=bank_range, kinds=kinds, strict=True) if bank_range
                  else pick_quiz(user, book, unit_range=near if ctx_page else None, kinds=kinds))
@@ -1120,6 +1126,16 @@ class QuizAnswer(BaseModel):
     question_id: str
     answer: int | str
     lang: str = "ko"
+
+
+@router.get("/tutor/review")
+def tutor_review(user=Depends(accounts.current_user)):
+    """웰디 화면 추천 질문: 시험에서 반이 많이 틀린 장 (틀린 개념 복습, 시험 결과가 들어온 뒤 7일)."""
+    book = textbook.current_book()
+    if not book or user.get("role") != "student":
+        return {"units": []}
+    import exam_review
+    return {"units": exam_review.tutor_units(user, book)}
 
 
 @router.post("/tutor/quiz")

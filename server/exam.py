@@ -849,6 +849,18 @@ def delete_exam(eid: str, user=Depends(accounts.current_user)):
     return {"ok": True}
 
 
+def _review(exam):
+    """틀린 개념 복습 (시험을 치른 뒤): 반에서 많이 틀린 장·끝나는 때."""
+    if not is_done(exam):
+        return None
+    import exam_review
+    try:
+        return exam_review.exam_review(exam)
+    except Exception as x:  # noqa: BLE001
+        print("[exam] 복습 계산 실패", str(x)[:160], flush=True)
+        return None
+
+
 @router.get("/exams/{eid}")
 def exam_detail(eid: str, user=Depends(accounts.current_user)):
     exam = _exam(eid)
@@ -883,6 +895,7 @@ def exam_detail(eid: str, user=Depends(accounts.current_user)):
                  "target_names": tnames,
                  "retakes": [{"id": r["id"], "title": r["title"], "status": r["status"], "n": len(r.get("targets") or [])} for r in retakes],
                  "done": is_done(exam), "app_status": exam.get("app_status") or "closed",
+                 "review": _review(exam),
                  "allow_translate": exam.get("allow_translate", True), "translate_on": admin_settings.exam_translate_on(),
                  "book_id": exam.get("book_id"), "book_title": book["title"] if book else None,
                  "units": exam.get("units") or [], "counts": exam.get("counts") or {}, "points": exam.get("points") or {},
