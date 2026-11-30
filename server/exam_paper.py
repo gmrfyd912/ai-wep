@@ -495,15 +495,37 @@ def grade(exam, qs, form, answers, marks_in):
     return saved, marks, raw, mx, score
 
 
+def best_score(root, uid):
+    """평가표에 들어갈 점수: 원래 시험 점수와 재시험 점수(합격점까지만 인정) 중 높은 것. 없으면 None."""
+    ids = [root["id"]] + [r["id"] for r in store.select("exams", {"retake_of": f"eq.{root['id']}", "select": "id"})]
+    rows = store.select("exam_results", {"exam_id": f"in.({','.join(ids)})", "user_id": f"eq.{uid}", "select": "exam_id,score,absent"})
+    cap = float(root.get("pass_score") or 0)
+    vals = []
+    for r in rows:
+        if r.get("absent") or r.get("score") is None:
+            continue
+        v = float(r["score"])
+        vals.append(v if r["exam_id"] == root["id"] else min(v, cap))
+    return max(vals) if vals else None
+
+
+def has_row(exam_id, uid):
+    return bool(store.select("exam_results", {"exam_id": f"eq.{exam_id}", "user_id": f"eq.{uid}", "select": "user_id"}))
+
+
 def _apply_score(exam, uid, score, by):
-    """평가표 이론 항목에 시험 점수 넣기 (결시면 시험에서 온 점수 지우기)."""
-    if not exam.get("item_id"):
+    """평가표 이론 항목에 시험 점수 넣기. 재시험이면 원래 시험의 항목에, 원래 점수와 재시험(합격점까지) 중 높은 점수로.
+    점수가 하나도 없으면(결시) 시험에서 온 점수를 지운다. score 는 예전 호출 모양을 위해 받기만 하고 DB 에서 다시 계산한다."""
+    root = ex._exam(exam["retake_of"]) if exam.get("retake_of") else exam
+    if not root.get("item_id"):
         return
-    if score is None:
-        store.delete("assessment_scores", {"item_id": f"eq.{exam['item_id']}", "user_id": f"eq.{uid}", "source": "eq.exam"})
+    final = best_score(root, uid)
+    if final is None:
+        store.delete("assessment_scores", {"item_id": f"eq.{root['item_id']}", "user_id": f"eq.{uid}", "source": "eq.exam"})
         return
-    store.upsert("assessment_scores", [{"item_id": exam["item_id"], "user_id": uid, "score": score, "source": "exam",
-                                        "submission_id": None, "note": "", "updated_by": by, "updated_at": _now()}],
+    store.upsert("assessment_scores", [{"item_id": root["item_id"], "user_id": uid, "score": round(final, 1), "source": "exam",
+                                        "submission_id": None, "note": "재시험 반영" if final != score else "", "updated_by": by,
+                                        "updated_at": _now()}],
                  on_conflict="item_id,user_id")
 
 
@@ -514,7 +536,7 @@ def exam_results(eid: str, user=Depends(accounts.current_user)):
     e = exam_app.sweep(_locked_exam(eid, user))
     qs = ex._questions(e["id"])
     pts = e.get("points") or {}
-    students = manage._students_of(e["course_id"])[0]
+    students = ex.exam_students(e)
     students.sort(key=lambda s: s.get("name") or "")
     res = {r["user_id"]: r for r in store.select("exam_results", {"exam_id": f"eq.{e['id']}", "select": "*"})}
     forms = {}
@@ -562,7 +584,7 @@ class ResultBody(BaseModel):
 def save_result(eid: str, uid: str, body: ResultBody, user=Depends(accounts.current_user)):
     e = _locked_exam(eid, user)
     uid = manage._uuid(uid)
-    if uid not in {s["id"] for s in manage._students_of(e["course_id"])[0]}:
+    if uid not in {s["id"] for s in ex.exam_students(e)}:
         _err(404, "not_found")
     if body.form not in FORMS:
         _err(400, "ex_bad_form")

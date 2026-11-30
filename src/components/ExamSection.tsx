@@ -96,7 +96,7 @@ function ExamLine({ e, canOpen }: { e: ExamSummary; canOpen: boolean }) {
           {` · ${t("ex_line_meta", { min: e.minutes, pass: e.pass_score })}`}
         </Text>
         <Text style={styles.small}>
-          {e.item_name ? t("ex_line_item", { name: e.item_name }) : t("ex_line_noItem")}
+          {e.retake_of ? t("ex_rt_line", { n: e.targets_n ?? 0 }) : e.item_name ? t("ex_line_item", { name: e.item_name }) : t("ex_line_noItem")}
           {e.exam_at ? ` · ${shortTime(e.exam_at)}` : ""}
         </Text>
       </View>

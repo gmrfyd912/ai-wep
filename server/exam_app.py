@@ -147,7 +147,7 @@ def app_monitor(eid: str, user=Depends(accounts.current_user)):
     """감독 화면: 교육생마다 상태 (none 안 들어옴 / doing 응시 중 / done 제출 / paper 종이 결과 있음)."""
     e = _locked(eid, user)
     qs = ex._questions(e["id"])
-    students = sorted(manage._students_of(e["course_id"])[0], key=lambda s: s.get("name") or "")
+    students = sorted(ex.exam_students(e), key=lambda s: s.get("name") or "")
     res = {r["user_id"]: r for r in store.select("exam_results", {"exam_id": f"eq.{e['id']}", "select": "*"})}
     shorts = [q["id"] for q in qs if q["kind"] == "short"]
     out = []
@@ -178,6 +178,8 @@ def _student_exam(eid, user):
     e = ex._exam(eid)
     if user["role"] != "student" or e["course_id"] not in manage.course_ids_of(user["id"]):
         _err(403, "forbidden")
+    if e.get("targets") and user["id"] not in e["targets"]:     # 재시험: 고른 교육생만
+        _err(403, "forbidden")
     if e["status"] != "locked":
         _err(404, "not_found")
     return sweep(e)
@@ -195,6 +197,7 @@ def _paper(e, row):
             ans[qid] = p.index(ans[qid])
     return {
         "exam": {"id": e["id"], "title": e["title"], "minutes": e.get("minutes"), "form": form,
+                 "can_translate": can_translate(e),
                  "ends_at": e.get("app_ends_at"), "now": _iso(_utc()), "submitted": bool(row.get("submitted_at")),
                  "open": e.get("app_status") == "open" and not _time_over(e), "max_score": ex.total_points(e, qs)},
         "questions": [{"no": n, "id": q["id"], "kind": q["kind"], "points": pts.get(q["kind"], 0), "question": q["question"],
@@ -214,6 +217,8 @@ def my_exams(user=Depends(accounts.current_user)):
     rows = store.select("exams", {"course_id": ex._in(sorted(cids)), "status": "eq.locked", "app_status": "eq.open", "select": "*"})
     out = []
     for e in rows:
+        if e.get("targets") and user["id"] not in e["targets"]:
+            continue
         e = sweep(e)
         if e.get("app_status") != "open":
             continue
@@ -239,7 +244,7 @@ def app_enter(eid: str, body: EnterBody, user=Depends(accounts.current_user)):
     if not row:
         if body.code.strip() != (e.get("app_code") or ""):
             _err(400, "ex_bad_code")
-        roster = sorted(manage._students_of(e["course_id"])[0], key=lambda s: (s.get("name") or "", s["id"]))
+        roster = sorted(ex.exam_students(e), key=lambda s: (s.get("name") or "", s["id"]))
         idx = next((i for i, s in enumerate(roster) if s["id"] == user["id"]), 0)
         now = _iso(_utc())
         row = {"exam_id": e["id"], "user_id": user["id"], "mode": "app", "form": "AB"[idx % 2], "absent": False,
@@ -339,3 +344,87 @@ def app_submit(eid: str, body: AnswersBody, user=Depends(accounts.current_user))
         row = dict(row, answers=_merge(e, row, body.answers))
     _finalize(e, ex._questions(e["id"]), row)
     return {"ok": True}
+
+
+# ---- 번역 보기 (평가 7단계) ----
+import threading  # noqa: E402
+
+TR_SYSTEM = """Translate exam questions for foreign welding trainees from Korean into {lang}.
+Translate ONLY what is given (question text and answer choices). Do not add hints, explanations or answers.
+Keep technical abbreviations (GTAW, SMAW, HAZ...) and numbers/units as they are. Keep it plain.
+Input and output have the same JSON shape: {{"items":[{{"id":"","question":"","choices":[""]}}]}}
+Reply with ONLY the JSON object."""
+TR_CHUNK = 20
+_tr_locks = {}
+_tr_guard = threading.Lock()
+
+
+def can_translate(e):
+    import admin_settings
+    return bool(e.get("allow_translate", True)) and admin_settings.exam_translate_on()
+
+
+def _tr_lock(key):
+    with _tr_guard:
+        return _tr_locks.setdefault(key, threading.Lock())
+
+
+def ensure_exam_translations(e, qs, lang):
+    """시험 문항 번역(문제·보기만)을 언어별로 한 번 만들어 저장. 여러 교육생이 동시에 들어와도 한 번만 만든다."""
+    import daily
+    need = [q for q in qs if lang not in (q.get("translations") or {})]
+    if not need:
+        return qs
+    with _tr_lock((e["id"], lang)):
+        fresh = {q["id"]: q for q in ex._questions(e["id"])}
+        need = [fresh[q["id"]] for q in need if q["id"] in fresh and lang not in (fresh[q["id"]].get("translations") or {})]
+        for i in range(0, len(need), TR_CHUNK):
+            part = need[i:i + TR_CHUNK]
+            items = [{"id": q["id"], "question": q["question"], "choices": q.get("choices") if q["kind"] == "mc" else []} for q in part]
+            try:
+                import json
+                out = daily._ask(ex.textbook.model_name(), TR_SYSTEM.format(lang=daily.LANG_NAMES[lang]),
+                                 json.dumps({"items": items}, ensure_ascii=False), 4000, timeout=90)
+            except Exception as err:  # noqa: BLE001
+                print("[exam] 번역 실패", str(err)[:200], flush=True)
+                continue
+            got = {str(x.get("id")): x for x in (out or {}).get("items") or [] if isinstance(x, dict)}
+            for q in part:
+                t = got.get(q["id"])
+                if not t or not str(t.get("question") or "").strip():
+                    continue
+                ch = [str(c)[:300] for c in t.get("choices") or []]
+                if q["kind"] != "mc" or len(ch) != len(q.get("choices") or []):
+                    ch = []
+                tr = {**(q.get("translations") or {}), lang: {"question": str(t["question"])[:1000], "choices": ch}}
+                store.patch("exam_questions", {"id": f"eq.{q['id']}"}, {"translations": tr})
+                fresh[q["id"]]["translations"] = tr
+        return [fresh.get(q["id"], q) for q in qs]
+
+
+@router.get("/exams/{eid}/app/translation")
+def app_translation(eid: str, lang: str = "", user=Depends(accounts.current_user)):
+    """시험 중 번역 보기: 내 형의 문항 순서·보기 순서대로 {문항 id: {question, choices}}. 정답·해설은 번역하지 않는다."""
+    import daily
+    e = _student_exam(eid, user)
+    row = _row(e["id"], user["id"])
+    if not row or row.get("mode") != "app":
+        _err(404, "ex_not_entered")
+    if lang == "ko" or lang not in daily.LANGS:
+        _err(400, "ex_tr_lang")
+    if not can_translate(e):
+        _err(409, "ex_tr_off")
+    qs = ensure_exam_translations(e, ex._questions(e["id"]), lang)
+    form = row.get("form") or "A"
+    perm = ((e.get("forms") or {}).get(form) or {}).get("perm") or {}
+    out = {}
+    for q in qs:
+        t = (q.get("translations") or {}).get(lang)
+        if not t:
+            continue
+        ch = t.get("choices") or []
+        p = perm.get(q["id"])
+        if ch and p and len(p) == len(ch):
+            ch = [ch[j] for j in p]
+        out[q["id"]] = {"question": t["question"], "choices": ch}
+    return {"lang": lang, "items": out, "missing": len(qs) - len(out)}
