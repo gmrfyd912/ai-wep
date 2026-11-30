@@ -24,9 +24,11 @@ import { StudyBuddy, VOICE } from "@/components/StudyBuddy";
 import {
   answerTutorQuiz,
   askTutorStream,
+  getTutorReview,
   reportQuestion,
   reportTutor,
   type DailyItem,
+  type ReviewUnit,
   type TutorReply,
   type TutorTurn,
 } from "@/lib/api";
@@ -112,6 +114,14 @@ export default function TutorScreen() {
       };
     }, []),
   );
+
+  const [reviewUnits, setReviewUnits] = useState<ReviewUnit[]>([]);
+  useEffect(() => {
+    if (user?.role !== "student") return;
+    getTutorReview()
+      .then((r) => setReviewUnits(r.units))
+      .catch(() => setReviewUnits([]));
+  }, [user?.role]);
 
   useEffect(() => {
     AsyncStorage.multiGet([AUTO_KEY, FOLLOW_KEY]).then(([[, a], [, f]]) => {
@@ -514,6 +524,7 @@ export default function TutorScreen() {
       </View>
 
       <ScrollView ref={list} style={{ flex: 1 }} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
+        {msgs.length === 0 && reviewUnits.length ? <ReviewChips units={reviewUnits} onPick={(q) => send(q)} /> : null}
         {msgs.length === 0 ? <Examples text={t("tutor_examples")} onPick={(q) => send(q)} /> : null}
         {msgs.map((m) =>
           m.who === "me" ? (
@@ -649,6 +660,31 @@ function Examples({ text, onPick }: { text: string; onPick: (q: string) => void 
           </Pressable>
         ))}
       </View>
+    </View>
+  );
+}
+
+/** 틀린 개념 복습: 시험에서 반이 많이 틀린 장 → "○○ 문제 내 줘" 추천 질문 */
+function ReviewChips({ units, onPick }: { units: ReviewUnit[]; onPick: (q: string) => void }) {
+  const { t } = useTranslation();
+  return (
+    <View style={styles.reviewBox}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <Ionicons name="refresh-circle-outline" size={18} color={colors.warning} />
+        <Text style={[styles.examplesHead, { color: colors.text, flex: 1 }]}>{t("tutor_rvHead")}</Text>
+      </View>
+      <View style={styles.exRow}>
+        {units.map((u) => {
+          const q = t("tutor_rvQuiz", { name: u.name });
+          return (
+            <Pressable key={u.key} onPress={() => onPick(q)} style={({ pressed }) => [styles.exChip, styles.reviewChip, pressed && { opacity: 0.6 }]}>
+              <Ionicons name="help-circle-outline" size={14} color={colors.warning} />
+              <Text style={styles.exText}>{q}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={styles.small}>{t("tutor_rvHint")}</Text>
     </View>
   );
 }
@@ -796,6 +832,16 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   exText: { color: colors.text, fontSize: 14 },
+  reviewBox: {
+    gap: space.sm,
+    padding: space.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.warning,
+    backgroundColor: colors.warningDim,
+    marginBottom: space.sm,
+  },
+  reviewChip: { borderColor: colors.warning },
   howTo: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start" },
   meRow: { alignSelf: "flex-end", maxWidth: "85%", backgroundColor: colors.primaryDim, borderRadius: radius.md, borderBottomRightRadius: 2, padding: space.md },
   meText: { color: colors.text, fontSize: 15 },

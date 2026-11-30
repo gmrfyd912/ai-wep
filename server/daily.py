@@ -438,9 +438,16 @@ def _wrong_units(user_id, book_id=None):
     return out
 
 
-def pick_questions(user_id, book, day, rng=random, counts=None, exclude=()):
-    """오늘 문제 고르기 → 문제 id 목록 (OX → 객관식 → 단답형 → 서술형 순). counts 가 없으면 관리자 설정 개수."""
+def pick_questions(user_id, book, day, rng=random, counts=None, exclude=(), focus=None):
+    """오늘 문제 고르기 → 문제 id 목록 (OX → 객관식 → 단답형 → 서술형 순). counts 가 없으면 관리자 설정 개수.
+    focus: 시험에서 반이 많이 틀린 장 (틀린 개념 복습). 없으면 찾아서, 하루 문제의 절반(올림)까지 그 장에서 먼저."""
     st = counts or settings()
+    if focus is None:
+        import exam_review
+        focus = exam_review.focus_for(user_id, book["id"])
+    focus = set(focus or ())
+    total = sum(st.get(k, 0) for k in KINDS)
+    focus_left = (total + 1) // 2 if focus else 0
     exclude = set(exclude)
     pool = store.select("quiz_questions", {"book_id": f"eq.{book['id']}", "status": "eq.active", "select": "id,unit_key,kind"})
     pool = [q for q in pool if q["id"] not in exclude]
@@ -470,6 +477,13 @@ def pick_questions(user_id, book, day, rng=random, counts=None, exclude=()):
         cands.sort(key=lambda q: (q["unit_key"] not in read, -wrong.get(q["unit_key"], 0)))
         seen_units = set()
         chosen = []
+        fc = [q for q in pool if q["kind"] == kind and q["unit_key"] in focus and q["id"] not in recent] if focus_left else []
+        rng.shuffle(fc)
+        for q in fc:  # 틀린 개념 복습: 시험에서 많이 틀린 장 (안 낸 문제만, 되도록 서로 다른 장)
+            if focus_left and len(chosen) < n and q["unit_key"] not in seen_units:
+                chosen.append(q)
+                seen_units.add(q["unit_key"])
+                focus_left -= 1
         for q in cands:  # 되도록 서로 다른 장에서
             if len(chosen) < n and q["unit_key"] not in seen_units:
                 chosen.append(q)
@@ -604,8 +618,11 @@ def my_daily(lang: str = "ko", user=Depends(accounts.current_user)):
     answers = _answers(user["id"], day)
     items = [_public(q, answers.get(q["id"]), lang, book.get("page_offset") or 0) for q in ordered]
     review = set(s.get("review_ids") or [])
-    for i in items:
+    import exam_review
+    focus = exam_review.focus_for(user["id"], book["id"])
+    for i, q in zip(items, ordered):
         i["review"] = i["id"] in review  # 수업 중 돌발 OX 다시 풀기
+        i["exam_review"] = not i["review"] and q.get("unit_key") in focus  # 시험에서 반이 많이 틀린 장
     answered = [i for i in items if i["result"]]
     return {
         "ready": True, "day": day.isoformat(), "book_id": book["id"], "items": items,
