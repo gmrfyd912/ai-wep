@@ -70,6 +70,7 @@ export function examErrorKey(code?: string): string {
     "ex_answer_required", "ex_choices_4", "ex_rubric_required", "ex_locked_kind", "ex_no_range", "ex_no_counts",
     "ex_bank_empty", "ex_empty", "ex_unchecked", "exam_locked", "exam_generating", "ex_has_results", "ex_not_locked", "ex_bad_form", "ex_app_open", "ex_app_closed", "ex_bad_minutes", "ex_bad_code", "ex_has_paper", "ex_submitted", "ex_time_over", "ex_not_entered", "ex_app_doing", "ex_app_absent", "ex_ai_mark_off", "ex_no_short", "ex_no_app_answers", "ex_ai_marking", "ex_need_marking", "ex_no_results", "ex_results_closed", "ex_no_result",
     "final_ai_off", "final_ai_failed", "final_ai_running", "final_ai_nothing", "final_empty",
+    "ex_retake_item", "ex_retake_not_done", "ex_retake_nobody", "ex_bank_not_done", "ex_bank_no_book", "ex_tr_off", "ex_tr_lang",
   ];
   return known.includes(code) ? `ex_err_${code}` : "error_network";
 }

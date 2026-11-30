@@ -6,6 +6,7 @@ import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, T
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 
+import { ExamAfter, RetakeInfo } from "@/components/ExamAfter";
 import { ExamStatePill } from "@/components/ExamSection";
 import { AppButton, Card, Chips, ErrorRetry, Label, LoadingView, Screen, SectionTitle } from "@/components/ui";
 import {
@@ -136,34 +137,40 @@ export default function ExamReview() {
         </View>
         <Text style={styles.small}>{t("ex_r_info", { course: e.course_name, min: e.minutes, pass: e.pass_score })}</Text>
         {e.exam_at || e.room ? <Text style={styles.small}>{[e.exam_at ? shortTime(e.exam_at) : "", e.room].filter(Boolean).join(" · ")}</Text> : null}
-        <Text style={[styles.small, !e.item_name && styles.warn]}>{e.item_name ? t("ex_line_item", { name: e.item_name }) : t("ex_line_noItem")}</Text>
+        {e.retake ? null : (
+          <Text style={[styles.small, !e.item_name && styles.warn]}>{e.item_name ? t("ex_line_item", { name: e.item_name }) : t("ex_line_noItem")}</Text>
+        )}
         {e.book_title ? <Text style={styles.small}>{t("ex_r_range", { book: e.book_title, n: e.units.length })}</Text> : null}
         {!locked && !generating ? (
           <AppButton label={t("ex_r_settings")} icon="options-outline" variant="secondary" onPress={() => router.push({ pathname: "/assess/exam/edit", params: { course: e.course_id, id } })} />
         ) : null}
       </Card>
 
-      {/* 평가표 항목 (시험 뒤에도 바꿀 수 있음) */}
-      <Card style={{ gap: space.sm }}>
-        <Label>{t("ex_f_item")}</Label>
-        {e.theory_items.length ? (
-          <Chips
-            options={[{ value: "", label: t("ex_f_itemNone") }, ...e.theory_items.map((i) => ({ value: i.id, label: `${i.name} (${i.weight})` }))]}
-            value={e.item_id ?? ""}
-            onChange={(v) =>
-              act(async () => {
-                setItemMsg("");
-                const r = await linkExamItem(id, v);
-                if (r.moved) setItemMsg(t("ex_item_moved", { n: r.moved }));
-              })
-            }
-          />
-        ) : (
-          <Text style={styles.warn}>{t("ex_item_noTheory")}</Text>
-        )}
-        <Text style={styles.small}>{t("ex_item_hint")}</Text>
-        {itemMsg ? <Text style={{ color: colors.success, fontSize: 13 }}>{itemMsg}</Text> : null}
-      </Card>
+      <RetakeInfo d={d} />
+
+      {/* 평가표 항목 (시험 뒤에도 바꿀 수 있음, 재시험은 원래 시험 항목으로) */}
+      {e.retake_of ? null : (
+        <Card style={{ gap: space.sm }}>
+          <Label>{t("ex_f_item")}</Label>
+          {e.theory_items.length ? (
+            <Chips
+              options={[{ value: "", label: t("ex_f_itemNone") }, ...e.theory_items.map((i) => ({ value: i.id, label: `${i.name} (${i.weight})` }))]}
+              value={e.item_id ?? ""}
+              onChange={(v) =>
+                act(async () => {
+                  setItemMsg("");
+                  const r = await linkExamItem(id, v);
+                  if (r.moved) setItemMsg(t("ex_item_moved", { n: r.moved }));
+                })
+              }
+            />
+          ) : (
+            <Text style={styles.warn}>{t("ex_item_noTheory")}</Text>
+          )}
+          <Text style={styles.small}>{t("ex_item_hint")}</Text>
+          {itemMsg ? <Text style={{ color: colors.success, fontSize: 13 }}>{itemMsg}</Text> : null}
+        </Card>
+      )}
 
       {/* 출제 */}
       {!locked ? (
@@ -287,6 +294,8 @@ export default function ExamReview() {
           )}
         </Card>
       ) : null}
+
+      <ExamAfter d={d} onChanged={load} />
 
       {d.changes.length ? (
         <Card style={{ gap: 6 }}>

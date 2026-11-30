@@ -288,7 +288,7 @@ def exam_report(e):
     """시험별 결과표: 교육생 줄 + 요약 + 문항별 정답률."""
     qs = ex._questions(e["id"])
     order = [q for _, q, _, _ in ep.form_items(e, qs, "A")]
-    students = sorted(manage._students_of(e["course_id"])[0], key=lambda s: s.get("name") or "")
+    students = sorted(ex.exam_students(e), key=lambda s: s.get("name") or "")
     res = {r["user_id"]: r for r in _results(e["id"])}
     pts = e.get("points") or {}
     rows = []

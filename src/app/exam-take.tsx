@@ -1,11 +1,12 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, Stack, useLocalSearchParams, usePreventRemove } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, BackHandler, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, AppState, BackHandler, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { AppButton, Card, ErrorRetry, LoadingView, Screen } from "@/components/ui";
-import { appExamEvent, enterAppExam, getAppExam, NetworkError, saveAppAnswers, submitAppExam, type AppPaper } from "@/lib/api";
+import { LANGUAGES } from "@/i18n";
+import { appExamEvent, enterAppExam, getAppExam, getAppTranslation, NetworkError, saveAppAnswers, submitAppExam, type AppPaper } from "@/lib/api";
 import { examErrorKey } from "@/lib/assess";
 import { colors, font, radius, space } from "@/theme";
 
@@ -23,7 +24,7 @@ function mmss(sec: number) {
 
 /** 교육생: 앱으로 시험 보기 (입장 코드 → 문제 → 자동 저장 → 제출). 시간은 서버 시각 기준 */
 export default function ExamTake() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [paper, setPaper] = useState<AppPaper | null>(null);
   const [need, setNeed] = useState<{ title: string; open: boolean } | null>(null);
@@ -40,6 +41,27 @@ export default function ExamTake() {
   const pending = useRef<Record<string, number | string | null>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const submitting = useRef(false);
+  // 번역 보기 (문제·보기만, 채점은 한국어 기준)
+  const [trLang, setTrLang] = useState("");
+  const [tr, setTr] = useState<Record<string, { question: string; choices: string[] }>>({});
+  const [trBusy, setTrBusy] = useState(false);
+  const [trErr, setTrErr] = useState("");
+  const pickLang = async (lang: string) => {
+    setTrErr("");
+    setTrLang(lang);
+    if (!lang) return;
+    setTrBusy(true);
+    try {
+      const r = await getAppTranslation(id, lang);
+      setTr(r.items);
+      if (r.missing) setTrErr(t("ex_tr_some"));
+    } catch (e) {
+      setTrLang("");
+      setTrErr(t(examErrorKey(codeOf(e))));
+    } finally {
+      setTrBusy(false);
+    }
+  };
 
   const take = useCallback((p: AppPaper) => {
     offset.current = new Date(p.exam.now).getTime() - Date.now();
@@ -250,6 +272,33 @@ export default function ExamTake() {
         <Text style={styles.title}>{t("ex_take_head", { form: paper.exam.form, n: qs.length, max: paper.exam.max_score })}</Text>
         <Text style={styles.small}>{t("ex_take_autosave")}</Text>
       </Card>
+      {paper.exam.can_translate ? (
+        <Card style={{ gap: 6 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <Ionicons name="language-outline" size={18} color={colors.primary} />
+            <Text style={[styles.name, { flex: 1 }]}>{t("ex_tr_title")}</Text>
+            {trBusy ? <ActivityIndicator size="small" color={colors.primary} /> : null}
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+            {[{ code: "", nativeName: t("ex_tr_off") }, ...LANGUAGES.filter((l) => l.code !== "ko")]
+              .sort((a, b) => (a.code === i18n.language ? -1 : b.code === i18n.language ? 1 : 0))
+              .map((l) => (
+                <Pressable
+                  key={l.code}
+                  disabled={trBusy}
+                  onPress={() => pickLang(l.code)}
+                  style={[styles.langChip, trLang === l.code && styles.picked]}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: trLang === l.code }}
+                >
+                  <Text style={[styles.small, trLang === l.code && { color: colors.primary, fontWeight: "800" }]}>{l.nativeName}</Text>
+                </Pressable>
+              ))}
+          </ScrollView>
+          <Text style={styles.small}>{trBusy ? t("ex_tr_making") : t("ex_tr_hint")}</Text>
+          {trErr ? <Text style={styles.warn}>{trErr}</Text> : null}
+        </Card>
+      ) : null}
       {qs.map((q) => {
         const a = answers[q.id];
         return (
@@ -259,6 +308,7 @@ export default function ExamTake() {
               <Text style={[styles.qText, { flex: 1 }]}>{q.question}</Text>
               <Text style={styles.small}>{t("ex_q_pts", { n: q.points })}</Text>
             </View>
+            {trLang && tr[q.id] ? <Text style={styles.trText}>{tr[q.id].question}</Text> : null}
             {q.kind === "ox" ? (
               <View style={{ flexDirection: "row", gap: space.sm }}>
                 {["O", "X"].map((label, i) => (
@@ -285,7 +335,10 @@ export default function ExamTake() {
                     accessibilityState={{ selected: a === i }}
                   >
                     <Text style={[styles.circle, a === i && { color: colors.primary }]}>{CIRCLE[i]}</Text>
-                    <Text style={[styles.choiceText, a === i && { color: colors.primary, fontWeight: "800" }]}>{c}</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.choiceText, a === i && { color: colors.primary, fontWeight: "800" }]}>{c}</Text>
+                      {trLang && tr[q.id]?.choices[i] ? <Text style={styles.trSmall}>{tr[q.id].choices[i]}</Text> : null}
+                    </View>
                   </Pressable>
                 ))}
               </View>
@@ -335,7 +388,11 @@ const styles = StyleSheet.create({
   picked: { borderColor: colors.primary, backgroundColor: colors.primaryDim },
   choice: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border },
   circle: { color: colors.text, fontSize: 18, fontWeight: "800" },
-  choiceText: { color: colors.text, fontSize: font.body, flex: 1 },
+  choiceText: { color: colors.text, fontSize: font.body },
+  name: { color: colors.text, fontSize: font.body, fontWeight: "800" },
+  langChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  trText: { color: "#2C5DAA", fontSize: font.body - 1, lineHeight: 21, paddingLeft: 4, borderLeftWidth: 3, borderLeftColor: "#BFD3F2" },
+  trSmall: { color: "#2C5DAA", fontSize: 13, lineHeight: 18 },
   input: {
     color: colors.text,
     fontSize: 16,

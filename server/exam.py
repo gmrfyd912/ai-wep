@@ -94,6 +94,21 @@ def _not_locked(exam):
         _err(409, "exam_generating")
 
 
+def exam_students(exam):
+    """이 시험을 볼 교육생 (재시험이면 고른 교육생만)."""
+    studs = manage._students_of(exam["course_id"])[0]
+    targets = set(exam.get("targets") or [])
+    return [x for x in studs if x["id"] in targets] if targets else studs
+
+
+def is_done(exam):
+    """시험을 치렀는지 (결과가 있거나 앱 시험이 끝남) → 문항을 문제 은행으로 보낼 수 있음."""
+    if exam.get("status") != "locked":
+        return False
+    import exam_paper
+    return exam.get("app_status") == "ended" or exam_paper.has_results(exam["id"])
+
+
 def ready_books():
     return store.select("textbooks", {"status": "eq.ready", "select": textbook.SELECT, "order": "created_at.desc"})
 
@@ -131,6 +146,7 @@ def _summary(exam, qs, items):
         "target": sum(counts.get(k, 0) for k in KINDS), "target_points": total_points(exam),
         "question_count": len(qs), "checked": sum(1 for q in qs if q.get("checked")),
         "gen_done": exam.get("gen_done") or 0, "gen_total": exam.get("gen_total") or 0, "gen_error": exam.get("gen_error") or "",
+        "retake_of": exam.get("retake_of"), "targets_n": len(exam.get("targets") or []),
     }
 
 
@@ -575,6 +591,11 @@ def run_generate(exam_id, replace):
         need = {k: max(0, counts.get(k, 0) - have[k]) for k in KINDS}
         stats, seen = class_stats(exam["course_id"], exam.get("book_id"))
         used = {q["bank_id"] for q in qs if q.get("bank_id")}
+        orig_texts = []
+        if exam.get("retake_of"):                       # 재시험: 원래 시험 문항과 겹치지 않게
+            oq = _questions(exam["retake_of"])
+            used |= {x for q in oq for x in (q.get("bank_id"), q.get("exported_id")) if x}
+            orig_texts = [q["question"] for q in oq]
         sort = max([q.get("sort") or 0 for q in qs] + [0])
         new_rows = []
         # 1) 문제 은행
@@ -600,7 +621,7 @@ def run_generate(exam_id, replace):
             for i in range(0, len(slots), PER_CALL_MAX):
                 jobs.append((units[k], slots[i:i + PER_CALL_MAX], wrong_rate(stats, k) >= 0.4))
         store.patch("exams", {"id": f"eq.{exam_id}"}, {"gen_done": 0, "gen_total": len(jobs), "gen_error": ""})
-        existing = [q["question"] for q in qs] + [r["question"] for r in new_rows]
+        existing = [q["question"] for q in qs] + [r["question"] for r in new_rows] + orig_texts
         done, errors, short = [0], [], [0]
         lock = threading.Lock()
         last_ping = [time.time()]
@@ -698,7 +719,7 @@ Q_FIELDS = ("kind", "question", "choices", "answer", "model_answer", "accept", "
 def _q_out(q):
     return {k: q.get(k) for k in ("id", "sort", "kind", "question", "choices", "answer", "model_answer", "accept", "rubric",
                                   "explanation", "page", "unit_key", "unit_title", "difficulty", "source", "flags",
-                                  "checked", "checked_at")}
+                                  "checked", "checked_at")} | {"exported": bool(q.get("exported_id"))}
 
 
 def stats_of(exam, qs, wrong):
@@ -793,22 +814,28 @@ def link_item(eid: str, body: ItemLinkBody, user=Depends(accounts.current_user))
     """평가표 항목 연결·바꾸기. 확정·시험 뒤에도 할 수 있고, 이미 낸 점수를 새 항목으로 옮긴다."""
     exam = _exam(eid)
     _guard(user, exam)
+    if exam.get("retake_of"):
+        _err(409, "ex_retake_item")                     # 재시험 점수는 원래 시험의 항목으로 들어감
     new_id = _clean_body(ExamBody(item_id=body.item_id), exam["course_id"], exam).get("item_id")
     old_id = exam.get("item_id")
     if new_id == old_id:
         return {"ok": True, "moved": 0}
     rows = store.select("exam_results", {"exam_id": f"eq.{exam['id']}", "select": "user_id,score,absent"})
+    rids = [r["id"] for r in store.select("exams", {"retake_of": f"eq.{exam['id']}", "select": "id"})]
+    uids = {r["user_id"] for r in rows}
+    if rids:                                            # 재시험만 본 교육생 점수도 함께 옮긴다
+        uids |= {r["user_id"] for r in store.select("exam_results", {"exam_id": _in(rids), "select": "user_id"})}
     if old_id:
-        for r in rows:
-            store.delete("assessment_scores", {"item_id": f"eq.{old_id}", "user_id": f"eq.{r['user_id']}", "source": "eq.exam"})
+        for uid in sorted(uids):
+            store.delete("assessment_scores", {"item_id": f"eq.{old_id}", "user_id": f"eq.{uid}", "source": "eq.exam"})
     store.patch("exams", {"id": f"eq.{exam['id']}"}, {"item_id": new_id, "updated_at": _now()})
     moved = 0
     if new_id:
         import exam_paper
         e2 = {**exam, "item_id": new_id}
-        for r in rows:
-            if not r.get("absent") and r.get("score") is not None:
-                exam_paper._apply_score(e2, r["user_id"], float(r["score"]), user["id"])
+        for uid in sorted(uids):
+            if exam_paper.best_score(e2, uid) is not None:
+                exam_paper._apply_score(e2, uid, None, user["id"])
                 moved += 1
     return {"ok": True, "moved": moved}
 
@@ -841,8 +868,22 @@ def exam_detail(eid: str, user=Depends(accounts.current_user)):
     if exam.get("book_id"):
         rows = store.select("textbooks", {"id": f"eq.{exam['book_id']}", "select": "id,title"})
         book = rows[0] if rows else None
+    import admin_settings
+    orig = None
+    if exam.get("retake_of"):
+        rows = store.select("exams", {"id": f"eq.{exam['retake_of']}", "select": "id,title,item_id,pass_score"})
+        orig = rows[0] if rows else None
+    retakes = store.select("exams", {"retake_of": f"eq.{exam['id']}", "select": "id,title,status,targets", "order": "created_at.asc"})
+    tset = set(exam.get("targets") or [])
+    tnames = sorted(x["name"] for x in manage._students_of(exam["course_id"])[0] if x["id"] in tset) if tset else []
     return {
         "exam": {**_summary(exam, qs, items), "course_id": exam["course_id"], "course_name": course["name"],
+                 "retake": {"id": orig["id"], "title": orig["title"], "item_name": (items.get(orig.get("item_id")) or {}).get("name"),
+                            "pass_score": orig.get("pass_score")} if orig else None,
+                 "target_names": tnames,
+                 "retakes": [{"id": r["id"], "title": r["title"], "status": r["status"], "n": len(r.get("targets") or [])} for r in retakes],
+                 "done": is_done(exam), "app_status": exam.get("app_status") or "closed",
+                 "allow_translate": exam.get("allow_translate", True), "translate_on": admin_settings.exam_translate_on(),
                  "book_id": exam.get("book_id"), "book_title": book["title"] if book else None,
                  "units": exam.get("units") or [], "counts": exam.get("counts") or {}, "points": exam.get("points") or {},
                  "difficulty": exam.get("difficulty") or {}, "bank_percent": exam.get("bank_percent"),
@@ -1102,3 +1143,116 @@ def unlock_exam(eid: str, user=Depends(accounts.current_user)):
                                                       "updated_at": _now()})
     _log(exam, user, "unlock")
     return {"ok": True}
+
+
+# ---- 평가 7단계: 재시험 · 문제 은행 보내기 · 번역 허용 ----
+
+def _retake_root(exam):
+    return _exam(exam["retake_of"]) if exam.get("retake_of") else exam
+
+
+@router.get("/exams/{eid}/retake-candidates")
+def retake_candidates(eid: str, user=Depends(accounts.current_user)):
+    """재시험 대상 후보: 불합격·결시·응시 안 한 교육생 (기본 선택), 합격한 교육생은 따로."""
+    exam = _exam(eid)
+    _guard(user, exam)
+    root = _retake_root(exam)
+    if root["status"] != "locked":
+        _err(409, "ex_not_locked")
+    import exam_paper
+    pas = float(root.get("pass_score") or 0)
+    out = []
+    for st in sorted(exam_students(root), key=lambda x: x.get("name") or ""):
+        best = exam_paper.best_score(root, st["id"])
+        state = "none" if best is None and not exam_paper.has_row(root["id"], st["id"]) else (
+            "absent" if best is None else ("passed" if best >= pas else "failed"))
+        out.append({"id": st["id"], "name": st["name"], "state": state, "score": best})
+    return {"exam": {"id": root["id"], "title": root["title"], "pass_score": root.get("pass_score")}, "students": out}
+
+
+class RetakeBody(BaseModel):
+    user_ids: list[str] = []
+
+
+@router.post("/exams/{eid}/retake")
+def make_retake(eid: str, body: RetakeBody, user=Depends(accounts.current_user)):
+    """재시험 만들기: 원래 시험 설정을 그대로 복사하고 고른 교육생만 볼 수 있게. 문항은 새로 출제(원래 문항과 겹치지 않게)."""
+    exam = _exam(eid)
+    _guard(user, exam)
+    root = _retake_root(exam)
+    if root["status"] != "locked" or not is_done(root):
+        _err(409, "ex_retake_not_done")
+    allowed = {x["id"] for x in exam_students(root)}
+    ids = sorted(set(body.user_ids) & allowed)
+    if not ids:
+        _err(400, "ex_retake_nobody")
+    n = len(store.select("exams", {"retake_of": f"eq.{root['id']}", "select": "id"})) + 1
+    title = f"{root['title']} 재시험" + (f" {n}" if n > 1 else "")
+    row = _default_row(root["course_id"], title[:TITLE_MAX], None, user["id"])
+    for k in ("book_id", "units", "counts", "points", "minutes", "pass_score", "difficulty", "bank_percent", "weak_focus",
+              "lesson_note", "room", "allow_translate"):
+        if k in root:
+            row[k] = root[k]
+    row.update({"retake_of": root["id"], "targets": ids})
+    store.insert_rows("exams", [row], returning=False)
+    return {"ok": True, "id": row["id"], "title": row["title"], "n": len(ids)}
+
+
+class BankBody(BaseModel):
+    question_ids: list[str] = []
+
+
+BANK_SOURCE = "exam"
+
+
+def bank_row(exam, q, user_id):
+    """시험 문항 → 문제 은행(quiz_questions) 한 줄. 단답형 인정 답·서술형 채점 기준은 choices 칸에 (은행 규칙과 같게)."""
+    if q["kind"] == "mc":
+        choices = q.get("choices") or []
+    elif q["kind"] == "word":
+        choices = [a for a in q.get("accept") or [] if str(a).strip()]
+    elif q["kind"] == "short":
+        choices = [r.get("point") for r in q.get("rubric") or [] if str(r.get("point") or "").strip()]
+    else:
+        choices = []
+    return {"id": str(uuid.uuid4()), "book_id": exam["book_id"], "unit_key": q.get("unit_key") or "",
+            "unit_title": q.get("unit_title") or "", "kind": q["kind"], "question": q["question"], "choices": choices,
+            "answer": q.get("answer"), "model_answer": q.get("model_answer") or "", "explanation": q.get("explanation") or "",
+            "page": q.get("page"), "status": "active", "report_count": 0, "translations": {}, "source": BANK_SOURCE,
+            "created_by": user_id}
+
+
+@router.post("/exams/{eid}/to-bank")
+def to_bank(eid: str, body: BankBody, user=Depends(accounts.current_user)):
+    """끝난 시험의 문항을 골라 문제 은행으로 보낸다 (시험을 치른 뒤에만 — 미리 새면 안 되니까)."""
+    exam = _exam(eid)
+    _guard(user, exam)
+    if not is_done(exam):
+        _err(409, "ex_bank_not_done")
+    if not exam.get("book_id"):
+        _err(400, "ex_bank_no_book")
+    want = set(body.question_ids)
+    qs = [q for q in _questions(exam["id"]) if q["id"] in want]
+    added, skipped = 0, 0
+    for q in qs:
+        if q.get("exported_id") or q.get("source") == "bank" or not q.get("unit_key"):
+            skipped += 1
+            continue
+        r = bank_row(exam, q, user["id"])
+        store.insert_rows("quiz_questions", [r], returning=False)
+        store.patch("exam_questions", {"id": f"eq.{q['id']}"}, {"exported_id": r["id"]})
+        added += 1
+    return {"ok": True, "added": added, "skipped": skipped + len(want) - len(qs)}
+
+
+class TranslateBody(BaseModel):
+    allow: bool
+
+
+@router.post("/exams/{eid}/translate")
+def set_translate(eid: str, body: TranslateBody, user=Depends(accounts.current_user)):
+    """이 시험에서 교육생이 번역을 볼 수 있게 할지 (시험 중에도 바꿀 수 있음)."""
+    exam = _exam(eid)
+    _guard(user, exam)
+    store.patch("exams", {"id": f"eq.{exam['id']}"}, {"allow_translate": body.allow, "updated_at": _now()})
+    return {"ok": True, "allow": body.allow}

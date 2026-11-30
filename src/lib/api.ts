@@ -792,6 +792,7 @@ export type AdminSettings = {
   updated_by?: string | null;
   /** 과정 종합 평가표 AI 최종 의견 (비용, 기본 끔) */
   final_ai?: boolean;
+  exam_translate?: boolean;
 };
 export type OutlineMode = "off" | "staff" | "all";
 export const getAdminSettings = () => request<AdminSettings>("/admin/settings", {}, BOARD_TIMEOUT);
@@ -2405,6 +2406,9 @@ export type ExamSummary = {
   gen_done: number;
   gen_total: number;
   gen_error: string;
+  /** 재시험이면 원래 시험 id, 볼 수 있는 교육생 수 (예전 서버엔 없음) */
+  retake_of?: string | null;
+  targets_n?: number;
 };
 export type CourseExams = {
   course: { id: string; name: string };
@@ -2434,6 +2438,8 @@ export type ExamQuestion = {
   flags: ExamFlag[];
   checked: boolean;
   checked_at: string | null;
+  /** 문제 은행으로 보냄 */
+  exported?: boolean;
 };
 export type ExamDetail = {
   exam: ExamSummary & {
@@ -2451,6 +2457,14 @@ export type ExamDetail = {
     locked_at: string | null;
     forms_ready: boolean;
     theory_items: { id: string; name: string; weight: number }[];
+    /** 평가 7단계 (예전 서버엔 없음) */
+    retake?: { id: string; title: string; item_name: string | null; pass_score: number } | null;
+    target_names?: string[];
+    retakes?: { id: string; title: string; status: ExamStatus; n: number }[];
+    done?: boolean;
+    app_status?: "closed" | "open" | "ended";
+    allow_translate?: boolean;
+    translate_on?: boolean;
   };
   questions: ExamQuestion[];
   stats: {
@@ -2569,7 +2583,7 @@ export const saveExamResult = (
 export type AppExamState = "none" | "doing" | "done" | "paper";
 export type MyExam = { id: string; title: string; minutes: number; ends_at: string; now: string; state: AppExamState };
 export type AppPaper = {
-  exam: { id: string; title: string; minutes: number; form: "A" | "B"; ends_at: string | null; now: string; submitted: boolean; open: boolean; max_score: number };
+  exam: { id: string; title: string; minutes: number; form: "A" | "B"; ends_at: string | null; now: string; submitted: boolean; open: boolean; max_score: number; can_translate?: boolean };
   questions: { no: number; id: string; kind: ExamKind; points: number; question: string; choices: string[] }[];
   answers: Record<string, number | string>;
 };
@@ -2589,6 +2603,17 @@ export type AppMonitor = {
     to_mark: number;
   }[];
 };
+/** 시험 중 번역 보기: 내 형의 보기 순서대로 (정답·해설 없음). 처음 한 명은 AI가 만드는 동안 기다림 */
+export const getAppTranslation = (eid: string, lang: string) =>
+  request<{ lang: string; items: Record<string, { question: string; choices: string[] }>; missing: number }>(`/exams/${eid}/app/translation?lang=${lang}`, {}, 120000);
+export type RetakeCandidate = { id: string; name: string; state: "passed" | "failed" | "absent" | "none"; score: number | null };
+export const getRetakeCandidates = (eid: string) =>
+  request<{ exam: { id: string; title: string; pass_score: number }; students: RetakeCandidate[] }>(`/exams/${eid}/retake-candidates`, {}, BOARD_TIMEOUT);
+export const makeRetake = (eid: string, userIds: string[]) =>
+  request<{ ok: boolean; id: string; title: string; n: number }>(`/exams/${eid}/retake`, jsonInit("POST", { user_ids: userIds }));
+export const examToBank = (eid: string, questionIds: string[]) =>
+  request<{ ok: boolean; added: number; skipped: number }>(`/exams/${eid}/to-bank`, jsonInit("POST", { question_ids: questionIds }));
+export const setExamTranslate = (eid: string, allow: boolean) => request<{ ok: boolean; allow: boolean }>(`/exams/${eid}/translate`, jsonInit("POST", { allow }));
 export const getMyExams = () => request<{ exams: MyExam[] }>("/exams/me", {}, BOARD_TIMEOUT);
 export const enterAppExam = (eid: string, code: string) => request<AppPaper>(`/exams/${eid}/app/enter`, jsonInit("POST", { code }), BOARD_TIMEOUT);
 export const getAppExam = (eid: string) => request<AppPaper>(`/exams/${eid}/app/me`, {}, BOARD_TIMEOUT);
