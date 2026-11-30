@@ -47,10 +47,48 @@ export function ExamAfter({ d, onChanged }: { d: ExamDetail; onChanged: () => vo
   if (e.status !== "locked") return null;
   return (
     <>
+      {e.done && e.review ? <ReviewCard d={d} /> : null}
       <TranslateCard d={d} onChanged={onChanged} />
       {e.done ? <RetakeCard d={d} /> : null}
       {e.done ? <BankCard d={d} onChanged={onChanged} /> : null}
     </>
+  );
+}
+
+/** 틀린 개념 복습: 반에서 많이 틀린 장 → 7일 동안 매일 문제·웰디 추천 질문에 더 */
+function ReviewCard({ d }: { d: ExamDetail }) {
+  const { t } = useTranslation();
+  const r = d.exam.review;
+  if (!r) return null;
+  const until = new Date(r.until);
+  const date = `${until.getMonth() + 1}/${until.getDate()}`;
+  const over = until.getTime() < Date.now();
+  return (
+    <Card style={{ gap: 6 }}>
+      <View style={styles.row}>
+        <Ionicons name="refresh-circle-outline" size={18} color={colors.primary} />
+        <Text style={[styles.name, { flex: 1 }]}>{t("ex_rv_title")}</Text>
+        {r.active ? <Text style={[styles.small, { color: colors.success, fontWeight: "800" }]}>{t("ex_rv_on")}</Text> : null}
+      </View>
+      {r.units.length ? (
+        r.units.map((u) => (
+          <View key={u.key} style={styles.rvRow}>
+            <Text style={[styles.body, { flex: 1 }]} numberOfLines={2}>
+              {u.title}
+            </Text>
+            <Text style={[styles.small, { color: colors.danger, fontWeight: "800" }]}>{t("ex_rv_rate", { n: u.rate })}</Text>
+          </View>
+        ))
+      ) : (
+        <Text style={styles.small}>{r.taken < r.min ? t("ex_rv_few", { n: r.min }) : t("ex_rv_none")}</Text>
+      )}
+      {r.units.length ? (
+        <Text style={styles.small}>
+          {r.active ? t("ex_rv_active", { date }) : !r.same_book ? t("ex_rv_otherBook") : over ? t("ex_rv_over", { date }) : null}
+        </Text>
+      ) : null}
+      <Text style={styles.small}>{t("ex_rv_rule")}</Text>
+    </Card>
   );
 }
 
@@ -251,5 +289,6 @@ const styles = StyleSheet.create({
   err: { color: colors.danger, fontSize: 13, fontWeight: "700" },
   link: { color: colors.primaryText, fontSize: 13, fontWeight: "800", textDecorationLine: "underline" },
   pickRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border },
+  rvRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: colors.border },
   retakeRow: { flexDirection: "row", alignItems: "center", gap: 8, padding: space.sm, borderRadius: radius.md, backgroundColor: colors.cardAlt },
 });
