@@ -45,7 +45,7 @@ function toForm(s: AdminSettings): Form {
 
 const n = (v: string) => Number(String(v).replace(",", "."));
 
-function fromForm(f: Form, crack: boolean, outline: OutlineMode, aiMark: boolean): AdminSettings | null {
+function fromForm(f: Form, crack: boolean, outline: OutlineMode, aiMark: boolean, finalAi: boolean): AdminSettings | null {
   if (NUM_KEYS.some((k) => f[k].trim() === "" || !Number.isFinite(n(f[k])))) return null;
   return {
     pass_score: Math.round(n(f.pass_score)),
@@ -65,6 +65,7 @@ function fromForm(f: Form, crack: boolean, outline: OutlineMode, aiMark: boolean
     tutor_daily_limit: Math.round(n(f.tutor_daily_limit)),
     outline_review: outline,
     exam_ai_mark: aiMark,
+    final_ai: finalAi,
     password_min_length: Math.round(n(f.password_min_length)),
     reset_password: f.reset_password.trim(),
   };
@@ -78,6 +79,7 @@ export default function CriteriaScreen() {
   const [crack, setCrack] = useState(true);
   const [outline, setOutline] = useState<OutlineMode>("staff");
   const [aiMark, setAiMark] = useState(false);
+  const [finalAi, setFinalAi] = useState(false);
   const [meta, setMeta] = useState<{ at?: string | null; by?: string | null }>({});
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
@@ -88,6 +90,7 @@ export default function CriteriaScreen() {
     setCrack(s.crack_fail);
     setOutline(s.outline_review ?? "staff");
     setAiMark(!!s.exam_ai_mark);
+    setFinalAi(!!s.final_ai);
     setMeta({ at: s.updated_at, by: s.updated_by });
   };
 
@@ -124,7 +127,7 @@ export default function CriteriaScreen() {
   const totalOk = Math.abs(total - 100) < 0.01;
 
   const doSave = async () => {
-    const body = fromForm(form, crack, outline, aiMark);
+    const body = fromForm(form, crack, outline, aiMark, finalAi);
     if (!body) return setError(t("crit_errNumbers"));
     setBusy(true);
     setError("");
@@ -203,6 +206,11 @@ export default function CriteriaScreen() {
           <Switch value={aiMark} onValueChange={(v) => (setMsg(""), setAiMark(v))} trackColor={{ true: colors.primary, false: colors.border }} />
         </View>
         <Text style={styles.hint}>{t("crit_examAiMarkHint")}</Text>
+        <View style={styles.switchRow}>
+          <Text style={styles.numLabel}>{t("crit_finalAi")}</Text>
+          <Switch value={finalAi} onValueChange={(v) => (setMsg(""), setFinalAi(v))} trackColor={{ true: colors.primary, false: colors.border }} />
+        </View>
+        <Text style={styles.hint}>{t("crit_finalAiHint")}</Text>
       </Card>
 
       <SectionTitle>{t("crit_outline")}</SectionTitle>
