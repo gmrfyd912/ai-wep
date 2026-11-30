@@ -45,8 +45,11 @@ export function StudyBuddy({
   compact = false,
   lines,
   boxLines,
+  rate = 1.0,
 }: {
   text: string;
+  /** 말 빠르기 (1 = 보통, 웰디 대화에서 "천천히" 하면 0.8) */
+  rate?: number;
   nonce?: number;
   onPress?: () => void;
   onDone?: () => void;
@@ -126,14 +129,14 @@ export function StudyBuddy({
       };
       Speech.speak(text, {
         language: VOICE[i18n.language] ?? i18n.language,
-        rate: 1.0,
+        rate,
         pitch: 1.15,
         onDone: finished,
         onStopped: stopMouth,
         onError: finished,
       });
     },
-    [text, i18n.language, startMouth, stopMouth],
+    [text, i18n.language, startMouth, stopMouth, rate],
   );
 
   // 화면에 들어오면 한 번 인사 (말이 바뀌면 다시)

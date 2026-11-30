@@ -2995,7 +2995,11 @@ const id: Translation = {
   push_testSent: "Terkirim ke {{n}} ponsel. Periksa ponsel Anda.",
   push_testNone: "Tidak ada ponsel Anda yang menerima notifikasi. Masuk di aplikasi terpasang dan izinkan notifikasi.",
   tutor_goAhead: "Ya, silakan bicara.",
-  tutor_voiceTips: "Ketuk 🎤 atau Weldy lalu bicara. Kalau sudah, katakan \"selesai\" atau diam 3 detik. Saat Weldy berbicara pun, panggil \"Hey Weldy\" agar berhenti dan mendengarkan. Katakan \"terima kasih\" untuk selesai.",
+  tutor_voiceTips: "Ketuk 🎤 atau Weldy lalu bicara. Kalau sudah, katakan \"selesai\" atau diam 3 detik. Saat Weldy berbicara pun, panggil \"Hey Weldy\" agar berhenti dan mendengarkan. Katakan \"terima kasih\" untuk selesai. Katakan \"ulangi\" untuk mendengar lagi, \"pelan-pelan\" agar lebih lambat.",
+  tutor_slowOk: "Baik, aku akan bicara pelan-pelan.",
+  tutor_fastOk: "Baik, kembali ke kecepatan biasa.",
+  tutor_noRepeat: "Belum ada jawaban untuk diulang. Tanyakan sesuatu.",
+  tutor_byeSum: "Hari ini kamu bertanya {{n}} hal: {{list}}. Panggil \"Hey Weldy\" kapan saja. Kerja bagus!",
 };
 
 export default id;

@@ -2995,7 +2995,11 @@ const uz: Translation = {
   push_testSent: "{{n}} ta telefonga yuborildi. Telefoningizni tekshiring.",
   push_testNone: "Sizning bildirishnoma oladigan telefoningiz yo'q. O'rnatilgan ilovaga kiring va bildirishnomalarga ruxsat bering.",
   tutor_goAhead: "Ha, gapiring.",
-  tutor_voiceTips: "🎤 yoki Weldyni bosing va gapiring. Tugatgach \"tamom\" deng yoki 3 soniya jim turing. Weldy gapirayotganda ham \"Hey Weldy\" desangiz, to'xtab tinglaydi. Tugatish uchun \"rahmat\" deng.",
+  tutor_voiceTips: "🎤 yoki Weldyni bosing va gapiring. Tugatgach \"tamom\" deng yoki 3 soniya jim turing. Weldy gapirayotganda ham \"Hey Weldy\" desangiz, to'xtab tinglaydi. Tugatish uchun \"rahmat\" deng. Qayta eshitish uchun \"takrorla\", sekin eshitish uchun \"sekinroq\" deng.",
+  tutor_slowOk: "Xo'p, sekinroq gapiraman.",
+  tutor_fastOk: "Xo'p, odatdagi tezlikda gapiraman.",
+  tutor_noRepeat: "Hali takrorlash uchun javob yo'q. Savol bering.",
+  tutor_byeSum: "Bugun {{n}} ta savol berdingiz: {{list}}. Istalgan payt \"Hey Weldy\" deb chaqiring. Barakalla!",
 };
 
 export default uz;
