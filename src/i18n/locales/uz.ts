@@ -2994,6 +2994,8 @@ const uz: Translation = {
   push_test: "Telefonimga sinov yuborish",
   push_testSent: "{{n}} ta telefonga yuborildi. Telefoningizni tekshiring.",
   push_testNone: "Sizning bildirishnoma oladigan telefoningiz yo'q. O'rnatilgan ilovaga kiring va bildirishnomalarga ruxsat bering.",
+  tutor_goAhead: "Ha, gapiring.",
+  tutor_voiceTips: "🎤 yoki Weldyni bosing va gapiring. Tugatgach \"tamom\" deng yoki 3 soniya jim turing. Weldy gapirayotganda ham \"Hey Weldy\" desangiz, to'xtab tinglaydi. Tugatish uchun \"rahmat\" deng.",
 };
 
 export default uz;

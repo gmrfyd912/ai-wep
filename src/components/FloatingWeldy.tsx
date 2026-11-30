@@ -130,6 +130,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   hearing: { borderColor: colors.success, borderWidth: 3 },
-  // 그림(240×364)의 위쪽 얼굴 부분만 보이게
-  img: { width: SIZE * 1.25, height: SIZE * 1.25 * (364 / 240), marginTop: 2 },
+  // 그림(240×364)에서 안전모 꼭대기부터 턱까지 동그라미 안에 다 보이게
+  img: { width: SIZE * 1.06, height: SIZE * 1.06 * (364 / 240), marginTop: -2 },
 });

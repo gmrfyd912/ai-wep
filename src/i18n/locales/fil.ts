@@ -2994,6 +2994,8 @@ const fil: Translation = {
   push_test: "Magpadala ng test sa aking telepono",
   push_testSent: "Naipadala sa {{n}} telepono. Tingnan ang iyong telepono.",
   push_testNone: "Walang telepono mo na tumatanggap ng notification. Mag-log in sa naka-install na app at payagan ang notification.",
+  tutor_goAhead: "Sige, magsalita ka.",
+  tutor_voiceTips: "I-tap ang 🎤 o si Weldy at magsalita. Kapag tapos na, sabihin ang \"tapos na\" o huminto nang 3 segundo. Kahit nagsasalita si Weldy, sabihin ang \"Hey Weldy\" para huminto siya at makinig. Sabihin ang \"salamat\" para tapusin.",
 };
 
 export default fil;

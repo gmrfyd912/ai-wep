@@ -2994,6 +2994,8 @@ const vi: Translation = {
   push_test: "Gửi thử đến điện thoại của tôi",
   push_testSent: "Đã gửi đến {{n}} điện thoại. Hãy kiểm tra.",
   push_testNone: "Không có điện thoại nào của bạn nhận thông báo. Hãy đăng nhập trên ứng dụng đã cài và cho phép thông báo.",
+  tutor_goAhead: "Vâng, bạn nói đi.",
+  tutor_voiceTips: "Chạm 🎤 hoặc Weldy rồi nói. Nói xong thì nói \"xong\" hoặc dừng 3 giây. Khi Weldy đang nói, gọi \"Hey Weldy\" để Weldy dừng và nghe. Nói \"cảm ơn\" để kết thúc.",
 };
 
 export default vi;
