@@ -20,7 +20,7 @@ router = APIRouter()
 KST = timezone(timedelta(hours=9))
 EXPO_URL = "https://exp.host/--/api/v2/push/send"
 KINDS = ("live_ox", "daily", "launch")
-DEFAULT = {"live_ox": True, "daily": True, "launch": True, "daily_time": "08:50"}  # 시각은 예시
+DEFAULT = {"live_ox": True, "daily": False, "launch": True, "daily_time": "08:50"}  # 시각은 예시. 매일 문제 알림은 기본 꺼짐(박사 확인 전)
 LANGS = ("ko", "en", "vi", "th", "fil", "uz", "id", "es")
 
 # 알림 문구 (8개 언어). {name} = 친구 이름
@@ -103,7 +103,7 @@ def remove_token(body: TokenBody, user=Depends(accounts.current_user)):
 
 class PushSettings(BaseModel):
     live_ox: bool = True
-    daily: bool = True
+    daily: bool = False
     launch: bool = True
     daily_time: str = "08:50"
 

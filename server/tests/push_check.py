@@ -58,7 +58,7 @@ def main():
     # 관리자 설정: 관리자만, 끄면 안 보냄, 시각 형식 확인
     assert c.get("/manage/push", headers=S1).status_code == 403
     j = c.get("/manage/push", headers=A).json()
-    assert j["live_ox"] and j["devices"] == 2, j
+    assert j["live_ox"] and not j["daily"] and j["devices"] == 2, j  # 매일 문제 알림은 기본 꺼짐
     assert c.put("/manage/push", json={"live_ox": False, "daily": True, "launch": True, "daily_time": "25:00"}, headers=A).status_code == 400
     assert c.put("/manage/push", json={"live_ox": False, "daily": True, "launch": True, "daily_time": "9:5"}, headers=A).json()["daily_time"] == "09:05"
     sent.clear()
