@@ -17,7 +17,8 @@ import {
   type ViewStyle,
 } from "react-native";
 import { useTranslation } from "react-i18next";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { BottomTabBarHeightContext } from "expo-router/js-tabs";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { NotificationBell } from "@/components/NotificationBell";
 import { colors as lightColors, radius, space, usePalette, scoreColor, type Palette } from "@/theme";
@@ -62,6 +63,10 @@ export function Screen({
   const contentRef = useRef<ViewInstance | null>(null);
   const inputs = useRef(new Set<RefObject<TextInputInstance | null>>());
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+  // 안드로이드 아래 버튼 줄(홈·뒤로가기)·아이폰 홈 막대에 가리지 않게. 탭 화면은 탭 띠가 이미 비켜 주므로 0
+  const insets = useSafeAreaInsets();
+  const inTabs = useContext(BottomTabBarHeightContext) !== undefined;
+  const bottomGap = inTabs ? 0 : insets.bottom;
 
   /** 스크롤 내용 안에서 칸의 위쪽 위치 */
   const topOf = useCallback(
@@ -139,7 +144,7 @@ export function Screen({
         <FormNavContext.Provider value={{ reveal, register, focusNext }}>
           <ScrollView
             ref={ref}
-            contentContainerStyle={keyboardHeight ? { paddingBottom: keyboardHeight + space.xl * 2 } : null}
+            contentContainerStyle={keyboardHeight ? { paddingBottom: keyboardHeight + space.xl * 2 } : footer || !bottomGap ? null : { paddingBottom: bottomGap }}
             keyboardShouldPersistTaps="handled"
             scrollEventThrottle={200}
             onScroll={
@@ -158,9 +163,9 @@ export function Screen({
           </ScrollView>
         </FormNavContext.Provider>
       ) : (
-        <View style={[styles.scrollContent, { flex: 1 }]}>{children}</View>
+        <View style={[styles.scrollContent, { flex: 1 }, !footer && bottomGap ? { paddingBottom: space.xl * 2 + bottomGap } : null]}>{children}</View>
       )}
-      {footer && !keyboardHeight ? <View style={styles.footer}>{footer}</View> : null}
+      {footer && !keyboardHeight ? <View style={[styles.footer, bottomGap ? { paddingBottom: space.md + bottomGap } : null]}>{footer}</View> : null}
     </SafeAreaView>
   );
 }
