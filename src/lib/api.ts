@@ -2639,6 +2639,7 @@ export type FinalList = {
   students: { id: string; name: string; total: number; missing: number; rank: number; status: FinalStatus }[];
 };
 export type FinalOpinion = { status: FinalStatus; ai_text: string; ai_at: string | null; opinion: string; confirmed_at: string | null; updated_at: string | null };
+export type FinalGlance = { key: "total" | "theory" | "practice" | "photo" | "daily" | "live"; value: number | null; unit: string; avg?: number | null };
 export type FinalStudent = {
   course: { id: string; name: string };
   student: { id: string; name: string; login_id: string };
@@ -2662,13 +2663,16 @@ export type FinalStudent = {
   tutor: { n: number };
   weak: { unit: string; n: number; rate: number }[];
   active_days: number;
+  class_avg: number | null;
+  /** 한눈에 보기 막대 (예전 서버엔 없음) */
+  glance?: FinalGlance[];
   opinion: FinalOpinion;
   can_edit: boolean;
   ai_enabled: boolean;
 };
 export const getFinalList = (cid: string) => request<FinalList>(`/final/courses/${cid}`, {}, BOARD_TIMEOUT);
 export const getFinalStudent = (cid: string, uid: string) => request<FinalStudent>(`/final/courses/${cid}/students/${uid}`, {}, BOARD_TIMEOUT);
-export const finalAiOne = (cid: string, uid: string) => request<FinalOpinion>(`/final/courses/${cid}/students/${uid}/ai`, { method: "POST" }, BOARD_TIMEOUT);
+export const finalAiOne = (cid: string, uid: string) => request<FinalOpinion>(`/final/courses/${cid}/students/${uid}/ai`, { method: "POST" }, 120000);
 export const finalAiAll = (cid: string) => request<{ ok: boolean; total: number }>(`/final/courses/${cid}/ai-all`, { method: "POST" });
 export const saveFinalOpinion = (cid: string, uid: string, opinion: string, confirm?: boolean) =>
   request<FinalOpinion>(`/final/courses/${cid}/students/${uid}/opinion`, jsonInit("PUT", { opinion, confirm: confirm ?? null }));

@@ -17,6 +17,7 @@ create table if not exists public.final_reports (
   primary key (course_id, user_id)
 );
 alter table public.final_reports enable row level security;   -- 서버(service key)만 읽고 쓴다
+grant select, insert, update, delete on public.final_reports to service_role;   -- 이 줄이 없으면 서버가 표를 못 읽어요
 
 -- 확인: 0 이 나오면 성공
 select count(*) as final_reports from public.final_reports;

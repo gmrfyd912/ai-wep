@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { AppButton, Card, ErrorRetry, LoadingView, Screen } from "@/components/ui";
@@ -68,7 +68,16 @@ export default function FinalListScreen() {
           !d.ai_enabled ? (
             <Text style={styles.warn}>{t("fin_aiOff")}</Text>
           ) : running ? (
-            <Text style={styles.name}>{t("fin_aiRunning", { done: d.bulk!.done, total: d.bulk!.total })}</Text>
+            <View style={styles.working}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+                <ActivityIndicator size="small" color={colors.primary} />
+                <Text style={[styles.name, { flex: 1 }]}>{t("fin_aiRunning", { done: d.bulk!.done, total: d.bulk!.total })}</Text>
+              </View>
+              <View style={styles.track}>
+                <View style={[styles.fill, { width: `${d.bulk!.total ? Math.max(4, (d.bulk!.done * 100) / d.bulk!.total) : 4}%` }]} />
+              </View>
+              <Text style={styles.small}>{t("fin_aiRunningHint")}</Text>
+            </View>
           ) : (
             <>
               {none > 0 ? <AppButton label={t("fin_aiAll", { n: none })} icon="sparkles-outline" onPress={() => act(() => finalAiAll(course))} disabled={busy} /> : null}
@@ -133,5 +142,8 @@ const styles = StyleSheet.create({
   },
   rank: { color: colors.muted, fontSize: 14, fontWeight: "800", width: 34, textAlign: "center" },
   score: { fontSize: 18, fontWeight: "900" },
+  working: { gap: 6, padding: space.sm, borderRadius: radius.md, backgroundColor: colors.primaryDim },
+  track: { height: 8, borderRadius: 4, backgroundColor: colors.card, overflow: "hidden" },
+  fill: { height: 8, borderRadius: 4, backgroundColor: colors.primary },
   pill: { fontSize: 12, fontWeight: "800", borderRadius: 9, paddingHorizontal: 8, paddingVertical: 2, overflow: "hidden" },
 });

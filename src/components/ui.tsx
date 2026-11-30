@@ -237,30 +237,53 @@ export function AppButton({
   icon,
   disabled,
   soft,
+  loading,
 }: {
   label: string;
-  onPress?: () => void;
+  /** Promise 를 돌려주면(비동기 작업) 끝날 때까지 단추에 돌아가는 표시가 뜨고 다시 누를 수 없다 */
+  onPress?: () => unknown;
   variant?: "primary" | "secondary" | "danger";
   icon?: IconName;
   disabled?: boolean;
   /** 흐리게 보이지만 누를 수 있음 (눌렀을 때 왜 안 되는지 알려 줄 때) */
   soft?: boolean;
+  /** 화면이 직접 '진행 중'을 알려 줄 때 */
+  loading?: boolean;
 }) {
   const { s: styles, c: colors } = useStyles();
+  const [pending, setPending] = useState(false);
+  const alive = useRef(true);
+  useEffect(() => () => void (alive.current = false), []);
+  const spin = pending || !!loading;
   // 주 단추 = 주황(한 화면에 하나), 보조 = 흰 바탕 테두리, 위험 = 빨강
   const bg = variant === "primary" ? colors.primary : variant === "danger" ? colors.danger : colors.secondaryBg;
   const fg = variant === "secondary" ? colors.text : colors.onPrimary;
+  const press = () => {
+    const r = onPress?.() as Promise<unknown> | undefined;
+    if (r && typeof r.then === "function") {
+      setPending(true);
+      r.then(
+        () => alive.current && setPending(false),
+        () => alive.current && setPending(false),
+      );
+    }
+  };
   return (
     <Pressable
-      onPress={onPress}
-      disabled={disabled}
+      onPress={press}
+      disabled={disabled || spin}
+      accessibilityState={{ busy: spin, disabled: disabled || spin }}
       style={({ pressed }) => [
         styles.button,
         variant === "secondary" && styles.buttonSecondary,
-        { backgroundColor: bg, opacity: disabled ? 0.4 : soft ? (pressed ? 0.35 : 0.45) : pressed ? 0.75 : 1 },
+        { backgroundColor: bg, opacity: spin ? 0.8 : disabled ? 0.4 : soft ? (pressed ? 0.35 : 0.45) : pressed ? 0.75 : 1 },
       ]}
     >
-      {icon ? <Ionicons name={icon} size={20} color={variant === "secondary" ? colors.secondaryIcon : fg} /> : null}
+      {spin ? (
+        <ActivityIndicator size="small" color={variant === "secondary" ? colors.primary : fg} />
+      ) : icon ? (
+        <Ionicons name={icon} size={20} color={variant === "secondary" ? colors.secondaryIcon : fg} />
+      ) : null}
       <Text style={[styles.buttonText, { color: fg }]}>{label}</Text>
     </Pressable>
   );

@@ -38,12 +38,57 @@ KST = timezone(timedelta(hours=9))
 SYSTEM = (
     "You write the final evaluation comment for a student finishing a welding vocational training course in Korea. "
     "Use ONLY the facts in the record you are given; do not invent events, certificates or numbers. "
-    "Write in Korean, polite and plain (합니다체), 5 to 8 short lines in total, as three labelled parts: "
-    "'강점:' (what the student did well), '보완할 점:' (what to work on, concrete), "
-    "'추천 진로 방향:' (realistic direction based on the record, e.g. which welding process or job to aim for). "
-    "If the record is thin, say so briefly instead of guessing. "
-    'Reply as {"opinion": "..."} with line breaks as \\n.'
+    "Write in Korean, polite and plain (합니다체). Keep every line short (one sentence, about 25-45 Korean characters) "
+    "and put a concrete number from the record in a line when it helps. "
+    "Fill four parts: 'summary' = one line that sums the student up; 'strengths' = 2-3 lines on what the student did well; "
+    "'improve' = 2-3 concrete lines on what to work on; 'career' = 1-2 realistic lines on which welding process or job to aim for. "
+    "If the record is thin, say so briefly in 'summary' instead of guessing. "
+    'Reply as {"summary": "...", "strengths": ["..."], "improve": ["..."], "career": ["..."]}.'
 )
+
+# 최종 의견 글의 칸 (글 안에서는 [이름] 줄로 나뉨. 교사가 고쳐도 같은 모양이면 앱·PDF 가 칸별로 보여 준다)
+SECTIONS = [("summary", "한 줄 요약"), ("strengths", "강점"), ("improve", "보완할 점"), ("career", "추천 진로 방향")]
+_ALIAS = {"요약": "summary", "한줄요약": "summary", "총평": "summary", "강점": "strengths", "잘한점": "strengths",
+          "보완할점": "improve", "보완점": "improve", "개선할점": "improve", "추천진로방향": "career", "추천진로": "career",
+          "진로방향": "career", "진로": "career"}
+
+
+def compose_opinion(parts):
+    """AI 가 준 칸별 줄 → 저장할 글 ("[강점]\n• …" 모양)."""
+    out = []
+    for key, label in SECTIONS:
+        v = parts.get(key)
+        lines = [v] if isinstance(v, str) else list(v or [])
+        lines = [str(x).strip().lstrip("•-·* ").strip() for x in lines if str(x).strip()]
+        if lines:
+            out.append(f"[{label}]\n" + "\n".join(lines if key == "summary" else [f"• {x}" for x in lines]))
+    return "\n\n".join(out)
+
+
+def parse_opinion(text):
+    """저장된 글 → [(key, label, [줄…])]. 칸 이름이 하나도 없으면 [("", "", 줄들)].
+    "[강점]" 줄과 예전 "강점: …" 모양 모두 읽는다."""
+    import re
+    secs, cur = [], None
+    for raw in (text or "").splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        m = re.match(r"^\[([^\]]{1,12})\]\s*(.*)$", line) or re.match(r"^([가-힣 ]{2,8})\s*[:：]\s*(.*)$", line)
+        key = _ALIAS.get(re.sub(r"\s", "", m.group(1))) if m else None
+        if key:
+            cur = (key, dict(SECTIONS)[key], [])
+            secs.append(cur)
+            rest = m.group(2).strip()
+        else:
+            rest = line
+            if cur is None:
+                cur = ("", "", [])
+                secs.append(cur)
+        rest = re.sub(r"^[•\-·*]\s*", "", rest).strip()
+        if rest:
+            cur[2].append(rest)
+    return [x for x in secs if x[2] or x[0]]
 
 
 def _err(status, code, **extra):
@@ -233,6 +278,7 @@ def record(cid, uid, sheet=None):
         "items": [{"name": i["name"], "kind": i["kind"], "weight": float(i.get("weight") or 0), "score": mine.get(i["id"]),
                    "reflected": round(mine[i["id"]] * float(i.get("weight") or 0) / 100, 1) if i["id"] in mine else None} for i in items],
         "total": total, "missing": missing, "rank": ranks.get(s["id"]), "class_n": len(totals),
+        "class_avg": round(sum(v[0] for v in totals.values()) / len(totals), 1) if totals else None,
         "weight_sum": assessment._weight_sum(items),
         "theory": theory, "practice": practice,
         "photos": {"n": len(shots), "avg": round(sum(x["score"] for x in shots) / len(shots), 1) if shots else None,
@@ -272,10 +318,23 @@ def _facts(d):
 def ai_opinion(d):
     import json
     out = daily._ask(textbook.model_name(), SYSTEM, "Student record (JSON):\n" + json.dumps(_facts(d), ensure_ascii=False), 1500, timeout=90)
-    text = str((out or {}).get("opinion") or "").strip()
+    out = out or {}
+    text = compose_opinion(out) if any(out.get(k) for k, _ in SECTIONS) else str(out.get("opinion") or "").strip()
     if not text:
         raise RuntimeError("ai_empty")
     return text[:OPINION_MAX]
+
+
+def glance(d):
+    """한눈에 보기 막대 (모두 100점·100% 기준). 값이 없으면 None."""
+    th = [x["score"] for x in d["theory"] if not x["absent"] and x["score"] is not None]
+    pr = [x["score"] for x in d["practice"] if x["score"] is not None]
+    return [{"key": "total", "label": "평가 합계", "value": d["total"], "unit": "점", "avg": d.get("class_avg")},
+            {"key": "theory", "label": "이론 시험 평균", "value": _avg(th), "unit": "점"},
+            {"key": "practice", "label": "실습 평가 평균", "value": _avg(pr), "unit": "점"},
+            {"key": "photo", "label": "사진 분석 평균", "value": d["photos"]["avg"], "unit": "점"},
+            {"key": "daily", "label": "매일 문제 정답률", "value": d["daily"]["rate"], "unit": "%"},
+            {"key": "live", "label": "돌발 OX 정답률", "value": d["live"]["rate"], "unit": "%"}]
 
 
 def _save_ai(cid, uid, text):
@@ -325,7 +384,7 @@ def final_student(cid: str, uid: str, user=Depends(accounts.current_user)):
     c = _view_guard(user, cid)
     d = record(c["id"], uid)
     d["photos"]["best"] = d["photos"]["best"] and {k: v for k, v in d["photos"]["best"].items() if k != "photo"}
-    return {**d, "opinion": _opinion_out(_row(c["id"], d["student"]["id"])),
+    return {**d, "glance": glance(d), "opinion": _opinion_out(_row(c["id"], d["student"]["id"])),
             "can_edit": assessment.can_grade(user, c["id"]), "ai_enabled": admin_settings.final_ai_on()}
 
 
@@ -462,7 +521,7 @@ def _photo(path):
 
 def final_pdf(d, row, teacher="", photo=True):
     from reportlab.graphics.charts.lineplots import LinePlot
-    from reportlab.graphics.shapes import Drawing, String
+    from reportlab.graphics.shapes import Drawing, Line, Rect, String
     from reportlab.graphics.widgets.markers import makeMarker
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
@@ -499,6 +558,30 @@ def final_pdf(d, row, teacher="", photo=True):
     info.setStyle(TableStyle(grid + [("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#EEF1F6")),
                                      ("BACKGROUND", (2, 0), (2, -1), colors.HexColor("#EEF1F6"))]))
     story.append(info)
+
+    # 한눈에 보기 (막대)
+    bars = glance(d)
+    row_h, lab_w, val_w = 6.2 * mm, 30 * mm, 38 * mm
+    bw = W - lab_w - val_w
+    dw = Drawing(W, row_h * len(bars) + 5 * mm)
+    top = row_h * len(bars) + 1 * mm
+    for n, b in enumerate(bars):
+        y = top - (n + 1) * row_h
+        v = b["value"]
+        dw.add(String(0, y + 1.6 * mm, b["label"], fontName="NanumB" if b["key"] == "total" else "Nanum", fontSize=8.5))
+        dw.add(Rect(lab_w, y + 0.8 * mm, bw, row_h - 2.4 * mm, fillColor=colors.HexColor("#EEF1F6"), strokeColor=None))
+        if v is not None:
+            c = "#2E9E5B" if v >= 85 else "#F0A21A" if v >= 70 else "#D9534F"
+            dw.add(Rect(lab_w, y + 0.8 * mm, bw * max(0, min(100, v)) / 100, row_h - 2.4 * mm, fillColor=colors.HexColor(c), strokeColor=None))
+        if b.get("avg") is not None:
+            x = lab_w + bw * max(0, min(100, b["avg"])) / 100
+            dw.add(Line(x, y + 0.2 * mm, x, y + row_h - 1 * mm, strokeColor=colors.HexColor("#1E2A4A"), strokeWidth=1.2))
+        txt = "기록 없음" if v is None else _f(v, b["unit"]) + (f" (반 평균 {_f(b['avg'])})" if b.get("avg") is not None else "")
+        dw.add(String(lab_w + bw + 2 * mm, y + 1.6 * mm, txt, fontName="Nanum", fontSize=8))
+    for x in (0, 50, 100):
+        dw.add(String(lab_w + bw * x / 100, 0, str(x), fontName="Nanum", fontSize=6.5, textAnchor="middle", fillColor=colors.HexColor("#888888")))
+    story.append(KeepTogether([P("한눈에 보기", h2), dw, Spacer(1, 3 * mm),
+                               P("모두 100점(100%) 기준. 초록 85 이상 · 주황 70~84 · 빨강 70 미만. 합계 막대의 검은 세로줄은 반 평균.", small)]))
 
     # 1. 평가 점수
     story.append(P("1. 평가 점수", h2))
@@ -578,9 +661,27 @@ def final_pdf(d, row, teacher="", photo=True):
         note = "AI가 교육 기간 기록만 보고 쓴 초안을 담당 교사가 확인하고 고쳐 확정한 의견입니다." if row.get("ai_text") else "담당 교사가 쓴 의견입니다."
     else:
         op, note = "(아직 확정되지 않았어요)", ""
-    box = Table([[P(op)]], colWidths=[W])
-    box.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), 0.8, colors.HexColor("#1E2A4A")), ("TOPPADDING", (0, 0), (-1, -1), 6),
-                             ("BOTTOMPADDING", (0, 0), (-1, -1), 6), ("LEFTPADDING", (0, 0), (-1, -1), 6)]))
+    tone = {"summary": ("#1E2A4A", "#EEF1F6"), "strengths": ("#2E7D4F", "#E8F5EC"), "improve": ("#B8650A", "#FFF3E0"),
+            "career": ("#2C5DAA", "#E8F0FB"), "": ("#1E2A4A", "#FFFFFF")}
+    secs = parse_opinion(op) if row.get("confirmed_at") else []
+    if secs and any(k for k, _, _ in secs):
+        cells, style = [], [("BOX", (0, 0), (-1, -1), 0.8, colors.HexColor("#1E2A4A")),
+                            ("INNERGRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#BBBBBB")), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                            ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5)]
+        for n, (k, label, lines) in enumerate(secs):
+            fg, bg = tone.get(k, tone[""])
+            lab = ParagraphStyle(f"l{n}", parent=bold, textColor=colors.HexColor(fg), alignment=1)
+            body = "<br/>".join(ep._esc(x) if k in ("summary", "") else "• " + ep._esc(x) for x in lines) or "-"
+            cells.append([P(label or "의견", lab), Paragraph(body, bold if k == "summary" else base)])
+            style.append(("BACKGROUND", (0, n), (0, n), colors.HexColor(bg)))
+            if k == "summary":
+                style.append(("BACKGROUND", (1, n), (1, n), colors.HexColor(bg)))
+        box = Table(cells, colWidths=[W * 0.2, W * 0.8])
+        box.setStyle(TableStyle(style))
+    else:
+        box = Table([[P(op)]], colWidths=[W])
+        box.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), 0.8, colors.HexColor("#1E2A4A")), ("TOPPADDING", (0, 0), (-1, -1), 6),
+                                 ("BOTTOMPADDING", (0, 0), (-1, -1), 6), ("LEFTPADDING", (0, 0), (-1, -1), 6)]))
     sign = Table([[P("담당 교사", bold), P(teacher), P("서명", bold), P("")]], colWidths=[W * 0.16, W * 0.34, W * 0.12, W * 0.38],
                  rowHeights=[12 * mm])
     sign.setStyle(TableStyle(grid + [("BACKGROUND", (0, 0), (0, 0), colors.HexColor("#EEF1F6")),
