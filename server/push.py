@@ -1,0 +1,256 @@
+"""휴대폰 알림(푸시) (설치용 앱 2단계, 박사 승인 2026-11-29).
+
+- 앱이 로그인 뒤 Expo 알림 주소를 POST /push/token 으로 알려 준다 (언어도 함께). 로그아웃하면 지운다.
+- 보내기는 Expo 알림 서버(https://exp.host)로. 키가 필요 없고, 안드로이드는 Expo 에 올린 Firebase 키로 간다.
+- 종류: 돌발 OX 시작(live_ox) · 매일 문제 아직 안 풂(daily) · 같은 반 친구 진수식(launch).
+  관리자 설정 app_settings 'push' 에서 종류별 켜기/끄기. 매일 문제 알림 시각은 예시 08:50 (한국 시간, 평일).
+- 매일 문제 알림은 따로 예약 기능 없이, keep-awake 가 10분마다 /health 를 두드릴 때 시각이 지났고 오늘 안 보냈으면 보낸다.
+"""
+import threading
+from datetime import datetime, timedelta, timezone
+
+import requests
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+
+import accounts
+import store
+
+router = APIRouter()
+KST = timezone(timedelta(hours=9))
+EXPO_URL = "https://exp.host/--/api/v2/push/send"
+KINDS = ("live_ox", "daily", "launch")
+DEFAULT = {"live_ox": True, "daily": True, "launch": True, "daily_time": "08:50"}  # 시각은 예시
+LANGS = ("ko", "en", "vi", "th", "fil", "uz", "id", "es")
+
+# 알림 문구 (8개 언어). {name} = 친구 이름
+TEXT = {
+    "live_ox": {
+        "ko": ("돌발 OX!", "지금 문제가 나왔어요. 눌러서 바로 풀어요."),
+        "en": ("Pop OX quiz!", "A question is live now. Tap to answer."),
+        "vi": ("Câu hỏi OX bất ngờ!", "Có câu hỏi ngay bây giờ. Chạm để trả lời."),
+        "th": ("ควิซ OX ด่วน!", "มีคำถามแล้วตอนนี้ แตะเพื่อตอบเลย"),
+        "fil": ("Biglaang OX quiz!", "May tanong na ngayon. I-tap para sumagot."),
+        "uz": ("Kutilmagan OX savol!", "Hozir savol chiqdi. Javob berish uchun bosing."),
+        "id": ("Kuis OX dadakan!", "Ada pertanyaan sekarang. Ketuk untuk menjawab."),
+        "es": ("¡Pregunta OX sorpresa!", "Hay una pregunta ahora. Toca para responder."),
+    },
+    "daily": {
+        "ko": ("오늘의 문제", "오늘 문제를 아직 안 풀었어요. 3문제만 풀어 볼까요?"),
+        "en": ("Today's questions", "You haven't done today's questions yet. Just 3 to go!"),
+        "vi": ("Câu hỏi hôm nay", "Bạn chưa làm câu hỏi hôm nay. Chỉ 3 câu thôi!"),
+        "th": ("คำถามวันนี้", "ยังไม่ได้ทำคำถามวันนี้ แค่ 3 ข้อเอง!"),
+        "fil": ("Mga tanong ngayon", "Hindi mo pa nasasagot ang mga tanong ngayon. 3 lang!"),
+        "uz": ("Bugungi savollar", "Bugungi savollarni hali yechmadingiz. Atigi 3 ta!"),
+        "id": ("Soal hari ini", "Kamu belum mengerjakan soal hari ini. Cuma 3 soal!"),
+        "es": ("Preguntas de hoy", "Aún no hiciste las preguntas de hoy. ¡Solo 3!"),
+    },
+    "launch": {
+        "ko": ("'웰디의 조선소' 진수식", "{name} 님의 배가 진수했어요! 축하해 주세요."),
+        "en": ("Weldy's Shipyard: ship launch", "{name}'s ship was just launched! Send a cheer."),
+        "vi": ("Xưởng đóng tàu của Weldy: lễ hạ thủy", "Tàu của {name} vừa hạ thủy! Hãy chúc mừng nhé."),
+        "th": ("อู่ต่อเรือของ Weldy: พิธีปล่อยเรือ", "เรือของ {name} เพิ่งปล่อยลงน้ำ! ไปแสดงความยินดีกัน"),
+        "fil": ("Shipyard ni Weldy: paglulunsad ng barko", "Inilunsad na ang barko ni {name}! Batiin natin."),
+        "uz": ("Weldyning kemasozlik zavodi: kemani suvga tushirish", "{name}ning kemasi suvga tushirildi! Tabriklang."),
+        "id": ("Galangan Kapal Weldy: peluncuran kapal", "Kapal {name} baru diluncurkan! Beri selamat."),
+        "es": ("El astillero de Weldy: botadura", "¡El barco de {name} fue botado! Felicítalo."),
+    },
+}
+
+_http = requests.Session()
+_daily_lock = threading.Lock()
+
+
+def _err(status, code):
+    raise HTTPException(status, {"code": code})
+
+
+def settings():
+    v = accounts._setting("push", DEFAULT)
+    return {**DEFAULT, **(v or {})}
+
+
+# ---- 기기 등록 ----
+
+class TokenBody(BaseModel):
+    token: str
+    platform: str = "android"
+    lang: str = "ko"
+
+
+def _valid_token(t):
+    return isinstance(t, str) and t.startswith(("ExponentPushToken[", "ExpoPushToken[")) and len(t) < 200
+
+
+@router.post("/push/token")
+def save_token(body: TokenBody, user=Depends(accounts.current_user)):
+    if not _valid_token(body.token):
+        _err(400, "bad_token")
+    lang = body.lang if body.lang in LANGS else "ko"
+    store.upsert("push_tokens", [{"token": body.token, "user_id": user["id"], "platform": body.platform[:10],
+                                  "lang": lang, "updated_at": datetime.now(timezone.utc).isoformat()}], "token")
+    return {"ok": True}
+
+
+@router.post("/push/token/remove")
+def remove_token(body: TokenBody, user=Depends(accounts.current_user)):
+    if _valid_token(body.token):
+        store.delete("push_tokens", {"token": f"eq.{body.token}", "user_id": f"eq.{user['id']}"})
+    return {"ok": True}
+
+
+# ---- 관리자 설정 ----
+
+class PushSettings(BaseModel):
+    live_ox: bool = True
+    daily: bool = True
+    launch: bool = True
+    daily_time: str = "08:50"
+
+
+def _need_admin(user=Depends(accounts.current_user)):
+    if user["role"] != "admin":
+        _err(403, "forbidden")
+    return user
+
+
+def _clean_time(s):
+    try:
+        h, m = (int(x) for x in (s or "").split(":"))
+        if 0 <= h < 24 and 0 <= m < 60:
+            return f"{h:02d}:{m:02d}"
+    except ValueError:
+        pass
+    _err(400, "bad_time")
+
+
+@router.get("/manage/push")
+def get_push(user=Depends(_need_admin)):
+    devices = store.select("push_tokens", {"select": "token"})
+    return {**settings(), "devices": len(devices)}
+
+
+@router.put("/manage/push")
+def put_push(body: PushSettings, user=Depends(_need_admin)):
+    value = {"live_ox": body.live_ox, "daily": body.daily, "launch": body.launch,
+             "daily_time": _clean_time(body.daily_time)}
+    now = datetime.now(timezone.utc).isoformat()
+    if store.select("app_settings", {"key": "eq.push", "select": "key"}):
+        store.patch("app_settings", {"key": "eq.push"}, {"value": value, "updated_at": now})
+    else:
+        store.insert_rows("app_settings", {"key": "push", "value": value}, returning=False)
+    return value
+
+
+@router.post("/manage/push/test")
+def test_push(user=Depends(_need_admin)):
+    """관리자 본인 휴대폰으로 시험 알림 (설정과 상관없이)."""
+    n = _send([user["id"]], "daily", force=True)
+    return {"sent": n}
+
+
+# ---- 보내기 ----
+
+def _messages(rows, kind, name, data):
+    out = []
+    for r in rows:
+        title, body = TEXT[kind].get(r.get("lang") or "ko") or TEXT[kind]["ko"]
+        out.append({"to": r["token"], "title": title, "body": body.format(name=name), "sound": "default",
+                    "channelId": "default", "priority": "high", "data": {"kind": kind, **(data or {})}})
+    return out
+
+
+def _send(user_ids, kind, name="", data=None, force=False):
+    """지금 보내고 보낸 수를 돌려준다. 실패해도 예외를 내지 않는다."""
+    if kind not in KINDS or not user_ids:
+        return 0
+    if not force and not settings().get(kind):
+        return 0
+    ids = sorted({str(u) for u in user_ids})
+    rows = []
+    for i in range(0, len(ids), 100):
+        rows += store.select("push_tokens", {"user_id": f"in.({','.join(ids[i:i + 100])})",
+                                             "select": "token,lang"})
+    msgs = _messages(rows, kind, name, data)
+    sent = 0
+    for i in range(0, len(msgs), 100):
+        part = msgs[i:i + 100]
+        try:
+            r = _http.post(EXPO_URL, json=part, timeout=15,
+                           headers={"Accept": "application/json", "Content-Type": "application/json"})
+            tickets = (r.json() or {}).get("data") or []
+        except Exception as e:  # noqa: BLE001
+            print("[push] 보내기 실패", str(e)[:150], flush=True)
+            continue
+        for m, t in zip(part, tickets):
+            if t.get("status") == "ok":
+                sent += 1
+            elif (t.get("details") or {}).get("error") == "DeviceNotRegistered":
+                try:
+                    store.delete("push_tokens", {"token": f"eq.{m['to']}"})  # 앱을 지운 휴대폰
+                except Exception:  # noqa: BLE001
+                    pass
+    return sent
+
+
+def send(user_ids, kind, name="", data=None):
+    """뒤에서 보낸다 (요청을 기다리게 하지 않음)."""
+    def work():
+        try:
+            _send(user_ids, kind, name, data)
+        except Exception as e:  # noqa: BLE001
+            print("[push] 오류", str(e)[:150], flush=True)
+    threading.Thread(target=work, daemon=True).start()
+
+
+# ---- 매일 문제 알림 (평일, 정한 시각 이후 한 번) ----
+
+def _daily_targets(day):
+    """활동 중인 교육생 중 오늘 매일 문제를 하나도 안 푼 사람 (알림 받는 기기가 있는 사람만)."""
+    tokens = store.select("push_tokens", {"select": "user_id"})
+    uids = sorted({r["user_id"] for r in tokens})
+    if not uids:
+        return []
+    users = []
+    for i in range(0, len(uids), 100):
+        users += store.select("users", {"id": f"in.({','.join(uids[i:i + 100])})", "role": "eq.student",
+                                        "status": "eq.active", "select": "id"})
+    ids = [u["id"] for u in users]
+    done = set()
+    for i in range(0, len(ids), 100):
+        done |= {r["user_id"] for r in store.select("daily_answers", {
+            "user_id": f"in.({','.join(ids[i:i + 100])})", "day": f"eq.{day.isoformat()}", "select": "user_id"})}
+    return [u for u in ids if u not in done]
+
+
+def maybe_daily(now=None):
+    """/health 에서 부른다. 평일 정한 시각이 지났고 오늘 안 보냈으면 뒤에서 보낸다."""
+    now = (now or datetime.now(timezone.utc)).astimezone(KST)
+    if now.weekday() >= 5:
+        return
+    try:
+        st = settings()
+        if not st.get("daily") or now.strftime("%H:%M") < st.get("daily_time", "08:50"):
+            return
+        day = now.date()
+        if accounts._setting("push_daily_sent", {}).get("day") == day.isoformat():
+            return
+    except Exception:  # noqa: BLE001
+        return
+    if not _daily_lock.acquire(blocking=False):
+        return
+
+    def work():
+        try:
+            value = {"day": day.isoformat()}
+            if store.select("app_settings", {"key": "eq.push_daily_sent", "select": "key"}):
+                store.patch("app_settings", {"key": "eq.push_daily_sent"}, {"value": value})
+            else:
+                store.insert_rows("app_settings", {"key": "push_daily_sent", "value": value}, returning=False)
+            n = _send(_daily_targets(day), "daily")
+            print(f"[push] 매일 문제 알림 {n}개", flush=True)
+        except Exception as e:  # noqa: BLE001
+            print("[push] 매일 문제 알림 실패", str(e)[:150], flush=True)
+        finally:
+            _daily_lock.release()
+    threading.Thread(target=work, daemon=True).start()

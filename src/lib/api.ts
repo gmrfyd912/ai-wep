@@ -2704,3 +2704,14 @@ export const saveFinalOpinion = (cid: string, uid: string, opinion: string, conf
 /** uid 가 있으면 그 교육생 PDF, 없으면 반 전체 ZIP (10분 링크) */
 export const getFinalLink = (cid: string, uid?: string) =>
   request<{ fmt: "pdf" | "zip"; path: string }>(`/final/courses/${cid}/links${uid ? `?uid=${uid}` : ""}`, { method: "POST" }, BOARD_TIMEOUT);
+
+// ---- 설치용 앱 2단계: 휴대폰 알림 ----
+
+export type PushSettings = { live_ox: boolean; daily: boolean; launch: boolean; daily_time: string; devices?: number };
+export const savePushToken = (token: string, platform: string, lang: string) =>
+  request<{ ok: boolean }>("/push/token", jsonInit("POST", { token, platform, lang }), 15000);
+export const removePushToken = (token: string) =>
+  request<{ ok: boolean }>("/push/token/remove", jsonInit("POST", { token }), 8000);
+export const getPushSettings = () => request<PushSettings>("/manage/push");
+export const savePushSettings = (v: PushSettings) => request<PushSettings>("/manage/push", jsonInit("PUT", v));
+export const testPush = () => request<{ sent: number }>("/manage/push/test", { method: "POST" });

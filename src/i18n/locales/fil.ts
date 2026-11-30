@@ -2961,6 +2961,24 @@ const fil: Translation = {
   ex_err_ex_unchecked: "May mga tanong na hindi pa nasusuri.",
   ex_err_exam_locked: "Pinal na ang pagsusulit. Kanselahin muna ang pinal.",
   ex_err_exam_generating: "Ginagawa pa ang mga tanong. Subukan muli pagkatapos.",
+  // 설치용 앱 2단계: 떠 있는 웰디·휴대폰 알림
+  fw_label: "Kausapin si Weldy",
+  fw_listening: "Nakikinig… magsalita ka na",
+  settings_floatWeldy: "Ipakita ang lumulutang na Weldy",
+  settings_floatWeldyHint: "I-tap si Weldy sa kahit anong screen para magtanong agad. I-drag para ilipat.",
+  push_title: "Notification sa telepono",
+  push_desc: "I-on/off ang abiso ng biglaang OX, tanong araw-araw at paglulunsad ng barko",
+  push_intro: "Ipinapadala sa mga teleponong pumayag sa notification sa naka-install na app. Hindi sa web version.",
+  push_liveOx: "Nagsimula ang biglaang OX (mga estudyante ng klaseng iyon)",
+  push_daily: "Tanong araw-araw (mga estudyanteng hindi pa sumasagot ngayon)",
+  push_launch: "Paglulunsad ng barko ng kaklase (Shipyard ni Weldy)",
+  push_dailyTime: "Oras ng paalala sa tanong araw-araw",
+  push_dailyTimeHint: "Ipinapadala nang isang beses tuwing weekday pagkalipas ng oras na ito (oras sa Korea, hal. 08:50).",
+  push_errTime: "Ilagay ang oras bilang oras:minuto, gaya ng 08:50.",
+  push_devices: "{{n}} telepono ang tumatanggap ng notification",
+  push_test: "Magpadala ng test sa aking telepono",
+  push_testSent: "Naipadala sa {{n}} telepono. Tingnan ang iyong telepono.",
+  push_testNone: "Walang telepono mo na tumatanggap ng notification. Mag-log in sa naka-install na app at payagan ang notification.",
 };
 
 export default fil;

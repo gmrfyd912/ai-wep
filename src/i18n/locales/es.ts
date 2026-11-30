@@ -2961,6 +2961,24 @@ const es: Translation = {
   ex_err_ex_unchecked: "Hay preguntas sin revisar.",
   ex_err_exam_locked: "Examen confirmado. Anule la confirmación primero.",
   ex_err_exam_generating: "Se están generando preguntas. Inténtelo al terminar.",
+  // 설치용 앱 2단계: 떠 있는 웰디·휴대폰 알림
+  fw_label: "Hablar con Weldy",
+  fw_listening: "Escuchando… habla ahora",
+  settings_floatWeldy: "Mostrar Weldy flotante",
+  settings_floatWeldyHint: "Toca a Weldy en cualquier pantalla para preguntar al instante. Arrástralo para moverlo.",
+  push_title: "Notificaciones del teléfono",
+  push_desc: "Activar o desactivar avisos de OX sorpresa, preguntas diarias y botaduras",
+  push_intro: "Se envían a los teléfonos que permitieron notificaciones en la app instalada. No a la versión web.",
+  push_liveOx: "Empezó un OX sorpresa (alumnos de esa clase)",
+  push_daily: "Preguntas diarias (alumnos que aún no las hicieron hoy)",
+  push_launch: "Botadura de un compañero (El astillero de Weldy)",
+  push_dailyTime: "Hora del aviso de preguntas diarias",
+  push_dailyTimeHint: "Se envía una vez los días laborables después de esta hora (hora de Corea, p. ej. 08:50).",
+  push_errTime: "Escribe la hora como horas:minutos, por ejemplo 08:50.",
+  push_devices: "{{n}} teléfonos reciben notificaciones",
+  push_test: "Enviar una prueba a mi teléfono",
+  push_testSent: "Enviado a {{n}} teléfono(s). Revisa tu teléfono.",
+  push_testNone: "Ningún teléfono tuyo recibe notificaciones. Inicia sesión en la app instalada y permite las notificaciones.",
 };
 
 export default es;

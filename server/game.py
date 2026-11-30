@@ -40,6 +40,7 @@ import accounts
 import daily
 import manage
 import scoring
+import push
 import store
 import textbook
 from admin_settings import _save_setting, need_admin
@@ -1627,6 +1628,17 @@ def _announce(user, kind, ship_id):
         _launches.append({"id": ship_id, "user_id": user["id"], "name": user.get("name") or "", "kind": kind,
                           "courses": set(courses), "at": now})
         _launches[:] = [e for e in _launches if (now - e["at"]).total_seconds() <= LAUNCH_KEEP][-50:]
+    # 같은 반 친구 휴대폰에도 알림 (나 빼고, 뒤에서)
+    threading.Thread(target=_push_launch, args=(dict(user), set(courses)), daemon=True).start()
+
+
+def _push_launch(user, courses):
+    try:
+        mates = {s["id"] for cid in courses for s in manage._students_of(cid)[0]
+                 if s.get("status") == "active" and s["id"] != user["id"]}
+        push.send(mates, "launch", name=user.get("name") or "")
+    except Exception as e:  # noqa: BLE001
+        print("[game] 진수 알림 실패", str(e)[:120], flush=True)
 
 
 def has_recent_launch():

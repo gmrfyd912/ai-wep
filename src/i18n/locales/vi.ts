@@ -2961,6 +2961,24 @@ const vi: Translation = {
   ex_err_ex_unchecked: "Còn câu chưa duyệt.",
   ex_err_exam_locked: "Bài thi đã chốt. Hãy hủy chốt trước.",
   ex_err_exam_generating: "Đang tạo câu hỏi. Hãy thử lại khi xong.",
+  // 설치용 앱 2단계: 떠 있는 웰디·휴대폰 알림
+  fw_label: "Trò chuyện với Weldy",
+  fw_listening: "Đang nghe… hãy nói đi",
+  settings_floatWeldy: "Hiện Weldy nổi",
+  settings_floatWeldyHint: "Chạm vào Weldy ở bất kỳ màn hình nào để hỏi ngay. Kéo để di chuyển.",
+  push_title: "Thông báo điện thoại",
+  push_desc: "Bật/tắt thông báo OX bất ngờ, câu hỏi hằng ngày, lễ hạ thủy",
+  push_intro: "Gửi đến điện thoại đã cho phép thông báo trong ứng dụng đã cài. Không gửi đến bản web.",
+  push_liveOx: "Bắt đầu OX bất ngờ (học viên lớp đó)",
+  push_daily: "Câu hỏi hằng ngày (học viên chưa làm hôm nay)",
+  push_launch: "Lễ hạ thủy của bạn cùng lớp (Xưởng đóng tàu của Weldy)",
+  push_dailyTime: "Giờ nhắc câu hỏi hằng ngày",
+  push_dailyTimeHint: "Gửi một lần vào ngày thường sau giờ này (giờ Hàn Quốc, ví dụ 08:50).",
+  push_errTime: "Hãy nhập giờ dạng giờ:phút, ví dụ 08:50.",
+  push_devices: "{{n}} điện thoại nhận thông báo",
+  push_test: "Gửi thử đến điện thoại của tôi",
+  push_testSent: "Đã gửi đến {{n}} điện thoại. Hãy kiểm tra.",
+  push_testNone: "Không có điện thoại nào của bạn nhận thông báo. Hãy đăng nhập trên ứng dụng đã cài và cho phép thông báo.",
 };
 
 export default vi;

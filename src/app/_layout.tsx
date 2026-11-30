@@ -9,12 +9,14 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useTranslation } from "react-i18next";
 
 import { AppUpdateGate } from "@/components/AppUpdateGate";
+import { FloatingWeldy } from "@/components/FloatingWeldy";
 import { LiveOxPopup } from "@/components/LiveOxPopup";
 import { Logo } from "@/components/Logo";
 import { headerOptions } from "@/components/ui";
 import { preloadYard } from "@/game/yardPreload";
 import { loadSavedLanguage } from "@/i18n";
 import { loadFontScale, onFontScale } from "@/lib/fontScale";
+import { listenPushTaps, registerPush } from "@/lib/push";
 import { SessionProvider, useSession } from "@/state/session";
 import { colors } from "@/theme";
 
@@ -45,8 +47,14 @@ export default function RootLayout() {
 }
 
 function RootStack() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { ready, user } = useSession();
+  // 설치용 앱: 로그인하면(언어를 바꾸면) 휴대폰 알림 주소를 서버에 알림, 알림을 누르면 맞는 화면으로
+  const uid = user?.id;
+  useEffect(() => {
+    if (uid) registerPush(i18n.language);
+  }, [uid, i18n.language]);
+  useEffect(() => listenPushTaps(), []);
   // 로그인한 뒤 뒤에서 조선소 그림을 미리 불러 둠 (조선소에 들어갈 때 기다리지 않게). 첫 화면이 뜬 다음에 시작
   const signedIn = !!user;
   useEffect(() => {
@@ -105,6 +113,8 @@ function RootStack() {
     </Stack>
     {/* 수업 중 돌발 OX: 교육생은 어느 화면에서든 문제가 뜬다 */}
     <LiveOxPopup />
+    {/* 앱 어디서나 웰디: 누르면 대화, 끌어서 옮기기 (게임·시험·교재 화면에서는 숨김) */}
+    <FloatingWeldy />
     {/* 설치용 앱: 새 버전 안내 · 새 앱 설치 화면 (Expo Go·웹에서는 아무것도 안 함) */}
     <AppUpdateGate />
     </>

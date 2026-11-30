@@ -28,6 +28,7 @@ import daily
 import game
 import manage
 import report
+import push
 import store
 import textbook
 
@@ -308,6 +309,7 @@ def start_quiz(course_id, teacher, q, seconds=DEFAULT_SECONDS, offset=0):
             _finish(old)
         _live[course_id] = quiz
     _bg(_prepare, quiz)
+    push.send(list(members), "live_ox", data={"course_id": course_id})  # 휴대폰 알림 (앱이 꺼져 있어도)
     return quiz
 
 
