@@ -784,6 +784,35 @@ def update_exam(eid: str, body: ExamBody, user=Depends(accounts.current_user)):
     return {"ok": True}
 
 
+class ItemLinkBody(BaseModel):
+    item_id: str = ""
+
+
+@router.post("/exams/{eid}/item")
+def link_item(eid: str, body: ItemLinkBody, user=Depends(accounts.current_user)):
+    """평가표 항목 연결·바꾸기. 확정·시험 뒤에도 할 수 있고, 이미 낸 점수를 새 항목으로 옮긴다."""
+    exam = _exam(eid)
+    _guard(user, exam)
+    new_id = _clean_body(ExamBody(item_id=body.item_id), exam["course_id"], exam).get("item_id")
+    old_id = exam.get("item_id")
+    if new_id == old_id:
+        return {"ok": True, "moved": 0}
+    rows = store.select("exam_results", {"exam_id": f"eq.{exam['id']}", "select": "user_id,score,absent"})
+    if old_id:
+        for r in rows:
+            store.delete("assessment_scores", {"item_id": f"eq.{old_id}", "user_id": f"eq.{r['user_id']}", "source": "eq.exam"})
+    store.patch("exams", {"id": f"eq.{exam['id']}"}, {"item_id": new_id, "updated_at": _now()})
+    moved = 0
+    if new_id:
+        import exam_paper
+        e2 = {**exam, "item_id": new_id}
+        for r in rows:
+            if not r.get("absent") and r.get("score") is not None:
+                exam_paper._apply_score(e2, r["user_id"], float(r["score"]), user["id"])
+                moved += 1
+    return {"ok": True, "moved": moved}
+
+
 @router.delete("/exams/{eid}")
 def delete_exam(eid: str, user=Depends(accounts.current_user)):
     exam = _exam(eid)
@@ -818,7 +847,8 @@ def exam_detail(eid: str, user=Depends(accounts.current_user)):
                  "units": exam.get("units") or [], "counts": exam.get("counts") or {}, "points": exam.get("points") or {},
                  "difficulty": exam.get("difficulty") or {}, "bank_percent": exam.get("bank_percent"),
                  "weak_focus": exam.get("weak_focus", True), "lesson_note": exam.get("lesson_note") or "",
-                 "locked_at": exam.get("locked_at"), "forms_ready": bool((exam.get("forms") or {}).get("B"))},
+                 "locked_at": exam.get("locked_at"), "forms_ready": bool((exam.get("forms") or {}).get("B")),
+                 "theory_items": [{"id": i["id"], "name": i["name"], "weight": i["weight"]} for i in items.values() if i["kind"] == "theory"]},
         "questions": [_q_out(q) for q in qs],
         "stats": stats_of(exam, qs, wrong),
         "changes": [{"id": c["id"], "action": c["action"], "at": c["created_at"], "by": names.get(c.get("user_id"), ""),

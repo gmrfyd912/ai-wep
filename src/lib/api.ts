@@ -2448,6 +2448,7 @@ export type ExamDetail = {
     lesson_note: string;
     locked_at: string | null;
     forms_ready: boolean;
+    theory_items: { id: string; name: string; weight: number }[];
   };
   questions: ExamQuestion[];
   stats: {
@@ -2483,6 +2484,9 @@ export const createExam = (cid: string, body: ExamBody) => request<{ id: string 
 export const updateExam = (eid: string, body: ExamBody) => request<{ ok: boolean }>(`/exams/${eid}`, jsonInit("PATCH", body));
 export const deleteExam = (eid: string) => request<{ ok: boolean }>(`/exams/${eid}`, { method: "DELETE" });
 export const getExam = (eid: string) => request<ExamDetail>(`/exams/${eid}`, {}, BOARD_TIMEOUT);
+/** 평가표 항목 연결·바꾸기 (시험 뒤에도 가능, 낸 점수를 옮김). 빈 글자 = 연결 끊기 */
+export const linkExamItem = (eid: string, itemId: string) =>
+  request<{ ok: boolean; moved: number }>(`/exams/${eid}/item`, jsonInit("POST", { item_id: itemId }));
 export const generateExam = (eid: string, replace = false) => request<{ ok: boolean }>(`/exams/${eid}/generate`, jsonInit("POST", { replace }));
 export const addExamQuestion = (eid: string, body: QuestionBody) => request<{ id: string }>(`/exams/${eid}/questions`, jsonInit("POST", body));
 export const editExamQuestion = (eid: string, qid: string, body: QuestionBody) =>

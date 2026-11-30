@@ -11,6 +11,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 
 import { Image } from "expo-image";
@@ -367,6 +368,7 @@ export function OptionSheet({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   return (
     <Modal
       visible={!!group}
@@ -375,7 +377,7 @@ export function OptionSheet({
       onRequestClose={onClose}
     >
       <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.sheet} onPress={() => null}>
+        <Pressable style={[styles.sheet, { paddingBottom: space.lg + insets.bottom }]} onPress={() => null}>
           <View style={styles.sheetHead}>
             <Text style={styles.sheetTitle}>{group?.title}</Text>
             <Pressable
