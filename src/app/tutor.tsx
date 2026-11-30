@@ -1,5 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { createAudioPlayer, type AudioPlayer } from "expo-audio";
+import * as Haptics from "expo-haptics";
 import * as IntentLauncher from "expo-intent-launcher";
 import * as Speech from "expo-speech";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -42,6 +44,17 @@ const AUTO_KEY = "tutor_auto"; // 말이 멈추면 자동으로 보내기
 const FOLLOW_KEY = "tutor_follow"; // 대답 뒤 이어 듣기
 const QUIET_MS = 1500; // 받아쓴 글자가 이만큼 안 바뀌면 말이 끝난 것으로 본다
 const FOLLOW_S = 8; // 대답 뒤 이어 말하기를 기다리는 시간
+const RATE_KEY = "tutor_rate"; // "slow" 이면 웰디가 천천히 말한다
+const SLOW_RATE = 0.8;
+/** "다시 말해줘": 방금 대답을 다시 말한다 */
+const REPEAT_RE =
+  /^\s*(다시\s*(한\s*번\s*)?(말해\s*(줘|주세요|줄래)?|해\s*(줘|주세요)|들려\s*(줘|주세요))?|한\s*번\s*더(\s*(말해|해)\s*(줘|주세요)?)?|뭐라고(요)?|repeat( that)?( please)?|say (that|it) again|again|nói lại|lặp lại|ulangi|sekali lagi|otra vez|repite|ulitin|ulit|takrorla|qaytaring|พูดอีกครั้ง|พูดใหม่)[.!?\s]*$/i;
+/** "천천히": 앞으로 천천히 말한다 (방금 대답도 천천히 다시) */
+const SLOW_RE =
+  /^\s*((좀\s*)?천천히(\s*(말해|해|얘기해)\s*(줘|주세요|줄래)?)?|slow(er)?( down)?( please)?|speak slower|chậm (lại|thôi|hơn)|pelan(-pelan)?|lebih pelan|(más )?despacio|dahan-dahan|sekinroq|ช้า(ๆ|ลง)?(หน่อย)?)[.!?\s]*$/i;
+/** "원래대로": 보통 빠르기로 */
+const FAST_RE =
+  /^\s*(원래대로(\s*(말해|해)\s*(줘|주세요)?)?|(원래|보통)\s*(속도|빠르기)로?(\s*(말해|해)\s*(줘|주세요)?)?|빠르게(\s*(말해|해)\s*(줘|주세요)?)?|normal speed|faster|nhanh (lên|hơn)|lebih cepat|más rápido|bilisan|tezroq|เร็วขึ้น)[.!?\s]*$/i;
 const SILENT_SEND_MS = 3000; // 설치한 앱에서 들을 때: 말한 뒤 이만큼 조용하면 보낸다
 const FIRST_WAIT_MS = 12000; // 설치한 앱: 처음 물어볼 때 말을 기다리는 시간
 const MARK = ["①", "②", "③", "④"];
@@ -124,6 +137,9 @@ export default function TutorScreen() {
   const autoRef = useRef(auto);
   autoRef.current = auto;
   const heard = useRef<(s: string, fin: boolean) => void>(() => undefined);
+  const [rate, setRate] = useState(1.0);
+  const asked = useRef<string[]>([]); // 이번 대화에서 물어본 것 (끝인사 때 한 줄로 정리)
+  const cuePlayer = useRef<AudioPlayer | null>(null);
   const latest = useRef<{ send: (raw: string) => void; voice: (f?: boolean) => void }>({ send: () => undefined, voice: () => undefined });
 
   useFocusEffect(
@@ -150,8 +166,9 @@ export default function TutorScreen() {
   }, [user?.role]);
 
   useEffect(() => {
-    AsyncStorage.multiGet([AUTO_KEY, FOLLOW_KEY, WAKE_KEY]).then(([[, a], [, f], [, w]]) => {
+    AsyncStorage.multiGet([AUTO_KEY, FOLLOW_KEY, WAKE_KEY, RATE_KEY]).then(([[, a], [, f], [, w], [, r]]) => {
       setAuto(a !== "off");
+      if (r === "slow") setRate(SLOW_RATE);
       setFollow(f !== "off");
       wakeOn.current = w === "on";
     });
@@ -163,6 +180,8 @@ export default function TutorScreen() {
       stopTimers();
       Speech.stop();
       stopStream();
+      cuePlayer.current?.remove();
+      cuePlayer.current = null;
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -260,6 +279,21 @@ export default function TutorScreen() {
     );
   };
 
+  /** 이제 말해도 된다는 신호: 짧은 소리 + 진동 */
+  const cue = () => {
+    try {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      if (!cuePlayer.current) {
+        cuePlayer.current = createAudioPlayer(require("../../assets/sfx/ui_open.wav"));
+        cuePlayer.current.volume = 0.5;
+      }
+      const pl = cuePlayer.current;
+      void pl.seekTo(0).then(() => pl.play());
+    } catch {
+      // 소리·진동이 안 되면 그냥 넘어간다
+    }
+  };
+
   /** 학생이 말할 차례: 받아쓴 글자를 입력 칸에 보여 주고, "끝"이나 3초 조용하면 보낸다 */
   const enterUser = (followUp: boolean) => {
     if (!focused.current) return;
@@ -276,6 +310,7 @@ export default function TutorScreen() {
     lastHeard.current = 0;
     setPhase(followUp ? "follow" : "ready");
     setHearing(true);
+    cue();
     const wait = followUp ? FOLLOW_S * 1000 : FIRST_WAIT_MS;
     turnTick.current = setInterval(() => {
       if (mode.current !== "user") return endTurnTick();
@@ -475,11 +510,43 @@ export default function TutorScreen() {
     if (!q) return;
     push({ who: "me", text: q });
     if (CLOSE_RE.test(q)) {
-      push({ who: "buddy", text: t("tutor_bye") });
+      // 끝인사: 이번 대화에서 물어본 것을 한 줄로 정리해 말하고 기록에 남긴다
+      const qs = asked.current;
+      const bye = qs.length
+        ? t("tutor_byeSum", {
+            n: qs.length,
+            list: qs
+              .slice(-3)
+              .map((x) => (x.length > 18 ? `${x.slice(0, 18)}…` : x))
+              .join(", "),
+          })
+        : t("tutor_bye");
+      asked.current = [];
+      push({ who: "buddy", text: bye });
       Keyboard.dismiss();
-      say(t("tutor_bye"), () => setPhase("closed"));
+      silent.current = false;
+      say(bye, () => setPhase("closed"));
       return;
     }
+    const slow = SLOW_RE.test(q);
+    const fast = !slow && FAST_RE.test(q);
+    if (slow || fast || REPEAT_RE.test(q)) {
+      // "천천히" / "원래대로" / "다시 말해줘": 서버에 묻지 않고 방금 대답을 다시 말한다
+      const r = slow ? SLOW_RATE : fast ? 1.0 : rate;
+      if (slow || fast) {
+        setRate(r);
+        AsyncStorage.setItem(RATE_KEY, slow ? "slow" : "normal");
+      }
+      const prev = [...msgs].reverse().find((m) => m.who === "buddy" && (m.res || m.quiz));
+      const again = prev ? (prev.quiz ? `${prev.text} ${quizText(prev.quiz, lang)}` : prev.text) : "";
+      const head = slow ? t("tutor_slowOk") : fast ? t("tutor_fastOk") : "";
+      const line = again ? `${head} ${again}`.trim() : head || t("tutor_noRepeat");
+      Keyboard.dismiss();
+      silent.current = false;
+      say(line, prev?.quiz ? () => setPhase("closed") : undefined);
+      return;
+    }
+    asked.current = [...asked.current, q];
     Speech.stop();
     speaking.current = false;
     afterSpeak.current = null;
@@ -688,7 +755,7 @@ export default function TutorScreen() {
   return (
     <SafeAreaView edges={["left", "right", "bottom"]} style={[styles.root, kb ? { paddingBottom: kb } : null]}>
       <View style={styles.top}>
-        <StudyBuddy text={line} nonce={nonce} onPress={tapBuddy} onDone={onSpoken} hint={t("tutor_tapHint")} size={kb ? 56 : 72} />
+        <StudyBuddy text={line} nonce={nonce} rate={rate} onPress={tapBuddy} onDone={onSpoken} hint={t("tutor_tapHint")} size={kb ? 56 : 72} />
       </View>
 
       <ScrollView ref={list} style={{ flex: 1 }} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">

@@ -2995,7 +2995,11 @@ const en: Translation = {
   push_testSent: "Sent to {{n}} phone(s). Check your phone.",
   push_testNone: "No phone of yours receives notifications. Log in on the installed app and allow notifications.",
   tutor_goAhead: "Yes, go ahead.",
-  tutor_voiceTips: "Tap 🎤 or Weldy and talk. When you're done, say \"done\" or \"that's all\", or pause for 3 seconds. Even while Weldy is talking, say \"Hey Weldy\" to make it stop and listen. Say \"thanks\" or \"stop\" to finish.",
+  tutor_voiceTips: "Tap 🎤 or Weldy and talk. When you're done, say \"done\" or \"that's all\", or pause for 3 seconds. Even while Weldy is talking, say \"Hey Weldy\" to make it stop and listen. Say \"thanks\" or \"stop\" to finish. Say \"say it again\" to hear the last answer, \"slower\" for slow speech (\"normal speed\" to undo).",
+  tutor_slowOk: "Okay, I will speak slowly.",
+  tutor_fastOk: "Okay, back to normal speed.",
+  tutor_noRepeat: "There is no answer to repeat yet. Ask me something.",
+  tutor_byeSum: "Today you asked {{n}} question(s): {{list}}. Call \"Hey Weldy\" anytime. Good work!",
 };
 
 export default en;

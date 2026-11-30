@@ -2995,7 +2995,11 @@ const es: Translation = {
   push_testSent: "Enviado a {{n}} teléfono(s). Revisa tu teléfono.",
   push_testNone: "Ningún teléfono tuyo recibe notificaciones. Inicia sesión en la app instalada y permite las notificaciones.",
   tutor_goAhead: "Sí, dime.",
-  tutor_voiceTips: "Toca 🎤 o a Weldy y habla. Cuando termines, di \"listo\" o espera 3 segundos. Aunque Weldy esté hablando, di \"Hey Weldy\" para que pare y te escuche. Di \"gracias\" para terminar.",
+  tutor_voiceTips: "Toca 🎤 o a Weldy y habla. Cuando termines, di \"listo\" o espera 3 segundos. Aunque Weldy esté hablando, di \"Hey Weldy\" para que pare y te escuche. Di \"gracias\" para terminar. Di \"repite\" para oír de nuevo, \"más despacio\" para hablar lento.",
+  tutor_slowOk: "Vale, hablaré más despacio.",
+  tutor_fastOk: "Vale, vuelvo a la velocidad normal.",
+  tutor_noRepeat: "Aún no hay respuesta que repetir. Pregúntame algo.",
+  tutor_byeSum: "Hoy preguntaste {{n}} cosa(s): {{list}}. Llama \"Hey Weldy\" cuando quieras. ¡Buen trabajo!",
 };
 
 export default es;

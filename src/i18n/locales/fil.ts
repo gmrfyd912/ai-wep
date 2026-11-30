@@ -2995,7 +2995,11 @@ const fil: Translation = {
   push_testSent: "Naipadala sa {{n}} telepono. Tingnan ang iyong telepono.",
   push_testNone: "Walang telepono mo na tumatanggap ng notification. Mag-log in sa naka-install na app at payagan ang notification.",
   tutor_goAhead: "Sige, magsalita ka.",
-  tutor_voiceTips: "I-tap ang 🎤 o si Weldy at magsalita. Kapag tapos na, sabihin ang \"tapos na\" o huminto nang 3 segundo. Kahit nagsasalita si Weldy, sabihin ang \"Hey Weldy\" para huminto siya at makinig. Sabihin ang \"salamat\" para tapusin.",
+  tutor_voiceTips: "I-tap ang 🎤 o si Weldy at magsalita. Kapag tapos na, sabihin ang \"tapos na\" o huminto nang 3 segundo. Kahit nagsasalita si Weldy, sabihin ang \"Hey Weldy\" para huminto siya at makinig. Sabihin ang \"salamat\" para tapusin. Sabihin ang \"ulitin\" para marinig ulit, \"dahan-dahan\" para bumagal.",
+  tutor_slowOk: "Sige, dahan-dahan akong magsasalita.",
+  tutor_fastOk: "Sige, babalik ako sa normal na bilis.",
+  tutor_noRepeat: "Wala pang sagot na uulitin. Magtanong ka.",
+  tutor_byeSum: "Ngayon nagtanong ka ng {{n}}: {{list}}. Tawagin mo lang ang \"Hey Weldy\" kahit kailan. Magaling!",
 };
 
 export default fil;
