@@ -1,8 +1,10 @@
 import { Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
-import { Linking, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { FinalOpinionView } from "@/components/FinalOpinionView";
+import { GlanceBars } from "@/components/GlanceBars";
 import { ScoreSpark } from "@/components/ScoreSpark";
 import {
   AppButton,
@@ -40,6 +42,8 @@ export default function FinalStudentScreen() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
+  const [mode, setMode] = useState<"view" | "edit">("view");
 
   const load = useCallback(() => {
     setFailed(false);
@@ -86,6 +90,17 @@ export default function FinalStudentScreen() {
     setD({ ...d, opinion: o });
     setText(o.opinion);
   };
+  const askAi = () =>
+    act(async () => {
+      setAiBusy(true);
+      try {
+        apply(await finalAiOne(course, uid));
+        setMode("view");
+      } finally {
+        setAiBusy(false);
+      }
+    });
+  const showEdit = mode === "edit" || !text.trim();
   const p = d.photos;
   const trend = p.trend
     .filter((w) => w.avg !== null)
@@ -118,6 +133,15 @@ export default function FinalStudentScreen() {
           }
         />
       </Card>
+
+      {d.glance?.length ? (
+        <>
+          <SectionTitle>{t("fin_glance")}</SectionTitle>
+          <Card>
+            <GlanceBars rows={d.glance} />
+          </Card>
+        </>
+      ) : null}
 
       <SectionTitle>{t("fin_scores")}</SectionTitle>
       <Card style={{ gap: 6 }}>
@@ -240,104 +264,105 @@ export default function FinalStudentScreen() {
             })}
           </Text>
         ) : null}
-        {d.can_edit ? (
+        {d.can_edit && confirmed ? (
           <>
-            {!confirmed ? (
-              <Text style={styles.small}>{t("fin_opinionHint")}</Text>
-            ) : null}
-            {confirmed ? null : d.ai_enabled ? (
-              !confirmed ? (
-                <>
-                  <AppButton
-                    label={t(op.ai_text ? "fin_aiAgain" : "fin_aiOne")}
-                    icon="sparkles-outline"
-                    variant="secondary"
-                    disabled={busy}
-                    onPress={() =>
-                      act(async () => apply(await finalAiOne(course, uid)))
-                    }
-                  />
-                  {op.ai_text ? (
-                    <Text style={styles.small}>{t("fin_aiAgainHint")}</Text>
-                  ) : null}
-                </>
-              ) : null
+            <FinalOpinionView text={op.opinion} />
+            <AppButton
+              label={t("fin_unconfirm")}
+              icon="lock-open-outline"
+              variant="secondary"
+              disabled={busy}
+              onPress={() => act(async () => apply(await saveFinalOpinion(course, uid, text, false)))}
+            />
+          </>
+        ) : d.can_edit ? (
+          <>
+            <Text style={styles.small}>{t("fin_opinionHint")}</Text>
+            {d.ai_enabled ? (
+              <>
+                <AppButton
+                  label={t(op.ai_text ? "fin_aiAgain" : "fin_aiOne")}
+                  icon="sparkles-outline"
+                  variant="secondary"
+                  disabled={busy}
+                  loading={aiBusy}
+                  onPress={askAi}
+                />
+                {aiBusy ? (
+                  <View style={styles.working}>
+                    <ActivityIndicator size="small" color={colors.primary} />
+                    <Text style={[styles.small, { flex: 1, color: colors.text }]}>{t("fin_aiWorking")}</Text>
+                  </View>
+                ) : op.ai_text ? (
+                  <Text style={styles.small}>{t("fin_aiAgainHint")}</Text>
+                ) : null}
+              </>
             ) : (
               <Text style={styles.warn}>{t("fin_aiOff")}</Text>
             )}
-            {confirmed ? (
-              <Text style={[styles.body, styles.done]}>{op.opinion}</Text>
+            {text.trim() ? (
+              <View style={styles.tabs}>
+                {(["view", "edit"] as const).map((m) => (
+                  <Pressable
+                    key={m}
+                    onPress={() => setMode(m)}
+                    style={[styles.tab, (m === "edit") === showEdit && styles.tabOn]}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: (m === "edit") === showEdit }}
+                  >
+                    <Text style={[styles.tabText, (m === "edit") === showEdit && styles.tabTextOn]}>
+                      {t(m === "view" ? "fin_view" : "fin_edit")}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+            {showEdit ? (
+              <>
+                <TextInput
+                  style={styles.input}
+                  value={text}
+                  onChangeText={(v) => (setMsg(""), setText(v))}
+                  multiline
+                  placeholder={t("fin_opinionPh")}
+                  placeholderTextColor={colors.faint}
+                  maxLength={2000}
+                  accessibilityLabel={t("fin_opinion")}
+                />
+                <Text style={styles.small}>{t("fin_editHint")}</Text>
+              </>
             ) : (
-              <TextInput
-                style={styles.input}
-                value={text}
-                onChangeText={(v) => (setMsg(""), setText(v))}
-                multiline
-                placeholder={t("fin_opinionPh")}
-                placeholderTextColor={colors.faint}
-                maxLength={2000}
-                accessibilityLabel={t("fin_opinion")}
-              />
+              <FinalOpinionView text={text} />
             )}
-            {!confirmed && op.ai_text && op.ai_text !== text ? (
+            {op.ai_text && op.ai_text !== text ? (
               <View style={styles.aiBox}>
                 <Text style={styles.label}>{t("fin_aiDraft")}</Text>
                 <Text style={styles.small}>{op.ai_text}</Text>
               </View>
             ) : null}
-            {confirmed ? (
-              <AppButton
-                label={t("fin_unconfirm")}
-                icon="lock-open-outline"
-                variant="secondary"
-                disabled={busy}
-                onPress={() =>
-                  act(async () =>
-                    apply(await saveFinalOpinion(course, uid, text, false)),
-                  )
-                }
-              />
-            ) : (
-              <View style={{ flexDirection: "row", gap: space.sm }}>
-                <View style={{ flex: 1 }}>
-                  <AppButton
-                    label={t("common_save")}
-                    icon="save-outline"
-                    variant="secondary"
-                    disabled={busy}
-                    onPress={() =>
-                      act(
-                        async () =>
-                          apply(await saveFinalOpinion(course, uid, text)),
-                        t("fin_saved"),
-                      )
-                    }
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <AppButton
-                    label={t("fin_confirm")}
-                    icon="checkmark-circle-outline"
-                    disabled={busy || !text.trim()}
-                    onPress={() =>
-                      act(
-                        async () =>
-                          apply(
-                            await saveFinalOpinion(course, uid, text, true),
-                          ),
-                        t("fin_confirmed"),
-                      )
-                    }
-                  />
-                </View>
+            <View style={{ flexDirection: "row", gap: space.sm }}>
+              <View style={{ flex: 1 }}>
+                <AppButton
+                  label={t("common_save")}
+                  icon="save-outline"
+                  variant="secondary"
+                  disabled={busy}
+                  onPress={() => act(async () => apply(await saveFinalOpinion(course, uid, text)), t("fin_saved"))}
+                />
               </View>
-            )}
+              <View style={{ flex: 1 }}>
+                <AppButton
+                  label={t("fin_confirm")}
+                  icon="checkmark-circle-outline"
+                  disabled={busy || !text.trim()}
+                  onPress={() => act(async () => apply(await saveFinalOpinion(course, uid, text, true)), t("fin_confirmed"))}
+                />
+              </View>
+            </View>
           </>
         ) : (
           <>
-            <Text style={styles.body}>
-              {op.opinion || t("fin_status_none")}
-            </Text>
+            {op.opinion ? <FinalOpinionView text={op.opinion} /> : <Text style={styles.body}>{t("fin_status_none")}</Text>}
             <Text style={styles.small}>{t("fin_readOnly")}</Text>
           </>
         )}
@@ -380,11 +405,19 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     padding: space.sm,
   },
-  done: {
+  working: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
     padding: space.sm,
     borderRadius: radius.md,
-    backgroundColor: colors.successDim,
+    backgroundColor: colors.primaryDim,
   },
+  tabs: { flexDirection: "row", backgroundColor: colors.cardAlt, borderRadius: radius.md, padding: 3, gap: 3 },
+  tab: { flex: 1, alignItems: "center", paddingVertical: 7, borderRadius: radius.md - 2 },
+  tabOn: { backgroundColor: colors.card },
+  tabText: { color: colors.muted, fontSize: 13, fontWeight: "700" },
+  tabTextOn: { color: colors.text, fontWeight: "900" },
   aiBox: {
     gap: 4,
     padding: space.sm,

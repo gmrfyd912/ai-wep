@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 
@@ -499,9 +499,9 @@ function QuestionCard({
         {q.page ? <SmallBtn icon="document-text-outline" label={t("ex_q_page", { n: q.page })} disabled={off} onPress={() => onPage(q.page!)} /> : null}
         {!locked ? (
           <>
-            <SmallBtn icon="refresh-outline" label={busy === "regen" ? t("ex_a_working") : t("ex_a_regen")} disabled={off} onPress={() => run("regen", () => regenExamQuestion(d.exam.id, q.id))} />
-            <SmallBtn icon="library-outline" label={t("ex_a_bank")} disabled={off} onPress={() => run("bank", () => bankExamQuestion(d.exam.id, q.id))} />
-            <SmallBtn icon="trash-outline" label={t("ex_a_delete")} danger disabled={off} onPress={() => run("del", () => deleteExamQuestion(d.exam.id, q.id))} />
+            <SmallBtn icon="refresh-outline" label={busy === "regen" ? t("ex_a_working") : t("ex_a_regen")} busy={busy === "regen"} disabled={off} onPress={() => run("regen", () => regenExamQuestion(d.exam.id, q.id))} />
+            <SmallBtn icon="library-outline" label={t("ex_a_bank")} busy={busy === "bank"} disabled={off} onPress={() => run("bank", () => bankExamQuestion(d.exam.id, q.id))} />
+            <SmallBtn icon="trash-outline" label={t("ex_a_delete")} danger busy={busy === "del"} disabled={off} onPress={() => run("del", () => deleteExamQuestion(d.exam.id, q.id))} />
           </>
         ) : null}
       </View>
@@ -518,10 +518,11 @@ function QuestionCard({
   );
 }
 
-function SmallBtn({ icon, label, onPress, disabled, danger }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; disabled?: boolean; danger?: boolean }) {
+function SmallBtn({ icon, label, onPress, disabled, danger, busy }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; disabled?: boolean; danger?: boolean; busy?: boolean }) {
+  const c = danger ? colors.danger : colors.primaryText;
   return (
-    <Pressable onPress={onPress} disabled={disabled} style={({ pressed }) => [styles.smallBtn, (pressed || disabled) && { opacity: 0.5 }]} accessibilityRole="button">
-      <Ionicons name={icon} size={15} color={danger ? colors.danger : colors.primaryText} />
+    <Pressable onPress={onPress} disabled={disabled || busy} style={({ pressed }) => [styles.smallBtn, (pressed || disabled) && !busy && { opacity: 0.5 }]} accessibilityRole="button" accessibilityState={{ busy: !!busy, disabled: !!(disabled || busy) }}>
+      {busy ? <ActivityIndicator size="small" color={c} /> : <Ionicons name={icon} size={15} color={c} />}
       <Text style={[styles.smallBtnText, danger && { color: colors.danger }]}>{label}</Text>
     </Pressable>
   );

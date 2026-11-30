@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { API_URL, type ReportLink } from "@/lib/api";
@@ -9,18 +9,18 @@ import { colors, font, radius, space } from "@/theme";
 /** 성적표·결과표 내려받기 (엑셀·PDF). 누를 때마다 10분짜리 링크를 새로 받아 연다 (평가 E5) */
 export function ReportDownloads({ title, hint, getLinks }: { title: string; hint?: string; getLinks: () => Promise<{ links: ReportLink[] }> }) {
   const { t } = useTranslation();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<ReportLink["fmt"] | null>(null);
   const [err, setErr] = useState("");
   const open = async (fmt: ReportLink["fmt"]) => {
     setErr("");
-    setBusy(true);
+    setBusy(fmt);
     try {
       const l = (await getLinks()).links.find((x) => x.fmt === fmt);
       if (l) await Linking.openURL(`${API_URL}${l.path}`);
     } catch {
       setErr(t("error_network"));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
   return (
@@ -32,12 +32,12 @@ export function ReportDownloads({ title, hint, getLinks }: { title: string; hint
           <Pressable
             key={f}
             onPress={() => open(f)}
-            disabled={busy}
-            style={({ pressed }) => [styles.btn, (pressed || busy) && { opacity: 0.6 }]}
+            disabled={!!busy}
+            style={({ pressed }) => [styles.btn, (pressed || (busy && busy !== f)) && { opacity: 0.6 }]}
             accessibilityRole="button"
             accessibilityLabel={`${title} ${f === "xlsx" ? t("ex_report_excel") : "PDF"}`}
           >
-            <Ionicons name={f === "xlsx" ? "grid-outline" : "document-outline"} size={15} color={colors.primary} />
+            {busy === f ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name={f === "xlsx" ? "grid-outline" : "document-outline"} size={15} color={colors.primary} />}
             <Text style={styles.btnText}>{f === "xlsx" ? t("ex_report_excel") : "PDF"}</Text>
           </Pressable>
         ))}

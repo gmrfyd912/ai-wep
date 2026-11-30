@@ -24,7 +24,8 @@ def fake_ask(model, system, text, max_tokens, timeout=180):
     facts = json.loads(text.split("\n", 1)[1])
     CALLS.append(facts)
     assert "s1" not in text and "학생일" not in text            # 이름·아이디는 AI 에 보내지 않음
-    return {"opinion": f"강점: 사진 분석 {facts['photo_analysis']['count']}회\n보완할 점: 직진도\n추천 진로 방향: 배관 용접"}
+    return {"summary": "꾸준히 성장한 교육생입니다.", "strengths": [f"사진 분석 {facts['photo_analysis']['count']}회", "• 출석 성실"],
+            "improve": ["직진도"], "career": "배관 용접"}
 
 
 def shot(uid, day, width_max, defects=(), **kw):
@@ -138,7 +139,8 @@ def main():
     assert c.put("/admin/settings", json=st_, headers=A1).json()["final_ai"] is True
 
     r = c.post(f"/final/courses/{cid}/students/{s1}/ai", headers=T1).json()
-    assert r["status"] == "draft" and r["opinion"].startswith("강점: 사진 분석 7회") and r["ai_text"] == r["opinion"]
+    want_op = "[한 줄 요약]\n꾸준히 성장한 교육생입니다.\n\n[강점]\n• 사진 분석 7회\n• 출석 성실\n\n[보완할 점]\n• 직진도\n\n[추천 진로 방향]\n• 배관 용접"
+    assert r["status"] == "draft" and r["opinion"] == want_op and r["ai_text"] == r["opinion"], r["opinion"]
     assert CALLS[-1]["theory_exams"][0]["score"] == 90 and CALLS[-1]["weak_units"][0]["unit"] == "용접 결함"
     assert c.post(f"/final/courses/{cid}/students/{s1}/ai", headers=ST).status_code == 403
 
@@ -153,13 +155,13 @@ def main():
     # ---- 교사 고치기·확정 ----
     assert c.put(f"/final/courses/{cid}/students/{s1}/opinion", json={"opinion": " ", "confirm": True}, headers=T1).json()["detail"]["code"] == "final_empty"
     r = c.put(f"/final/courses/{cid}/students/{s1}/opinion", json={"opinion": "교사가 고친 의견", "confirm": True}, headers=T1).json()
-    assert r["status"] == "confirmed" and r["opinion"] == "교사가 고친 의견" and r["ai_text"].startswith("강점")
+    assert r["status"] == "confirmed" and r["opinion"] == "교사가 고친 의견" and r["ai_text"].startswith("[한 줄 요약]")
     # 확정한 뒤 AI 를 다시 받아도 확정 의견은 그대로
     r = c.post(f"/final/courses/{cid}/students/{s1}/ai", headers=T1).json()
     assert r["status"] == "confirmed" and r["opinion"] == "교사가 고친 의견"
     r = c.put(f"/final/courses/{cid}/students/{s1}/opinion", json={"opinion": "교사가 고친 의견", "confirm": False}, headers=T1).json()
     assert r["status"] == "draft"
-    c.put(f"/final/courses/{cid}/students/{s1}/opinion", json={"opinion": "최종 의견 확정본", "confirm": True}, headers=T1)
+    c.put(f"/final/courses/{cid}/students/{s1}/opinion", json={"opinion": "[한 줄 요약]\n최종 의견 확정본\n\n[강점]\n• 비드 폭이 고름\n\n보완할 점: 직진도", "confirm": True}, headers=T1)
 
     # ---- 내려받기 ----
     from pypdf import PdfReader
@@ -168,7 +170,8 @@ def main():
     f = c.get(l1["path"])
     assert f.status_code == 200 and f.content[:4] == b"%PDF" and "attachment" in f.headers["content-disposition"], f.text[:200]
     text = "".join(pg.extract_text() for pg in PdfReader(io.BytesIO(f.content)).pages)
-    for want in ("종합 결과 평가표", "학생일", "용접이론", "84", "최종 의견 확정본", "김교사", "용접 결함", "반 1등"):
+    for want in ("종합 결과 평가표", "학생일", "용접이론", "84", "최종 의견 확정본", "김교사", "용접 결함", "반 1등",
+                 "한눈에 보기", "반 평균", "한 줄 요약", "강점", "• 비드 폭이 고름", "보완할 점", "• 직진도"):
         assert want in text, (want, text[:800])
     f2 = c.get(c.post(f"/final/courses/{cid}/links?uid={s2}", headers=T1).json()["path"])
     t2 = "".join(pg.extract_text() for pg in PdfReader(io.BytesIO(f2.content)).pages)
@@ -187,6 +190,17 @@ def main():
     store.download = lambda b, path: got.append((b, path)) or png.getvalue()
     f3 = c.get(c.post(f"/final/courses/{cid}/links?uid={s1}", headers=T1).json()["path"])
     assert got == [("photos", "t/2026-12-01.jpg")] and len(f3.content) > len(f.content)
+    # ---- 의견 글 나누기: 새 모양·예전 "강점:" 모양·칸 없는 글 ----
+    P = final_report.parse_opinion
+    assert P(want_op) == [("summary", "한 줄 요약", ["꾸준히 성장한 교육생입니다."]), ("strengths", "강점", ["사진 분석 7회", "출석 성실"]),
+                          ("improve", "보완할 점", ["직진도"]), ("career", "추천 진로 방향", ["배관 용접"])], P(want_op)
+    assert P("강점: 성실\n- 꼼꼼함\n보완할 점: 속도\n추천 진로 방향: 조선소") == [
+        ("strengths", "강점", ["성실", "꼼꼼함"]), ("improve", "보완할 점", ["속도"]), ("career", "추천 진로 방향", ["조선소"])]
+    assert P("그냥 쓴 의견\n둘째 줄") == [("", "", ["그냥 쓴 의견", "둘째 줄"])]
+    assert P("") == []
+    g = {x["key"]: x for x in d["glance"]}
+    assert g["total"]["value"] == d["total"] and g["total"]["avg"] == d["class_avg"] and g["theory"]["value"] == 90
+    assert g["daily"]["value"] == 62 and g["live"]["value"] == 50
     print("final_report_check OK")
 
 
