@@ -100,3 +100,68 @@ export function finishListening() {
     // 무시
   }
 }
+
+/** "헤이 웰디"로 들리는 말 (받아쓰기가 조금 다르게 써도 알아듣게) */
+export const WAKE_RE = /(헤이|해이|hey|hi)?\s*(웰\s?디|웰지|웰리|웰띠|웰드|weldy|welldy|wel\s?dee|wendy)/i;
+
+/**
+ * 앱 화면이 켜진 동안 "헤이 웰디" 듣기 (설정에서 켠 사람만). 들리면 onHeard 를 부르고 멈춘다.
+ * 휴대폰 인식이 한 번 끝나면(말이 없으면) 조금 쉬었다가 다시 듣는다. 정리 함수를 돌려준다.
+ */
+export function startWake(lang: string, onHeard: () => void, onState?: (hearing: boolean) => void): () => void {
+  if (!mod) return () => undefined;
+  const m = mod;
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let fails = 0;
+  const subs: { remove: () => void }[] = [];
+  const stop = () => {
+    stopped = true;
+    if (timer) clearTimeout(timer);
+    subs.forEach((s) => s.remove());
+    try {
+      m.abort();
+    } catch {
+      // 무시
+    }
+    onState?.(false);
+  };
+  const again = (ms: number) => {
+    if (stopped) return;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(go, ms);
+  };
+  const go = () => {
+    if (stopped) return;
+    try {
+      m.start({ lang, interimResults: true, continuous: true, addsPunctuation: false });
+      onState?.(true);
+    } catch {
+      again(5000);
+    }
+  };
+  subs.push(
+    m.addListener("result", (e: { results?: { transcript?: string }[] }) => {
+      fails = 0;
+      const s = e.results?.[0]?.transcript ?? "";
+      if (s && WAKE_RE.test(s)) {
+        stop();
+        onHeard();
+      }
+    }),
+    m.addListener("error", (e: { error?: string }) => {
+      const code = e.error ?? "";
+      if (code === "not-allowed" || code === "service-not-allowed" || code === "language-not-supported") return stop();
+      fails += 1;
+    }),
+    m.addListener("end", () => {
+      onState?.(false);
+      // 오류가 이어지면 점점 천천히 (배터리·소리 줄이기)
+      again(fails > 3 ? 8000 : 600);
+    }),
+  );
+  m.requestPermissionsAsync()
+    .then((p) => (p.granted ? go() : stop()))
+    .catch(stop);
+  return stop;
+}

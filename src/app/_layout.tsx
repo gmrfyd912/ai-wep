@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 
 import { AppUpdateGate } from "@/components/AppUpdateGate";
 import { FloatingWeldy } from "@/components/FloatingWeldy";
+import { WakeListener } from "@/components/WakeListener";
 import { LiveOxPopup } from "@/components/LiveOxPopup";
 import { Logo } from "@/components/Logo";
 import { headerOptions } from "@/components/ui";
@@ -115,6 +116,8 @@ function RootStack() {
     <LiveOxPopup />
     {/* 앱 어디서나 웰디: 누르면 대화, 끌어서 옮기기 (게임·시험·교재 화면에서는 숨김) */}
     <FloatingWeldy />
+    {/* 설정에서 켠 사람만: 앱 화면이 켜진 동안 "헤이 웰디" 듣기 */}
+    <WakeListener />
     {/* 설치용 앱: 새 버전 안내 · 새 앱 설치 화면 (Expo Go·웹에서는 아무것도 안 함) */}
     <AppUpdateGate />
     </>

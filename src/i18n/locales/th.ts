@@ -2966,6 +2966,8 @@ const th: Translation = {
   fw_listening: "กำลังฟัง… พูดได้เลย",
   settings_floatWeldy: "แสดง Weldy ลอยอยู่",
   settings_floatWeldyHint: "แตะ Weldy ได้ทุกหน้าจอเพื่อถามทันที ลากเพื่อย้ายได้",
+  settings_heyWeldy: "ฟังคำว่า \"Hey Weldy\"",
+  settings_heyWeldyHint: "ขณะเปิดแอป พูดว่า \"Hey Weldy\" เพื่อเปิด Weldy ขอบปุ่ม Weldy จะเป็นสีเขียวขณะฟัง ใช้แบตเตอรี่มากขึ้น",
   push_title: "การแจ้งเตือนบนโทรศัพท์",
   push_desc: "เปิด/ปิดการแจ้งเตือน OX ด่วน คำถามรายวัน และพิธีปล่อยเรือ",
   push_intro: "ส่งไปยังโทรศัพท์ที่อนุญาตการแจ้งเตือนในแอปที่ติดตั้ง ไม่ส่งไปยังเวอร์ชันเว็บ",

@@ -2966,6 +2966,8 @@ const uz: Translation = {
   fw_listening: "Tinglayapman… gapiring",
   settings_floatWeldy: "Suzuvchi Weldyni ko'rsatish",
   settings_floatWeldyHint: "Istalgan ekranda Weldyni bosib darhol so'rang. Sudrab joyini o'zgartiring.",
+  settings_heyWeldy: "\"Hey Weldy\"ni tinglash",
+  settings_heyWeldyHint: "Ilova ochiq turganda \"Hey Weldy\" desangiz Weldy ochiladi. Tinglayotganda tugma cheti yashil bo'ladi. Batareyani ko'proq sarflaydi.",
   push_title: "Telefon bildirishnomalari",
   push_desc: "Kutilmagan OX, kunlik savol va kemani suvga tushirish bildirishnomalarini yoqish/o'chirish",
   push_intro: "O'rnatilgan ilovada ruxsat bergan telefonlarga yuboriladi. Veb versiyaga yuborilmaydi.",

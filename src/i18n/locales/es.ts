@@ -2966,6 +2966,8 @@ const es: Translation = {
   fw_listening: "Escuchando… habla ahora",
   settings_floatWeldy: "Mostrar Weldy flotante",
   settings_floatWeldyHint: "Toca a Weldy en cualquier pantalla para preguntar al instante. Arrástralo para moverlo.",
+  settings_heyWeldy: "Escuchar \"Hey Weldy\"",
+  settings_heyWeldyHint: "Con la app abierta, di \"Hey Weldy\" para abrir a Weldy. El botón de Weldy tiene un borde verde mientras escucha. Gasta más batería.",
   push_title: "Notificaciones del teléfono",
   push_desc: "Activar o desactivar avisos de OX sorpresa, preguntas diarias y botaduras",
   push_intro: "Se envían a los teléfonos que permitieron notificaciones en la app instalada. No a la versión web.",

@@ -2966,6 +2966,8 @@ const id: Translation = {
   fw_listening: "Mendengarkan… silakan bicara",
   settings_floatWeldy: "Tampilkan Weldy mengambang",
   settings_floatWeldyHint: "Ketuk Weldy di layar mana saja untuk langsung bertanya. Seret untuk memindahkan.",
+  settings_heyWeldy: "Dengarkan \"Hey Weldy\"",
+  settings_heyWeldyHint: "Saat aplikasi terbuka, ucapkan \"Hey Weldy\" untuk membuka Weldy. Tepi tombol Weldy hijau saat mendengarkan. Lebih boros baterai.",
   push_title: "Notifikasi ponsel",
   push_desc: "Nyalakan/matikan notifikasi OX dadakan, soal harian, dan peluncuran kapal",
   push_intro: "Dikirim ke ponsel yang mengizinkan notifikasi di aplikasi terpasang. Tidak dikirim ke versi web.",

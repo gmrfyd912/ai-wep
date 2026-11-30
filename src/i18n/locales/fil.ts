@@ -2966,6 +2966,8 @@ const fil: Translation = {
   fw_listening: "Nakikinig… magsalita ka na",
   settings_floatWeldy: "Ipakita ang lumulutang na Weldy",
   settings_floatWeldyHint: "I-tap si Weldy sa kahit anong screen para magtanong agad. I-drag para ilipat.",
+  settings_heyWeldy: "Makinig sa \"Hey Weldy\"",
+  settings_heyWeldyHint: "Habang bukas ang app, sabihin ang \"Hey Weldy\" para buksan si Weldy. Magiging berde ang gilid ng button habang nakikinig. Mas malakas sa baterya.",
   push_title: "Notification sa telepono",
   push_desc: "I-on/off ang abiso ng biglaang OX, tanong araw-araw at paglulunsad ng barko",
   push_intro: "Ipinapadala sa mga teleponong pumayag sa notification sa naka-install na app. Hindi sa web version.",

@@ -2966,6 +2966,8 @@ const vi: Translation = {
   fw_listening: "Đang nghe… hãy nói đi",
   settings_floatWeldy: "Hiện Weldy nổi",
   settings_floatWeldyHint: "Chạm vào Weldy ở bất kỳ màn hình nào để hỏi ngay. Kéo để di chuyển.",
+  settings_heyWeldy: "Nghe \"Hey Weldy\"",
+  settings_heyWeldyHint: "Khi ứng dụng đang mở, nói \"Hey Weldy\" để mở Weldy. Viền nút Weldy chuyển xanh khi đang nghe. Tốn pin hơn.",
   push_title: "Thông báo điện thoại",
   push_desc: "Bật/tắt thông báo OX bất ngờ, câu hỏi hằng ngày, lễ hạ thủy",
   push_intro: "Gửi đến điện thoại đã cho phép thông báo trong ứng dụng đã cài. Không gửi đến bản web.",

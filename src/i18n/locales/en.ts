@@ -2966,6 +2966,8 @@ const en: Translation = {
   fw_listening: "Listening… go ahead and speak",
   settings_floatWeldy: "Show floating Weldy",
   settings_floatWeldyHint: "Tap Weldy on any screen to ask right away. Drag to move it.",
+  settings_heyWeldy: "Listen for \"Hey Weldy\"",
+  settings_heyWeldyHint: "While the app is open, say \"Hey Weldy\" to open Weldy. Weldy's button gets a green ring while listening. Uses more battery.",
   push_title: "Phone notifications",
   push_desc: "Turn pop OX, daily question and ship launch alerts on or off",
   push_intro: "Sent to phones that allowed notifications in the installed app. Not sent to the web version.",

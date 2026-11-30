@@ -2979,6 +2979,8 @@ const ko = {
   fw_listening: "듣고 있어요… 말해 주세요",
   settings_floatWeldy: "떠 있는 웰디 보이기",
   settings_floatWeldyHint: "어느 화면에서든 웰디를 눌러 바로 물어봐요. 끌어서 옮길 수 있어요.",
+  settings_heyWeldy: "'헤이 웰디' 듣기",
+  settings_heyWeldyHint: "앱 화면이 켜져 있는 동안 '헤이 웰디'라고 부르면 웰디가 열려요. 듣는 동안 웰디 단추 테두리가 초록색이에요. 배터리를 더 써요.",
   push_title: "휴대폰 알림",
   push_desc: "돌발 OX·매일 문제·진수식 알림 켜기/끄기",
   push_intro: "설치한 앱에서 알림을 허락한 휴대폰으로 보내요. 웹·아이폰 웹 버전에는 가지 않아요.",

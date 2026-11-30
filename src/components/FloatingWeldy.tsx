@@ -5,6 +5,7 @@ import { Animated, Image, PanResponder, StyleSheet, useWindowDimensions, View } 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 
+import { onWakeHearing } from "@/components/WakeListener";
 import { useSession } from "@/state/session";
 import { colors } from "@/theme";
 
@@ -32,6 +33,8 @@ export function FloatingWeldy() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [on, setOn] = useState(true);
+  const [hearing, setHearing] = useState(false); // "헤이 웰디" 듣는 중이면 초록 테두리
+  useEffect(() => onWakeHearing(setHearing), []);
   const pos = useRef(new Animated.ValueXY({ x: width - SIZE - 12, y: height * 0.62 })).current;
   const at = useRef({ x: width - SIZE - 12, y: height * 0.62 });
   const moved = useRef(false);
@@ -95,7 +98,7 @@ export function FloatingWeldy() {
       accessibilityLabel={t("fw_label")}
       {...pan.panHandlers}
     >
-      <View style={styles.face}>
+      <View style={[styles.face, hearing && styles.hearing]}>
         <Image source={require("../../assets/buddy/m0.png")} style={styles.img} />
       </View>
     </Animated.View>
@@ -126,6 +129,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     alignItems: "center",
   },
+  hearing: { borderColor: colors.success, borderWidth: 3 },
   // 그림(240×364)의 위쪽 얼굴 부분만 보이게
   img: { width: SIZE * 1.25, height: SIZE * 1.25 * (364 / 240), marginTop: 2 },
 });
