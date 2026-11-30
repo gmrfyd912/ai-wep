@@ -790,6 +790,8 @@ export type AdminSettings = {
   reset_password: string;
   updated_at?: string | null;
   updated_by?: string | null;
+  /** 과정 종합 평가표 AI 최종 의견 (비용, 기본 끔) */
+  final_ai?: boolean;
 };
 export type OutlineMode = "off" | "staff" | "all";
 export const getAdminSettings = () => request<AdminSettings>("/admin/settings", {}, BOARD_TIMEOUT);
@@ -2624,3 +2626,52 @@ export const getMyExamResult = (eid: string) => request<MyExamDetail>(`/exams/${
 export const getExamReportLinks = (eid: string) => request<{ links: ReportLink[]; expires_at: number }>(`/exams/${eid}/report-links`, { method: "POST" });
 export const getCourseReportLinks = (cid: string) =>
   request<{ links: ReportLink[]; expires_at: number }>(`/assess/courses/${cid}/report-links`, { method: "POST" });
+
+// ---- 평가 E6: 과정 종합 결과 평가표 ----
+export type FinalStatus = "none" | "draft" | "confirmed";
+export type FinalList = {
+  course: { id: string; name: string; active: boolean };
+  can_edit: boolean;
+  ai_enabled: boolean;
+  weight_sum: number;
+  item_count: number;
+  bulk: { running: boolean; done: number; total: number; error: string } | null;
+  students: { id: string; name: string; total: number; missing: number; rank: number; status: FinalStatus }[];
+};
+export type FinalOpinion = { status: FinalStatus; ai_text: string; ai_at: string | null; opinion: string; confirmed_at: string | null; updated_at: string | null };
+export type FinalStudent = {
+  course: { id: string; name: string };
+  student: { id: string; name: string; login_id: string };
+  period: { from: string | null; to: string | null };
+  items: { name: string; kind: "theory" | "practice"; weight: number; score: number | null; reflected: number | null }[];
+  total: number;
+  missing: number;
+  rank: number | null;
+  class_n: number;
+  weight_sum: number;
+  theory: { title: string; date: string; score: number | null; absent: boolean; passed: boolean }[];
+  practice: { title: string; date: string; score: number; specimen: string; kind: string }[];
+  photos: {
+    n: number; avg: number | null; best: { score: number; date: string; kind: string } | null;
+    first_avg: number | null; last_avg: number | null;
+    trend: { week: string; n: number; avg: number | null }[];
+    by_kind: { name: string; n: number; avg: number }[];
+  };
+  daily: { n: number; days: number; rate: number | null };
+  live: { n: number; rate: number | null };
+  tutor: { n: number };
+  weak: { unit: string; n: number; rate: number }[];
+  active_days: number;
+  opinion: FinalOpinion;
+  can_edit: boolean;
+  ai_enabled: boolean;
+};
+export const getFinalList = (cid: string) => request<FinalList>(`/final/courses/${cid}`, {}, BOARD_TIMEOUT);
+export const getFinalStudent = (cid: string, uid: string) => request<FinalStudent>(`/final/courses/${cid}/students/${uid}`, {}, BOARD_TIMEOUT);
+export const finalAiOne = (cid: string, uid: string) => request<FinalOpinion>(`/final/courses/${cid}/students/${uid}/ai`, { method: "POST" }, BOARD_TIMEOUT);
+export const finalAiAll = (cid: string) => request<{ ok: boolean; total: number }>(`/final/courses/${cid}/ai-all`, { method: "POST" });
+export const saveFinalOpinion = (cid: string, uid: string, opinion: string, confirm?: boolean) =>
+  request<FinalOpinion>(`/final/courses/${cid}/students/${uid}/opinion`, jsonInit("PUT", { opinion, confirm: confirm ?? null }));
+/** uid 가 있으면 그 교육생 PDF, 없으면 반 전체 ZIP (10분 링크) */
+export const getFinalLink = (cid: string, uid?: string) =>
+  request<{ fmt: "pdf" | "zip"; path: string }>(`/final/courses/${cid}/links${uid ? `?uid=${uid}` : ""}`, { method: "POST" }, BOARD_TIMEOUT);

@@ -84,6 +84,7 @@ export default function AssessManage() {
       )}
 
       <AppButton label={t("as_sheet_open")} icon="grid-outline" variant="secondary" onPress={() => router.push({ pathname: "/assess/sheet", params: { course: d.course.id } })} />
+      <AppButton label={t("fin_open")} icon="ribbon-outline" variant="secondary" onPress={() => router.push({ pathname: "/assess/final", params: { course: d.course.id } })} />
 
       {/* 이론 시험 */}
       <ExamSection courseId={d.course.id} />
