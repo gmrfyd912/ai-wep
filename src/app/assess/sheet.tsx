@@ -5,7 +5,8 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-
 import { useTranslation } from "react-i18next";
 
 import { AppButton, Card, EmptyView, ErrorRetry, LoadingView, Screen } from "@/components/ui";
-import { getAssessSheet, NetworkError, putAssessScore, type AssessSheet } from "@/lib/api";
+import { getAssessSheet, getCourseReportLinks, NetworkError, putAssessScore, type AssessSheet } from "@/lib/api";
+import { ReportDownloads } from "@/components/ReportDownloads";
 import { applied, assessErrorKey } from "@/lib/assess";
 import { colors, font, radius, scoreColor, space } from "@/theme";
 import { KindPill, WeightSum } from "@/components/AssessParts";
@@ -108,7 +109,7 @@ export default function AssessSheetScreen() {
           </View>
         ))}
       </View>
-      <Text style={styles.small}>{t("as_sheet_export")}</Text>
+      <ReportDownloads title={t("ex_report_course")} hint={t("ex_report_courseHint")} getLinks={() => getCourseReportLinks(d.course.id)} />
     </Screen>
   );
 }

@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { Tile, TINT } from "@/components/tiles";
 import { Card } from "@/components/ui";
-import { getMyAssess, getMyExams, type MyAssess, type MyExam } from "@/lib/api";
+import { getMyAssess, getMyExamResults, getMyExams, type MyAssess, type MyExam, type MyExamResult } from "@/lib/api";
 import { evalCondition, untilTime } from "@/lib/assess";
 import { colors, font, radius, space } from "@/theme";
 
@@ -15,6 +15,7 @@ export function EvalHomeCard() {
   const { t } = useTranslation();
   const [d, setD] = useState<MyAssess | null>(null);
   const [exams, setExams] = useState<MyExam[]>([]);
+  const [results, setResults] = useState<MyExamResult[]>([]);
   useFocusEffect(
     useCallback(() => {
       let alive = true;
@@ -24,12 +25,16 @@ export function EvalHomeCard() {
       getMyExams()
         .then((r) => alive && setExams(r.exams.filter((e) => e.state === "none" || e.state === "doing")))
         .catch(() => undefined);
+      // 공개된 지 3일 안의 시험 결과
+      getMyExamResults()
+        .then((r) => alive && setResults(r.exams.filter((e) => e.opened_at && Date.now() - new Date(e.opened_at).getTime() < 3 * 86400000)))
+        .catch(() => undefined);
       return () => {
         alive = false;
       };
     }, []),
   );
-  if (!exams.length && (!d || (!d.open.length && !d.courses.length))) return null;
+  if (!exams.length && !results.length && (!d || (!d.open.length && !d.courses.length))) return null;
   const c = d?.courses[0];
   return (
     <Card style={styles.card}>
@@ -46,6 +51,19 @@ export function EvalHomeCard() {
             <Text style={styles.name}>{t(e.state === "doing" ? "ex_home_continue" : "ex_home_take", { name: e.title })}</Text>
             <Text style={styles.small}>{t("ex_home_until", { time: untilTime(e.ends_at) })}</Text>
           </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+        </Pressable>
+      ))}
+      {results.map((e) => (
+        <Pressable
+          key={e.id}
+          onPress={() => router.push({ pathname: "/my-exam", params: { id: e.id } })}
+          style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
+          accessibilityRole="button"
+        >
+          <Tile icon="ribbon-outline" tint={TINT.green} size={36} />
+          <Text style={[styles.name, { flex: 1 }]}>{t("ex_home_result", { name: e.title })}</Text>
+          {!e.absent ? <Text style={styles.total}>{t("as_points", { n: e.score })}</Text> : null}
           <Ionicons name="chevron-forward" size={18} color={colors.faint} />
         </Pressable>
       ))}

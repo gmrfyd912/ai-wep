@@ -1,11 +1,22 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { AppButton, Card, Chips, ErrorRetry, Label, LoadingView, Screen } from "@/components/ui";
-import { getExamResults, NetworkError, saveExamResult, type ExamResults, type ResultQuestion } from "@/lib/api";
+import {
+  acceptAiMarks,
+  aiMarkExam,
+  getExamReportLinks,
+  getExamResults,
+  NetworkError,
+  saveExamResult,
+  setResultsOpen,
+  type ExamResults,
+  type ResultQuestion,
+} from "@/lib/api";
+import { ReportDownloads } from "@/components/ReportDownloads";
 import { examErrorKey } from "@/lib/assess";
 import { colors, font, radius, scoreColor, space } from "@/theme";
 
@@ -44,6 +55,7 @@ export default function ExamScores() {
         <Text style={styles.name}>{t("ex_scores_done", { n: done, all: d.students.length })}{avg != null ? ` · ${t("ex_scores_avg", { n: avg })}` : ""}</Text>
         {!d.exam.item_id ? <Text style={styles.warn}>{t("ex_scores_noItem")}</Text> : null}
       </Card>
+      <GradingPanel d={d} onChanged={load} />
       {d.students.map((s, i) =>
         open === s.id ? (
           <ResultEditor
@@ -66,6 +78,9 @@ export default function ExamScores() {
                 <Text style={styles.small}>{t("ex_scores_appDoing")}</Text>
               ) : (
                 <>
+                  {s.result.mode === "app" && d.exam.has_short && !s.result.graded ? (
+                    <Text style={styles.needPill}>{t("ex_mark_need")}</Text>
+                  ) : null}
                   <Text style={styles.small}>{`${s.result.mode === "app" ? `${t("ex_scores_app")} · ` : ""}${t("ex_paper_form", { f: s.result.form })}`}</Text>
                   <Text style={[styles.score, { color: scoreColor(s.result.score ?? 0) }]}>{s.result.score}</Text>
                 </>
@@ -104,9 +119,12 @@ function ResultEditor({
   const [absent, setAbsent] = useState(r?.absent ?? false);
   const app = r?.mode === "app";
   const [answers, setAnswers] = useState<Record<string, number | string>>(r?.answers ?? {});
-  const [marks, setMarks] = useState<Record<string, string>>(
-    Object.fromEntries(Object.entries(r?.marks ?? {}).map(([k, v]) => [k, String(v)])),
-  );
+  // 교사가 아직 확정하지 않은 앱 답안이면 서술형 칸에 AI 예비 점수를 미리 넣어 둔다 (저장해야 확정)
+  const [marks, setMarks] = useState<Record<string, string>>(() => {
+    const m = Object.fromEntries(Object.entries(r?.marks ?? {}).map(([k, v]) => [k, String(v)]));
+    if (app && r && !r.graded) for (const [k, v] of Object.entries(r.ai_marks ?? {})) m[k] = String(v.score);
+    return m;
+  });
   const [wordOverride, setWordOverride] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -214,6 +232,15 @@ function ResultEditor({
                 {q.kind === "short" ? (
                   <>
                     {app ? <Text style={styles.essay}>{String(answers[q.id] ?? "") || t("ex_scores_noEssay")}</Text> : null}
+                    {app && r?.ai_marks?.[q.id] ? (
+                      <View style={styles.aiBox}>
+                        <Ionicons name="sparkles-outline" size={14} color={colors.primary} />
+                        <Text style={[styles.small, { flex: 1, color: colors.text }]}>
+                          {t("ex_ai_suggest", { n: r.ai_marks[q.id].score, max: q.points })}
+                          {r.ai_marks[q.id].reason ? ` · ${r.ai_marks[q.id].reason}` : ""}
+                        </Text>
+                      </View>
+                    ) : null}
                     <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
                       <TextInput
                         style={[styles.input, { width: 80, textAlign: "right" }]}
@@ -251,6 +278,100 @@ function ResultEditor({
   );
 }
 
+/** 채점 마무리: 서술형 AI 예비 채점(관리자가 켠 경우)·AI 점수 모두 확정·결과 공개·결과표 내려받기 (평가 E5) */
+function GradingPanel({ d, onChanged }: { d: ExamResults; onChanged: () => void }) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [msg, setMsg] = useState("");
+  const e = d.exam;
+  const appDone = d.students.filter((s) => s.result?.mode === "app" && s.result.submitted);
+  const need = e.has_short ? appDone.filter((s) => !s.result!.graded) : [];
+  const shortIds = d.forms.A.filter((q) => q.kind === "short").map((q) => q.id);
+  const ready = need.filter((s) => shortIds.every((q) => q in (s.result!.ai_marks ?? {})));
+  const running = e.ai_status === "running";
+
+  // AI 채점 중이면 3초마다 다시 읽기
+  useEffect(() => {
+    if (!running) return;
+    const iv = setInterval(onChanged, 3000);
+    return () => clearInterval(iv);
+  }, [running, onChanged]);
+
+  const act = async (fn: () => Promise<unknown>, done?: (r: unknown) => string) => {
+    setErr("");
+    setMsg("");
+    setBusy(true);
+    try {
+      const r = await fn();
+      if (done) setMsg(done(r));
+      onChanged();
+    } catch (x) {
+      const det = x instanceof NetworkError ? (x.detail as { code?: string; n?: number } | null) : null;
+      setErr(t(examErrorKey(det?.code), { n: det?.n ?? 0 }));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card style={{ gap: space.sm }}>
+      <Text style={styles.name}>{t("ex_mark_title")}</Text>
+      {e.has_short && appDone.length ? (
+        <>
+          {!e.ai_enabled ? (
+            <Text style={styles.small}>{t("ex_ai_off")}</Text>
+          ) : running ? (
+            <Text style={[styles.small, { color: colors.primary, fontWeight: "800" }]}>{t("ex_ai_running", { done: e.ai_done, total: e.ai_total || "…" })}</Text>
+          ) : !need.length ? null : ready.length === need.length ? (
+            <Text style={styles.small}>{t("ex_ai_hint")}</Text>
+          ) : (
+            <>
+              <AppButton
+                label={t(e.ai_status === "done" ? "ex_ai_runMore" : "ex_ai_run")}
+                icon="sparkles-outline"
+                variant="secondary"
+                disabled={busy}
+                onPress={() => act(() => aiMarkExam(e.id))}
+              />
+              <Text style={styles.small}>{t("ex_ai_hint")}</Text>
+            </>
+          )}
+          {e.ai_error ? <Text style={styles.warn}>{t("ex_ai_err")}</Text> : null}
+          {ready.length ? (
+            <AppButton
+              label={t("ex_ai_acceptAll", { n: ready.length })}
+              icon="checkmark-done-outline"
+              disabled={busy || running}
+              onPress={() => act(() => acceptAiMarks(e.id), (r) => t("ex_ai_accepted", { n: (r as { accepted: number }).accepted }))}
+            />
+          ) : null}
+          <Text style={[styles.small, need.length ? { color: colors.warning, fontWeight: "800" } : null]}>
+            {need.length ? t("ex_mark_left", { n: need.length }) : t("ex_mark_allDone")}
+          </Text>
+        </>
+      ) : null}
+      <View style={styles.openRow}>
+        <Ionicons name={e.results_open ? "eye-outline" : "eye-off-outline"} size={18} color={e.results_open ? colors.success : colors.muted} />
+        <Text style={[styles.name, { flex: 1, color: e.results_open ? colors.success : colors.text }]}>
+          {t(e.results_open ? "ex_open_on" : "ex_open_off")}
+        </Text>
+      </View>
+      <AppButton
+        label={t(e.results_open ? "ex_open_close" : "ex_open_do")}
+        icon={e.results_open ? "eye-off-outline" : "eye-outline"}
+        variant={e.results_open ? "secondary" : "primary"}
+        disabled={busy || (!e.results_open && (need.length > 0 || e.app_status === "open"))}
+        onPress={() => act(() => setResultsOpen(e.id, !e.results_open))}
+      />
+      <Text style={styles.small}>{t(e.results_open ? "ex_open_onHint" : need.length ? "ex_open_needHint" : "ex_open_hint")}</Text>
+      {msg ? <Text style={[styles.small, { color: colors.success, fontWeight: "800" }]}>{msg}</Text> : null}
+      {err ? <Text style={styles.err}>{err}</Text> : null}
+      <ReportDownloads title={t("ex_report_exam")} hint={t("ex_report_examHint")} getLinks={() => getExamReportLinks(e.id)} />
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: font.title, fontWeight: "800" },
   name: { color: colors.text, fontSize: font.body, fontWeight: "700" },
@@ -280,6 +401,9 @@ const styles = StyleSheet.create({
   pickWrong: { borderColor: colors.danger, backgroundColor: "#FDECEC" },
   pickText: { color: colors.text, fontSize: font.body, fontWeight: "800" },
   legend: { flexDirection: "row", gap: 6, alignItems: "flex-start" },
+  openRow: { flexDirection: "row", alignItems: "center", gap: 6, paddingTop: 4, borderTopWidth: 1, borderTopColor: colors.border },
+  needPill: { color: colors.warning, backgroundColor: colors.warningDim, fontSize: 12, fontWeight: "800", borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2, overflow: "hidden" },
+  aiBox: { flexDirection: "row", gap: 6, alignItems: "flex-start", backgroundColor: colors.primaryDim, borderRadius: radius.md, padding: 8 },
   essay: { color: colors.text, fontSize: font.body, lineHeight: 22, backgroundColor: colors.cardAlt, borderRadius: radius.md, padding: space.sm },
   input: {
     color: colors.text,

@@ -784,6 +784,8 @@ export type AdminSettings = {
   tutor_daily_limit?: number;
   /** 윤곽 2차 검토: 끔 / 교사·관리자만 보임 / 모두 보임 */
   outline_review?: OutlineMode;
+  /** 이론 시험 서술형 AI 예비 채점 켜기 (비용 발생, 기본 끔) */
+  exam_ai_mark?: boolean;
   password_min_length: number;
   reset_password: string;
   updated_at?: string | null;
@@ -2523,9 +2525,29 @@ export type ExamResult = {
   mode: "paper" | "app";
   /** 앱 응시는 제출했을 때만 true (종이는 항상 true) */
   submitted: boolean;
+  /** 교사가 확정(저장)했는지 */
+  graded: boolean;
+  /** 서술형 AI 예비 점수 (참고용) */
+  ai_marks: Record<string, { score: number; reason: string }>;
 };
 export type ExamResults = {
-  exam: { id: string; title: string; course_name: string; max_score: number; pass_score: number; item_id: string | null };
+  exam: {
+    id: string;
+    title: string;
+    course_name: string;
+    max_score: number;
+    pass_score: number;
+    item_id: string | null;
+    results_open: boolean;
+    has_short: boolean;
+    /** 관리자 설정에서 서술형 AI 예비 채점을 켰는지 */
+    ai_enabled: boolean;
+    ai_status: "idle" | "running" | "done";
+    ai_done: number;
+    ai_total: number;
+    ai_error: string;
+    app_status: "closed" | "open" | "ended";
+  };
   forms: { A: ResultQuestion[]; B: ResultQuestion[] };
   students: { id: string; name: string; result: ExamResult | null }[];
 };
@@ -2573,3 +2595,28 @@ export const startAppExam = (eid: string, minutes?: number) => request<{ ok: boo
 export const extendAppExam = (eid: string, minutes: number) => request<{ ok: boolean; ends_at: string }>(`/exams/${eid}/app/extend`, jsonInit("POST", { minutes }));
 export const endAppExam = (eid: string) => request<{ ok: boolean }>(`/exams/${eid}/app/end`, { method: "POST" }, BOARD_TIMEOUT);
 export const getAppMonitor = (eid: string) => request<AppMonitor>(`/exams/${eid}/app/monitor`, {}, BOARD_TIMEOUT);
+
+// ---- 평가 E5: 채점·결과 공개·성적표 ----
+export type ReportLink = { fmt: "xlsx" | "pdf"; path: string };
+export type MyExamResult = {
+  id: string; title: string; absent: boolean; score: number | null; raw_score: number; max_score: number;
+  pass_score: number; passed: boolean; opened_at: string | null;
+};
+export type MyExamDetail = {
+  exam: { id: string; title: string; form: "A" | "B"; mode: "paper" | "app"; absent: boolean; score: number | null; raw_score: number; max_score: number; pass_score: number; passed: boolean };
+  questions: {
+    no: number; id: string; kind: ExamKind; question: string; choices: string[]; points: number; got: number; correct: boolean;
+    mine: number | string | null; answer: number | null; model_answer: string; accept: string[]; rubric: RubricItem[];
+    explanation: string; page: number | null;
+  }[];
+};
+export const aiMarkExam = (eid: string, redo = false) => request<{ ok: boolean }>(`/exams/${eid}/ai-mark`, jsonInit("POST", { redo }));
+export const acceptAiMarks = (eid: string) =>
+  request<{ ok: boolean; accepted: number; left: number }>(`/exams/${eid}/ai-mark/accept`, { method: "POST" }, BOARD_TIMEOUT);
+export const setResultsOpen = (eid: string, open: boolean) =>
+  request<{ ok: boolean; results_open: boolean }>(`/exams/${eid}/results-open`, jsonInit("POST", { open }));
+export const getMyExamResults = () => request<{ exams: MyExamResult[] }>("/exams/my-results", {}, BOARD_TIMEOUT);
+export const getMyExamResult = (eid: string) => request<MyExamDetail>(`/exams/${eid}/my-result`, {}, BOARD_TIMEOUT);
+export const getExamReportLinks = (eid: string) => request<{ links: ReportLink[]; expires_at: number }>(`/exams/${eid}/report-links`, { method: "POST" });
+export const getCourseReportLinks = (cid: string) =>
+  request<{ links: ReportLink[]; expires_at: number }>(`/assess/courses/${cid}/report-links`, { method: "POST" });

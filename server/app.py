@@ -57,6 +57,7 @@ import assessment
 import exam
 import exam_paper
 import exam_app
+import exam_grade
 from engine.analyze import ENGINE_VERSION, analyze_image
 from engine.config import Config
 
@@ -84,6 +85,7 @@ app.include_router(tutor.router)
 app.include_router(board.router)
 app.include_router(live.router)
 app.include_router(assessment.router)
+app.include_router(exam_grade.router)  # /exams/my-results 를 /exams/{eid} 보다 먼저
 app.include_router(exam_paper.router)  # /exams/paper 를 /exams/{eid} 보다 먼저
 app.include_router(exam_app.router)  # /exams/me 도 먼저
 app.include_router(exam.router)
