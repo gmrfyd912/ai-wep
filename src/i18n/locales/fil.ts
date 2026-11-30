@@ -26,6 +26,8 @@ const fil: Translation = {
 
   login_id: "User ID",
   login_password: "Password",
+  login_remember: "Tandaan ang ID at password",
+  login_rememberId: "Tandaan ang ID",
   login_button: "Mag-log in",
   login_noAccount: "Wala ka pang account?",
   login_signup: "Mag-sign up",

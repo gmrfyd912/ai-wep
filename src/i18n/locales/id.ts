@@ -26,6 +26,8 @@ const id: Translation = {
 
   login_id: "ID pengguna",
   login_password: "Kata sandi",
+  login_remember: "Ingat ID dan kata sandi",
+  login_rememberId: "Ingat ID",
   login_button: "Masuk",
   login_noAccount: "Belum punya akun?",
   login_signup: "Daftar",

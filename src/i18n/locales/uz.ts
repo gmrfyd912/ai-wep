@@ -26,6 +26,8 @@ const uz: Translation = {
 
   login_id: "Login",
   login_password: "Parol",
+  login_remember: "ID va parolni saqlash",
+  login_rememberId: "ID ni saqlash",
   login_button: "Kirish",
   login_noAccount: "Hisobingiz yo'qmi?",
   login_signup: "Ro'yxatdan o'tish",

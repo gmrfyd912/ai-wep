@@ -26,6 +26,8 @@ const vi: Translation = {
 
   login_id: "Tên đăng nhập",
   login_password: "Mật khẩu",
+  login_remember: "Lưu ID và mật khẩu",
+  login_rememberId: "Lưu ID",
   login_button: "Đăng nhập",
   login_noAccount: "Chưa có tài khoản?",
   login_signup: "Đăng ký",

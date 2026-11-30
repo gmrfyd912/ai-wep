@@ -29,6 +29,8 @@ const ko = {
   // 로그인
   login_id: "아이디",
   login_password: "비밀번호",
+  login_remember: "아이디·비밀번호 저장",
+  login_rememberId: "아이디 저장",
   login_button: "로그인",
   login_noAccount: "계정이 없으신가요?",
   login_signup: "회원가입",

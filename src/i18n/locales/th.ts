@@ -26,6 +26,8 @@ const th: Translation = {
 
   login_id: "ชื่อผู้ใช้",
   login_password: "รหัสผ่าน",
+  login_remember: "จดจำไอดีและรหัสผ่าน",
+  login_rememberId: "จดจำไอดี",
   login_button: "เข้าสู่ระบบ",
   login_noAccount: "ยังไม่มีบัญชี?",
   login_signup: "สมัครสมาชิก",
