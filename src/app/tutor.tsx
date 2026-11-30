@@ -32,7 +32,8 @@ import {
   type TutorReply,
   type TutorTurn,
 } from "@/lib/api";
-import { canListenInline, finishListening, listenOnce, stopListening } from "@/lib/listen";
+import { WAKE_KEY } from "@/components/WakeListener";
+import { canListenInline, LEAD_WAKE_RE, startStream, WAKE_RE, type Stream } from "@/lib/listen";
 import { textbookError } from "@/screens/TextbookParts";
 import { useSession } from "@/state/session";
 import { colors, radius, space } from "@/theme";
@@ -41,12 +42,15 @@ const AUTO_KEY = "tutor_auto"; // 말이 멈추면 자동으로 보내기
 const FOLLOW_KEY = "tutor_follow"; // 대답 뒤 이어 듣기
 const QUIET_MS = 1500; // 받아쓴 글자가 이만큼 안 바뀌면 말이 끝난 것으로 본다
 const FOLLOW_S = 8; // 대답 뒤 이어 말하기를 기다리는 시간
+const SILENT_SEND_MS = 3000; // 설치한 앱에서 들을 때: 말한 뒤 이만큼 조용하면 보낸다
+const FIRST_WAIT_MS = 12000; // 설치한 앱: 처음 물어볼 때 말을 기다리는 시간
 const MARK = ["①", "②", "③", "④"];
 /** 안드로이드는 앱 안 🎤 버튼으로 구글 음성 입력 창을 연다 (Expo Go 에서도 됨). 아이폰은 자판 받아쓰기 */
 const ANDROID = Platform.OS === "android";
 const OX = ["O", "X"];
 /** 말 끝에 붙이면 바로 보내는 말 */
-const END_RE = /\s*(끝|다\s*했어요?|다했어요?|이상입니다|over|done|that'?s all|selesai|xong|tamom|listo|tapos na|เสร็จแล้ว)[.!?。\s]*$/i;
+const END_RE =
+  /\s*((?:얘기|이야기|말)\s*(?:다\s*)?끝(?:났어요?|났습니다|났다|이야|이에요)?|할\s*말\s*(?:다\s*)?했어요?|다\s*말했어요?|끝났어요?|끝|다\s*했어요?|이상입니다|이상이야|over|done|that'?s all|selesai|xong|tamom|listo|tapos na|เสร็จแล้ว)[.!?。\s]*$/i;
 /** 이 말만 하면 대화를 끝낸다 */
 /** 문장 끝 (여기까지 오면 웰디가 먼저 말한다) */
 const SENT_RE = /^[\s\S]*?(?:[.!?。！？…]+(?=\s)|\n)/;
@@ -108,14 +112,33 @@ export default function TutorScreen() {
   const finalThen = useRef<null | (() => void)>(null); // 마지막 문장까지 말한 뒤 할 일
   const speaking = useRef(false); // 웰디가 지금 말하는 중
   const seen = useRef<number | null>(null); // 대화에서 열어 본 교재 쪽 ("이 페이지에는 없잖아" 할 때 같이 보낸다)
+  // 설치한 앱: 대화하는 동안 계속 듣는다. 학생 차례에는 받아쓰고, 웰디 차례에는 "웰디야"만 듣는다
+  const stream = useRef<Stream | null>(null);
+  const mode = useRef<"off" | "user" | "wait">("off");
+  const acc = useRef(""); // 이번 차례에 끝난 마디들
+  const turnStart = useRef(0);
+  const lastHeard = useRef(0);
+  const turnTick = useRef<ReturnType<typeof setInterval> | null>(null);
+  const echoUntil = useRef(0); // 웰디가 제 이름을 말한 동안은 "웰디야"로 치지 않는다
+  const wakeOn = useRef(false); // 설정의 '헤이 웰디' (켜져 있으면 대화가 끝나도 "웰디야"를 듣는다)
+  const autoRef = useRef(auto);
+  autoRef.current = auto;
+  const heard = useRef<(s: string, fin: boolean) => void>(() => undefined);
+  const latest = useRef<{ send: (raw: string) => void; voice: (f?: boolean) => void }>({ send: () => undefined, voice: () => undefined });
 
   useFocusEffect(
     useCallback(() => {
       focused.current = true;
+      // 교재를 보고 돌아왔을 때: '헤이 웰디'를 켠 사람은 "웰디야"로 다시 부를 수 있게
+      if (inline.current && wakeOn.current && !stream.current && counter.current > 0) {
+        ensureStream();
+        mode.current = "wait";
+      }
       return () => {
         focused.current = false;
+        stopStream();
       };
-    }, []),
+    }, []), // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const [reviewUnits, setReviewUnits] = useState<ReviewUnit[]>([]);
@@ -127,9 +150,10 @@ export default function TutorScreen() {
   }, [user?.role]);
 
   useEffect(() => {
-    AsyncStorage.multiGet([AUTO_KEY, FOLLOW_KEY]).then(([[, a], [, f]]) => {
+    AsyncStorage.multiGet([AUTO_KEY, FOLLOW_KEY, WAKE_KEY]).then(([[, a], [, f], [, w]]) => {
       setAuto(a !== "off");
       setFollow(f !== "off");
+      wakeOn.current = w === "on";
     });
     const show = Keyboard.addListener("keyboardDidShow", (e) => setKb(e.endCoordinates.height));
     const hide = Keyboard.addListener("keyboardDidHide", () => setKb(0));
@@ -138,7 +162,7 @@ export default function TutorScreen() {
       hide.remove();
       stopTimers();
       Speech.stop();
-      stopListening();
+      stopStream();
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -152,6 +176,7 @@ export default function TutorScreen() {
 
   const say = useCallback((s: string, then?: () => void) => {
     speaking.current = true;
+    if (WAKE_RE.test(s)) echoUntil.current = Date.now() + 2500 + s.length * 200;
     afterSpeak.current = then ?? null;
     setLine(s);
     setNonce((n) => n + 1);
@@ -169,32 +194,17 @@ export default function TutorScreen() {
   /** 안드로이드: 구글 음성 입력 창으로 듣고, 받아쓴 말을 바로 보낸다. 말이 없거나 취소하면 대화 끝 */
   const voice = async (followUp = false) => {
     if (!focused.current || voiceOpen.current) return;
+    if (inline.current) {
+      // 설치한 앱: 구글 창 없이 앱 안에서 듣고, 받아쓰는 글자를 입력 칸에 보여 준다
+      hush();
+      enterUser(followUp);
+      return;
+    }
     hush();
     stopTimers();
     Keyboard.dismiss();
     setPhase(followUp ? "follow" : "ready");
     voiceOpen.current = true;
-    if (inline.current) {
-      // 설치한 앱: 구글 창 없이 앱 안에서 듣고, 받아쓰는 글자를 입력 칸에 보여 준다
-      setHearing(true);
-      try {
-        const said = await listenOnce(VOICE[lang] ?? lang, (s) => setText(s));
-        voiceOpen.current = false;
-        setHearing(false);
-        if (!focused.current) return;
-        if (said.trim()) send(said);
-        else {
-          setText("");
-          setPhase("closed");
-        }
-        return;
-      } catch {
-        // 앱 안에서 못 들으면 이번부터 구글 음성 입력 창으로
-        inline.current = false;
-        setHearing(false);
-        setText("");
-      }
-    }
     try {
       const r = await IntentLauncher.startActivityAsync("android.speech.action.RECOGNIZE_SPEECH", {
         extra: {
@@ -217,6 +227,133 @@ export default function TutorScreen() {
       input.current?.focus();
     }
   };
+
+  const endTurnTick = () => {
+    if (turnTick.current) clearInterval(turnTick.current);
+    turnTick.current = null;
+  };
+
+  const stopStream = () => {
+    endTurnTick();
+    stream.current?.stop();
+    stream.current = null;
+    mode.current = "off";
+    setHearing(false);
+  };
+
+  const ensureStream = () => {
+    if (stream.current) return;
+    stream.current = startStream(
+      VOICE[lang] ?? lang,
+      (s, fin) => heard.current(s, fin),
+      () => {
+        // 앱 안에서 못 들으면 이번부터 구글 음성 입력 창으로
+        const wasUser = mode.current === "user";
+        stream.current = null;
+        endTurnTick();
+        mode.current = "off";
+        inline.current = false;
+        setHearing(false);
+        setText("");
+        if (wasUser && focused.current) latest.current.voice();
+      },
+    );
+  };
+
+  /** 학생이 말할 차례: 받아쓴 글자를 입력 칸에 보여 주고, "끝"이나 3초 조용하면 보낸다 */
+  const enterUser = (followUp: boolean) => {
+    if (!focused.current) return;
+    ensureStream();
+    stream.current?.reset(); // 웰디 목소리가 섞인 말은 버리고 새로 듣기
+    stopTimers();
+    endTurnTick();
+    Keyboard.dismiss();
+    mode.current = "user";
+    acc.current = "";
+    textRef.current = "";
+    setText("");
+    turnStart.current = Date.now();
+    lastHeard.current = 0;
+    setPhase(followUp ? "follow" : "ready");
+    setHearing(true);
+    const wait = followUp ? FOLLOW_S * 1000 : FIRST_WAIT_MS;
+    turnTick.current = setInterval(() => {
+      if (mode.current !== "user") return endTurnTick();
+      const now = Date.now();
+      if (!textRef.current.trim()) {
+        const leftMs = wait - (now - turnStart.current);
+        if (followUp) setCountdown(Math.max(0, Math.ceil(leftMs / 1000)));
+        if (leftMs <= 0) quietClose();
+      } else if (autoRef.current && now - lastHeard.current > SILENT_SEND_MS) userDone(textRef.current);
+    }, 250);
+  };
+
+  /** 학생 말이 끝남 → 웰디 차례 (웰디가 말하는 동안에도 "웰디야"는 듣는다) */
+  const userDone = (raw: string) => {
+    endTurnTick();
+    setCountdown(0);
+    mode.current = "wait";
+    setHearing(false);
+    latest.current.send(raw);
+  };
+
+  /** 말이 없어서 대화를 닫는다 */
+  const quietClose = () => {
+    endTurnTick();
+    setCountdown(0);
+    textRef.current = "";
+    setText("");
+    setPhase("closed");
+    toIdle();
+  };
+
+  /** 대화가 끝난 뒤: '헤이 웰디'를 켠 사람은 "웰디야"를 계속 듣고, 아니면 마이크를 끈다 */
+  const toIdle = () => {
+    endTurnTick();
+    setHearing(false);
+    if (wakeOn.current && inline.current) {
+      ensureStream();
+      mode.current = "wait";
+    } else stopStream();
+  };
+
+  /** 웰디가 말하거나 생각하는 중에 "헤이 웰디"/"웰디야" → 멈추고 "말씀하세요" 뒤 듣기 */
+  const bargeIn = () => {
+    mode.current = "off";
+    hush();
+    stopTimers();
+    say(t("tutor_goAhead"), () => enterUser(false));
+  };
+
+  heard.current = (s: string, fin: boolean) => {
+    if (mode.current === "user") {
+      lastHeard.current = Date.now();
+      const whole = `${acc.current} ${s}`.trim();
+      if (fin) acc.current = whole;
+      const clean = whole.replace(LEAD_WAKE_RE, "");
+      textRef.current = clean;
+      setText(clean);
+      if (END_RE.test(clean)) {
+        if (clean.replace(END_RE, "").trim()) userDone(clean);
+        else {
+          // "끝"만 말했으면 지운다
+          acc.current = "";
+          textRef.current = "";
+          setText("");
+        }
+      }
+      return;
+    }
+    if (mode.current === "wait" && WAKE_RE.test(s)) {
+      if (Date.now() < echoUntil.current) return; // 웰디가 제 이름을 말한 것
+      bargeIn();
+    }
+  };
+
+  // 대화가 닫히면(문제 풀기·대답 뒤 듣기 끔·인사 등) 마이크 정리
+  useEffect(() => {
+    if (phase === "closed" && mode.current !== "user" && stream.current) toIdle();
+  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const listen = () => {
     stopTimers();
@@ -405,6 +542,8 @@ export default function TutorScreen() {
         const bookId = r.book_id;
         const page = r.open.page;
         say(s, () => openBook(bookId, page));
+      } else if (silent.current) {
+        // "웰디야"로 멈췄으면 말하지 않는다 (글자로만)
       } else if (r.quiz) {
         say(spoken, () => setPhase("closed")); // 문제는 보기를 누르는 동안 기다린다
       } else {
@@ -422,7 +561,7 @@ export default function TutorScreen() {
         return; // 받은 데까지 보여 준다
       }
       push({ who: "buddy", text: s });
-      say(s);
+      if (!silent.current) say(s);
     }
   };
 
@@ -531,6 +670,8 @@ export default function TutorScreen() {
     router.push(`/book?id=${bookId}&page=${page}`);
   };
 
+  latest.current = { send, voice };
+
   const status =
     phase === "thinking"
       ? t(making ? "tutor_making" : "tutor_thinking")
@@ -620,13 +761,24 @@ export default function TutorScreen() {
             autoFocus={!ANDROID || noVoice}
             editable={phase !== "thinking"}
             onFocus={() => {
+              if (mode.current === "user") {
+                // 손으로 치려면 받아쓰기를 멈춘다
+                endTurnTick();
+                mode.current = "wait";
+                setHearing(false);
+              }
               if (phase === "closed") setPhase("ready");
             }}
           />
           {ANDROID && !noVoice && (!text.trim() || hearing) ? (
             <Pressable
               onPress={() => {
-                if (hearing) return finishListening(); // 듣는 중에 누르면 지금까지 말한 것으로 보냄
+                if (hearing) {
+                  // 듣는 중에 누르면 지금까지 말한 것으로 보냄 (말이 없으면 닫기)
+                  if (textRef.current.trim()) userDone(textRef.current);
+                  else quietClose();
+                  return;
+                }
                 hush();
                 voice();
               }}
@@ -663,7 +815,7 @@ export default function TutorScreen() {
         )}
         {howTo && !kb ? (
           <>
-            <Text style={styles.micHint}>{ANDROID && !noVoice ? t("tutor_micHintAndroid") : t(noVoice ? "tutor_noVoice" : "tutor_micHint")}</Text>
+            <Text style={styles.micHint}>{inline.current ? t("tutor_voiceTips") : ANDROID && !noVoice ? t("tutor_micHintAndroid") : t(noVoice ? "tutor_noVoice" : "tutor_micHint")}</Text>
             <Text style={styles.legend}>{t("tutor_legend")}</Text>
           </>
         ) : null}

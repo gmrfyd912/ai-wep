@@ -2994,6 +2994,8 @@ const id: Translation = {
   push_test: "Kirim uji ke ponsel saya",
   push_testSent: "Terkirim ke {{n}} ponsel. Periksa ponsel Anda.",
   push_testNone: "Tidak ada ponsel Anda yang menerima notifikasi. Masuk di aplikasi terpasang dan izinkan notifikasi.",
+  tutor_goAhead: "Ya, silakan bicara.",
+  tutor_voiceTips: "Ketuk 🎤 atau Weldy lalu bicara. Kalau sudah, katakan \"selesai\" atau diam 3 detik. Saat Weldy berbicara pun, panggil \"Hey Weldy\" agar berhenti dan mendengarkan. Katakan \"terima kasih\" untuk selesai.",
 };
 
 export default id;

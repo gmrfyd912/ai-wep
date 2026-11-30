@@ -104,18 +104,40 @@ export function finishListening() {
 /** "헤이 웰디"로 들리는 말 (받아쓰기가 조금 다르게 써도 알아듣게) */
 export const WAKE_RE = /(헤이|해이|hey|hi)?\s*(웰\s?디|웰지|웰리|웰띠|웰드|weldy|welldy|wel\s?dee|wendy)/i;
 
+/** 말 앞에 붙은 부르는 말("헤이 웰디", "웰디야")을 떼어 낸다 */
+export const LEAD_WAKE_RE = /^\s*(헤이|해이|hey|hi)?\s*(웰\s?디|웰지|웰리|웰띠|웰드|weldy|welldy|wel\s?dee|wendy)(야|아|님)?[,.!?\s]*/i;
+
+export type Stream = {
+  /** 듣기를 끝낸다 */
+  stop: () => void;
+  /** 지금 듣던 말을 버리고 새로 듣기 시작한다 (웰디 목소리가 섞이지 않게) */
+  reset: () => void;
+};
+
 /**
- * 앱 화면이 켜진 동안 "헤이 웰디" 듣기 (설정에서 켠 사람만). 들리면 onHeard 를 부르고 멈춘다.
- * 휴대폰 인식이 한 번 끝나면(말이 없으면) 조금 쉬었다가 다시 듣는다. 정리 함수를 돌려준다.
+ * 화면이 켜진 동안 계속 듣는다. 받아쓴 말을 onText(글자, 한 마디가 끝났나)로 준다.
+ * 휴대폰 인식이 끝나면(안드로이드 12 이하는 한 마디마다 끝남) 바로 다시 듣는다.
+ * 권한이 없거나 쓸 수 없으면 onFail 을 한 번 부르고 멈춘다.
  */
-export function startWake(lang: string, onHeard: () => void, onState?: (hearing: boolean) => void): () => void {
-  if (!mod) return () => undefined;
+export function startStream(
+  lang: string,
+  onText: (s: string, isFinal: boolean) => void,
+  onFail?: () => void,
+  onState?: (hearing: boolean) => void,
+): Stream {
+  if (!mod) {
+    onFail?.();
+    return { stop: () => undefined, reset: () => undefined };
+  }
   const m = mod;
   let stopped = false;
+  let fresh = false; // 새로 시작한 뒤의 말만 받는다
+  let running = false; // 휴대폰이 지금 듣는 중
   let timer: ReturnType<typeof setTimeout> | null = null;
   let fails = 0;
   const subs: { remove: () => void }[] = [];
   const stop = () => {
+    if (stopped) return;
     stopped = true;
     if (timer) clearTimeout(timer);
     subs.forEach((s) => s.remove());
@@ -126,6 +148,10 @@ export function startWake(lang: string, onHeard: () => void, onState?: (hearing:
     }
     onState?.(false);
   };
+  const fail = () => {
+    stop();
+    onFail?.();
+  };
   const again = (ms: number) => {
     if (stopped) return;
     if (timer) clearTimeout(timer);
@@ -133,35 +159,71 @@ export function startWake(lang: string, onHeard: () => void, onState?: (hearing:
   };
   const go = () => {
     if (stopped) return;
+    fresh = false;
     try {
       m.start({ lang, interimResults: true, continuous: true, addsPunctuation: false });
-      onState?.(true);
     } catch {
-      again(5000);
+      again(3000);
     }
   };
   subs.push(
-    m.addListener("result", (e: { results?: { transcript?: string }[] }) => {
+    m.addListener("start", () => {
+      running = true;
+      fresh = true;
+      onState?.(true);
+    }),
+    m.addListener("result", (e: { results?: { transcript?: string }[]; isFinal?: boolean }) => {
+      if (!fresh) return;
       fails = 0;
-      const s = e.results?.[0]?.transcript ?? "";
-      if (s && WAKE_RE.test(s)) {
-        stop();
-        onHeard();
-      }
+      onText(e.results?.[0]?.transcript ?? "", !!e.isFinal);
     }),
     m.addListener("error", (e: { error?: string }) => {
       const code = e.error ?? "";
-      if (code === "not-allowed" || code === "service-not-allowed" || code === "language-not-supported") return stop();
-      fails += 1;
+      if (code === "not-allowed" || code === "service-not-allowed" || code === "language-not-supported") return fail();
+      if (code !== "no-speech" && code !== "speech-timeout" && code !== "aborted") fails += 1;
     }),
     m.addListener("end", () => {
+      running = false;
+      fresh = false;
       onState?.(false);
       // 오류가 이어지면 점점 천천히 (배터리·소리 줄이기)
-      again(fails > 3 ? 8000 : 600);
+      again(fails > 3 ? 8000 : 150);
     }),
   );
   m.requestPermissionsAsync()
-    .then((p) => (p.granted ? go() : stop()))
-    .catch(stop);
-  return stop;
+    .then((p) => (p.granted ? go() : fail()))
+    .catch(fail);
+  return {
+    stop,
+    reset: () => {
+      if (stopped || !running) return; // 아직 시작 전이면 버릴 말도 없다
+      fresh = false;
+      try {
+        m.abort(); // 끝나면 위 "end" 에서 바로 다시 듣는다
+      } catch {
+        again(150);
+      }
+    },
+  };
+}
+
+/**
+ * 앱 화면이 켜진 동안 "헤이 웰디"/"웰디야" 듣기 (설정에서 켠 사람만). 들리면 onHeard 를 부르고 멈춘다.
+ * 정리 함수를 돌려준다.
+ */
+export function startWake(lang: string, onHeard: () => void, onState?: (hearing: boolean) => void): () => void {
+  if (!mod) return () => undefined;
+  let done = false;
+  const st = startStream(
+    lang,
+    (s) => {
+      if (done || !WAKE_RE.test(s)) return;
+      done = true;
+      st.stop();
+      onHeard();
+    },
+    undefined,
+    onState,
+  );
+  return st.stop;
 }

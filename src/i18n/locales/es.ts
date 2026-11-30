@@ -2994,6 +2994,8 @@ const es: Translation = {
   push_test: "Enviar una prueba a mi teléfono",
   push_testSent: "Enviado a {{n}} teléfono(s). Revisa tu teléfono.",
   push_testNone: "Ningún teléfono tuyo recibe notificaciones. Inicia sesión en la app instalada y permite las notificaciones.",
+  tutor_goAhead: "Sí, dime.",
+  tutor_voiceTips: "Toca 🎤 o a Weldy y habla. Cuando termines, di \"listo\" o espera 3 segundos. Aunque Weldy esté hablando, di \"Hey Weldy\" para que pare y te escuche. Di \"gracias\" para terminar.",
 };
 
 export default es;
