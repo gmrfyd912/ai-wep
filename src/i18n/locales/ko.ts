@@ -2987,6 +2987,26 @@ const ko = {
   ex_err_ex_unchecked: "아직 확인하지 않은 문항이 있어요.",
   ex_err_exam_locked: "확정한 시험이에요. 먼저 확정을 취소해 주세요.",
   ex_err_exam_generating: "문제를 만드는 중이에요. 끝난 뒤 다시 해 주세요.",
+  // 설치용 앱 2단계: 떠 있는 웰디·휴대폰 알림
+  fw_label: "웰디와 대화",
+  fw_listening: "듣고 있어요… 말해 주세요",
+  settings_floatWeldy: "떠 있는 웰디 보이기",
+  settings_floatWeldyHint: "어느 화면에서든 웰디를 눌러 바로 물어봐요. 끌어서 옮길 수 있어요.",
+  settings_heyWeldy: "'헤이 웰디' 듣기",
+  settings_heyWeldyHint: "앱 화면이 켜져 있는 동안 '헤이 웰디'라고 부르면 웰디가 열려요. 듣는 동안 웰디 단추 테두리가 초록색이에요. 배터리를 더 써요.",
+  push_title: "휴대폰 알림",
+  push_desc: "돌발 OX·매일 문제·진수식 알림 켜기/끄기",
+  push_intro: "설치한 앱에서 알림을 허락한 휴대폰으로 보내요. 웹·아이폰 웹 버전에는 가지 않아요.",
+  push_liveOx: "돌발 OX 시작 (그 반 교육생)",
+  push_daily: "매일 문제 (오늘 아직 안 푼 교육생)",
+  push_launch: "반 친구 진수식 ('웰디의 조선소')",
+  push_dailyTime: "매일 문제 알림 시각",
+  push_dailyTimeHint: "평일 이 시각이 지나면 한 번 보내요 (한국 시간, 예: 08:50).",
+  push_errTime: "시각은 08:50처럼 시:분으로 적어 주세요.",
+  push_devices: "알림 받는 휴대폰 {{n}}대",
+  push_test: "내 휴대폰으로 시험 알림",
+  push_testSent: "{{n}}대에 보냈어요. 휴대폰을 확인해 보세요.",
+  push_testNone: "알림 받는 내 휴대폰이 없어요. 설치한 앱에서 로그인하고 알림을 허락해 주세요.",
 } as const;
 
 export default ko;

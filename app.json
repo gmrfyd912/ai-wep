@@ -2,7 +2,7 @@
   "expo": {
     "name": "AI W.E.P",
     "slug": "ai-wep",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "aiwep",
@@ -42,7 +42,25 @@
           "photosPermission": "Choose weld bead photos for analysis."
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow AI W.E.P to use the microphone so you can talk to Weldy.",
+          "speechRecognitionPermission": "Allow AI W.E.P to recognize your speech for Weldy.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.tts"
+          ]
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#1E2A4A"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

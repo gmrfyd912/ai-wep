@@ -32,6 +32,7 @@ import {
   type TutorReply,
   type TutorTurn,
 } from "@/lib/api";
+import { canListenInline, finishListening, listenOnce, stopListening } from "@/lib/listen";
 import { textbookError } from "@/screens/TextbookParts";
 import { useSession } from "@/state/session";
 import { colors, radius, space } from "@/theme";
@@ -83,6 +84,8 @@ export default function TutorScreen() {
   const [countdown, setCountdown] = useState(0);
   const [kb, setKb] = useState(0);
   const [noVoice, setNoVoice] = useState(false); // 안드로이드인데 음성 입력 창을 못 여는 휴대폰
+  const [hearing, setHearing] = useState(false); // 설치한 앱: 구글 창 없이 앱 안에서 듣는 중
+  const inline = useRef(canListenInline());
   const [making, setMaking] = useState(false); // 새 문제를 만드는 중
 
   const input = useRef<TextInputInstance | null>(null);
@@ -135,6 +138,7 @@ export default function TutorScreen() {
       hide.remove();
       stopTimers();
       Speech.stop();
+      stopListening();
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -170,6 +174,27 @@ export default function TutorScreen() {
     Keyboard.dismiss();
     setPhase(followUp ? "follow" : "ready");
     voiceOpen.current = true;
+    if (inline.current) {
+      // 설치한 앱: 구글 창 없이 앱 안에서 듣고, 받아쓰는 글자를 입력 칸에 보여 준다
+      setHearing(true);
+      try {
+        const said = await listenOnce(VOICE[lang] ?? lang, (s) => setText(s));
+        voiceOpen.current = false;
+        setHearing(false);
+        if (!focused.current) return;
+        if (said.trim()) send(said);
+        else {
+          setText("");
+          setPhase("closed");
+        }
+        return;
+      } catch {
+        // 앱 안에서 못 들으면 이번부터 구글 음성 입력 창으로
+        inline.current = false;
+        setHearing(false);
+        setText("");
+      }
+    }
     try {
       const r = await IntentLauncher.startActivityAsync("android.speech.action.RECOGNIZE_SPEECH", {
         extra: {
@@ -515,7 +540,9 @@ export default function TutorScreen() {
           ? t("tutor_closed")
           : phase === "speaking"
             ? t("tutor_speaking")
-            : t("tutor_listen");
+            : hearing
+              ? t("fw_listening")
+              : t("tutor_listen");
 
   return (
     <SafeAreaView edges={["left", "right", "bottom"]} style={[styles.root, kb ? { paddingBottom: kb } : null]}>
@@ -596,9 +623,10 @@ export default function TutorScreen() {
               if (phase === "closed") setPhase("ready");
             }}
           />
-          {ANDROID && !noVoice && !text.trim() ? (
+          {ANDROID && !noVoice && (!text.trim() || hearing) ? (
             <Pressable
               onPress={() => {
+                if (hearing) return finishListening(); // 듣는 중에 누르면 지금까지 말한 것으로 보냄
                 hush();
                 voice();
               }}
@@ -606,10 +634,10 @@ export default function TutorScreen() {
               style={({ pressed }) => [styles.micBtn, (pressed || phase === "thinking") && { opacity: 0.6 }]}
               accessibilityLabel={t("tutor_mic")}
             >
-              <Ionicons name="mic" size={24} color={colors.onPrimary} />
+              <Ionicons name={hearing ? "stop" : "mic"} size={24} color={colors.onPrimary} />
             </Pressable>
           ) : null}
-          {ANDROID && !noVoice && !text.trim() ? null : (
+          {ANDROID && !noVoice && (!text.trim() || hearing) ? null : (
             <Pressable
               onPress={() => send(text)}
               disabled={!text.trim() || phase === "thinking"}

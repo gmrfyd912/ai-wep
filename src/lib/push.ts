@@ -1,0 +1,78 @@
+/**
+ * 휴대폰 알림 (설치용 앱 2단계, 박사 승인 2026-11-29)
+ * 설치한 앱에서만: 로그인하면 알림 허락을 받고 Expo 알림 주소를 서버에 알린다(언어 함께). 로그아웃하면 지운다.
+ * 알림을 누르면 종류에 맞는 화면으로: 돌발 OX → 첫 화면(문제 창이 뜸), 매일 문제 → 오늘의 문제, 진수식 → '웰디의 조선소'.
+ * Expo Go·웹에서는 아무것도 하지 않는다.
+ */
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import Constants from "expo-constants";
+import * as Notifications from "expo-notifications";
+import { router } from "expo-router";
+import { Platform } from "react-native";
+
+import { removePushToken, savePushToken } from "@/lib/api";
+import { IS_INSTALLED } from "@/lib/appUpdate";
+
+const TOKEN_KEY = "aiwep.pushToken";
+
+if (IS_INSTALLED) {
+  // 앱을 보고 있을 때: 돌발 OX 는 앱 안 문제 창이 뜨므로 알림은 띄우지 않고, 나머지는 위에 잠깐 보여 준다
+  Notifications.setNotificationHandler({
+    handleNotification: async (n) => {
+      const live = (n.request.content.data as { kind?: string } | undefined)?.kind === "live_ox";
+      return { shouldShowBanner: !live, shouldShowList: !live, shouldPlaySound: !live, shouldSetBadge: false };
+    },
+  });
+}
+
+/** 로그인한 뒤, 언어를 바꾼 뒤 부른다. 실패하면 조용히 넘어간다 */
+export async function registerPush(lang: string): Promise<void> {
+  if (!IS_INSTALLED) return;
+  try {
+    if (Platform.OS === "android") {
+      await Notifications.setNotificationChannelAsync("default", {
+        name: "AI W.E.P",
+        importance: Notifications.AndroidImportance.HIGH,
+        vibrationPattern: [0, 250, 150, 250],
+      });
+    }
+    let perm = await Notifications.getPermissionsAsync();
+    if (!perm.granted && perm.canAskAgain) perm = await Notifications.requestPermissionsAsync();
+    if (!perm.granted) return;
+    const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
+    const { data: token } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
+    await savePushToken(token, Platform.OS, lang);
+    await AsyncStorage.setItem(TOKEN_KEY, token);
+  } catch (e) {
+    console.log("[push] 등록 못 함", String(e).slice(0, 200));
+  }
+}
+
+/** 로그아웃 전에 부른다 (다른 사람 알림이 이 휴대폰에 오지 않게) */
+export async function unregisterPush(): Promise<void> {
+  if (!IS_INSTALLED) return;
+  const token = await AsyncStorage.getItem(TOKEN_KEY).catch(() => null);
+  if (!token) return;
+  await AsyncStorage.removeItem(TOKEN_KEY).catch(() => null); // 먼저 지워서 두 번 부르지 않게
+  await removePushToken(token).catch(() => null);
+}
+
+function openFor(data: unknown) {
+  const kind = (data as { kind?: string } | undefined)?.kind;
+  if (kind === "daily") router.push("/daily");
+  else if (kind === "launch") router.push("/game");
+  else if (kind === "live_ox") router.navigate("/");
+}
+
+/** 알림을 눌러 앱이 열렸을 때 화면 옮기기. 정리 함수를 돌려준다 */
+export function listenPushTaps(): () => void {
+  if (!IS_INSTALLED) return () => undefined;
+  try {
+    const last = Notifications.getLastNotificationResponse();
+    if (last) setTimeout(() => openFor(last.notification.request.content.data), 300);
+  } catch {
+    // 무시
+  }
+  const sub = Notifications.addNotificationResponseReceivedListener((r) => openFor(r.notification.request.content.data));
+  return () => sub.remove();
+}

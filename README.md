@@ -59,6 +59,9 @@ npx expo start
 - 서명 키는 EAS 에 보관합니다. 키가 바뀌면 모두 지우고 다시 깔아야 하므로 바꾸지 않습니다.
 - 처음 한 번 필요한 것(박사님): Expo 프로젝트 ID → `app.json` 의 `updates.url`·`extra.eas.projectId`, 저장소 Secrets 의 `EXPO_TOKEN`, Settings > Pages > Source = GitHub Actions.
 - 설치한 앱에서는 Expo Go 대신 **설정 > 미리보기 업데이트 받기**(관리자만 보임)로 새 코드를 먼저 확인합니다. PC 웹 확인(`npx expo start --web`)은 그대로.
+- **휴대폰 알림(설치본 5~):** 앱이 로그인 때 Expo 알림 주소를 서버(`push_tokens`, SQL `step31-push.sql`)에 알리고, 서버가 Expo 알림 서버로 보냅니다. 종류: 돌발 OX 시작·매일 문제(평일 정한 시각 뒤 한 번, keep-awake 가 `/health` 를 두드릴 때)·반 친구 진수식. 관리자 > 휴대폰 알림에서 종류별 켜기/끄기·시험 알림.
+  - Firebase(무료): 안드로이드 앱 `com.aiwep.app` 의 `google-services.json` 은 공개 저장소에 올리지 않고 EAS 환경 변수(파일) `GOOGLE_SERVICES_JSON` 으로 넣습니다(`app.config.js` 가 빌드 때 읽음). 서비스 계정 키는 expo.dev > Credentials > FCM V1 에 올립니다.
+- **떠 있는 웰디(설치본 5~):** 어느 화면에서든 웰디 단추 → 웰디 대화. 설치한 앱에서는 구글 음성 입력 창 없이 앱 안에서 듣습니다(`expo-speech-recognition`, Expo Go 에서는 예전처럼 구글 창). 게임·시험·교재 보기 화면에서는 숨김, 설정에서 끄기.
 
 ## 단계별 롤백 지점
 

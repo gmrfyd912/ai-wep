@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
@@ -10,6 +11,8 @@ import { LANGUAGES } from "@/i18n";
 import { logout as serverLogout } from "@/lib/api";
 import { applyNow, checkAndFetch, IS_INSTALLED, isPreview, setPreview, updateDebugLine, verLabel, type CheckResult } from "@/lib/appUpdate";
 import { useSession } from "@/state/session";
+import { FLOAT_KEY, setFloatWeldy } from "@/components/FloatingWeldy";
+import { CAN_WAKE, setWake, WAKE_KEY } from "@/components/WakeListener";
 import { isBigText, setBigText } from "@/lib/fontScale";
 import { colors, font, radius, space } from "@/theme";
 
@@ -18,6 +21,12 @@ export default function SettingsScreen() {
   const { user, signOut } = useSession();
   const langName = LANGUAGES.find((l) => l.code === i18n.language)?.nativeName;
   const [big, setBig] = useState(isBigText());
+  const [floatOn, setFloatOn] = useState(true);
+  const [wakeOn, setWakeOn] = useState(false);
+  useEffect(() => {
+    AsyncStorage.getItem(FLOAT_KEY).then((v) => setFloatOn(v !== "off")).catch(() => null);
+    AsyncStorage.getItem(WAKE_KEY).then((v) => setWakeOn(v === "on")).catch(() => null);
+  }, []);
   // 설치용 앱: 업데이트 확인 · 박사 확인용 미리보기 통로 (시스템관리자만 보임)
   const [upd, setUpd] = useState<CheckResult | "checking" | null>(null);
   const [preview, setPreviewState] = useState(false);
@@ -86,6 +95,46 @@ export default function SettingsScreen() {
           accessibilityLabel={t("settings_bigText")}
         />
       </Card>
+      <Card style={styles.row}>
+        <View style={styles.tile}>
+          <Ionicons name="happy-outline" size={22} color={colors.primary} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.rowTitle}>{t("settings_floatWeldy")}</Text>
+          <Text style={styles.meta}>{t("settings_floatWeldyHint")}</Text>
+        </View>
+        <Switch
+          value={floatOn}
+          onValueChange={(v) => {
+            setFloatOn(v);
+            setFloatWeldy(v).catch(() => null);
+          }}
+          trackColor={{ true: colors.primary, false: colors.border }}
+          thumbColor={colors.card}
+          accessibilityLabel={t("settings_floatWeldy")}
+        />
+      </Card>
+      {CAN_WAKE ? (
+        <Card style={styles.row}>
+          <View style={styles.tile}>
+            <Ionicons name="mic-outline" size={22} color={colors.primary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>{t("settings_heyWeldy")}</Text>
+            <Text style={styles.meta}>{t("settings_heyWeldyHint")}</Text>
+          </View>
+          <Switch
+            value={wakeOn}
+            onValueChange={(v) => {
+              setWakeOn(v);
+              setWake(v).catch(() => null);
+            }}
+            trackColor={{ true: colors.primary, false: colors.border }}
+            thumbColor={colors.card}
+            accessibilityLabel={t("settings_heyWeldy")}
+          />
+        </Card>
+      ) : null}
       <ListRow icon="globe-outline" title={t("settings_language")} desc={langName} onPress={() => router.push("/language")} />
       <Text style={styles.section}>{t("settings_account")}</Text>
       <ListRow icon="key-outline" title={t("pw_title")} onPress={() => router.push("/change-password")} />

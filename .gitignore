@@ -59,3 +59,4 @@ public/canvaskit.wasm
 # 웹 버전 올리기 (tools/web/prepare-pages.sh)
 dist-web/
 _site/
+google-services.json

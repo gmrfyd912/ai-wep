@@ -2974,6 +2974,26 @@ const en: Translation = {
   ex_err_ex_unchecked: "Some questions are not checked yet.",
   ex_err_exam_locked: "This exam is finalized. Cancel finalize first.",
   ex_err_exam_generating: "Questions are being generated. Try again when it's done.",
+  // 설치용 앱 2단계: 떠 있는 웰디·휴대폰 알림
+  fw_label: "Talk to Weldy",
+  fw_listening: "Listening… go ahead and speak",
+  settings_floatWeldy: "Show floating Weldy",
+  settings_floatWeldyHint: "Tap Weldy on any screen to ask right away. Drag to move it.",
+  settings_heyWeldy: "Listen for \"Hey Weldy\"",
+  settings_heyWeldyHint: "While the app is open, say \"Hey Weldy\" to open Weldy. Weldy's button gets a green ring while listening. Uses more battery.",
+  push_title: "Phone notifications",
+  push_desc: "Turn pop OX, daily question and ship launch alerts on or off",
+  push_intro: "Sent to phones that allowed notifications in the installed app. Not sent to the web version.",
+  push_liveOx: "Pop OX started (students in that class)",
+  push_daily: "Daily questions (students who haven't done today's yet)",
+  push_launch: "Classmate ship launch (Weldy's Shipyard)",
+  push_dailyTime: "Daily question alert time",
+  push_dailyTimeHint: "Sent once on weekdays after this time (Korea time, e.g. 08:50).",
+  push_errTime: "Enter the time as hours:minutes, like 08:50.",
+  push_devices: "{{n}} phones receive notifications",
+  push_test: "Send a test to my phone",
+  push_testSent: "Sent to {{n}} phone(s). Check your phone.",
+  push_testNone: "No phone of yours receives notifications. Log in on the installed app and allow notifications.",
 };
 
 export default en;

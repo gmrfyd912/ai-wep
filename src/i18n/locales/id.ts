@@ -2974,6 +2974,26 @@ const id: Translation = {
   ex_err_ex_unchecked: "Masih ada soal yang belum diperiksa.",
   ex_err_exam_locked: "Ujian ini sudah final. Batalkan final dulu.",
   ex_err_exam_generating: "Soal sedang dibuat. Coba lagi setelah selesai.",
+  // 설치용 앱 2단계: 떠 있는 웰디·휴대폰 알림
+  fw_label: "Bicara dengan Weldy",
+  fw_listening: "Mendengarkan… silakan bicara",
+  settings_floatWeldy: "Tampilkan Weldy mengambang",
+  settings_floatWeldyHint: "Ketuk Weldy di layar mana saja untuk langsung bertanya. Seret untuk memindahkan.",
+  settings_heyWeldy: "Dengarkan \"Hey Weldy\"",
+  settings_heyWeldyHint: "Saat aplikasi terbuka, ucapkan \"Hey Weldy\" untuk membuka Weldy. Tepi tombol Weldy hijau saat mendengarkan. Lebih boros baterai.",
+  push_title: "Notifikasi ponsel",
+  push_desc: "Nyalakan/matikan notifikasi OX dadakan, soal harian, dan peluncuran kapal",
+  push_intro: "Dikirim ke ponsel yang mengizinkan notifikasi di aplikasi terpasang. Tidak dikirim ke versi web.",
+  push_liveOx: "OX dadakan dimulai (siswa kelas itu)",
+  push_daily: "Soal harian (siswa yang belum mengerjakan hari ini)",
+  push_launch: "Peluncuran kapal teman sekelas (Galangan Kapal Weldy)",
+  push_dailyTime: "Jam pengingat soal harian",
+  push_dailyTimeHint: "Dikirim sekali pada hari kerja setelah jam ini (waktu Korea, mis. 08:50).",
+  push_errTime: "Masukkan jam sebagai jam:menit, seperti 08:50.",
+  push_devices: "{{n}} ponsel menerima notifikasi",
+  push_test: "Kirim uji ke ponsel saya",
+  push_testSent: "Terkirim ke {{n}} ponsel. Periksa ponsel Anda.",
+  push_testNone: "Tidak ada ponsel Anda yang menerima notifikasi. Masuk di aplikasi terpasang dan izinkan notifikasi.",
 };
 
 export default id;

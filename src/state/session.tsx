@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { AppState } from "react-native";
 
 import { getMe, loadToken, saveToken, setUnauthorizedHandler, type Me, type Role } from "@/lib/api";
+import { unregisterPush } from "@/lib/push";
 
 export type { Role };
 
@@ -65,6 +66,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    await unregisterPush().catch(() => null); // 이 휴대폰으로 오던 내 알림 끊기
     await saveToken(null);
     await AsyncStorage.removeItem(USER_KEY).catch(() => null);
     setUserState(null);

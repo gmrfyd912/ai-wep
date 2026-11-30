@@ -2974,6 +2974,26 @@ const uz: Translation = {
   ex_err_ex_unchecked: "Hali tekshirilmagan savollar bor.",
   ex_err_exam_locked: "Imtihon tasdiqlangan. Avval tasdiqni bekor qiling.",
   ex_err_exam_generating: "Savollar tuzilmoqda. Tugagach qayta urinib ko'ring.",
+  // 설치용 앱 2단계: 떠 있는 웰디·휴대폰 알림
+  fw_label: "Weldy bilan suhbat",
+  fw_listening: "Tinglayapman… gapiring",
+  settings_floatWeldy: "Suzuvchi Weldyni ko'rsatish",
+  settings_floatWeldyHint: "Istalgan ekranda Weldyni bosib darhol so'rang. Sudrab joyini o'zgartiring.",
+  settings_heyWeldy: "\"Hey Weldy\"ni tinglash",
+  settings_heyWeldyHint: "Ilova ochiq turganda \"Hey Weldy\" desangiz Weldy ochiladi. Tinglayotganda tugma cheti yashil bo'ladi. Batareyani ko'proq sarflaydi.",
+  push_title: "Telefon bildirishnomalari",
+  push_desc: "Kutilmagan OX, kunlik savol va kemani suvga tushirish bildirishnomalarini yoqish/o'chirish",
+  push_intro: "O'rnatilgan ilovada ruxsat bergan telefonlarga yuboriladi. Veb versiyaga yuborilmaydi.",
+  push_liveOx: "Kutilmagan OX boshlandi (o'sha guruh o'quvchilari)",
+  push_daily: "Kunlik savollar (bugun hali yechmagan o'quvchilar)",
+  push_launch: "Guruhdoshning kemasi suvga tushirildi (Weldyning kemasozlik zavodi)",
+  push_dailyTime: "Kunlik savol eslatmasi vaqti",
+  push_dailyTimeHint: "Ish kunlari shu vaqtdan keyin bir marta yuboriladi (Koreya vaqti, masalan 08:50).",
+  push_errTime: "Vaqtni soat:daqiqa ko'rinishida kiriting, masalan 08:50.",
+  push_devices: "{{n}} ta telefon bildirishnoma oladi",
+  push_test: "Telefonimga sinov yuborish",
+  push_testSent: "{{n}} ta telefonga yuborildi. Telefoningizni tekshiring.",
+  push_testNone: "Sizning bildirishnoma oladigan telefoningiz yo'q. O'rnatilgan ilovaga kiring va bildirishnomalarga ruxsat bering.",
 };
 
 export default uz;
