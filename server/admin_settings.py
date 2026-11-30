@@ -56,6 +56,11 @@ def outline_mode():
     return m if m in OUTLINE_MODES else "staff"
 
 
+def exam_ai_mark_on():
+    """이론 시험 서술형 AI 예비 채점 (비용이 들어 관리자가 켜기/끄기, 기본 끔 — 박사 요청 2026-11-30)."""
+    return bool(scoring.criteria().get("exam_ai_mark", False))
+
+
 def _view():
     c = scoring.criteria()
     a = accounts._setting("auth", AUTH_DEFAULT)
@@ -73,6 +78,7 @@ def _view():
         "report_daily_limit": int(c.get("report_daily_limit", 5)),
         "tutor_daily_limit": int(c.get("tutor_daily_limit", 50)),
         "outline_review": outline_mode(),
+        "exam_ai_mark": exam_ai_mark_on(),
         "password_min_length": int(a.get("password_min_length") or 0),
         "reset_password": str(a.get("reset_password") or "0000"),
         "updated_at": c.get("_updated_at"),
@@ -105,6 +111,7 @@ class SettingsBody(BaseModel):
     report_daily_limit: int
     tutor_daily_limit: int | None = None  # 예전 앱은 보내지 않음 → 그대로 둔다
     outline_review: str | None = None  # 예전 앱은 보내지 않음 → 그대로 둔다
+    exam_ai_mark: bool | None = None  # 예전 앱은 보내지 않음 → 그대로 둔다
     password_min_length: int
     reset_password: str
 
@@ -161,6 +168,7 @@ def put_settings(body: SettingsBody, user=Depends(need_admin)):
         "report_daily_limit": body.report_daily_limit,
         "tutor_daily_limit": body.tutor_daily_limit if body.tutor_daily_limit is not None else int(cur.get("tutor_daily_limit", 50)),
         "outline_review": body.outline_review if body.outline_review is not None else cur.get("outline_review", "staff"),
+        "exam_ai_mark": body.exam_ai_mark if body.exam_ai_mark is not None else bool(cur.get("exam_ai_mark", False)),
         "_updated_at": datetime.now(timezone.utc).isoformat(),
         "_updated_by": user["name"],
     })

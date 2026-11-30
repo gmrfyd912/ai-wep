@@ -22,6 +22,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 import accounts
+import admin_settings
 import assessment
 import exam as ex
 import manage
@@ -534,13 +535,18 @@ def exam_results(eid: str, user=Depends(accounts.current_user)):
 
     return {
         "exam": {"id": e["id"], "title": e["title"], "course_name": assessment._course(e["course_id"])["name"],
-                 "max_score": ex.total_points(e, qs), "pass_score": e.get("pass_score"), "item_id": e.get("item_id")},
+                 "max_score": ex.total_points(e, qs), "pass_score": e.get("pass_score"), "item_id": e.get("item_id"),
+                 "results_open": bool(e.get("results_open")), "has_short": any(q["kind"] == "short" for q in qs),
+                 "ai_enabled": admin_settings.exam_ai_mark_on(), "ai_status": e.get("ai_mark_status") or "idle",
+                 "ai_done": e.get("ai_mark_done") or 0, "ai_total": e.get("ai_mark_total") or 0, "ai_error": e.get("ai_mark_error") or "",
+                 "app_status": e.get("app_status") or "closed"},
         "forms": forms,
         "students": [{"id": s["id"], "name": s["name"], "result": None if s["id"] not in res else {
             "form": res[s["id"]]["form"], "absent": res[s["id"]]["absent"], "answers": shown(res[s["id"]]),
             "marks": res[s["id"]].get("marks") or {}, "raw_score": res[s["id"]]["raw_score"], "score": res[s["id"]]["score"],
             "mode": res[s["id"]]["mode"],
-            "submitted": res[s["id"]]["mode"] != "app" or bool(res[s["id"]].get("submitted_at"))}} for s in students],
+            "submitted": res[s["id"]]["mode"] != "app" or bool(res[s["id"]].get("submitted_at")),
+            "graded": bool(res[s["id"]].get("graded_by")), "ai_marks": res[s["id"]].get("ai_marks") or {}}} for s in students],
     }
 
 
