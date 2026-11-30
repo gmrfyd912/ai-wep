@@ -2,7 +2,7 @@
   "expo": {
     "name": "AI W.E.P",
     "slug": "ai-wep",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "aiwep",
@@ -41,7 +41,8 @@
           "cameraPermission": "Take photos of weld beads for analysis.",
           "photosPermission": "Choose weld bead photos for analysis."
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true,

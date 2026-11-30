@@ -13,6 +13,7 @@ import { AppButton, Card, Field, Screen } from "@/components/ui";
 import { LANGUAGES } from "@/i18n";
 import { goAfterLogin } from "@/lib/afterLogin";
 import { authErrorKey, login } from "@/lib/api";
+import { CAN_SAVE_PASSWORD, loadSavedLogin, rememberLogin } from "@/lib/savedLogin";
 import { useSession } from "@/state/session";
 import { colors, space } from "@/theme";
 
@@ -25,6 +26,17 @@ export default function LoginScreen() {
     if (lastLoginId) setId((cur) => cur || lastLoginId);
   }, [lastLoginId]);
   const [pw, setPw] = useState("");
+  // 아이디·비밀번호 저장 (웹은 아이디만)
+  const [remember, setRemember] = useState(false);
+  useEffect(() => {
+    loadSavedLogin()
+      .then((s) => {
+        setRemember(s.on);
+        if (s.id) setId(s.id);
+        if (s.pw) setPw((cur) => cur || s.pw);
+      })
+      .catch(() => null);
+  }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const langName = LANGUAGES.find((l) => l.code === i18n.language)?.nativeName ?? "";
@@ -35,6 +47,7 @@ export default function LoginScreen() {
     setBusy(true);
     try {
       const r = await login(id, pw);
+      await rememberLogin(remember, id.trim(), pw).catch(() => null);
       await signIn(r.token, r.user);
       goAfterLogin(r.user, t);
     } catch (e) {
@@ -71,6 +84,16 @@ export default function LoginScreen() {
       <Card style={styles.form}>
         <Field label={t("login_id")} value={id} onChangeText={setId} autoCorrect={false} />
         <Field label={t("login_password")} value={pw} onChangeText={setPw} secureTextEntry onSubmitEditing={submit} />
+        <Pressable
+          style={styles.remember}
+          onPress={() => setRemember((v) => !v)}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: remember }}
+          hitSlop={8}
+        >
+          <Ionicons name={remember ? "checkbox" : "square-outline"} size={22} color={remember ? colors.primary : colors.muted} />
+          <Text style={styles.rememberText}>{t(CAN_SAVE_PASSWORD ? "login_remember" : "login_rememberId")}</Text>
+        </Pressable>
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <AppButton label={busy ? t("auth_working") : t("login_button")} onPress={submit} disabled={busy} />
         {busy ? <Text style={styles.muted}>{t("auth_waking")}</Text> : null}
@@ -93,6 +116,8 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
+  remember: { flexDirection: "row", alignItems: "center", gap: space.sm, alignSelf: "flex-start" },
+  rememberText: { color: colors.text, fontSize: 15 },
   ver: { alignSelf: "center", color: colors.faint, fontSize: 13, marginTop: 8 },
   lang: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-end", minHeight: 40, paddingHorizontal: space.sm },
   langText: { color: colors.muted, fontSize: 15 },

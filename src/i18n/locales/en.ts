@@ -26,6 +26,8 @@ const en: Translation = {
 
   login_id: "User ID",
   login_password: "Password",
+  login_remember: "Remember ID and password",
+  login_rememberId: "Remember ID",
   login_button: "Log in",
   login_noAccount: "Don't have an account?",
   login_signup: "Sign up",
