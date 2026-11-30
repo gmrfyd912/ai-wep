@@ -171,6 +171,20 @@ def main():
         else:
             assert f.content[:4] == b"%PDF"
     assert c.get(clinks[0]["path"] + "x").status_code == 403
+
+    # ---- 시험이 끝난 뒤 평가표 항목 연결 바꾸기: 점수가 새 항목으로 옮겨감 ----
+    theory2 = db.insert_rows("assessment_items", {"course_id": cid, "name": "이론2", "kind": "theory", "weight": 0, "sort": 2})[0]["id"]
+    assert c.post(f"/exams/{eid}/item", json={"item_id": prac}, headers=T1).json()["detail"]["code"] == "ex_bad_item"
+    assert c.post(f"/exams/{eid}/item", json={"item_id": theory2}, headers=S1).status_code == 403
+    assert any(i["id"] == theory2 for i in c.get(f"/exams/{eid}", headers=T1).json()["exam"]["theory_items"])
+    r = c.post(f"/exams/{eid}/item", json={"item_id": theory2}, headers=T1).json()
+    assert r["moved"] == 2, r                                  # s3 는 결시라 빠짐
+    by_item = lambda iid: {x["user_id"]: x["score"] for x in db.TABLES["assessment_scores"] if x["item_id"] == iid}
+    assert by_item(theory2)[s1] == 93.5 and not by_item(theory)
+    assert c.post(f"/exams/{eid}/item", json={"item_id": ""}, headers=T1).json()["moved"] == 0
+    assert not by_item(theory2) and c.get(f"/exams/{eid}", headers=T1).json()["exam"]["item_id"] is None
+    assert c.post(f"/exams/{eid}/item", json={"item_id": theory}, headers=T1).json()["moved"] == 2
+    assert by_item(theory)[s1] == 93.5
     print("exam_grade_check OK")
 
 

@@ -3,6 +3,7 @@ import { Image } from "expo-image";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 
 import { ExamStatePill } from "@/components/ExamSection";
@@ -20,6 +21,7 @@ import {
   generateExam,
   getExam,
   getExamPage,
+  linkExamItem,
   lockExam,
   NetworkError,
   regenExamQuestion,
@@ -51,6 +53,7 @@ export default function ExamReview() {
   const [err, setErr] = useState("");
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [note, setNote] = useState("");
+  const [itemMsg, setItemMsg] = useState("");
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const load = useCallback(() => {
@@ -133,11 +136,33 @@ export default function ExamReview() {
         </View>
         <Text style={styles.small}>{t("ex_r_info", { course: e.course_name, min: e.minutes, pass: e.pass_score })}</Text>
         {e.exam_at || e.room ? <Text style={styles.small}>{[e.exam_at ? shortTime(e.exam_at) : "", e.room].filter(Boolean).join(" · ")}</Text> : null}
-        <Text style={styles.small}>{e.item_name ? t("ex_line_item", { name: e.item_name }) : t("ex_line_noItem")}</Text>
+        <Text style={[styles.small, !e.item_name && styles.warn]}>{e.item_name ? t("ex_line_item", { name: e.item_name }) : t("ex_line_noItem")}</Text>
         {e.book_title ? <Text style={styles.small}>{t("ex_r_range", { book: e.book_title, n: e.units.length })}</Text> : null}
         {!locked && !generating ? (
           <AppButton label={t("ex_r_settings")} icon="options-outline" variant="secondary" onPress={() => router.push({ pathname: "/assess/exam/edit", params: { course: e.course_id, id } })} />
         ) : null}
+      </Card>
+
+      {/* 평가표 항목 (시험 뒤에도 바꿀 수 있음) */}
+      <Card style={{ gap: space.sm }}>
+        <Label>{t("ex_f_item")}</Label>
+        {e.theory_items.length ? (
+          <Chips
+            options={[{ value: "", label: t("ex_f_itemNone") }, ...e.theory_items.map((i) => ({ value: i.id, label: `${i.name} (${i.weight})` }))]}
+            value={e.item_id ?? ""}
+            onChange={(v) =>
+              act(async () => {
+                setItemMsg("");
+                const r = await linkExamItem(id, v);
+                if (r.moved) setItemMsg(t("ex_item_moved", { n: r.moved }));
+              })
+            }
+          />
+        ) : (
+          <Text style={styles.warn}>{t("ex_item_noTheory")}</Text>
+        )}
+        <Text style={styles.small}>{t("ex_item_hint")}</Text>
+        {itemMsg ? <Text style={{ color: colors.success, fontSize: 13 }}>{itemMsg}</Text> : null}
       </Card>
 
       {/* 출제 */}
@@ -650,6 +675,7 @@ function QuestionEditor({ d, q, onDone }: { d: ExamDetail; q?: ExamQuestion; onD
 
 function PageModal({ examId, page, onClose }: { examId: string; page: number | null; onClose: () => void }) {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const [img, setImg] = useState<{ url: string | null; width: number; height: number } | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -662,8 +688,8 @@ function PageModal({ examId, page, onClose }: { examId: string; page: number | n
   }, [examId, page]);
   return (
     <Modal visible={page != null} animationType="slide" onRequestClose={onClose}>
-      <View style={styles.modal}>
-        <View style={styles.modalHead}>
+      <View style={[styles.modal, { paddingBottom: insets.bottom }]}>
+        <View style={[styles.modalHead, { paddingTop: space.xl + insets.top }]}>
           <Text style={styles.title}>{t("ex_page_title", { n: page ?? "" })}</Text>
           <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("ex_close")}>
             <Ionicons name="close" size={26} color={colors.text} />

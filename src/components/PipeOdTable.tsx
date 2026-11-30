@@ -1,5 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 
 import { PIPE_OD_TABLE } from "@/lib/weld";
@@ -18,10 +19,11 @@ export function PipeOdTable({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, { paddingBottom: space.lg + insets.bottom }]}>
           <View style={styles.head}>
             <Text style={styles.title}>{t("pipe_tableTitle")}</Text>
             <Pressable onPress={onClose} hitSlop={10} accessibilityLabel={t("common_close")}>
