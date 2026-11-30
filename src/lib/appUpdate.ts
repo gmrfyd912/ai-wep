@@ -48,18 +48,28 @@ export async function isPreview(): Promise<boolean> {
 }
 
 /** 박사 확인용: 미리보기 통로로 바꾸기. 다음에 앱을 켤 때부터 그 통로의 업데이트를 받는다 */
-export async function setPreview(on: boolean): Promise<void> {
+/** 실패하면 오류 글을 돌려준다 (관리자 설정 화면에 그대로 보여 줌) */
+export async function setPreview(on: boolean): Promise<string | null> {
   await AsyncStorage.setItem(PREVIEW_KEY, on ? "1" : "0");
-  applyChannel(on);
+  return applyChannel(on);
 }
 
-function applyChannel(preview: boolean) {
-  if (!IS_INSTALLED || !Updates.isEnabled) return;
+function applyChannel(preview: boolean): string | null {
+  if (!IS_INSTALLED || !Updates.isEnabled) return null;
   try {
     Updates.setUpdateRequestHeadersOverride(preview ? { "expo-channel-name": "preview" } : null);
-  } catch {
-    // 지원하지 않는 설치본이면 무시 (설치본에 들어 있는 통로 그대로)
+    return null;
+  } catch (e) {
+    // 설치본이 허락하지 않으면 설치본에 들어 있는 통로 그대로
+    return e instanceof Error ? e.message : String(e);
   }
+}
+
+/** 관리자 확인용 한 줄: "preview · 01a229d9" (통로 · 지금 돌고 있는 업데이트, 설치본 그대로면 embedded) */
+export function updateDebugLine(): string {
+  if (!IS_INSTALLED) return "";
+  const id = Updates.isEmbeddedLaunch ? "embedded" : (Updates.updateId ?? "").slice(0, 8);
+  return `${Updates.channel ?? "-"} · ${id}`;
 }
 
 /** 앱 시작 때 한 번: 저장해 둔 통로를 다시 적용 */
@@ -76,8 +86,9 @@ export async function checkAndFetch(): Promise<CheckResult> {
   try {
     const r = await Updates.checkForUpdateAsync();
     if (!r.isAvailable) return "latest";
-    const f = await Updates.fetchUpdateAsync();
-    return f.isNew ? "downloaded" : "latest";
+    await Updates.fetchUpdateAsync();
+    // 앱을 켤 때 이미 몰래 받아 둔 업데이트면 isNew 가 false 로 온다 → 그래도 "준비됨"이어야 [지금 적용]이 뜬다
+    return "downloaded";
   } catch {
     return "failed";
   }

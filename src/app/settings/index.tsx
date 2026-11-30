@@ -8,7 +8,7 @@ import { Avatar } from "@/components/Avatar";
 import { Card, ListRow, Screen } from "@/components/ui";
 import { LANGUAGES } from "@/i18n";
 import { logout as serverLogout } from "@/lib/api";
-import { applyNow, checkAndFetch, IS_INSTALLED, isPreview, setPreview, verLabel, type CheckResult } from "@/lib/appUpdate";
+import { applyNow, checkAndFetch, IS_INSTALLED, isPreview, setPreview, updateDebugLine, verLabel, type CheckResult } from "@/lib/appUpdate";
 import { useSession } from "@/state/session";
 import { isBigText, setBigText } from "@/lib/fontScale";
 import { colors, font, radius, space } from "@/theme";
@@ -21,6 +21,7 @@ export default function SettingsScreen() {
   // 설치용 앱: 업데이트 확인 · 박사 확인용 미리보기 통로 (시스템관리자만 보임)
   const [upd, setUpd] = useState<CheckResult | "checking" | null>(null);
   const [preview, setPreviewState] = useState(false);
+  const [previewErr, setPreviewErr] = useState<string | null>(null);
   useEffect(() => {
     isPreview().then(setPreviewState).catch(() => null);
   }, []);
@@ -30,7 +31,7 @@ export default function SettingsScreen() {
   };
   const togglePreview = async (v: boolean) => {
     setPreviewState(v);
-    await setPreview(v);
+    setPreviewErr(await setPreview(v));
   };
   const updText =
     upd === "checking" ? t("upd_checking")
@@ -105,6 +106,8 @@ export default function SettingsScreen() {
           <View style={{ flex: 1 }}>
             <Text style={styles.rowTitle}>{t("settings_preview")}</Text>
             <Text style={styles.meta}>{t("settings_previewHint")}</Text>
+            <Text style={styles.meta}>{updateDebugLine()}</Text>
+            {previewErr ? <Text style={[styles.meta, { color: colors.danger }]}>{previewErr}</Text> : null}
           </View>
           <Switch
             value={preview}
