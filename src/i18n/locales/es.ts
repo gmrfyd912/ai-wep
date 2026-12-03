@@ -3000,6 +3000,8 @@ const es: Translation = {
   tutor_fastOk: "Vale, vuelvo a la velocidad normal.",
   tutor_noRepeat: "Aún no hay respuesta que repetir. Pregúntame algo.",
   tutor_byeSum: "Hoy preguntaste {{n}} cosa(s): {{list}}. Llama \"Hey Weldy\" cuando quieras. ¡Buen trabajo!",
+  tutor_micStarting: "Encendiendo el micrófono…",
+  tutor_micFailed: "No se pudo encender el micrófono. Toca a Weldy para intentarlo de nuevo.",
 };
 
 export default es;

@@ -3000,6 +3000,8 @@ const id: Translation = {
   tutor_fastOk: "Baik, kembali ke kecepatan biasa.",
   tutor_noRepeat: "Belum ada jawaban untuk diulang. Tanyakan sesuatu.",
   tutor_byeSum: "Hari ini kamu bertanya {{n}} hal: {{list}}. Panggil \"Hey Weldy\" kapan saja. Kerja bagus!",
+  tutor_micStarting: "Menyalakan mikrofon…",
+  tutor_micFailed: "Mikrofon tidak bisa menyala. Ketuk Weldy untuk coba lagi.",
 };
 
 export default id;

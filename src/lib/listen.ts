@@ -114,16 +114,24 @@ export type Stream = {
   reset: () => void;
 };
 
+/** 마이크 상태: 켜는 중 / 소리가 실제로 들어오는 중 / 여러 번 해도 못 켬 */
+export type MicState = "starting" | "live" | "failed";
+
 /**
  * 화면이 켜진 동안 계속 듣는다. 받아쓴 말을 onText(글자, 한 마디가 끝났나)로 준다.
  * 휴대폰 인식이 끝나면(안드로이드 12 이하는 한 마디마다 끝남) 바로 다시 듣는다.
  * 권한이 없거나 쓸 수 없으면 onFail 을 한 번 부르고 멈춘다.
+ *
+ * watch: 마이크 감시 (웰디 대화). 휴대폰이 "듣는 중"이라고 해 놓고 소리가 안 들어오는 경우가 있어서
+ *   (예: '헤이 웰디' 마이크가 막 꺼진 직후) 소리 크기 신호가 2.5초 넘게 없으면 다시 켜고,
+ *   두 번 넘게 그러면 휴대폰 음성 인식이 직접 마이크를 쓰는 방식(한 마디씩, 시작할 때 '띵')으로 바꾼다.
  */
 export function startStream(
   lang: string,
   onText: (s: string, isFinal: boolean) => void,
   onFail?: () => void,
-  onState?: (hearing: boolean) => void,
+  onState?: (st: MicState) => void,
+  opts: { watch?: boolean } = {},
 ): Stream {
   if (!mod) {
     onFail?.();
@@ -131,22 +139,34 @@ export function startStream(
   }
   const m = mod;
   let stopped = false;
-  let fresh = false; // 새로 시작한 뒤의 말만 받는다
-  let running = false; // 휴대폰이 지금 듣는 중
+  let discard = false; // reset 뒤 새로 시작하기 전까지 들어온 말은 버린다
+  let running = false; // 휴대폰이 "듣는 중"이라고 알렸나
+  let calledAt = 0; // start 를 부른 때
+  let startedAt = 0; // "듣는 중" 신호를 받은 때
+  let heardAt = 0; // 소리 크기·글자를 마지막으로 받은 때
+  let live = false;
+  let dead = 0; // 소리가 안 들어와 다시 켠 횟수 (소리가 들어오면 0)
+  let continuous = true; // false: 휴대폰 음성 인식이 직접 마이크를 쓴다
   let timer: ReturnType<typeof setTimeout> | null = null;
   let fails = 0;
   const subs: { remove: () => void }[] = [];
+  const setLive = (v: boolean) => {
+    if (live === v) return;
+    live = v;
+    onState?.(v ? "live" : dead >= 6 ? "failed" : "starting");
+  };
   const stop = () => {
     if (stopped) return;
     stopped = true;
     if (timer) clearTimeout(timer);
+    clearInterval(dog);
     subs.forEach((s) => s.remove());
     try {
       m.abort();
     } catch {
       // 무시
     }
-    onState?.(false);
+    onState?.("starting");
   };
   const fail = () => {
     stop();
@@ -159,35 +179,81 @@ export function startStream(
   };
   const go = () => {
     if (stopped) return;
-    fresh = false;
+    running = false;
+    calledAt = Date.now();
     try {
-      m.start({ lang, interimResults: true, continuous: true, addsPunctuation: false });
+      m.start({
+        lang,
+        interimResults: true,
+        continuous,
+        addsPunctuation: false,
+        volumeChangeEventOptions: { enabled: !!opts.watch, intervalMillis: 250 },
+        ...(continuous ? {} : { androidIntentOptions: { EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS: 2000 } }),
+      });
     } catch {
       again(3000);
     }
   };
+  /** 소리가 안 들어오는 듣기를 끊고 다시 켠다 */
+  const kick = () => {
+    dead += 1;
+    if (dead >= 2) continuous = false;
+    if (dead >= 6) onState?.("failed");
+    running = false;
+    try {
+      m.abort(); // "end" 에서 다시 켠다
+    } catch {
+      again(500);
+    }
+  };
+  const dog = setInterval(() => {
+    if (stopped || !opts.watch) return;
+    const now = Date.now();
+    if (!running) {
+      // start 를 불렀는데 3초가 넘도록 "듣는 중" 신호가 없다
+      if (calledAt && now - calledAt > 3000) {
+        calledAt = 0;
+        kick();
+      }
+      return;
+    }
+    if (live && now - heardAt > 1500) setLive(false);
+    if (now - Math.max(heardAt, startedAt) > 2500) kick();
+  }, 500);
   subs.push(
     m.addListener("start", () => {
       running = true;
-      fresh = true;
-      onState?.(true);
+      discard = false;
+      startedAt = Date.now();
+      if (!opts.watch) {
+        // 감시를 안 하면 "듣는 중" 신호를 믿는다
+        heardAt = startedAt;
+        setLive(true);
+      }
+    }),
+    m.addListener("volumechange", () => {
+      heardAt = Date.now();
+      dead = 0;
+      setLive(true);
     }),
     m.addListener("result", (e: { results?: { transcript?: string }[]; isFinal?: boolean }) => {
-      if (!fresh) return;
+      if (discard) return;
+      heardAt = Date.now();
+      dead = 0;
       fails = 0;
+      setLive(true);
       onText(e.results?.[0]?.transcript ?? "", !!e.isFinal);
     }),
     m.addListener("error", (e: { error?: string }) => {
       const code = e.error ?? "";
       if (code === "not-allowed" || code === "service-not-allowed" || code === "language-not-supported") return fail();
-      if (code !== "no-speech" && code !== "speech-timeout" && code !== "aborted") fails += 1;
+      if (code !== "no-speech" && code !== "speech-timeout" && code !== "aborted" && code !== "no-match") fails += 1;
     }),
     m.addListener("end", () => {
       running = false;
-      fresh = false;
-      onState?.(false);
-      // 오류가 이어지면 점점 천천히 (배터리·소리 줄이기)
-      again(fails > 3 ? 8000 : 150);
+      setLive(false);
+      // 오류가 이어지면 점점 천천히 (배터리·소리 줄이기). "사용 중" 거절은 잠깐 쉬었다가
+      again(fails > 3 ? 8000 : fails > 0 ? 600 : 150);
     }),
   );
   m.requestPermissionsAsync()
@@ -197,7 +263,8 @@ export function startStream(
     stop,
     reset: () => {
       if (stopped || !running) return; // 아직 시작 전이면 버릴 말도 없다
-      fresh = false;
+      discard = true;
+      running = false;
       try {
         m.abort(); // 끝나면 위 "end" 에서 바로 다시 듣는다
       } catch {
@@ -223,7 +290,7 @@ export function startWake(lang: string, onHeard: () => void, onState?: (hearing:
       onHeard();
     },
     undefined,
-    onState,
+    onState ? (x) => onState(x === "live") : undefined,
   );
   return st.stop;
 }
