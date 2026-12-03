@@ -23,6 +23,50 @@ if (IS_INSTALLED) {
   }
 }
 
+/**
+ * 마이크 진단 기록 (관리자 웰디 화면에 보여 준다): 휴대폰 음성 인식이 보낸 신호를 시간과 함께 최근 14줄.
+ */
+const diag: string[] = [];
+const diagSubs = new Set<() => void>();
+let volCount = 0;
+export function micLog(): string[] {
+  return diag;
+}
+export function onMicLog(f: () => void): () => void {
+  diagSubs.add(f);
+  return () => {
+    diagSubs.delete(f);
+  };
+}
+export function note(s: string) {
+  const d = new Date();
+  const hh = (n: number) => String(n).padStart(2, "0");
+  diag.push(`${hh(d.getHours())}:${hh(d.getMinutes())}:${hh(d.getSeconds())} ${s}`);
+  if (diag.length > 14) diag.shift();
+  diagSubs.forEach((f) => f());
+}
+if (mod) {
+  const m0 = mod;
+  try {
+    for (const ev of ["start", "end", "audiostart", "audioend", "speechstart", "speechend", "nomatch"]) {
+      m0.addListener(ev, () => {
+        if (ev === "start") volCount = 0;
+        note(ev);
+      });
+    }
+    m0.addListener("error", (e: { error?: string; message?: string }) => note(`error ${e.error ?? ""} ${e.message ?? ""}`.trim()));
+    m0.addListener("result", (e: { results?: { transcript?: string }[]; isFinal?: boolean }) =>
+      note(`result${e.isFinal ? "(끝)" : ""} "${(e.results?.[0]?.transcript ?? "").slice(0, 20)}"`),
+    );
+    m0.addListener("volumechange", () => {
+      volCount += 1;
+      if (volCount === 1) note("소리 들어옴");
+    });
+  } catch {
+    // 진단은 없어도 된다
+  }
+}
+
 /** 이 휴대폰에서 앱 안에서 바로 들을 수 있나 */
 export function canListenInline(): boolean {
   try {
@@ -181,6 +225,7 @@ export function startStream(
     if (stopped) return;
     running = false;
     calledAt = Date.now();
+    if (opts.watch) note(`듣기 시작 요청 (${continuous ? "계속" : "한 마디씩"})`);
     try {
       m.start({
         lang,
@@ -190,13 +235,15 @@ export function startStream(
         volumeChangeEventOptions: { enabled: !!opts.watch, intervalMillis: 250 },
         ...(continuous ? {} : { androidIntentOptions: { EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS: 2000 } }),
       });
-    } catch {
+    } catch (e) {
+      note(`시작 실패: ${e instanceof Error ? e.message : String(e)}`.slice(0, 80));
       again(3000);
     }
   };
   /** 소리가 안 들어오는 듣기를 끊고 다시 켠다 */
   const kick = () => {
     dead += 1;
+    note(`소리가 안 들어와 다시 켜기 #${dead}`);
     if (dead >= 2) continuous = false;
     if (dead >= 6) onState?.("failed");
     running = false;
@@ -256,9 +303,16 @@ export function startStream(
       again(fails > 3 ? 8000 : fails > 0 ? 600 : 150);
     }),
   );
+  if (opts.watch) note("마이크 권한 확인");
   m.requestPermissionsAsync()
-    .then((p) => (p.granted ? go() : fail()))
-    .catch(fail);
+    .then((p) => {
+      if (opts.watch) note(`권한 ${p.granted ? "있음" : "없음"}`);
+      return p.granted ? go() : fail();
+    })
+    .catch((e) => {
+      note(`권한 확인 실패: ${e instanceof Error ? e.message : String(e)}`.slice(0, 80));
+      fail();
+    });
   return {
     stop,
     reset: () => {
@@ -286,6 +340,7 @@ export function startWake(lang: string, onHeard: () => void, onState?: (hearing:
     (s) => {
       if (done || !WAKE_RE.test(s)) return;
       done = true;
+      note(`헤이 웰디 들음 "${s.slice(0, 16)}"`);
       st.stop();
       onHeard();
     },
