@@ -3002,6 +3002,8 @@ const id: Translation = {
   tutor_byeSum: "Hari ini kamu bertanya {{n}} hal: {{list}}. Panggil \"Hey Weldy\" kapan saja. Kerja bagus!",
   tutor_micStarting: "Menyalakan mikrofon…",
   tutor_micFailed: "Mikrofon tidak bisa menyala. Ketuk Weldy untuk coba lagi.",
+  settings_micDiag: "Tampilkan diagnosis mikrofon",
+  settings_micDiagHint: "Nyalakan jika Weldy tidak bisa mendengarmu. Layar Weldy akan menampilkan status mikrofon menurut waktu.",
 };
 
 export default id;

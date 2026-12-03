@@ -3002,6 +3002,8 @@ const vi: Translation = {
   tutor_byeSum: "Hôm nay bạn đã hỏi {{n}} câu: {{list}}. Cần gì cứ gọi \"Hey Weldy\" nhé. Bạn giỏi lắm!",
   tutor_micStarting: "Đang bật micro…",
   tutor_micFailed: "Không bật được micro. Chạm Weldy để thử lại.",
+  settings_micDiag: "Xem chẩn đoán micro",
+  settings_micDiagHint: "Bật nếu Weldy không nghe được bạn. Màn hình Weldy sẽ hiện trạng thái micro theo thời gian.",
 };
 
 export default vi;

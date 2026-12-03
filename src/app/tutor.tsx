@@ -35,7 +35,7 @@ import {
   type TutorTurn,
 } from "@/lib/api";
 import { WAKE_KEY } from "@/components/WakeListener";
-import { canListenInline, LEAD_WAKE_RE, micLog, note, onMicLog, startStream, WAKE_RE, type MicState, type Stream } from "@/lib/listen";
+import { canListenInline, LEAD_WAKE_RE, MIC_DIAG_KEY, micLog, note, onMicLog, startStream, WAKE_RE, type MicState, type Stream } from "@/lib/listen";
 import { textbookError } from "@/screens/TextbookParts";
 import { useSession } from "@/state/session";
 import { colors, radius, space } from "@/theme";
@@ -141,6 +141,8 @@ export default function TutorScreen() {
   autoRef.current = auto;
   const heard = useRef<(s: string, fin: boolean) => void>(() => undefined);
   const [rate, setRate] = useState(1.0);
+  const [diagOn, setDiagOn] = useState(false); // 설정의 '마이크 진단 보기'
+
   const asked = useRef<string[]>([]); // 이번 대화에서 물어본 것 (끝인사 때 한 줄로 정리)
   const cuePlayer = useRef<AudioPlayer | null>(null);
   const latest = useRef<{ send: (raw: string) => void; voice: (f?: boolean) => void }>({ send: () => undefined, voice: () => undefined });
@@ -169,7 +171,8 @@ export default function TutorScreen() {
   }, [user?.role]);
 
   useEffect(() => {
-    AsyncStorage.multiGet([AUTO_KEY, FOLLOW_KEY, WAKE_KEY, RATE_KEY]).then(([[, a], [, f], [, w], [, r]]) => {
+    AsyncStorage.multiGet([AUTO_KEY, FOLLOW_KEY, WAKE_KEY, RATE_KEY, MIC_DIAG_KEY]).then(([[, a], [, f], [, w], [, r], [, dg]]) => {
+      setDiagOn(dg === "on");
       setAuto(a !== "off");
       if (r === "slow") setRate(SLOW_RATE);
       setFollow(f !== "off");
@@ -857,7 +860,7 @@ export default function TutorScreen() {
       </ScrollView>
 
       <View style={styles.bottom}>
-        {user?.role === "admin" && ANDROID ? <MicDiag /> : null}
+        {diagOn && ANDROID ? <MicDiag /> : null}
         <View style={styles.statusRow}>
           <Text style={[styles.status, phase === "follow" && { color: colors.primaryText }]} numberOfLines={1}>
             {status}
@@ -939,14 +942,14 @@ export default function TutorScreen() {
   );
 }
 
-/** 관리자만: 마이크 진단 (휴대폰 음성 인식이 보낸 신호). 눌러서 접기/펴기 */
+/** 설정에서 켠 사람만: 마이크 진단 (휴대폰 음성 인식이 보낸 신호). 눌러서 접기/펴기 */
 function MicDiag() {
   const [lines, setLines] = useState<string[]>([...micLog()]);
   const [open, setOpen] = useState(true);
   useEffect(() => onMicLog(() => setLines([...micLog()])), []);
   return (
     <Pressable onPress={() => setOpen(!open)} style={styles.diag}>
-      <Text style={styles.diagHead}>마이크 진단 (관리자만 보임) {open ? "▲" : "▼"}</Text>
+      <Text style={styles.diagHead}>마이크 진단 {open ? "▲" : "▼"}</Text>
       {open ? <Text style={styles.diagText}>{lines.slice(-10).join("\n") || "-"}</Text> : null}
     </Pressable>
   );

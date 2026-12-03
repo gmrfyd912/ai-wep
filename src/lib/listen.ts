@@ -27,6 +27,7 @@ if (IS_INSTALLED) {
 /**
  * 마이크 진단 기록 (관리자 웰디 화면에 보여 준다): 휴대폰 음성 인식이 보낸 신호를 시간과 함께 최근 14줄.
  */
+export const MIC_DIAG_KEY = "aiwep.micDiag"; // "on" 이면 웰디 화면에 마이크 진단 칸 (설정, 기본 꺼짐)
 const diag: string[] = [];
 const diagSubs = new Set<() => void>();
 let volCount = 0;
