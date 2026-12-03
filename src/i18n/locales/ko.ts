@@ -3015,6 +3015,8 @@ const ko = {
   tutor_byeSum: "오늘은 {{n}}가지를 물어봤어요: {{list}}. 또 궁금하면 '웰디야' 하고 불러 주세요. 수고했어요!",
   tutor_micStarting: "마이크 켜는 중…",
   tutor_micFailed: "마이크를 못 켰어요. 웰디를 눌러 다시 해 보세요.",
+  settings_micDiag: "마이크 진단 보기",
+  settings_micDiagHint: "웰디와 말로 대화할 때 잘 안 들리면 켜 보세요. 웰디 화면에 마이크 상태가 시간 순서로 나와요.",
 } as const;
 
 export default ko;

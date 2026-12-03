@@ -3002,6 +3002,8 @@ const es: Translation = {
   tutor_byeSum: "Hoy preguntaste {{n}} cosa(s): {{list}}. Llama \"Hey Weldy\" cuando quieras. ¡Buen trabajo!",
   tutor_micStarting: "Encendiendo el micrófono…",
   tutor_micFailed: "No se pudo encender el micrófono. Toca a Weldy para intentarlo de nuevo.",
+  settings_micDiag: "Mostrar diagnóstico del micrófono",
+  settings_micDiagHint: "Actívalo si Weldy no te oye. La pantalla de Weldy mostrará el estado del micrófono en orden.",
 };
 
 export default es;

@@ -3002,6 +3002,8 @@ const fil: Translation = {
   tutor_byeSum: "Ngayon nagtanong ka ng {{n}}: {{list}}. Tawagin mo lang ang \"Hey Weldy\" kahit kailan. Magaling!",
   tutor_micStarting: "Binubuksan ang mic…",
   tutor_micFailed: "Hindi mabuksan ang mic. I-tap si Weldy para subukan ulit.",
+  settings_micDiag: "Ipakita ang diagnostics ng mic",
+  settings_micDiagHint: "I-on kung hindi ka marinig ni Weldy. Ipapakita sa screen ni Weldy ang status ng mic ayon sa oras.",
 };
 
 export default fil;

@@ -3002,6 +3002,8 @@ const th: Translation = {
   tutor_byeSum: "วันนี้ถามไป {{n}} เรื่อง: {{list}} สงสัยอะไรเรียก \"Hey Weldy\" ได้เลยนะคะ เก่งมาก!",
   tutor_micStarting: "กำลังเปิดไมค์…",
   tutor_micFailed: "เปิดไมค์ไม่ได้ แตะ Weldy เพื่อลองอีกครั้ง",
+  settings_micDiag: "แสดงการวินิจฉัยไมค์",
+  settings_micDiagHint: "เปิดถ้า Weldy ไม่ได้ยินคุณ หน้าจอ Weldy จะแสดงสถานะไมค์ตามเวลา",
 };
 
 export default th;

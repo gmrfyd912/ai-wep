@@ -3002,6 +3002,8 @@ const en: Translation = {
   tutor_byeSum: "Today you asked {{n}} question(s): {{list}}. Call \"Hey Weldy\" anytime. Good work!",
   tutor_micStarting: "Turning on the mic…",
   tutor_micFailed: "Couldn't turn on the mic. Tap Weldy to try again.",
+  settings_micDiag: "Show mic diagnostics",
+  settings_micDiagHint: "Turn on if Weldy can't hear you. The Weldy screen shows the mic status in time order.",
 };
 
 export default en;

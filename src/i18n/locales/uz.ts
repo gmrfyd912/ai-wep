@@ -3002,6 +3002,8 @@ const uz: Translation = {
   tutor_byeSum: "Bugun {{n}} ta savol berdingiz: {{list}}. Istalgan payt \"Hey Weldy\" deb chaqiring. Barakalla!",
   tutor_micStarting: "Mikrofon yoqilmoqda…",
   tutor_micFailed: "Mikrofon yoqilmadi. Qayta urinish uchun Weldyni bosing.",
+  settings_micDiag: "Mikrofon tashxisini ko'rsatish",
+  settings_micDiagHint: "Weldy sizni eshitmasa yoqing. Weldy ekranida mikrofon holati vaqt bo'yicha ko'rinadi.",
 };
 
 export default uz;
