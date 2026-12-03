@@ -3000,6 +3000,8 @@ const uz: Translation = {
   tutor_fastOk: "Xo'p, odatdagi tezlikda gapiraman.",
   tutor_noRepeat: "Hali takrorlash uchun javob yo'q. Savol bering.",
   tutor_byeSum: "Bugun {{n}} ta savol berdingiz: {{list}}. Istalgan payt \"Hey Weldy\" deb chaqiring. Barakalla!",
+  tutor_micStarting: "Mikrofon yoqilmoqda…",
+  tutor_micFailed: "Mikrofon yoqilmadi. Qayta urinish uchun Weldyni bosing.",
 };
 
 export default uz;

@@ -3000,6 +3000,8 @@ const vi: Translation = {
   tutor_fastOk: "Vâng, mình nói tốc độ bình thường nhé.",
   tutor_noRepeat: "Chưa có câu trả lời để nói lại. Hãy hỏi mình nhé.",
   tutor_byeSum: "Hôm nay bạn đã hỏi {{n}} câu: {{list}}. Cần gì cứ gọi \"Hey Weldy\" nhé. Bạn giỏi lắm!",
+  tutor_micStarting: "Đang bật micro…",
+  tutor_micFailed: "Không bật được micro. Chạm Weldy để thử lại.",
 };
 
 export default vi;

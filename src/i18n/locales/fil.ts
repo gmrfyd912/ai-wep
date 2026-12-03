@@ -3000,6 +3000,8 @@ const fil: Translation = {
   tutor_fastOk: "Sige, babalik ako sa normal na bilis.",
   tutor_noRepeat: "Wala pang sagot na uulitin. Magtanong ka.",
   tutor_byeSum: "Ngayon nagtanong ka ng {{n}}: {{list}}. Tawagin mo lang ang \"Hey Weldy\" kahit kailan. Magaling!",
+  tutor_micStarting: "Binubuksan ang mic…",
+  tutor_micFailed: "Hindi mabuksan ang mic. I-tap si Weldy para subukan ulit.",
 };
 
 export default fil;

@@ -3000,6 +3000,8 @@ const th: Translation = {
   tutor_fastOk: "ได้ค่ะ กลับมาพูดความเร็วปกตินะคะ",
   tutor_noRepeat: "ยังไม่มีคำตอบให้พูดซ้ำค่ะ ถามมาได้เลย",
   tutor_byeSum: "วันนี้ถามไป {{n}} เรื่อง: {{list}} สงสัยอะไรเรียก \"Hey Weldy\" ได้เลยนะคะ เก่งมาก!",
+  tutor_micStarting: "กำลังเปิดไมค์…",
+  tutor_micFailed: "เปิดไมค์ไม่ได้ แตะ Weldy เพื่อลองอีกครั้ง",
 };
 
 export default th;

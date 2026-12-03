@@ -3013,6 +3013,8 @@ const ko = {
   tutor_fastOk: "네, 원래 빠르기로 말할게요.",
   tutor_noRepeat: "아직 다시 말할 대답이 없어요. 궁금한 걸 물어보세요.",
   tutor_byeSum: "오늘은 {{n}}가지를 물어봤어요: {{list}}. 또 궁금하면 '웰디야' 하고 불러 주세요. 수고했어요!",
+  tutor_micStarting: "마이크 켜는 중…",
+  tutor_micFailed: "마이크를 못 켰어요. 웰디를 눌러 다시 해 보세요.",
 } as const;
 
 export default ko;

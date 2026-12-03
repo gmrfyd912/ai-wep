@@ -3000,6 +3000,8 @@ const en: Translation = {
   tutor_fastOk: "Okay, back to normal speed.",
   tutor_noRepeat: "There is no answer to repeat yet. Ask me something.",
   tutor_byeSum: "Today you asked {{n}} question(s): {{list}}. Call \"Hey Weldy\" anytime. Good work!",
+  tutor_micStarting: "Turning on the mic…",
+  tutor_micFailed: "Couldn't turn on the mic. Tap Weldy to try again.",
 };
 
 export default en;

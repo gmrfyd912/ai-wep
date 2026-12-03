@@ -35,7 +35,7 @@ import {
   type TutorTurn,
 } from "@/lib/api";
 import { WAKE_KEY } from "@/components/WakeListener";
-import { canListenInline, LEAD_WAKE_RE, startStream, WAKE_RE, type Stream } from "@/lib/listen";
+import { canListenInline, LEAD_WAKE_RE, startStream, WAKE_RE, type MicState, type Stream } from "@/lib/listen";
 import { textbookError } from "@/screens/TextbookParts";
 import { useSession } from "@/state/session";
 import { colors, radius, space } from "@/theme";
@@ -102,6 +102,8 @@ export default function TutorScreen() {
   const [kb, setKb] = useState(0);
   const [noVoice, setNoVoice] = useState(false); // 안드로이드인데 음성 입력 창을 못 여는 휴대폰
   const [hearing, setHearing] = useState(false); // 설치한 앱: 구글 창 없이 앱 안에서 듣는 중
+  const [mic, setMic] = useState<MicState>("starting"); // 마이크로 소리가 실제로 들어오나
+  const micRef = useRef<MicState>("starting");
   const inline = useRef(canListenInline());
   const [making, setMaking] = useState(false); // 새 문제를 만드는 중
 
@@ -276,6 +278,11 @@ export default function TutorScreen() {
         setText("");
         if (wasUser && focused.current) latest.current.voice();
       },
+      (st) => {
+        micRef.current = st;
+        setMic(st);
+      },
+      { watch: true },
     );
   };
 
@@ -297,6 +304,13 @@ export default function TutorScreen() {
   /** 학생이 말할 차례: 받아쓴 글자를 입력 칸에 보여 주고, "끝"이나 3초 조용하면 보낸다 */
   const enterUser = (followUp: boolean) => {
     if (!focused.current) return;
+    if (micRef.current === "failed" && stream.current) {
+      // 마이크를 못 켰던 듣기는 버리고 처음부터 다시
+      stream.current.stop();
+      stream.current = null;
+      micRef.current = "starting";
+      setMic("starting");
+    }
     ensureStream();
     stream.current?.reset(); // 웰디 목소리가 섞인 말은 버리고 새로 듣기
     stopTimers();
@@ -315,6 +329,11 @@ export default function TutorScreen() {
     turnTick.current = setInterval(() => {
       if (mode.current !== "user") return endTurnTick();
       const now = Date.now();
+      if (micRef.current !== "live" && !textRef.current.trim()) {
+        // 마이크가 아직 안 켜졌으면 기다리는 시간을 세지 않는다
+        turnStart.current += 250;
+        return;
+      }
       if (!textRef.current.trim()) {
         const leftMs = wait - (now - turnStart.current);
         if (followUp) setCountdown(Math.max(0, Math.ceil(leftMs / 1000)));
@@ -749,7 +768,7 @@ export default function TutorScreen() {
           : phase === "speaking"
             ? t("tutor_speaking")
             : hearing
-              ? t("fw_listening")
+              ? t(mic === "live" ? "fw_listening" : mic === "failed" ? "tutor_micFailed" : "tutor_micStarting")
               : t("tutor_listen");
 
   return (
