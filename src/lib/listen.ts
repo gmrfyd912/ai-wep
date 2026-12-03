@@ -56,9 +56,14 @@ if (mod) {
       });
     }
     m0.addListener("error", (e: { error?: string; message?: string }) => note(`error ${e.error ?? ""} ${e.message ?? ""}`.trim()));
-    m0.addListener("result", (e: { results?: { transcript?: string }[]; isFinal?: boolean }) =>
-      note(`result${e.isFinal ? "(끝)" : ""} "${(e.results?.[0]?.transcript ?? "").slice(0, 20)}"`),
-    );
+    let lastPartial = 0;
+    m0.addListener("result", (e: { results?: { transcript?: string }[]; isFinal?: boolean }) => {
+      // 중간 글자는 1.5초에 한 번만 (웰디가 말하는 동안 기록이 넘치지 않게), 끝난 마디는 다
+      const now = Date.now();
+      if (!e.isFinal && now - lastPartial < 1500) return;
+      lastPartial = now;
+      note(`result${e.isFinal ? "(끝)" : ""} "${(e.results?.[0]?.transcript ?? "").slice(-24)}"`);
+    });
     m0.addListener("volumechange", () => {
       volCount += 1;
       if (volCount === 1) note("소리 들어옴");

@@ -175,6 +175,12 @@ export default function TutorScreen() {
       setFollow(f !== "off");
       wakeOn.current = w === "on";
     });
+    if (inline.current) {
+      // 첫 인사 중에도 "웰디야"로 끊을 수 있게 바로 듣기 시작 (부를 때 한 말이 섞이지 않게 2.5초는 무시)
+      echoUntil.current = Date.now() + 2500;
+      ensureStream();
+      mode.current = "wait";
+    }
     const show = Keyboard.addListener("keyboardDidShow", (e) => setKb(e.endCoordinates.height));
     const hide = Keyboard.addListener("keyboardDidHide", () => setKb(0));
     return () => {
@@ -198,7 +204,9 @@ export default function TutorScreen() {
 
   const say = useCallback((s: string, then?: () => void) => {
     speaking.current = true;
-    if (WAKE_RE.test(s)) echoUntil.current = Date.now() + 2500 + s.length * 200;
+    // 웰디가 제 이름이 든 말을 하는 동안(+끝나고 1.5초)은 마이크에 들어온 "웰디"를 부름으로 치지 않는다
+    if (WAKE_RE.test(s)) echoUntil.current = Number.MAX_SAFE_INTEGER;
+    else if (echoUntil.current === Number.MAX_SAFE_INTEGER) echoUntil.current = Date.now() + 1500;
     afterSpeak.current = then ?? null;
     setLine(s);
     setNonce((n) => n + 1);
@@ -413,7 +421,11 @@ export default function TutorScreen() {
       return;
     }
     if (mode.current === "wait" && WAKE_RE.test(s)) {
-      if (Date.now() < echoUntil.current) return; // 웰디가 제 이름을 말한 것
+      if (Date.now() < echoUntil.current) {
+        note("웰디 목소리라 부름으로 안 침");
+        return;
+      }
+      note(`부름 들음 → 멈추고 듣기 "${s.slice(-16)}"`);
       bargeIn();
     }
   };
@@ -433,6 +445,7 @@ export default function TutorScreen() {
   /** 말 하나가 끝났을 때 */
   const onSpoken = () => {
     speaking.current = false;
+    if (echoUntil.current === Number.MAX_SAFE_INTEGER) echoUntil.current = Date.now() + 1500;
     const then = afterSpeak.current;
     afterSpeak.current = null;
     if (then) return then();
@@ -477,6 +490,7 @@ export default function TutorScreen() {
   /** 지금 하는 말과 남은 문장을 멈춘다 (대답 글자는 계속 받는다) */
   const hush = () => {
     Speech.stop();
+    if (echoUntil.current === Number.MAX_SAFE_INTEGER) echoUntil.current = Date.now() + 1500;
     afterSpeak.current = null;
     silent.current = true;
     speaking.current = false;
@@ -933,7 +947,7 @@ function MicDiag() {
   return (
     <Pressable onPress={() => setOpen(!open)} style={styles.diag}>
       <Text style={styles.diagHead}>마이크 진단 (관리자만 보임) {open ? "▲" : "▼"}</Text>
-      {open ? <Text style={styles.diagText}>{lines.slice(-8).join("\n") || "-"}</Text> : null}
+      {open ? <Text style={styles.diagText}>{lines.slice(-10).join("\n") || "-"}</Text> : null}
     </Pressable>
   );
 }
