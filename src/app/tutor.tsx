@@ -35,7 +35,7 @@ import {
   type TutorTurn,
 } from "@/lib/api";
 import { WAKE_KEY } from "@/components/WakeListener";
-import { canListenInline, LEAD_WAKE_RE, startStream, WAKE_RE, type MicState, type Stream } from "@/lib/listen";
+import { canListenInline, LEAD_WAKE_RE, micLog, note, onMicLog, startStream, WAKE_RE, type MicState, type Stream } from "@/lib/listen";
 import { textbookError } from "@/screens/TextbookParts";
 import { useSession } from "@/state/session";
 import { colors, radius, space } from "@/theme";
@@ -56,7 +56,8 @@ const SLOW_RE =
 const FAST_RE =
   /^\s*(원래대로(\s*(말해|해)\s*(줘|주세요)?)?|(원래|보통)\s*(속도|빠르기)로?(\s*(말해|해)\s*(줘|주세요)?)?|빠르게(\s*(말해|해)\s*(줘|주세요)?)?|normal speed|faster|nhanh (lên|hơn)|lebih cepat|más rápido|bilisan|tezroq|เร็วขึ้น)[.!?\s]*$/i;
 const SILENT_SEND_MS = 3000; // 설치한 앱에서 들을 때: 말한 뒤 이만큼 조용하면 보낸다
-const FIRST_WAIT_MS = 12000; // 설치한 앱: 처음 물어볼 때 말을 기다리는 시간
+const FIRST_WAIT_MS = 12000;
+const MIC_WAIT_MS = 6000; // 이만큼 지나도 마이크로 소리가 안 들어오면 구글 음성 입력 창으로 // 설치한 앱: 처음 물어볼 때 말을 기다리는 시간
 const MARK = ["①", "②", "③", "④"];
 /** 안드로이드는 앱 안 🎤 버튼으로 구글 음성 입력 창을 연다 (Expo Go 에서도 됨). 아이폰은 자판 받아쓰기 */
 const ANDROID = Platform.OS === "android";
@@ -304,6 +305,7 @@ export default function TutorScreen() {
   /** 학생이 말할 차례: 받아쓴 글자를 입력 칸에 보여 주고, "끝"이나 3초 조용하면 보낸다 */
   const enterUser = (followUp: boolean) => {
     if (!focused.current) return;
+    note(followUp ? "내 차례 (이어 듣기)" : "내 차례");
     if (micRef.current === "failed" && stream.current) {
       // 마이크를 못 켰던 듣기는 버리고 처음부터 다시
       stream.current.stop();
@@ -326,12 +328,24 @@ export default function TutorScreen() {
     setHearing(true);
     cue();
     const wait = followUp ? FOLLOW_S * 1000 : FIRST_WAIT_MS;
+    const turnBegin = Date.now();
     turnTick.current = setInterval(() => {
       if (mode.current !== "user") return endTurnTick();
       const now = Date.now();
       if (micRef.current !== "live" && !textRef.current.trim()) {
-        // 마이크가 아직 안 켜졌으면 기다리는 시간을 세지 않는다
+        // 마이크가 아직 안 켜졌으면 기다리는 시간을 세지 않는다. 너무 오래 안 켜지면 구글 음성 입력 창으로
         turnStart.current += 250;
+        if (now - turnBegin > MIC_WAIT_MS) {
+          note("마이크가 안 켜져 구글 음성 입력 창으로");
+          endTurnTick();
+          stream.current?.stop();
+          stream.current = null;
+          mode.current = "off";
+          inline.current = false;
+          setHearing(false);
+          setText("");
+          latest.current.voice(followUp);
+        }
         return;
       }
       if (!textRef.current.trim()) {
@@ -829,6 +843,7 @@ export default function TutorScreen() {
       </ScrollView>
 
       <View style={styles.bottom}>
+        {user?.role === "admin" && ANDROID ? <MicDiag /> : null}
         <View style={styles.statusRow}>
           <Text style={[styles.status, phase === "follow" && { color: colors.primaryText }]} numberOfLines={1}>
             {status}
@@ -907,6 +922,19 @@ export default function TutorScreen() {
         ) : null}
       </View>
     </SafeAreaView>
+  );
+}
+
+/** 관리자만: 마이크 진단 (휴대폰 음성 인식이 보낸 신호). 눌러서 접기/펴기 */
+function MicDiag() {
+  const [lines, setLines] = useState<string[]>([...micLog()]);
+  const [open, setOpen] = useState(true);
+  useEffect(() => onMicLog(() => setLines([...micLog()])), []);
+  return (
+    <Pressable onPress={() => setOpen(!open)} style={styles.diag}>
+      <Text style={styles.diagHead}>마이크 진단 (관리자만 보임) {open ? "▲" : "▼"}</Text>
+      {open ? <Text style={styles.diagText}>{lines.slice(-8).join("\n") || "-"}</Text> : null}
+    </Pressable>
   );
 }
 
@@ -1120,6 +1148,9 @@ const styles = StyleSheet.create({
   flag: { flexDirection: "row", alignItems: "center", gap: 3, marginLeft: "auto" },
   flagText: { color: colors.faint, fontSize: 13 },
   bottom: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, backgroundColor: colors.card, paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: space.sm, gap: 6 },
+  diag: { backgroundColor: "#F2F4F7", borderRadius: 6, padding: 6, marginBottom: 4 },
+  diagHead: { fontSize: 11, color: colors.muted, fontWeight: "600" },
+  diagText: { fontSize: 10, color: colors.text, fontFamily: Platform.OS === "android" ? "monospace" : "Menlo" },
   statusRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
   status: { color: colors.muted, fontSize: 13, flex: 1 },
   small: { color: colors.muted, fontSize: 13 },
