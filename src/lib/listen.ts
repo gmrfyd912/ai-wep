@@ -10,6 +10,7 @@ type Mod = {
   abort: () => void;
   isRecognitionAvailable: () => boolean;
   requestPermissionsAsync: () => Promise<{ granted: boolean }>;
+  getPermissionsAsync: () => Promise<{ granted: boolean }>;
   addListener: (ev: string, f: (e: never) => void) => { remove: () => void };
 };
 
@@ -66,6 +67,9 @@ if (mod) {
     // 진단은 없어도 된다
   }
 }
+
+/** 이 앱을 켠 뒤 마이크 허락을 확인했나 */
+let permOk = false;
 
 /** 이 휴대폰에서 앱 안에서 바로 들을 수 있나 */
 export function canListenInline(): boolean {
@@ -303,16 +307,38 @@ export function startStream(
       again(fails > 3 ? 8000 : fails > 0 ? 600 : 150);
     }),
   );
-  if (opts.watch) note("마이크 권한 확인");
-  m.requestPermissionsAsync()
-    .then((p) => {
-      if (opts.watch) note(`권한 ${p.granted ? "있음" : "없음"}`);
-      return p.granted ? go() : fail();
-    })
-    .catch((e) => {
-      note(`권한 확인 실패: ${e instanceof Error ? e.message : String(e)}`.slice(0, 80));
-      fail();
-    });
+  if (permOk) {
+    // 이 앱을 켠 뒤 이미 허락을 확인했으면 다시 묻지 않는다
+    go();
+  } else {
+    if (opts.watch) note("마이크 권한 확인");
+    let settled = false;
+    // 휴대폰에 따라 권한 확인 답이 안 오는 때가 있다 (웰디 화면에서 실제로 생김):
+    // 1.5초 안에 답이 없으면 그냥 듣기 시작 (허락이 없으면 듣기가 not-allowed 오류로 끝나 예전 방법으로 간다)
+    const timeout = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      note("권한 답이 없어 바로 시작");
+      go();
+    }, 1500);
+    m.getPermissionsAsync()
+      .then((p) => (p.granted ? p : m.requestPermissionsAsync()))
+      .then((p) => {
+        if (p.granted) permOk = true;
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        if (opts.watch) note(`권한 ${p.granted ? "있음" : "없음"}`);
+        return p.granted ? go() : fail();
+      })
+      .catch((e) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        note(`권한 확인 실패: ${e instanceof Error ? e.message : String(e)}`.slice(0, 80));
+        go();
+      });
+  }
   return {
     stop,
     reset: () => {
