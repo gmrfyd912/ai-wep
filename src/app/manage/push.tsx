@@ -49,7 +49,7 @@ export default function PushSettingsScreen() {
     }
   };
 
-  const row = (key: "live_ox" | "daily" | "launch", label: string) =>
+  const row = (key: "live_ox" | "daily" | "launch" | "lesson_summary", label: string) =>
     v ? (
       <View style={styles.row}>
         <Text style={styles.label}>{label}</Text>
@@ -73,6 +73,7 @@ export default function PushSettingsScreen() {
             {row("live_ox", t("push_liveOx"))}
             {row("daily", t("push_daily"))}
             {row("launch", t("push_launch"))}
+            {row("lesson_summary", t("push_lessonSummary"))}
           </Card>
           <Card style={styles.card}>
             <Field label={t("push_dailyTime")} value={v.daily_time} onChangeText={(s) => setV({ ...v, daily_time: s })} maxLength={5} />

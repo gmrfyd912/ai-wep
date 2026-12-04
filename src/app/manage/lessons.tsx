@@ -34,7 +34,7 @@ export default function LessonSettingsScreen() {
     setBusy(true);
     setMsg(null);
     try {
-      const r = await saveLessonSettings({ on: v.on, keep_days: d, month_hours: h, terms: v.terms });
+      const r = await saveLessonSettings({ on: v.on, summary: v.summary, keep_days: d, month_hours: h, terms: v.terms });
       setV({ ...v, ...r });
       setMsg({ ok: true, text: t("av_saved") });
     } catch (e) {
@@ -63,6 +63,17 @@ export default function LessonSettingsScreen() {
                 accessibilityLabel={t("lset_on")}
               />
             </View>
+            <View style={styles.row}>
+              <Text style={styles.label}>{t("lset_summary")}</Text>
+              <Switch
+                value={v.summary}
+                onValueChange={(b) => setV({ ...v, summary: b })}
+                trackColor={{ true: colors.primary, false: colors.border }}
+                thumbColor={colors.card}
+                accessibilityLabel={t("lset_summary")}
+              />
+            </View>
+            <Text style={styles.hint}>{t("lset_summaryHint")}</Text>
           </Card>
           <Card style={styles.card}>
             <Field label={t("lset_days")} value={days} onChangeText={setDays} keyboardType="number-pad" maxLength={3} />

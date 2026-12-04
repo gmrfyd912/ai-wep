@@ -19,8 +19,8 @@ import store
 router = APIRouter()
 KST = timezone(timedelta(hours=9))
 EXPO_URL = "https://exp.host/--/api/v2/push/send"
-KINDS = ("live_ox", "daily", "launch")
-DEFAULT = {"live_ox": True, "daily": False, "launch": True, "daily_time": "08:50"}  # 시각은 예시. 매일 문제 알림은 기본 꺼짐(박사 확인 전)
+KINDS = ("live_ox", "daily", "launch", "lesson_summary")
+DEFAULT = {"live_ox": True, "daily": False, "launch": True, "lesson_summary": True, "daily_time": "08:50"}  # 시각은 예시. 매일 문제 알림은 기본 꺼짐(박사 확인 전)
 LANGS = ("ko", "en", "vi", "th", "fil", "uz", "id", "es")
 
 # 알림 문구 (8개 언어). {name} = 친구 이름
@@ -54,6 +54,17 @@ TEXT = {
         "uz": ("Weldyning kemasozlik zavodi: kemani suvga tushirish", "{name}ning kemasi suvga tushirildi! Tabriklang."),
         "id": ("Galangan Kapal Weldy: peluncuran kapal", "Kapal {name} baru diluncurkan! Beri selamat."),
         "es": ("El astillero de Weldy: botadura", "¡El barco de {name} fue botado! Felicítalo."),
+    },
+    # {name} = 수업 주제
+    "lesson_summary": {
+        "ko": ("수업 요약 도착", "{name} 수업 요약이 왔어요. 눌러서 읽어 보세요."),
+        "en": ("Class summary arrived", "The summary of \"{name}\" is here. Tap to read."),
+        "vi": ("Đã có tóm tắt buổi học", "Tóm tắt buổi học \"{name}\" đã đến. Chạm để đọc."),
+        "th": ("สรุปการสอนมาแล้ว", "สรุปคาบ \"{name}\" มาแล้ว แตะเพื่ออ่าน"),
+        "fil": ("Dumating ang buod ng klase", "Narito na ang buod ng \"{name}\". I-tap para basahin."),
+        "uz": ("Dars xulosasi keldi", "\"{name}\" darsining xulosasi keldi. O'qish uchun bosing."),
+        "id": ("Ringkasan kelas tiba", "Ringkasan kelas \"{name}\" sudah ada. Ketuk untuk membaca."),
+        "es": ("Llegó el resumen de la clase", "Ya está el resumen de \"{name}\". Toca para leerlo."),
     },
 }
 
@@ -105,6 +116,7 @@ class PushSettings(BaseModel):
     live_ox: bool = True
     daily: bool = False
     launch: bool = True
+    lesson_summary: bool = True
     daily_time: str = "08:50"
 
 
@@ -133,6 +145,7 @@ def get_push(user=Depends(_need_admin)):
 @router.put("/manage/push")
 def put_push(body: PushSettings, user=Depends(_need_admin)):
     value = {"live_ox": body.live_ox, "daily": body.daily, "launch": body.launch,
+             "lesson_summary": body.lesson_summary,
              "daily_time": _clean_time(body.daily_time)}
     now = datetime.now(timezone.utc).isoformat()
     if store.select("app_settings", {"key": "eq.push", "select": "key"}):

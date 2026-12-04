@@ -60,6 +60,9 @@ export default function LessonView() {
           })}
         </Card>
       )}
+      {!d.lesson.live && d.lines.length >= 3 ? (
+        <AppButton label={t("lsum_open")} icon="sparkles-outline" onPress={() => router.push({ pathname: "/lesson-summary-edit", params: { lesson: id } })} />
+      ) : null}
       {err ? <Text style={{ color: colors.danger }}>{err}</Text> : null}
       <DangerZone>
         {ask ? (

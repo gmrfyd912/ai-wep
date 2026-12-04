@@ -7,7 +7,7 @@ import type { TFunction } from "i18next";
 
 import { StudyBuddy } from "@/components/StudyBuddy";
 import { MiniCard, Tile, TINT } from "@/components/tiles";
-import { AppButton, Body, Card, Screen, SectionTitle } from "@/components/ui";
+import { AppButton, Body, Card, ListRow, Screen, SectionTitle } from "@/components/ui";
 import { getLastWeek, getMyDaily, getMyTextbookAfterSave, type LastWeek, type MyDaily, type MyTextbook, type TocPart } from "@/lib/api";
 import { ProgressBar, textbookError } from "@/screens/TextbookParts";
 import { useSession } from "@/state/session";
@@ -158,6 +158,8 @@ export function TheoryHome() {
           ) : null}
         </View>
       ) : null}
+
+      <ListRow icon="reader-outline" title={t("lsum_title")} desc={t("lsum_listDesc")} onPress={() => router.push("/lesson-summaries")} />
 
       {/* ④ 단원 목록 */}
       {book && book.can_view ? (

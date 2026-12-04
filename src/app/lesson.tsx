@@ -175,6 +175,9 @@ export default function LessonScreen() {
               </View>
             </Card>
           ) : null}
+          {done && cfg.summary !== false && done.lines >= 3 ? (
+            <AppButton label={t("lsum_make")} icon="sparkles-outline" variant="secondary" onPress={() => router.push({ pathname: "/lesson-summary-edit", params: { lesson: done.id } })} />
+          ) : null}
           {old ? (
             <Card style={styles.card}>
               <Text style={styles.status}>{t("ls_oldTitle")}</Text>
