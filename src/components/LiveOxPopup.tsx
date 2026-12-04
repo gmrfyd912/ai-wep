@@ -5,6 +5,7 @@ import { AppState, Image, Modal, Pressable, ScrollView, StyleSheet, Text, Vibrat
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 
+import { setClassCaption } from "@/lib/classCaption";
 import { answerLive, getLiveNow, NetworkError, type GameGift, type LaunchNews, type LiveNow } from "@/lib/api";
 import { useSession } from "@/state/session";
 import { colors, radius, space } from "@/theme";
@@ -61,7 +62,8 @@ function LiveOxPoller() {
   const poll = useCallback(async () => {
     if (!active.current) return;
     try {
-      const { quiz: q, launches, gifts } = await getLiveNow(i18n.language);
+      const { quiz: q, launches, gifts, caption } = await getLiveNow(i18n.language);
+      setClassCaption(caption); // 지금 내 반 수업 자막 (홈 화면 카드와 자막 화면이 쓴다)
       // 선생님이 보낸 자원: 앱 어디서든 한 번씩 (게임 화면에서 '받았어요'를 누르면 서버가 더 안 보냄)
       for (const g of gifts ?? []) {
         if (giftSeen.current.has(g.id)) continue;

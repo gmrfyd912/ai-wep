@@ -7,6 +7,8 @@
   휴대폰이 연결을 연다 (push 응답의 rt 목록). 서비스가 실시간 번역을 못 하는 언어(우즈베크어)와 관리자가 정한
   실시간 언어 수를 넘는 언어는 문장이 끝날 때마다 AI 로 번역한다 (조금 늦게 나온다).
 - 돌발 OX 가 열리면 자막 화면에도 크게 띄운다.
+- 교육생 휴대폰 자막 (박사 승인 2026-12-04): 교육생 앱이 3초마다 묻는 /live/now 에 자기 반 수업의 자막 코드를 실어 보낸다 (코드를 넣지 않는다).
+  교육생 앱은 그 코드로 2초마다 자기 언어만, 지난번보다 늘어난 글만 가져간다 (since). 로그인 확인·DB 를 거치지 않아 가볍다.
 """
 import random
 import threading
@@ -55,6 +57,10 @@ def _on():
     return bool(lessons.settings().get("caption", True))
 
 
+def _phone_on():
+    return bool(lessons.settings().get("caption_phone", True))
+
+
 def _rt_max():
     try:
         return max(0, min(MAX_LANGS, int(lessons.settings().get("caption_rt", MAX_LANGS))))
@@ -70,7 +76,7 @@ def _new(code, row, user):
     names = lessons._course_names([row["course_id"]])
     cap = {"code": code, "lesson_id": row["id"], "course_id": row["course_id"], "course": names.get(row["course_id"], ""),
            "teacher_id": user["id"], "seq": 0, "streams": {"ko": _stream()}, "watch": {}, "seen": 0.0,
-           "pushed": time.time(), "ended": 0.0, "pend": {}, "busy": set(), "rt_max": _rt_max()}
+           "pushed": time.time(), "ended": 0.0, "pend": {}, "busy": set(), "rt_max": _rt_max(), "phones": {}, "phone_on": _phone_on()}
     old = _by_lesson.get(row["id"])
     if old and old != code:
         _caps.pop(old, None)
@@ -97,6 +103,32 @@ def _watched(cap):
 def _rt(cap):
     """휴대폰이 실시간 번역 연결을 열 언어."""
     return [lang for lang in _watched(cap) if lang in RT_LANGS][:cap["rt_max"]]
+
+
+def _phones(cap):
+    """지금 자막을 보고 있는 교육생 휴대폰 수."""
+    t = time.time()
+    for k in [k for k, last in cap["phones"].items() if t - last >= WATCH_S]:
+        cap["phones"].pop(k, None)
+    return len(cap["phones"])
+
+
+def any_live():
+    """지금 열려 있는 자막이 하나라도 있나 (live.py 가 3초마다 묻는다, 메모리만 봄)."""
+    return bool(_caps)
+
+
+def for_courses(course_ids):
+    """교육생의 반 가운데 지금 수업 자막이 있으면 {code, course} (live.py 의 /live/now 가 실어 보낸다)."""
+    with _lock:
+        for cap in _caps.values():
+            if cap["course_id"] in course_ids and not cap["ended"] and cap.get("phone_on") and time.time() - cap["pushed"] < 6 * STALE_S:
+                return {"code": cap["code"], "course": cap["course"]}
+    return None
+
+
+live.caption_any = any_live
+live.caption_for = for_courses
 
 
 def end_lesson(lesson_id):
@@ -217,7 +249,7 @@ def push_caption(lesson_id: str, body: PushBody, user=Depends(accounts.current_u
             s["partial"] = part.partial[-400:]
         if fresh and body.ko.add:
             _slow_feed(cap, body.ko.add[:2000])
-        return {"ack": cap["seq"], "watching": time.time() - cap["seen"] < WATCH_S, "rt": _rt(cap)}
+        return {"ack": cap["seq"], "watching": time.time() - cap["seen"] < WATCH_S, "rt": _rt(cap), "phones": _phones(cap)}
 
 
 # ---- 자막 페이지 (로그인 없음, 코드로만) ----
@@ -252,8 +284,15 @@ def _ox(cap, langs):
 
 
 @router.get("/caption/{code}")
-def read_caption(code: str, langs: str = ""):
-    """자막 페이지가 1초마다: 지금 자막. langs = 화면에 띄운 언어들(쉼표). 그 언어만 번역한다."""
+def read_caption(code: str, langs: str = "", since: str = "", phone: str = ""):
+    """자막 페이지가 1초마다: 지금 자막. langs = 화면에 띄운 언어들(쉼표). 그 언어만 번역한다.
+    교육생 휴대폰은 2초마다: phone = 휴대폰마다 다른 아무 글자(보는 사람 수를 센다), since = "ko:120,vi:98" 처럼
+    지난번에 받은 글자 수. 그러면 그 뒤로 늘어난 글만 준다(delta). 돌발 OX 는 앱이 따로 띄우므로 안 준다."""
+    have = {}
+    for part in since.split(","):
+        k, _, v = part.partition(":")
+        if v.isdigit():
+            have[k] = int(v)
     want = []
     for lang in langs.split(","):
         if lang in daily.LANG_NAMES and lang != "ko" and lang not in want:
@@ -265,6 +304,9 @@ def read_caption(code: str, langs: str = ""):
             _err(404, "caption_not_found")
         t = time.time()
         cap["seen"] = t
+        if phone:
+            if len(cap["phones"]) < 500:
+                cap["phones"][phone[:40]] = t
         for lang in want:
             first = cap["watch"].get(lang, (t, t))
             cap["watch"][lang] = (first[0] if t - first[1] < WATCH_S else t, t)
@@ -275,7 +317,11 @@ def read_caption(code: str, langs: str = ""):
             s = cap["streams"].get(lang) or _stream()
             streams[lang] = {"text": s["text"], "n": s["n"], "partial": s["partial"] if status == "live" else "",
                              "mode": "ko" if lang == "ko" else "rt" if lang in rt else "slow"}
+            k = s["n"] - have[lang] if lang in have else -1
+            if 0 <= k <= len(s["text"]):  # 지난번 뒤로 늘어난 글만 (서버가 다시 켜졌거나 너무 많이 밀렸으면 전부)
+                streams[lang]["text"] = s["text"][len(s["text"]) - k:]
+                streams[lang]["delta"] = True
         out = {"status": status, "course": cap["course"], "streams": streams, "max_langs": MAX_LANGS}
         course_cap = cap
-    out["ox"] = None if out["status"] == "ended" else _ox(course_cap, want)
+    out["ox"] = None if out["status"] == "ended" or phone else _ox(course_cap, want)
     return out

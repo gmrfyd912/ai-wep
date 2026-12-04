@@ -27,7 +27,7 @@ SONIOX_KEY_URL = "https://api.soniox.com/v1/auth/temporary-api-key"
 WS_URL = "wss://stt-rt.soniox.com/transcribe-websocket"
 MODEL = "stt-rt-v6"
 # 보관 기간·한도는 예시 값 (관리자가 바꾼다)
-DEFAULT = {"on": True, "keep_days": 30, "month_hours": 150, "terms": "", "summary": True, "caption": True, "caption_rt": 5}
+DEFAULT = {"on": True, "keep_days": 30, "month_hours": 150, "terms": "", "summary": True, "caption": True, "caption_rt": 5, "caption_phone": True}
 STALE_S = 180  # 이만큼 글자·신호가 없으면 듣는 중이 아닌 것으로 본다 (앱이 꺼졌을 때)
 MAX_LINE = 2000
 MAX_BATCH = 200
@@ -418,6 +418,7 @@ class LessonSettings(BaseModel):
     terms: str = ""
     caption: bool = True    # 교실 화면 자막
     caption_rt: int = 5     # 실시간으로 번역할 언어 수 (넘는 언어는 문장마다 번역)
+    caption_phone: bool = True  # 교육생 휴대폰 자막
 
 
 @router.get("/manage/lessons")
@@ -428,6 +429,7 @@ def get_settings(user=Depends(_need_admin)):
     return {"on": bool(s["on"]), "summary": bool(s.get("summary", True)), "keep_days": int(s["keep_days"]),
             "month_hours": int(s["month_hours"]),
             "caption": bool(s.get("caption", True)), "caption_rt": int(s.get("caption_rt", 5)),
+            "caption_phone": bool(s.get("caption_phone", True)),
             "terms": s.get("terms") or "", "has_key": bool(os.environ.get("SONIOX_API_KEY")),
             "month_used_s": sum(int(r.get("seconds") or 0) for r in rows), "month_lessons": len(rows),
             "base_terms": len(BASE_TERMS), "book_terms": len(_book_terms())}
@@ -442,7 +444,7 @@ def put_settings(body: LessonSettings, user=Depends(_need_admin)):
     if not 0 <= body.caption_rt <= 5:
         _err(400, "lesson_bad_caption")
     value = {"on": body.on, "summary": body.summary, "keep_days": body.keep_days, "month_hours": body.month_hours, "terms": body.terms.strip()[:3000],
-             "caption": body.caption, "caption_rt": body.caption_rt}
+             "caption": body.caption, "caption_rt": body.caption_rt, "caption_phone": body.caption_phone}
     now = _now().isoformat()
     if store.select("app_settings", {"key": "eq.lessons", "select": "key"}):
         store.patch("app_settings", {"key": "eq.lessons"}, {"value": value, "updated_at": now})

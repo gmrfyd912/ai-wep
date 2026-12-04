@@ -56,7 +56,7 @@ export type LessonState = {
   /** 보낸 문제 수 */
   oxCount: number;
   /** 교실 화면 자막: 코드, 자막 화면이 열려 있는가, 실시간 번역 중인 언어 (null = 자막을 안 씀) */
-  caption: { code: string; watching: boolean; rt: string[] } | null;
+  caption: { code: string; watching: boolean; rt: string[]; phones: number } | null;
 };
 
 type Stream = {
@@ -270,7 +270,7 @@ async function capPush() {
     capKo = capKo.slice(ko.length);
     for (const [k, b] of Object.entries(tr)) if (capTr[k]) capTr[k].add = capTr[k].add.slice(b.add.length);
     if (state.lesson?.id !== l.id || !state.caption) return;
-    if (r.watching !== c.watching || r.rt.join() !== c.rt.join()) set({ caption: { code: c.code, watching: r.watching, rt: r.rt } });
+    if (r.watching !== c.watching || r.rt.join() !== c.rt.join() || (r.phones ?? 0) !== c.phones) set({ caption: { code: c.code, watching: r.watching, rt: r.rt, phones: r.phones ?? 0 } });
     syncTr(r.rt);
   } catch (e) {
     const code = e instanceof NetworkError ? e.detail?.code : undefined;
@@ -278,7 +278,7 @@ async function capPush() {
       // 서버가 다시 켜져 코드를 잊음: 같은 코드로 다시 만든다
       try {
         const r = await openLessonCaption(l.id, c.code);
-        if (state.lesson?.id === l.id) set({ caption: { code: r.code, watching: false, rt: [] } });
+        if (state.lesson?.id === l.id) set({ caption: { code: r.code, watching: false, rt: [], phones: 0 } });
         capSeq = 0;
       } catch {
         // 다음 차례에 다시
@@ -295,7 +295,7 @@ function capOn(id: string) {
   openLessonCaption(id)
     .then((r) => {
       if (state.lesson?.id !== id) return;
-      set({ caption: { code: r.code, watching: false, rt: [] } });
+      set({ caption: { code: r.code, watching: false, rt: [], phones: 0 } });
       capTimer = setInterval(() => void capPush(), CAP_MS);
     })
     .catch(() => null); // 관리자가 껐거나 연결 실패: 자막 없이 듣는다

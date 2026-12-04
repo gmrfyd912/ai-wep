@@ -153,6 +153,7 @@ export default function LessonScreen() {
                 {st.caption.watching ? t("ls_capWatching") : t("ls_capIdle")}
                 {st.caption.rt.length ? ` · ${t("ls_capRt", { langs: st.caption.rt.map((c) => LANGUAGES.find((l) => l.code === c)?.nativeName ?? c).join(", ") })}` : ""}
               </Text>
+              {st.caption.phones > 0 ? <Text style={[styles.meta, { color: colors.success }]}>{t("ls_capPhones", { n: st.caption.phones })}</Text> : null}
               {st.caption.rt.length > 1 ? <Text style={styles.meta}>{t("ls_capWifi")}</Text> : null}
             </Card>
           ) : null}

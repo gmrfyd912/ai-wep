@@ -59,7 +59,7 @@ def main():
     push_ = lambda seq, ko, tr=None, h=T1: c.post(f"/lessons/{lid}/caption/push", json={"code": code, "seq": seq, "ko": ko, "tr": tr or {}}, headers=h)
     # 아무도 안 보면 번역 연결을 열지 않는다
     r = push_(1, {"add": "아크는 전기의 흐름입니다. ", "partial": "전기가"}).json()
-    assert r == {"ack": 1, "watching": False, "rt": []}, r
+    assert r == {"ack": 1, "watching": False, "rt": [], "phones": 0}, r
     assert push_(2, {"add": "x"}, h=T2).status_code == 404
     # 자막 페이지: 로그인 없이 코드로, 고른 언어만
     v = c.get(f"/caption/{code}?langs=en,uz,xx,ko").json()
@@ -90,6 +90,25 @@ def main():
     assert "translation" not in c.post(f"/lessons/{lid}/key", json={"lang": "ko"}, headers=T1).json()["stt"]["config"]
     assert c.post(f"/lessons/{lid}/key", json={"lang": "ko", "tr": "uz"}, headers=T1).status_code == 400
 
+    # 교육생 휴대폰 자막: /live/now 가 자기 반 수업의 자막 코드를 알려 주고, 다른 반 교육생·교사에게는 안 준다
+    db.insert_rows("users", {"login_id": "s9", "login_key": "s9", "name": "s9", "role": "student", "status": "active",
+                             "password_hash": accounts.hash_password("p")})
+    S1, S9 = tok("s1"), tok("s9")
+    assert c.get("/live/now", headers=S1).json()["caption"] == {"code": code, "course": "뉴딜4기"}
+    assert c.get("/live/now", headers=S9).json().get("caption") is None
+    assert "caption" not in c.get("/live/now", headers=T1).json()
+    # 휴대폰은 지난번 뒤로 늘어난 글만 받는다
+    full = c.get(f"/caption/{code}?langs=vi&phone=p1").json()
+    assert full["ox"] is None and "delta" not in full["streams"]["ko"] and full["streams"]["ko"]["n"] > 0
+    kn, vn = full["streams"]["ko"]["n"], full["streams"]["vi"]["n"]
+    assert push_(50, {"add": "새 문장입니다. "}, {"vi": {"add": "Cau moi. ", "partial": "dang"}}).json()["phones"] == 1
+    d = c.get(f"/caption/{code}?langs=vi&phone=p1&since=ko:{kn},vi:{vn}").json()["streams"]
+    assert d["ko"] == {**d["ko"], "text": "새 문장입니다. ", "delta": True, "n": kn + 9} and d["vi"]["text"] == "Cau moi. " and d["vi"]["partial"] == "dang", d
+    d = c.get(f"/caption/{code}?langs=vi&phone=p2&since=ko:{kn + 9},vi:{vn + 9}").json()["streams"]
+    assert d["ko"]["text"] == "" and d["ko"]["delta"] is True and d["vi"]["text"] == ""
+    assert "delta" not in c.get(f"/caption/{code}?langs=vi&phone=p2&since=ko:999999").json()["streams"]["ko"]  # 서버가 다시 켜진 경우: 전부
+    assert push_(51, {}).json()["phones"] == 2
+
     # 돌발 OX 가 자막 화면에도 뜬다
     q = {"question": "역극성은 용입이 얕다.", "answer": 0, "explanation": "풀이", "page": None, "id": None, "book_id": None, "translations": {}}
     quiz = live.start_quiz(c1, {"id": uid["t1"]}, q, 20, 0, rest=[{**q, "question": "둘째", "answer": 1}])
@@ -112,6 +131,11 @@ def main():
     r = c.post(f"/lessons/{lid2}/caption", json={}, headers=T1)
     assert r.status_code == 403 and r.json()["detail"]["code"] == "lesson_caption_off"
     assert c.get("/lessons/config", headers=T1).json()["caption"] is False
+    # 교육생 휴대폰 자막만 끄면 코드는 주지만 교육생에게 알리지 않는다
+    c.put("/manage/lessons", json={**keep, "caption": True, "caption_rt": 2, "caption_phone": False}, headers=A)
+    assert c.get("/manage/lessons", headers=A).json()["caption_phone"] is False
+    code2 = c.post(f"/lessons/{lid2}/caption", json={}, headers=T1).json()["code"]
+    assert code2 and c.get("/live/now", headers=S1).json().get("caption") is None
     print("caption_check OK")
 
 

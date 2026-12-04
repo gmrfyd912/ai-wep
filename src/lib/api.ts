@@ -1605,7 +1605,7 @@ export type LiveSetRow = {
 export type LaunchNews = { id: string; name: string; kind: GameShipKind; at: string };
 /** 관리자(선생님)가 보낸 게임 자원 (받은 것만) */
 export type GameGift = { id: string; memo: string; at: string | null; steel?: number; rods?: number; tech?: number; passes?: number; fame?: number };
-export const getLiveNow = (lang: string) => request<{ quiz: LiveNow | null; launches?: LaunchNews[]; gifts?: GameGift[] }>(`/live/now?lang=${lang}`, {}, 8000);
+export const getLiveNow = (lang: string) => request<{ quiz: LiveNow | null; launches?: LaunchNews[]; gifts?: GameGift[]; caption?: { code: string; course: string } | null }>(`/live/now?lang=${lang}`, {}, 8000);
 /** 답 고르기: 한 번 고르면 바꿀 수 없다. 한 문제짜리는 맞았는지가, 여러 문제는 자기 다음 문제(마지막이면 결과)가 바로 온다 */
 export const answerLive = (quiz_id: string, answer: number, lang = "ko", index?: number) =>
   request<{ ok: boolean; quiz?: LiveNow }>("/live/answer", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ quiz_id, answer, lang, index }) }, 8000);
@@ -2789,7 +2789,7 @@ export type LessonConfig = {
   active: Lesson | null;
 };
 /** caption = 교실 화면 자막, caption_rt = 실시간으로 번역할 언어 수 (0~5, 넘는 언어는 문장마다 번역) */
-export type LessonSettings = { on: boolean; summary: boolean; keep_days: number; month_hours: number; terms: string; caption: boolean; caption_rt: number };
+export type LessonSettings = { on: boolean; summary: boolean; keep_days: number; month_hours: number; terms: string; caption: boolean; caption_rt: number; caption_phone: boolean };
 export type LessonSettingsInfo = LessonSettings & {
   has_key: boolean;
   month_used_s: number;
@@ -2809,7 +2809,7 @@ export type CaptionPart = { add: string; partial: string };
 export const openLessonCaption = (id: string, code = "") =>
   request<{ code: string }>(`/lessons/${id}/caption`, jsonInit("POST", { code }), 10000);
 export const pushLessonCaption = (id: string, code: string, seq: number, ko: CaptionPart, tr: Record<string, CaptionPart>) =>
-  request<{ ack: number; watching: boolean; rt: string[] }>(`/lessons/${id}/caption/push`, jsonInit("POST", { code, seq, ko, tr }), 6000);
+  request<{ ack: number; watching: boolean; rt: string[]; phones?: number }>(`/lessons/${id}/caption/push`, jsonInit("POST", { code, seq, ko, tr }), 6000);
 // 용접 용어집 (관리자): ai = AI 가 채워서 아직 확인 전인 언어
 export type GlossaryItem = { ko: string; tr: Record<string, string>; ai: string[] };
 export type GlossaryInfo = { items: GlossaryItem[]; langs: string[]; max: number; ai_on: boolean };
@@ -2818,6 +2818,22 @@ export const saveGlossary = (items: GlossaryItem[]) => request<GlossaryInfo>("/m
 export const fillGlossary = () => request<GlossaryInfo & { filled: number }>("/manage/glossary/fill", { method: "POST" }, 150000);
 /** 교실 PC 에서 여는 자막 주소 */
 export const CAPTION_URL = "gmrfyd912.github.io/ai-wep/caption";
+/** 교육생 휴대폰 자막: 자기 언어 한 가지만, 지난번 뒤로 늘어난 글만 받는다 (로그인 확인 없이 코드로, 2초마다) */
+export type CaptionStream = { text: string; n: number; partial: string; mode: "ko" | "rt" | "slow"; delta?: boolean };
+export type CaptionRead = { status: "live" | "paused" | "ended"; course: string; streams: Record<string, CaptionStream> };
+export async function readClassCaption(code: string, lang: string, since: Record<string, number>, phone: string): Promise<CaptionRead | null> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 6000);
+  try {
+    const q = `langs=${lang === "ko" ? "" : lang}&phone=${phone}&since=${Object.entries(since).map(([k, v]) => `${k}:${v}`).join(",")}`;
+    const res = await fetch(`${API_URL}/caption/${code}?${q}`, { signal: ctrl.signal, cache: "no-store" });
+    if (res.status === 404) return null; // 수업이 끝나 코드가 없어짐
+    if (!res.ok) throw new Error(String(res.status));
+    return (await res.json()) as CaptionRead;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 // PC용 투명 자막 프로그램(윈도우) 받는 곳
 export const CAPTION_PC_URL = "gmrfyd912.github.io/ai-wep/caption/pc";
 export const sendLessonLines = (id: string, lines: LessonLine[], seconds: number) =>
