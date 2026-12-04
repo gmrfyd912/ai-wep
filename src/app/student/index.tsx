@@ -8,6 +8,7 @@ import { Avatar } from "@/components/Avatar";
 import { EvalHomeCard } from "@/components/EvalHomeCard";
 import { ScoreSpark } from "@/components/ScoreSpark";
 import { AppButton, Card, ErrorRetry, LoadingView, Screen, type IconName } from "@/components/ui";
+import { useClassCaption } from "@/lib/classCaption";
 import { claimHomeBonus, getLessonLive, getStudentHome, type StudentHome } from "@/lib/api";
 import { ProgressBar } from "@/screens/TextbookParts";
 import { printed } from "@/screens/TheoryHome";
@@ -115,6 +116,7 @@ function HomeBody({ d, onChange }: { d: StudentHome; onChange: (d: StudentHome) 
 function LessonLive() {
   const { t } = useTranslation();
   const [name, setName] = useState<string | null>(null);
+  const cap = useClassCaption(); // 수업 자막이 있으면 바로 볼 수 있는 단추 (3초마다 새로 확인됨)
   useEffect(() => {
     let alive = true;
     const check = () =>
@@ -128,14 +130,17 @@ function LessonLive() {
       clearInterval(id);
     };
   }, []);
-  if (name == null) return null;
+  if (name == null && !cap) return null;
   return (
     <Card style={styles.lesson}>
-      <Ionicons name="ear-outline" size={22} color={colors.primaryText} />
-      <View style={{ flex: 1 }}>
-        <Text style={styles.cardTitle}>{t("ls_stuTitle")}</Text>
-        <Text style={styles.todoSub}>{t("ls_stuDesc")}</Text>
+      <View style={styles.lessonRow}>
+        <Ionicons name="ear-outline" size={22} color={colors.primaryText} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.cardTitle}>{t("ls_stuTitle")}</Text>
+          <Text style={styles.todoSub}>{cap ? t("cc_homeDesc") : t("ls_stuDesc")}</Text>
+        </View>
       </View>
+      {cap ? <AppButton label={t("cc_open")} icon="chatbox-ellipses-outline" onPress={() => router.push("/class-caption")} /> : null}
     </Card>
   );
 }
@@ -347,7 +352,8 @@ function shortDate(iso: string) {
 }
 
 const styles = StyleSheet.create({
-  lesson: { flexDirection: "row", alignItems: "center", gap: space.md, backgroundColor: colors.primaryDim },
+  lesson: { backgroundColor: colors.primaryDim, gap: space.sm },
+  lessonRow: { flexDirection: "row", alignItems: "center", gap: space.md },
   hero: {
     flexDirection: "row",
     alignItems: "center",

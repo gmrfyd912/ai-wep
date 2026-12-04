@@ -409,9 +409,23 @@ def _teacher_view(quiz):
 
 # ---- API: 교육생 ----
 
+# 교육생 휴대폰 자막: caption.py 가 채운다 (서로 불러 쓰는 고리를 피하려고 여기서는 자리만 둔다)
+caption_any = None
+caption_for = None
+
+
 @router.get("/live/now")
 def live_now(lang: str = "ko", authorization: str | None = Header(None)):
-    """교육생 앱이 3초마다 묻는다: 지금 내 반에 돌발 OX 가 있나?"""
+    """교육생 앱이 3초마다 묻는다: 지금 내 반에 돌발 OX 가 있나? 수업 자막이 있나?"""
+    out = _live_now(lang, authorization)
+    if caption_any and caption_any():
+        me = _who_am_i(authorization)
+        if me["role"] == "student":
+            out["caption"] = caption_for(me["courses"])
+    return out
+
+
+def _live_now(lang, authorization):
     launch = game.has_recent_launch()   # 같은 반 친구 진수 알림 (G1, 메모리만 봄)
     gift = game.has_recent_gift()       # 관리자 지급 알림 (메모리만 봄)
     with _lock:

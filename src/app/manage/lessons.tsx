@@ -38,7 +38,7 @@ export default function LessonSettingsScreen() {
     setBusy(true);
     setMsg(null);
     try {
-      const r = await saveLessonSettings({ on: v.on, summary: v.summary, keep_days: d, month_hours: h, terms: v.terms, caption: v.caption, caption_rt: n });
+      const r = await saveLessonSettings({ on: v.on, summary: v.summary, keep_days: d, month_hours: h, terms: v.terms, caption: v.caption, caption_rt: n, caption_phone: v.caption_phone });
       setV({ ...v, ...r });
       setMsg({ ok: true, text: t("av_saved") });
     } catch (e) {
@@ -99,6 +99,17 @@ export default function LessonSettingsScreen() {
             <Text style={styles.hint}>{t("lset_captionHint", { url: CAPTION_URL })}</Text>
             <Field label={t("lset_captionRt")} value={rt} onChangeText={setRt} keyboardType="number-pad" maxLength={1} />
             <Text style={styles.hint}>{t("lset_captionRtHint")}</Text>
+            <View style={styles.row}>
+              <Text style={styles.label}>{t("lset_capPhone")}</Text>
+              <Switch
+                value={v.caption_phone}
+                onValueChange={(b) => setV({ ...v, caption_phone: b })}
+                trackColor={{ true: colors.primary, false: colors.border }}
+                thumbColor={colors.card}
+                accessibilityLabel={t("lset_capPhone")}
+              />
+            </View>
+            <Text style={styles.hint}>{t("lset_capPhoneHint")}</Text>
           </Card>
           <Card style={styles.card}>
             <Field label={t("lset_terms")} value={v.terms} onChangeText={(s) => setV({ ...v, terms: s })} multiline maxLength={3000} />
