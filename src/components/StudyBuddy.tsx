@@ -3,7 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Speech from "expo-speech";
 import { useFocusEffect, useIsFocused } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { colors, radius, space } from "@/theme";
@@ -26,6 +26,11 @@ export const VOICE: Record<string, string> = {
   id: "id-ID",
   es: "es-ES",
 };
+/**
+ * 읽어 줄 때 넘기는 언어. 안드로이드는 "en-US" 처럼 나라가 붙은 값을 못 알아듣고 휴대폰 기본 목소리(한국어)로 읽어 버리므로
+ * 언어 코드만 넘긴다 (박사 확인 2026-12-04: 영어 자막을 한국어 목소리가 읽음).
+ */
+export const voiceLang = (lang: string) => (Platform.OS === "android" ? lang : VOICE[lang] ?? lang);
 const W = 104;
 const ratio = 364 / 240;
 
@@ -128,7 +133,7 @@ export function StudyBuddy({
         doneRef.current?.();
       };
       Speech.speak(text, {
-        language: VOICE[i18n.language] ?? i18n.language,
+        language: voiceLang(i18n.language),
         rate,
         pitch: 1.15,
         onDone: finished,

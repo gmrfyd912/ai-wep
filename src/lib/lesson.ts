@@ -13,7 +13,7 @@ import * as Speech from "expo-speech";
 import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 
-import { VOICE } from "@/components/StudyBuddy";
+import { voiceLang } from "@/components/StudyBuddy";
 import i18n from "@/i18n";
 
 import {
@@ -539,7 +539,7 @@ export function lessonOxCount(text: string): number {
 
 function speak(key: "ls_say_ox" | "ls_say_end" | "ls_say_pause" | "ls_say_sent" | "ls_say_fail") {
   try {
-    Speech.speak(i18n.t(key), { language: VOICE[i18n.language] ?? i18n.language, rate: 1.05 });
+    Speech.speak(i18n.t(key), { language: voiceLang(i18n.language), rate: 1.05 });
   } catch {
     // 소리를 못 내도 명령은 진행한다
   }

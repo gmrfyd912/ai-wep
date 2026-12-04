@@ -2,13 +2,14 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Speech from "expo-speech";
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, ScrollView, StyleSheet, Switch, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
+import { AppState, PixelRatio, ScrollView, StyleSheet, Switch, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { VOICE } from "@/components/StudyBuddy";
+import { voiceLang } from "@/components/StudyBuddy";
 import { AppButton, Card, Screen } from "@/components/ui";
 import { markClassCaption, readClassCaption } from "@/lib/api";
 import { useClassCaption } from "@/lib/classCaption";
+import { fontScale } from "@/lib/fontScale";
 import { colors, radius, space } from "@/theme";
 
 const POLL_MS = 2000;
@@ -59,7 +60,6 @@ export default function ClassCaptionScreen() {
   const phone = useRef(Math.random().toString(36).slice(2, 12));
   const fails = useRef(0);
   const box = useRef<ScrollViewInstance | null>(null);
-  const koBox = useRef<ScrollViewInstance | null>(null);
   const pastRef = useRef(false);
   // 음성으로 듣기
   const voiceRef = useRef(false);
@@ -107,7 +107,7 @@ export default function ClassCaptionScreen() {
       speaking.current = false;
       pump();
     };
-    Speech.speak(next, { language: VOICE[lang] ?? lang, rate: fastRef.current ? 1.3 : 1.0, onDone: done, onStopped: () => {
+    Speech.speak(next, { language: voiceLang(lang), rate: fastRef.current ? 1.3 : 1.0, onDone: done, onStopped: () => {
         speaking.current = false;
       }, onError: done });
   }, [lang]);
@@ -143,7 +143,7 @@ export default function ClassCaptionScreen() {
     setNoVoice(false);
     try {
       const voices = await Speech.getAvailableVoicesAsync();
-      const want = [(VOICE[lang] ?? lang).slice(0, 2).toLowerCase(), ...(lang === "fil" ? ["tl", "fil"] : [])];
+      const want = lang === "fil" ? ["tl", "fil"] : [lang];
       if (voices.length && !voices.some((v) => want.some((w) => v.language.toLowerCase().startsWith(w)))) return setNoVoice(true);
     } catch {
       // 목록을 못 받아도 읽어 보기는 한다
@@ -234,6 +234,8 @@ export default function ClassCaptionScreen() {
     );
   }
   const fs = FS[Math.max(0, Math.min(FS.length - 1, pref.fs))];
+  // 한국어 칸: 딱 세 줄 높이로 맞추고 글을 아래에 붙여서, 지금 적히는 줄이 잘리지 않게 한다
+  const koLine = Math.ceil(Math.round(20 * fontScale()) * PixelRatio.getFontScale());
   const main = mine ? text.tr : text.ko;
   const mainPart = mine ? text.trPart : text.koPart;
   const label = status === "ended" ? t("cc_ended") : status === "paused" ? t("cc_paused") : status === "retry" ? t("cc_retry") : "";
@@ -267,12 +269,14 @@ export default function ClassCaptionScreen() {
         {noVoice ? <Text style={[styles.hint, { color: colors.warning }]}>{t("cc_noVoice")}</Text> : null}
         {slow ? <Text style={styles.hint}>{t("cc_slow")}</Text> : null}
         {mine && pref.ko ? (
-          <ScrollView ref={koBox} style={styles.koBox} nestedScrollEnabled onContentSizeChange={() => koBox.current?.scrollToEnd({ animated: false })}>
-            <Text style={styles.ko} selectable>
-              {text.ko}
-              <Text style={styles.part}>{text.koPart}</Text>
-            </Text>
-          </ScrollView>
+          <View style={styles.koBox}>
+            <View style={[styles.koIn, { maxHeight: koLine * 3 }]}>
+              <Text style={styles.ko}>
+                {text.ko.slice(-600)}
+                <Text style={styles.part}>{text.koPart}</Text>
+              </Text>
+            </View>
+          </View>
         ) : null}
         <ScrollView
           ref={box}
@@ -307,7 +311,8 @@ const styles = StyleSheet.create({
   optLabel: { color: colors.text, fontSize: 14 },
   hint: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   note: { color: colors.muted, fontSize: 15, lineHeight: 22 },
-  koBox: { maxHeight: 76, flexGrow: 0, backgroundColor: colors.card, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: 8 },
+  koIn: { overflow: "hidden", justifyContent: "flex-end" },
+  koBox: { backgroundColor: colors.card, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: 8 },
   ko: { color: colors.muted, fontSize: 14, lineHeight: 20 },
   box: { flex: 1, backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 2, borderColor: "transparent" },
   boxPast: { borderColor: colors.warning },
