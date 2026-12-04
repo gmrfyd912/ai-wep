@@ -2834,6 +2834,16 @@ export async function readClassCaption(code: string, lang: string, since: Record
     clearTimeout(timer);
   }
 }
+/** "이 부분 모르겠어요": 방금 선생님이 한 말을 모르겠다고 표시 (10초에 한 번, again = 방금 이미 표시함) */
+export const markClassCaption = (code: string) => request<{ ok: boolean; again?: boolean }>("/class-captions/mark", jsonInit("POST", { code }), 8000);
+/** 지난 수업 자막 (langs = 번역 글이 남아 있는 언어) */
+export type PastCaption = { id: string; course_name: string; started_at: string; seconds: number; langs: string[] };
+export type PastCaptionText = { lesson: Omit<PastCaption, "langs">; ko: string; tr: string; lang: string };
+export const getPastCaptions = () => request<{ lessons: PastCaption[] }>("/class-captions", {}, 15000);
+export const getPastCaption = (id: string, lang: string) => request<PastCaptionText>(`/class-captions/${id}?lang=${lang}`, {}, 20000);
+/** 교사: 수업에서 교육생들이 모르겠다고 표시한 부분 (count = 누른 교육생 수) */
+export type LessonMark = { at_s: number; ko: string; count: number };
+export const getLessonMarks = (id: string) => request<{ marks: LessonMark[]; students: number }>(`/lessons/${id}/marks`, {}, 15000);
 // PC용 투명 자막 프로그램(윈도우) 받는 곳
 export const CAPTION_PC_URL = "gmrfyd912.github.io/ai-wep/caption/pc";
 export const sendLessonLines = (id: string, lines: LessonLine[], seconds: number) =>

@@ -1,12 +1,13 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Speech from "expo-speech";
+import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, ScrollView, StyleSheet, Switch, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { VOICE } from "@/components/StudyBuddy";
 import { AppButton, Card, Screen } from "@/components/ui";
-import { readClassCaption } from "@/lib/api";
+import { markClassCaption, readClassCaption } from "@/lib/api";
 import { useClassCaption } from "@/lib/classCaption";
 import { colors, radius, space } from "@/theme";
 
@@ -51,6 +52,7 @@ export default function ClassCaptionScreen() {
   const [past, setPast] = useState(false);
   const [voice, setVoice] = useState(false);
   const [noVoice, setNoVoice] = useState(false);
+  const [marked, setMarked] = useState(false);
 
   const hist = useRef({ ko: "", tr: "" });
   const since = useRef<Record<string, number>>({});
@@ -211,10 +213,23 @@ export default function ClassCaptionScreen() {
     box.current?.scrollToEnd({ animated: true });
   };
 
+  // "이 부분 모르겠어요": 방금 선생님이 한 말에 표시를 남긴다 (수업 뒤 선생님에게 몇 명이 눌렀는지 전해진다)
+  const mark = async () => {
+    if (!cap || marked) return;
+    setMarked(true);
+    setTimeout(() => setMarked(false), 10000);
+    try {
+      await markClassCaption(cap.code);
+    } catch {
+      // 못 보냈어도 화면은 그대로 둔다
+    }
+  };
+
   if (!cap) {
     return (
       <Screen>
         <Card><Text style={styles.note}>{status === "wait" ? t("cc_none") : t("cc_ended")}</Text></Card>
+        <AppButton label={t("cc_pastTitle")} icon="chatbox-ellipses-outline" variant="secondary" onPress={() => router.push("/class-captions")} />
       </Screen>
     );
   }
@@ -274,6 +289,9 @@ export default function ClassCaptionScreen() {
           </Text>
         </ScrollView>
         {past ? <AppButton label={t("cc_toLive")} icon="arrow-down-outline" onPress={toLive} /> : null}
+        {status === "live" || status === "paused" ? (
+          <AppButton label={marked ? t("cc_marked") : t("cc_mark")} icon={marked ? "checkmark-outline" : "help-circle-outline"} variant="secondary" disabled={marked} onPress={mark} />
+        ) : null}
       </View>
     </Screen>
   );

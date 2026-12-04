@@ -119,11 +119,31 @@ def main():
     ox = c.get(f"/caption/{code}").json()["ox"]
     assert ox["phase"] == "ended" and [p["answer"] for p in ox["parts"]] == [0, 1], ox
 
+    # "이 부분 모르겠어요": 그 반 교육생만, 10초에 한 번, 그때 선생님이 방금 한 말과 함께 남는다
+    assert c.post("/class-captions/mark", json={"code": code}, headers=S9).status_code == 403
+    assert c.post("/class-captions/mark", json={"code": code}, headers=S1).json() == {"ok": True}
+    assert c.post("/class-captions/mark", json={"code": code}, headers=S1).json() == {"ok": True, "again": True}
+    assert len(db.TABLES["lesson_marks"]) == 1 and "새 문장입니다." in db.TABLES["lesson_marks"][0]["ko"]
+    m = c.get(f"/lessons/{lid}/marks", headers=T1).json()
+    assert m["students"] == 1 and m["marks"][0]["count"] == 1 and "user_id" not in m["marks"][0], m
+    assert c.get(f"/lessons/{lid}/marks", headers=S1).status_code == 403
+    assert c.post(f"/lessons/{lid}/lines", json={"lines": [{"seq": 0, "at_s": 1, "text": "아크는 전기 불꽃입니다."}]}, headers=T1).status_code == 200
+
     # 수업 끝 → 자막 화면에 끝났다고 알리고, 더 못 보냄
     c.post(f"/lessons/{lid}/end", json={"seconds": 60}, headers=T1)
     v = c.get(f"/caption/{code}?langs=en").json()
     assert v["status"] == "ended" and v["ox"] is None
     assert push_(9, {"add": "끝난 뒤"}).status_code == 409
+    # 수업 뒤 자막 다시 보기: 수업 중의 번역 글이 언어마다 남고, 그 반 교육생이 자기 언어로 본다
+    saved = {r["lang"]: r["text"] for r in db.TABLES["lesson_captions"] if r["lesson_id"] == lid}
+    assert "Cau moi." in saved["vi"] and "ko" not in saved, saved.keys()
+    past = c.get("/class-captions", headers=S1).json()["lessons"]
+    assert [x["id"] for x in past] == [lid] and "vi" in past[0]["langs"], past
+    assert c.get("/class-captions", headers=S9).json()["lessons"] == []
+    one = c.get(f"/class-captions/{lid}?lang=vi", headers=S1).json()
+    assert one["ko"] == "아크는 전기 불꽃입니다." and "Cau moi." in one["tr"], one
+    assert c.get(f"/class-captions/{lid}?lang=es", headers=S1).json()["tr"] == ""
+    assert c.get(f"/class-captions/{lid}?lang=vi", headers=S9).status_code == 404
 
     # 관리자가 끄면 코드를 안 준다
     c.put("/manage/lessons", json={**keep, "caption": False, "caption_rt": 2}, headers=A)

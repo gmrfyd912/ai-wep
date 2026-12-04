@@ -160,6 +160,9 @@ export function TheoryHome() {
       ) : null}
 
       <ListRow icon="reader-outline" title={t("lsum_title")} desc={t("lsum_listDesc")} onPress={() => router.push("/lesson-summaries")} />
+      {user?.role === "student" ? (
+        <ListRow icon="chatbox-ellipses-outline" title={t("cc_pastTitle")} desc={t("cc_pastDesc")} onPress={() => router.push("/class-captions")} />
+      ) : null}
 
       {/* ④ 단원 목록 */}
       {book && book.can_view ? (
