@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
+import { Platform, ScrollView, Share, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { VOICE } from "@/components/StudyBuddy";
@@ -35,6 +35,20 @@ export default function LessonScreen() {
   const [notice, setNotice] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [err, setErr] = useState("");
+  const [copied, setCopied] = useState(false);
+  // 자막 주소를 카카오톡 같은 곳으로 보내거나 복사한다 (PC 에서 손으로 치지 않게)
+  const sendLink = async (url: string) => {
+    const link = `https://${url}`;
+    try {
+      if (Platform.OS === "web") {
+        await navigator.clipboard.writeText(link);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 3000);
+      } else await Share.share({ message: link });
+    } catch {
+      // 보내기 창을 그냥 닫은 경우
+    }
+  };
   const [done, setDone] = useState<Lesson | null>(null);
   const box = useRef<ScrollViewInstance | null>(null);
   const lang = (VOICE[i18n.language] ?? i18n.language).slice(0, 2);
@@ -130,8 +144,11 @@ export default function LessonScreen() {
                 <Text style={[styles.meta, { flex: 1, fontWeight: "800", color: colors.text }]}>{t("ls_capTitle")}</Text>
                 <Text style={styles.capCode} selectable>{`${st.caption.code.slice(0, 3)} ${st.caption.code.slice(3)}`}</Text>
               </View>
-              <Text style={styles.meta}>{t("ls_capHow", { url: CAPTION_URL })}</Text>
-              <Text style={styles.meta}>{t("ls_capPc", { url: CAPTION_PC_URL })}</Text>
+              <Text style={styles.meta} selectable>{t("ls_capHow", { url: CAPTION_URL })}</Text>
+              <AppButton label={t("ls_capSend")} icon="share-outline" variant="secondary" onPress={() => sendLink(CAPTION_URL)} />
+              <Text style={styles.meta} selectable>{t("ls_capPc", { url: CAPTION_PC_URL })}</Text>
+              <AppButton label={t("ls_capSendPc")} icon="share-outline" variant="secondary" onPress={() => sendLink(CAPTION_PC_URL)} />
+              {copied ? <Text style={[styles.meta, { color: colors.success }]}>{t("ls_capCopied")}</Text> : null}
               <Text style={[styles.meta, { color: st.caption.watching ? colors.success : colors.muted }]}>
                 {st.caption.watching ? t("ls_capWatching") : t("ls_capIdle")}
                 {st.caption.rt.length ? ` · ${t("ls_capRt", { langs: st.caption.rt.map((c) => LANGUAGES.find((l) => l.code === c)?.nativeName ?? c).join(", ") })}` : ""}
