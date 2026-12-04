@@ -29,6 +29,15 @@ export function LiveOxPopup() {
   return <LiveOxPoller />;
 }
 
+/** 같은 문제 묶음에서 a 가 b 보다 예전 상태인가 */
+function behind(a: LiveNow, b: LiveNow) {
+  if (b.set_results && !a.set_results) return true;
+  if (b.result && !a.result) return true;
+  const ai = a.set_index ?? 0;
+  const bi = b.set_index ?? 0;
+  return ai < bi || (ai === bi && b.my_answer != null && a.my_answer == null && a.phase === "open");
+}
+
 function LiveOxPoller() {
   const { t, i18n } = useTranslation();
   const [quiz, setQuiz] = useState<LiveNow | null>(null);
@@ -60,7 +69,8 @@ function LiveOxPoller() {
         giftQueue.current.push(g);
       }
       setGift((cur) => cur ?? giftQueue.current.shift() ?? null);
-      setQuiz(q);
+      // 답을 누르는 사이에 출발한 예전 응답이 늦게 와서 화면을 앞 문제로 되돌리지 않게 한다
+      setQuiz((cur) => (cur && q && cur.id === q.id && behind(q, cur) ? cur : q));
       // 같은 반 친구 진수식: 처음 켤 때 이미 지난 것은 건너뛰고, 새로 생긴 것만 하나씩
       for (const l of launches ?? []) {
         if (newsSeen.current.has(l.id)) continue;
@@ -172,7 +182,7 @@ function LiveOxPoller() {
     setSending(true);
     setQuiz({ ...quiz, my_answer: a });
     try {
-      const r = await answerLive(quiz.id, a, i18n.language);
+      const r = await answerLive(quiz.id, a, i18n.language, quiz.set_index ?? 0);
       if (r.quiz) setQuiz(r.quiz);
     } catch (e) {
       const code = e instanceof NetworkError ? e.detail?.code : undefined;
@@ -233,7 +243,7 @@ function LiveOxPoller() {
                 <OxButton mark="X" picked={quiz.my_answer === 1} onPress={() => choose(1)} />
               </View>
               <Text style={styles.note}>
-                {lateMsg ? t("lo_late") : quiz.my_answer != null ? (total > 1 ? t("lo_sentWait") : t("lo_sent")) : t("lo_pick")}
+                {lateMsg ? t("lo_late") : quiz.my_answer != null ? t("lo_sent") : t("lo_pick")}
               </Text>
             </>
           ) : null}
