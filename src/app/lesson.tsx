@@ -7,7 +7,8 @@ import { useTranslation } from "react-i18next";
 
 import { VOICE } from "@/components/StudyBuddy";
 import { AppButton, Body, Card, Chips, ErrorRetry, ListRow, LoadingView, Screen, SectionTitle } from "@/components/ui";
-import { endLesson, getLessonConfig, getLessons, type Lesson, type LessonConfig } from "@/lib/api";
+import { LANGUAGES } from "@/i18n";
+import { CAPTION_URL, endLesson, getLessonConfig, getLessons, type Lesson, type LessonConfig } from "@/lib/api";
 import { cancelLessonCmd, lessonOxNow, LESSON_SUPPORTED, pauseLesson, resumeLesson, startLessonListen, stopLesson, useLesson } from "@/lib/lesson";
 import { colors, font, radius, space } from "@/theme";
 
@@ -122,6 +123,21 @@ export default function LessonScreen() {
             ) : null}
             {st.unsent > 20 ? <Text style={[styles.meta, { color: colors.warning }]}>{t("ls_unsent", { n: st.unsent })}</Text> : null}
           </Card>
+          {st.caption ? (
+            <Card style={styles.card}>
+              <View style={styles.row}>
+                <Ionicons name="tv-outline" size={18} color={colors.primary} />
+                <Text style={[styles.meta, { flex: 1, fontWeight: "800", color: colors.text }]}>{t("ls_capTitle")}</Text>
+                <Text style={styles.capCode} selectable>{`${st.caption.code.slice(0, 3)} ${st.caption.code.slice(3)}`}</Text>
+              </View>
+              <Text style={styles.meta}>{t("ls_capHow", { url: CAPTION_URL })}</Text>
+              <Text style={[styles.meta, { color: st.caption.watching ? colors.success : colors.muted }]}>
+                {st.caption.watching ? t("ls_capWatching") : t("ls_capIdle")}
+                {st.caption.rt.length ? ` · ${t("ls_capRt", { langs: st.caption.rt.map((c) => LANGUAGES.find((l) => l.code === c)?.nativeName ?? c).join(", ") })}` : ""}
+              </Text>
+              {st.caption.rt.length > 1 ? <Text style={styles.meta}>{t("ls_capWifi")}</Text> : null}
+            </Card>
+          ) : null}
 
           <Card style={styles.card}>
             <ScrollView ref={box} style={styles.box} nestedScrollEnabled onContentSizeChange={() => box.current?.scrollToEnd({ animated: true })}>
@@ -255,6 +271,7 @@ const styles = StyleSheet.create({
   meta: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   body: { color: colors.text, fontSize: 15, lineHeight: 22 },
   box: { height: 260 },
+  capCode: { fontSize: 24, fontWeight: "800", letterSpacing: 2, color: colors.text },
   levelTrack: { flex: 1, height: 10, borderRadius: 5, backgroundColor: colors.cardAlt, overflow: "hidden" },
   levelFill: { height: 10, borderRadius: 5 },
   line: { color: colors.text, fontSize: 16, lineHeight: 24, marginBottom: 6 },

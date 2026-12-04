@@ -27,7 +27,7 @@ SONIOX_KEY_URL = "https://api.soniox.com/v1/auth/temporary-api-key"
 WS_URL = "wss://stt-rt.soniox.com/transcribe-websocket"
 MODEL = "stt-rt-v6"
 # 보관 기간·한도는 예시 값 (관리자가 바꾼다)
-DEFAULT = {"on": True, "keep_days": 30, "month_hours": 150, "terms": "", "summary": True}
+DEFAULT = {"on": True, "keep_days": 30, "month_hours": 150, "terms": "", "summary": True, "caption": True, "caption_rt": 5}
 STALE_S = 180  # 이만큼 글자·신호가 없으면 듣는 중이 아닌 것으로 본다 (앱이 꺼졌을 때)
 MAX_LINE = 2000
 MAX_BATCH = 200
@@ -112,7 +112,8 @@ def terms():
 
 # ---- 받아쓰기 임시 열쇠 ----
 
-def _stt(lang="ko"):
+def _stt(lang="ko", tr=""):
+    """tr = 실시간 번역할 언어 (받아쓰기 서비스의 언어 이름, 교실 화면 자막용). 연결 하나에 언어 하나만 된다."""
     key = os.environ.get("SONIOX_API_KEY")
     if not key:
         _err(503, "lesson_no_key")
@@ -128,7 +129,7 @@ def _stt(lang="ko"):
     temp = (r.json() or {}).get("api_key")
     if not temp:
         _err(502, "lesson_stt_down")
-    return {
+    out = {
         "url": WS_URL,
         "config": {
             "api_key": temp,
@@ -142,6 +143,9 @@ def _stt(lang="ko"):
             "context": {"general": [{"key": "domain", "value": "용접 이론·실습 수업 (조선소 기술교육원)"}], "terms": terms()},
         },
     }
+    if tr:
+        out["config"]["translation"] = {"type": "one_way", "target_language": tr}
+    return out
 
 
 # ---- 수업 ----
@@ -232,7 +236,7 @@ def config(user=Depends(accounts.current_user)):
                                     "order": "started_at.desc", "limit": "1"})
     names = {c["id"]: c["name"] for c in courses}
     return {"on": bool(s["on"]), "can": True, "courses": out, "keep_days": int(s["keep_days"]),
-            "summary": bool(s.get("summary", True)),
+            "summary": bool(s.get("summary", True)), "caption": bool(s.get("caption", True)),
             "active": _out(live[0], names) if live else None}
 
 
@@ -266,6 +270,7 @@ def start(body: StartBody, user=Depends(accounts.current_user)):
 
 class KeyBody(BaseModel):
     lang: str = "ko"
+    tr: str = ""    # 실시간 번역할 언어 (앱 언어 이름: en, vi, th, fil, id, es)
 
 
 @router.post("/lessons/{lesson_id}/key")
@@ -274,7 +279,10 @@ def new_key(lesson_id: str, body: KeyBody, user=Depends(accounts.current_user)):
     row = _mine(lesson_id, user)
     if row.get("status") != "live":
         _err(409, "lesson_ended")
-    return {"stt": _stt(body.lang)}
+    import caption
+    if body.tr and body.tr not in caption.RT_LANGS:
+        _err(400, "caption_bad_lang")
+    return {"stt": _stt(body.lang, caption.RT_LANGS.get(body.tr, ""))}
 
 
 class Line(BaseModel):
@@ -328,6 +336,8 @@ def end(lesson_id: str, body: EndBody, user=Depends(accounts.current_user)):
         now = _now().isoformat()
         store.patch("lessons", {"id": f"eq.{lesson_id}"}, {"status": "ended", "ended_at": now, "seconds": seconds})
         row = {**row, "status": "ended", "ended_at": now, "seconds": seconds}
+    import caption
+    caption.end_lesson(lesson_id)
     return _out(row, _course_names([row["course_id"]]))
 
 
@@ -399,6 +409,8 @@ class LessonSettings(BaseModel):
     keep_days: int = 30
     month_hours: int = 150
     terms: str = ""
+    caption: bool = True    # 교실 화면 자막
+    caption_rt: int = 5     # 실시간으로 번역할 언어 수 (넘는 언어는 문장마다 번역)
 
 
 @router.get("/manage/lessons")
@@ -408,6 +420,7 @@ def get_settings(user=Depends(_need_admin)):
     rows = store.select("lessons", {"started_at": f"gte.{since}", "select": "seconds"})
     return {"on": bool(s["on"]), "summary": bool(s.get("summary", True)), "keep_days": int(s["keep_days"]),
             "month_hours": int(s["month_hours"]),
+            "caption": bool(s.get("caption", True)), "caption_rt": int(s.get("caption_rt", 5)),
             "terms": s.get("terms") or "", "has_key": bool(os.environ.get("SONIOX_API_KEY")),
             "month_used_s": sum(int(r.get("seconds") or 0) for r in rows), "month_lessons": len(rows),
             "base_terms": len(BASE_TERMS), "book_terms": len(_book_terms())}
@@ -419,7 +432,10 @@ def put_settings(body: LessonSettings, user=Depends(_need_admin)):
         _err(400, "lesson_bad_days")
     if not 0 <= body.month_hours <= 744:
         _err(400, "lesson_bad_hours")
-    value = {"on": body.on, "summary": body.summary, "keep_days": body.keep_days, "month_hours": body.month_hours, "terms": body.terms.strip()[:3000]}
+    if not 0 <= body.caption_rt <= 5:
+        _err(400, "lesson_bad_caption")
+    value = {"on": body.on, "summary": body.summary, "keep_days": body.keep_days, "month_hours": body.month_hours, "terms": body.terms.strip()[:3000],
+             "caption": body.caption, "caption_rt": body.caption_rt}
     now = _now().isoformat()
     if store.select("app_settings", {"key": "eq.lessons", "select": "key"}):
         store.patch("app_settings", {"key": "eq.lessons"}, {"value": value, "updated_at": now})

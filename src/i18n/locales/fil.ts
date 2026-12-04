@@ -3141,6 +3141,17 @@ const fil: Translation = {
   lo_setScore: "{{n}} sa {{total}} ang tama",
   lo_myAnswer: "Sagot ko {{mark}}",
   ls_cmdOxSentN: "Naipadala ang {{n}} biglaang OX. Una: {{q}}",
+  ls_capTitle: "Caption sa silid-aralan",
+  ls_capHow: "Sa PC ng silid-aralan, buksan ang {{url}} sa browser at ilagay ang code na ito.",
+  ls_capWatching: "Bukas ang caption screen",
+  ls_capIdle: "Hindi pa bukas ang caption screen",
+  ls_capRt: "Live na salin: {{langs}}",
+  ls_capWifi: "Kung maraming wika, gumamit ng Wi-Fi. Hiwalay na ipinapadala ang audio bawat wika.",
+  lset_caption: "Caption sa silid-aralan",
+  lset_captionHint: "Buksan ang {{url}} sa PC ng silid-aralan at ilagay ang code mula sa telepono ng guro para lumabas ang caption. May bayad lang ang salin sa mga wikang pinili sa caption screen.",
+  lset_captionRt: "Bilang ng wikang live na isinasalin (0-5)",
+  lset_captionRtHint: "Mga 260 KRW kada oras bawat wika (halimbawa, tantiya). Ang mga wikang lampas dito at ang Uzbek ay isinasalin kada pangungusap kaya medyo huli.",
+  lset_errCaption: "Maglagay ng numero mula 0 hanggang 5.",
 };
 
 export default fil;

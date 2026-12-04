@@ -3141,6 +3141,17 @@ const en: Translation = {
   lo_setScore: "{{n}} of {{total}} correct",
   lo_myAnswer: "My answer {{mark}}",
   ls_cmdOxSentN: "Sent {{n}} pop OX questions. First: {{q}}",
+  ls_capTitle: "Classroom captions",
+  ls_capHow: "On the classroom PC, open {{url}} in a browser and enter this code.",
+  ls_capWatching: "Caption screen is open",
+  ls_capIdle: "Caption screen is not open yet",
+  ls_capRt: "Live translation: {{langs}}",
+  ls_capWifi: "With several languages, use Wi-Fi. Audio is sent once per language.",
+  lset_caption: "Classroom captions",
+  lset_captionHint: "Open {{url}} on the classroom PC and enter the code shown on the teacher's phone to show the lesson as captions. Translation cost applies only to the languages chosen on the caption screen.",
+  lset_captionRt: "Languages translated live (0-5)",
+  lset_captionRtHint: "About 260 KRW per hour per language (example, estimate). Languages beyond this number, and Uzbek, are translated sentence by sentence and appear a little later.",
+  lset_errCaption: "Enter a number from 0 to 5 for live translation languages.",
 };
 
 export default en;

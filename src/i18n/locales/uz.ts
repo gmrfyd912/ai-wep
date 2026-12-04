@@ -3141,6 +3141,17 @@ const uz: Translation = {
   lo_setScore: "{{total}} tadan {{n}} tasi to'g'ri",
   lo_myAnswer: "Mening javobim {{mark}}",
   ls_cmdOxSentN: "{{n}} ta OX savol yuborildi. Birinchisi: {{q}}",
+  ls_capTitle: "Sinf subtitrlari",
+  ls_capHow: "Sinf kompyuterida brauzerda {{url}} ni oching va shu kodni kiriting.",
+  ls_capWatching: "Subtitr ekrani ochiq",
+  ls_capIdle: "Subtitr ekrani hali ochilmagan",
+  ls_capRt: "Jonli tarjima: {{langs}}",
+  ls_capWifi: "Bir nechta til bo'lsa, Wi-Fi ishlating. Ovoz har bir til uchun alohida yuboriladi.",
+  lset_caption: "Sinf subtitrlari",
+  lset_captionHint: "Sinf kompyuterida {{url}} ni ochib, o'qituvchi telefonidagi kodni kiriting, dars subtitr bo'lib chiqadi. Tarjima xarajati faqat subtitr ekranida tanlangan tillar uchun.",
+  lset_captionRt: "Jonli tarjima qilinadigan tillar soni (0-5)",
+  lset_captionRtHint: "Har bir til uchun soatiga taxminan 260 von (misol, taxmin). Bu sondan ortiq tillar va o'zbek tili gap tugaganda tarjima qilinadi, biroz kechikadi.",
+  lset_errCaption: "0 dan 5 gacha son kiriting.",
 };
 
 export default uz;

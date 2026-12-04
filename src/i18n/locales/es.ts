@@ -3141,6 +3141,17 @@ const es: Translation = {
   lo_setScore: "{{n}} de {{total}} correctas",
   lo_myAnswer: "Mi respuesta {{mark}}",
   ls_cmdOxSentN: "Se enviaron {{n}} preguntas OX. Primera: {{q}}",
+  ls_capTitle: "Subtítulos del aula",
+  ls_capHow: "En el PC del aula, abre {{url}} en el navegador e introduce este código.",
+  ls_capWatching: "La pantalla de subtítulos está abierta",
+  ls_capIdle: "La pantalla de subtítulos aún no está abierta",
+  ls_capRt: "Traducción en vivo: {{langs}}",
+  ls_capWifi: "Con varios idiomas, usa Wi-Fi. El audio se envía una vez por idioma.",
+  lset_caption: "Subtítulos del aula",
+  lset_captionHint: "Abre {{url}} en el PC del aula e introduce el código del teléfono del profesor para mostrar subtítulos. La traducción solo cuesta por los idiomas elegidos en la pantalla.",
+  lset_captionRt: "Idiomas traducidos en vivo (0-5)",
+  lset_captionRtHint: "Unos 260 KRW por hora por idioma (ejemplo, estimado). Los idiomas que superen este número y el uzbeko se traducen frase por frase y salen un poco más tarde.",
+  lset_errCaption: "Introduce un número del 0 al 5.",
 };
 
 export default es;
