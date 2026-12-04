@@ -3141,6 +3141,17 @@ const id: Translation = {
   lo_setScore: "Benar {{n}} dari {{total}} soal",
   lo_myAnswer: "Jawaban saya {{mark}}",
   ls_cmdOxSentN: "{{n}} kuis OX terkirim. Pertama: {{q}}",
+  ls_capTitle: "Teks di kelas",
+  ls_capHow: "Di PC kelas, buka {{url}} di browser lalu masukkan kode ini.",
+  ls_capWatching: "Layar teks terbuka",
+  ls_capIdle: "Layar teks belum dibuka",
+  ls_capRt: "Terjemahan langsung: {{langs}}",
+  ls_capWifi: "Jika banyak bahasa, gunakan Wi-Fi. Suara dikirim terpisah untuk tiap bahasa.",
+  lset_caption: "Teks di kelas",
+  lset_captionHint: "Buka {{url}} di PC kelas dan masukkan kode dari ponsel guru untuk menampilkan teks. Biaya terjemahan hanya untuk bahasa yang dipilih di layar teks.",
+  lset_captionRt: "Jumlah bahasa terjemahan langsung (0-5)",
+  lset_captionRtHint: "Sekitar 260 KRW per jam per bahasa (contoh, perkiraan). Bahasa di atas jumlah ini dan bahasa Uzbek diterjemahkan per kalimat sehingga sedikit terlambat.",
+  lset_errCaption: "Masukkan angka 0 sampai 5.",
 };
 
 export default id;

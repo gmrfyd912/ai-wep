@@ -3154,6 +3154,17 @@ const ko = {
   lo_setScore: "{{total}}문제 중 {{n}}문제 맞았어요",
   lo_myAnswer: "내 답 {{mark}}",
   ls_cmdOxSentN: "돌발 OX {{n}}문제를 보냈어요. 첫 문제: {{q}}",
+  ls_capTitle: "교실 화면 자막",
+  ls_capHow: "교실 PC 인터넷 창에서 {{url}} 을 열고 이 코드를 넣으세요.",
+  ls_capWatching: "자막 화면이 열려 있어요",
+  ls_capIdle: "자막 화면이 아직 안 열렸어요",
+  ls_capRt: "실시간 번역: {{langs}}",
+  ls_capWifi: "번역 언어가 여러 개면 와이파이를 쓰세요. 언어마다 소리를 따로 보내요.",
+  lset_caption: "교실 화면 자막",
+  lset_captionHint: "교실 PC에서 {{url}} 을 열고 교사 휴대폰에 나오는 코드를 넣으면 수업 말이 자막으로 나와요. 번역 비용은 자막 화면에서 고른 언어만큼만 들어요.",
+  lset_captionRt: "실시간으로 번역할 언어 수 (0~5)",
+  lset_captionRtHint: "언어 1개마다 1시간에 약 260원이 들어요(예시, 추정). 이 수를 넘는 언어와 우즈베크어는 문장이 끝날 때마다 번역돼서 조금 늦게 나와요.",
+  lset_errCaption: "실시간 번역 언어 수는 0~5 사이 숫자로 적어 주세요.",
 } as const;
 
 export default ko;

@@ -54,6 +54,7 @@ import teacher_today
 import admin_home
 import app_version
 import lessons
+import caption
 import push
 import assessment
 import exam
@@ -109,6 +110,7 @@ app.include_router(admin_home.router)
 app.include_router(app_version.router)
 app.include_router(push.router)
 app.include_router(lessons.router)
+app.include_router(caption.router)
 # 너무 오래된 설치본(최소 설치본 번호 미만)의 요청은 426 으로 돌려보낸다 (app_version.py)
 app.middleware("http")(app_version.guard)
 

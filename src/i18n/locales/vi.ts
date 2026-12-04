@@ -3141,6 +3141,17 @@ const vi: Translation = {
   lo_setScore: "Đúng {{n}} trên {{total}} câu",
   lo_myAnswer: "Tôi chọn {{mark}}",
   ls_cmdOxSentN: "Đã gửi {{n}} câu OX. Câu đầu: {{q}}",
+  ls_capTitle: "Phụ đề lớp học",
+  ls_capHow: "Trên máy tính lớp học, mở {{url}} bằng trình duyệt và nhập mã này.",
+  ls_capWatching: "Màn hình phụ đề đang mở",
+  ls_capIdle: "Màn hình phụ đề chưa mở",
+  ls_capRt: "Dịch trực tiếp: {{langs}}",
+  ls_capWifi: "Nếu dịch nhiều ngôn ngữ, hãy dùng Wi-Fi. Âm thanh được gửi riêng cho từng ngôn ngữ.",
+  lset_caption: "Phụ đề lớp học",
+  lset_captionHint: "Mở {{url}} trên máy tính lớp học và nhập mã trên điện thoại giáo viên để hiện phụ đề. Chi phí dịch chỉ tính cho các ngôn ngữ đã chọn trên màn hình phụ đề.",
+  lset_captionRt: "Số ngôn ngữ dịch trực tiếp (0-5)",
+  lset_captionRtHint: "Khoảng 260 won mỗi giờ cho mỗi ngôn ngữ (ví dụ, ước tính). Ngôn ngữ vượt quá số này và tiếng Uzbek được dịch theo từng câu nên hiện chậm hơn một chút.",
+  lset_errCaption: "Hãy nhập số từ 0 đến 5 cho số ngôn ngữ dịch trực tiếp.",
 };
 
 export default vi;

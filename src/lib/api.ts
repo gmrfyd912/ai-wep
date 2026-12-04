@@ -2783,10 +2783,13 @@ export type LessonConfig = {
   keep_days?: number;
   /** 수업 요약 만들기를 쓸 수 있는가 (관리자 설정) */
   summary?: boolean;
+  /** 교실 화면 자막을 쓸 수 있는가 (관리자 설정) */
+  caption?: boolean;
   /** 끝나지 않은 내 수업 */
   active: Lesson | null;
 };
-export type LessonSettings = { on: boolean; summary: boolean; keep_days: number; month_hours: number; terms: string };
+/** caption = 교실 화면 자막, caption_rt = 실시간으로 번역할 언어 수 (0~5, 넘는 언어는 문장마다 번역) */
+export type LessonSettings = { on: boolean; summary: boolean; keep_days: number; month_hours: number; terms: string; caption: boolean; caption_rt: number };
 export type LessonSettingsInfo = LessonSettings & {
   has_key: boolean;
   month_used_s: number;
@@ -2798,8 +2801,17 @@ export type LessonSettingsInfo = LessonSettings & {
 export const getLessonConfig = () => request<LessonConfig>("/lessons/config");
 export const startLesson = (course_id: string, lang: string) =>
   request<{ lesson: Lesson; stt: LessonStt }>("/lessons/start", jsonInit("POST", { course_id, lang }));
-export const getLessonKey = (id: string, lang: string) =>
-  request<{ stt: LessonStt }>(`/lessons/${id}/key`, jsonInit("POST", { lang }));
+/** tr = 이 연결로 실시간 번역할 언어 (교실 화면 자막, 연결 하나에 언어 하나) */
+export const getLessonKey = (id: string, lang: string, tr = "") =>
+  request<{ stt: LessonStt }>(`/lessons/${id}/key`, jsonInit("POST", { lang, tr }));
+// 교실 화면 자막: 자막 코드 받기, 1초쯤마다 새 글 보내기 (rt = 휴대폰이 실시간 번역 연결을 열 언어들)
+export type CaptionPart = { add: string; partial: string };
+export const openLessonCaption = (id: string, code = "") =>
+  request<{ code: string }>(`/lessons/${id}/caption`, jsonInit("POST", { code }), 10000);
+export const pushLessonCaption = (id: string, code: string, seq: number, ko: CaptionPart, tr: Record<string, CaptionPart>) =>
+  request<{ ack: number; watching: boolean; rt: string[] }>(`/lessons/${id}/caption/push`, jsonInit("POST", { code, seq, ko, tr }), 6000);
+/** 교실 PC 에서 여는 자막 주소 */
+export const CAPTION_URL = "gmrfyd912.github.io/ai-wep/caption";
 export const sendLessonLines = (id: string, lines: LessonLine[], seconds: number) =>
   request<{ saved: number; over: boolean }>(`/lessons/${id}/lines`, jsonInit("POST", { lines, seconds }), 15000);
 export const endLesson = (id: string, seconds: number) => request<Lesson>(`/lessons/${id}/end`, jsonInit("POST", { seconds }));

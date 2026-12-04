@@ -1,0 +1,119 @@
+"""교실 화면 자막 시험: 코드 받기·글 보내기·자막 페이지 읽기·보는 언어만 번역·문장마다 번역·돌발 OX·수업 끝.
+실행: python -m tests.caption_check"""
+import os
+
+from fastapi.testclient import TestClient
+
+import accounts
+import app as server
+import caption
+import daily
+import lessons
+import live
+import push
+import report
+from tests import fake_db as db
+
+
+class FakeResp:
+    status_code = 200
+    text = "{}"
+
+    def json(self):
+        return {"api_key": "temp_key_123"}
+
+
+def main():
+    db.install()
+    os.environ["SONIOX_API_KEY"] = "test_key"
+    db.SETTINGS["signup"] = {"avatar_required": False}
+    calls = []
+    lessons._http.post = lambda url, **kw: (calls.append(kw), FakeResp())[1]
+    push.send = lambda *a, **k: None
+    live._bg = lambda fn, *a: fn(*a)
+    report.configured = lambda: True
+    asked = []
+    daily._ask = lambda model, system, text, *a, **k: (asked.append((system, text)), {"text": "UZ:" + text[:10]})[1]
+
+    caption._bg = lambda fn, *a: fn(*a)
+    c = TestClient(server.app)
+    for lid, role in (("admin", "admin"), ("t1", "teacher"), ("t2", "teacher"), ("s1", "student")):
+        db.insert_rows("users", {"login_id": lid, "login_key": lid, "name": lid, "role": role, "status": "active",
+                                 "password_hash": accounts.hash_password("p")})
+    uid = {u["login_id"]: u["id"] for u in db.TABLES["users"]}
+    c1 = db.insert_rows("courses", {"name": "뉴딜4기", "active": True, "sort": 1})[0]["id"]
+    for u in ("t1", "s1"):
+        db.insert_rows("user_courses", {"user_id": uid[u], "course_id": c1})
+    tok = lambda lid: {"Authorization": "Bearer " + c.post("/auth/login", json={"login_id": lid, "password": "p"}).json()["token"]}
+    A, T1, T2 = tok("admin"), tok("t1"), tok("t2")
+
+    lid = c.post("/lessons/start", json={"course_id": c1}, headers=T1).json()["lesson"]["id"]
+    assert c.get("/lessons/config", headers=T1).json()["caption"] is True
+    # 코드: 교사만, 같은 수업은 같은 코드
+    assert c.post(f"/lessons/{lid}/caption", json={}, headers=T2).status_code == 403
+    code = c.post(f"/lessons/{lid}/caption", json={}, headers=T1).json()["code"]
+    assert len(code) == 6 and code.isdigit()
+    assert c.post(f"/lessons/{lid}/caption", json={}, headers=T1).json()["code"] == code
+    assert c.get("/caption/000000").status_code == 404 or code == "000000"
+
+    push_ = lambda seq, ko, tr=None, h=T1: c.post(f"/lessons/{lid}/caption/push", json={"code": code, "seq": seq, "ko": ko, "tr": tr or {}}, headers=h)
+    # 아무도 안 보면 번역 연결을 열지 않는다
+    r = push_(1, {"add": "아크는 전기의 흐름입니다. ", "partial": "전기가"}).json()
+    assert r == {"ack": 1, "watching": False, "rt": []}, r
+    assert push_(2, {"add": "x"}, h=T2).status_code == 404
+    # 자막 페이지: 로그인 없이 코드로, 고른 언어만
+    v = c.get(f"/caption/{code}?langs=en,uz,xx,ko").json()
+    assert v["status"] == "live" and v["course"] == "뉴딜4기" and list(v["streams"]) == ["ko", "en", "uz"], v
+    assert v["streams"]["ko"] == {"text": "아크는 전기의 흐름입니다. ", "partial": "전기가", "mode": "ko"}
+    assert v["streams"]["en"]["mode"] == "rt" and v["streams"]["uz"]["mode"] == "slow"
+    # 이제 휴대폰에게 영어 실시간 번역을 열라고 알려 준다 (우즈베크어는 서버가 문장마다 번역)
+    r = push_(2, {"add": "전기가 흘러가면서 저항 열이 발생합니다. 그래서 불꽃과 열이 생기는 겁니다. ", "partial": ""},
+              {"en": {"add": "The arc is the flow of electricity.", "partial": " As electricity"}}).json()
+    assert r["watching"] is True and r["rt"] == ["en"], r
+    assert len(asked) == 1 and "Uzbek" in asked[0][0] and asked[0][1].startswith("전기가 흘러가면서"), asked
+    v = c.get(f"/caption/{code}?langs=en,uz").json()
+    assert v["streams"]["en"] == {"text": "The arc is the flow of electricity.", "partial": " As electricity", "mode": "rt"}
+    assert v["streams"]["uz"]["text"].strip().startswith("UZ:전기가")
+    # 같은 번호를 다시 보내면 글이 겹치지 않는다
+    push_(2, {"add": "겹침", "partial": "말하는 중"})
+    v = c.get(f"/caption/{code}?langs=en").json()
+    assert "겹침" not in v["streams"]["ko"]["text"] and v["streams"]["ko"]["partial"] == "말하는 중"
+    # 실시간 언어 수를 관리자가 줄이면 넘는 언어는 문장마다 번역
+    s = c.get("/manage/lessons", headers=A).json()
+    assert s["caption"] is True and s["caption_rt"] == 5
+    keep = {k: s[k] for k in ("on", "summary", "keep_days", "month_hours", "terms")}
+    assert c.put("/manage/lessons", json={**keep, "caption": True, "caption_rt": 9}, headers=A).status_code == 400
+    # 번역 연결 열쇠
+    calls.clear()
+    k = c.post(f"/lessons/{lid}/key", json={"lang": "ko", "tr": "fil"}, headers=T1).json()["stt"]["config"]
+    assert k["translation"] == {"type": "one_way", "target_language": "tl"}
+    assert "translation" not in c.post(f"/lessons/{lid}/key", json={"lang": "ko"}, headers=T1).json()["stt"]["config"]
+    assert c.post(f"/lessons/{lid}/key", json={"lang": "ko", "tr": "uz"}, headers=T1).status_code == 400
+
+    # 돌발 OX 가 자막 화면에도 뜬다
+    q = {"question": "역극성은 용입이 얕다.", "answer": 0, "explanation": "풀이", "page": None, "id": None, "book_id": None, "translations": {}}
+    quiz = live.start_quiz(c1, {"id": uid["t1"]}, q, 20, 0, rest=[{**q, "question": "둘째", "answer": 1}])
+    c.get("/live/now", headers=tok("s1"))
+    ox = c.get(f"/caption/{code}").json()["ox"]
+    assert ox["phase"] == "open" and [p["question"] for p in ox["parts"]] == ["역극성은 용입이 얕다.", "둘째"] and "answer" not in ox["parts"][0], ox
+    c.post(f"/live/end/{quiz['id']}", headers=T1)
+    ox = c.get(f"/caption/{code}").json()["ox"]
+    assert ox["phase"] == "ended" and [p["answer"] for p in ox["parts"]] == [0, 1], ox
+
+    # 수업 끝 → 자막 화면에 끝났다고 알리고, 더 못 보냄
+    c.post(f"/lessons/{lid}/end", json={"seconds": 60}, headers=T1)
+    v = c.get(f"/caption/{code}?langs=en").json()
+    assert v["status"] == "ended" and v["ox"] is None
+    assert push_(9, {"add": "끝난 뒤"}).status_code == 409
+
+    # 관리자가 끄면 코드를 안 준다
+    c.put("/manage/lessons", json={**keep, "caption": False, "caption_rt": 2}, headers=A)
+    lid2 = c.post("/lessons/start", json={"course_id": c1}, headers=T1).json()["lesson"]["id"]
+    r = c.post(f"/lessons/{lid2}/caption", json={}, headers=T1)
+    assert r.status_code == 403 and r.json()["detail"]["code"] == "lesson_caption_off"
+    assert c.get("/lessons/config", headers=T1).json()["caption"] is False
+    print("caption_check OK")
+
+
+if __name__ == "__main__":
+    main()

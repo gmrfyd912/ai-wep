@@ -20,6 +20,8 @@ import {
   endLesson,
   getLessonKey,
   NetworkError,
+  openLessonCaption,
+  pushLessonCaption,
   sendLessonLines,
   sendLessonOx,
   startLesson,
@@ -53,6 +55,8 @@ export type LessonState = {
   oxText: string;
   /** 보낸 문제 수 */
   oxCount: number;
+  /** 교실 화면 자막: 코드, 자막 화면이 열려 있는가, 실시간 번역 중인 언어 (null = 자막을 안 씀) */
+  caption: { code: string; watching: boolean; rt: string[] } | null;
 };
 
 type Stream = {
@@ -80,7 +84,7 @@ const QUIET_MS = 20000; // 소리를 보내는데 이만큼 답이 없으면 다
 const ZERO_MS = 5000; // 이만큼 0만 들어오면 마이크가 막힌 것
 const HOLD_FILE = "lesson-hold";
 
-let state: LessonState = { status: "idle", lesson: null, lines: [], partial: "", seconds: 0, error: null, bg: "off", unsent: 0, level: 0, cmd: null, ox: "", oxText: "", oxCount: 0 };
+let state: LessonState = { status: "idle", lesson: null, lines: [], partial: "", seconds: 0, error: null, bg: "off", unsent: 0, level: 0, cmd: null, ox: "", oxText: "", oxCount: 0, caption: null };
 const subs = new Set<() => void>();
 const set = (p: Partial<LessonState>) => {
   state = { ...state, ...p };
@@ -128,6 +132,186 @@ let uploading = false;
 let awake = false;
 let peak = 0;
 let levelAt = 0;
+
+// ---- 교실 화면 자막 ----
+// 새로 굳은 글(add)과 말하는 중인 글(partial)을 1초쯤마다 서버로 보낸다. 자막 화면이 고른 언어마다 실시간 번역 연결을 연다:
+// 첫 언어는 받아쓰기 연결에 같이 싣고(mainTr), 나머지는 같은 소리를 보내는 번역 전용 연결(extras)을 하나씩 연다.
+const CAP_MS = 1000;
+const CAP_IDLE = 5; // 자막 화면이 닫혀 있으면 이만큼에 한 번만 묻는다
+type TrSock = { lang: string; sock: WebSocket | null; open: boolean; timer: ReturnType<typeof setTimeout> | null };
+let capTimer: ReturnType<typeof setInterval> | null = null;
+let capSeq = 0;
+let capTick = 0;
+let capBusy = false;
+let capKo = "";
+let capTr: Record<string, { add: string; partial: string }> = {};
+let mainTr = ""; // 받아쓰기 연결에 같이 실은 번역 언어
+let extras: TrSock[] = [];
+
+const trBox = (l: string) => (capTr[l] ??= { add: "", partial: "" });
+
+/** 번역 글자 받기: 굳은 글자는 add 에 쌓고, 나머지는 partial */
+function onTrTokens(l: string, tokens: Token[]) {
+  const box = trBox(l);
+  let live = "";
+  for (const tk of tokens) {
+    const text = tk.text ?? "";
+    if (/^<[a-z_]+>$/.test(text)) continue;
+    if (tk.is_final) box.add += text;
+    else live += text;
+  }
+  box.partial = live;
+}
+
+function extraClose(x: TrSock) {
+  if (x.timer) clearTimeout(x.timer);
+  x.timer = null;
+  const s = x.sock;
+  x.sock = null;
+  x.open = false;
+  if (!s) return;
+  s.onclose = null;
+  s.onmessage = null;
+  try {
+    s.close();
+  } catch {
+    // 무시
+  }
+}
+
+function extraOpen(x: TrSock) {
+  const id = state.lesson?.id;
+  if (!id || x.sock || x.timer) return;
+  const again = () => {
+    x.sock = null;
+    x.open = false;
+    if (extras.includes(x) && !x.timer)
+      x.timer = setTimeout(() => {
+        x.timer = null;
+        if (extras.includes(x) && state.status === "live") extraOpen(x);
+      }, 3000);
+  };
+  getLessonKey(id, lang, x.lang)
+    .then((r) => {
+      if (!extras.includes(x) || x.sock || state.lesson?.id !== id) return;
+      const sock = new WebSocket(r.stt.url);
+      sock.binaryType = "arraybuffer";
+      x.sock = sock;
+      sock.onopen = () => {
+        if (x.sock !== sock) return;
+        // 번역만 쓰므로 말한 사람 나누기는 끈다
+        sock.send(JSON.stringify({ ...r.stt.config, sample_rate: rate, enable_speaker_diarization: false }));
+        x.open = true;
+      };
+      sock.onmessage = (e) => {
+        if (x.sock !== sock) return;
+        try {
+          const m = JSON.parse(String(e.data)) as { tokens?: Token[] };
+          onTrTokens(x.lang, (m.tokens ?? []).filter((tk) => tk.translation_status === "translation"));
+        } catch {
+          // 무시
+        }
+      };
+      sock.onclose = () => x.sock === sock && again();
+      sock.onerror = () => null;
+    })
+    .catch(again);
+}
+
+/** 실시간 번역할 언어가 바뀜: 첫 언어는 받아쓰기 연결에, 나머지는 번역 전용 연결로 */
+function syncTr(rt: string[]) {
+  const live = state.status === "live";
+  const want = live ? rt.slice(1) : [];
+  for (const x of extras.filter((e) => !want.includes(e.lang))) extraClose(x);
+  extras = extras.filter((e) => want.includes(e.lang));
+  for (const l of want) {
+    let x = extras.find((e) => e.lang === l);
+    if (!x) {
+      x = { lang: l, sock: null, open: false, timer: null };
+      extras.push(x);
+    }
+    extraOpen(x);
+  }
+  for (const l of Object.keys(capTr)) if (!rt.includes(l)) delete capTr[l];
+  const first = rt[0] ?? "";
+  if (live && first !== mainTr && state.lesson && !retryTimer) {
+    // 받아쓰기 연결을 새 설정으로 다시 잇는다 (그 사이 소리는 모아 두었다가 보낸다)
+    mainTr = first;
+    const id = state.lesson.id;
+    getLessonKey(id, lang, mainTr)
+      .then((r) => {
+        if (state.lesson?.id === id && state.status === "live") connect(r.stt);
+      })
+      .catch(() => {
+        mainTr = ""; // 다음 차례에 다시 해 본다
+      });
+  }
+}
+
+function extrasOff() {
+  for (const x of extras) extraClose(x);
+  extras = [];
+}
+
+async function capPush() {
+  const l = state.lesson;
+  const c = state.caption;
+  if (!l || !c || capBusy) return;
+  capTick += 1;
+  const has = !!capKo || Object.values(capTr).some((b) => b.add);
+  if (!c.watching && !(has && capTick % 2 === 0) && capTick % CAP_IDLE !== 0) return;
+  capBusy = true;
+  const ko = capKo;
+  const tr: Record<string, { add: string; partial: string }> = {};
+  for (const [k, b] of Object.entries(capTr)) tr[k] = { add: b.add, partial: b.partial };
+  const paused = state.status !== "live";
+  try {
+    const r = await pushLessonCaption(l.id, c.code, ++capSeq, { add: ko, partial: paused ? "" : state.partial.slice(-300) }, tr);
+    capKo = capKo.slice(ko.length);
+    for (const [k, b] of Object.entries(tr)) if (capTr[k]) capTr[k].add = capTr[k].add.slice(b.add.length);
+    if (state.lesson?.id !== l.id || !state.caption) return;
+    if (r.watching !== c.watching || r.rt.join() !== c.rt.join()) set({ caption: { code: c.code, watching: r.watching, rt: r.rt } });
+    syncTr(r.rt);
+  } catch (e) {
+    const code = e instanceof NetworkError ? e.detail?.code : undefined;
+    if (code === "caption_not_found") {
+      // 서버가 다시 켜져 코드를 잊음: 같은 코드로 다시 만든다
+      try {
+        const r = await openLessonCaption(l.id, c.code);
+        if (state.lesson?.id === l.id) set({ caption: { code: r.code, watching: false, rt: [] } });
+        capSeq = 0;
+      } catch {
+        // 다음 차례에 다시
+      }
+    }
+    if (capKo.length > 4000) capKo = capKo.slice(-2000);
+  } finally {
+    capBusy = false;
+  }
+}
+
+function capOn(id: string) {
+  capOff();
+  openLessonCaption(id)
+    .then((r) => {
+      if (state.lesson?.id !== id) return;
+      set({ caption: { code: r.code, watching: false, rt: [] } });
+      capTimer = setInterval(() => void capPush(), CAP_MS);
+    })
+    .catch(() => null); // 관리자가 껐거나 연결 실패: 자막 없이 듣는다
+}
+
+function capOff() {
+  if (capTimer) clearInterval(capTimer);
+  capTimer = null;
+  extrasOff();
+  capSeq = capTick = 0;
+  capKo = "";
+  capTr = {};
+  mainTr = "";
+  capBusy = false;
+  if (state.caption) set({ caption: null });
+}
 
 const secondsNow = () => baseSeconds + (liveSince ? Math.floor((Date.now() - liveSince) / 1000) : 0);
 const countOn = () => {
@@ -258,6 +442,14 @@ function onBuffer(b: { data: ArrayBuffer }) {
   }
   chunk = [];
   chunkBytes = 0;
+  for (const x of extras) {
+    if (!x.sock || !x.open) continue;
+    try {
+      x.sock.send(out.buffer as ArrayBuffer);
+    } catch {
+      // 닫히는 중: 닫힘 신호가 와서 다시 연다
+    }
+  }
   if (ws && wsOpen) {
     try {
       ws.send(out.buffer as ArrayBuffer);
@@ -312,6 +504,7 @@ function flush() {
   if (text) {
     // 새 배열로 바꾼다 (화면이 바뀐 것을 알아채도록)
     state = { ...state, lines: [...state.lines, { seq: nextSeq++, at_s: cur.at, speaker: cur.speaker, text }] };
+    if (state.caption) capKo += `${text} `;
     hear(text);
   }
   cur = { text: "", speaker: "", at: 0 };
@@ -399,7 +592,7 @@ export async function lessonOxNow(count = 1) {
   oxTimer = setTimeout(() => set({ ox: "", oxText: "" }), 30000);
 }
 
-type Token = { text?: string; is_final?: boolean; speaker?: string | number };
+type Token = { text?: string; is_final?: boolean; speaker?: string | number; translation_status?: string };
 
 function onMessage(raw: unknown) {
   lastMsgAt = Date.now();
@@ -415,7 +608,10 @@ function onMessage(raw: unknown) {
   }
   retry = 0;
   let live = "";
+  const trs = (m.tokens ?? []).filter((tk) => tk.translation_status === "translation");
+  if (mainTr && (trs.length || capTr[mainTr]?.partial)) onTrTokens(mainTr, trs);
   for (const tk of m.tokens ?? []) {
+    if (tk.translation_status === "translation") continue;
     const text = tk.text ?? "";
     if (!tk.is_final) {
       live += text;
@@ -502,7 +698,7 @@ function reconnect() {
     retryTimer = null;
     if (state.lesson?.id !== id || (state.status !== "reconnecting" && state.status !== "starting")) return;
     try {
-      const r = await getLessonKey(id, lang);
+      const r = await getLessonKey(id, lang, mainTr);
       if (state.lesson?.id !== id || state.status !== "reconnecting") return;
       connect(r.stt);
     } catch (e) {
@@ -560,6 +756,7 @@ function timersOff() {
 
 async function teardown() {
   timersOff();
+  capOff();
   micOff();
   closeWs();
   await holdOff();
@@ -592,6 +789,7 @@ function begin(lesson: Lesson, stt: LessonStt) {
   countOn();
   timersOn();
   connect(stt);
+  capOn(lesson.id);
 }
 
 /** 수업 듣기 시작. 실패하면 까닭(서버 오류 이름 또는 mic·network)을 돌려준다. */
@@ -633,6 +831,8 @@ export function pauseLesson() {
     // 무시
   }
   cancelLessonCmd();
+  extrasOff();
+  for (const b of Object.values(capTr)) b.partial = "";
   set({ status: "paused", partial: "" });
   closeWs(true);
 }
