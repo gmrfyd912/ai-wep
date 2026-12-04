@@ -1221,7 +1221,7 @@ const id: Translation = {
   lo_title: "⚡ Kuis OX dadakan!",
   lo_left: "Sisa {{n}} detik",
   lo_pick: "Tekan O jika benar, X jika salah",
-  lo_sent: "Terkirim! Masih bisa diganti sebelum waktu habis",
+  lo_sent: "Terkirim!",
   lo_late: "Waktu habis, jawaban tidak terkirim",
   lo_right: "Benar!",
   lo_wrong: "Salah",
@@ -3122,8 +3122,8 @@ const id: Translation = {
   lset_summaryHint: "Jika mati, kelas tetap ditulis tetapi ringkasan tidak bisa dibuat. Setiap ringkasan dan setiap terjemahan memakai sedikit biaya AI.",
   push_lessonSummary: "Ringkasan kelas tiba",
   // 수업 중 음성 명령
-  ls_cmdHint: "Bisa diperintah dengan suara (bahasa Korea): \"웰디야 돌발 OX 내줘\" (kuis OX) · \"웰디야 잠깐 멈춰\" (jeda) · \"웰디야 수업 끝\" (akhiri kelas)",
-  ls_cmdOxAsk: "Dalam {{n}} detik, kuis OX dadakan dari isi kelas akan dibuat dan dikirim ke kelas.",
+  ls_cmdHint: "Bisa diperintah dengan suara (bahasa Korea): \"웰디야 돌발 OX 내줘\" (kuis OX; ucapkan \"두 문제\" untuk 2, \"세 문제\" untuk 3) · \"웰디야 잠깐 멈춰\" (jeda) · \"웰디야 수업 끝\" (akhiri kelas)",
+  ls_cmdOxAsk: "Dalam {{n}} detik, {{count}} kuis OX dadakan dari isi kelas akan dibuat dan dikirim ke kelas.",
   ls_cmdEndAsk: "Dalam {{n}} detik, mendengarkan kelas akan diakhiri dan disimpan.",
   ls_cmdOxMaking: "Weldy sedang membuat kuis OX… (10–20 detik)",
   ls_cmdOxSent: "Kuis OX terkirim: {{q}}",
@@ -3136,6 +3136,11 @@ const id: Translation = {
   ls_err_lesson_ox_short: "Isi kelas masih terlalu sedikit untuk membuat soal. Coba lagi setelah mengajar sedikit lagi.",
   ls_err_live_no_students: "Kelas ini tidak punya peserta untuk menerima soal.",
   ls_err_lesson_ai_failed: "Soal gagal dibuat. Coba lagi sebentar.",
+  lo_sentWait: "Terkirim! Tunggu sebentar.",
+  lo_waitNext: "Menyiapkan soal berikutnya…",
+  lo_setScore: "Benar {{n}} dari {{total}} soal",
+  lo_myAnswer: "Jawaban saya {{mark}}",
+  ls_cmdOxSentN: "{{n}} kuis OX terkirim. Pertama: {{q}}",
 };
 
 export default id;

@@ -1221,7 +1221,7 @@ const en: Translation = {
   lo_title: "⚡ Pop quiz OX!",
   lo_left: "{{n}}s left",
   lo_pick: "Tap O if it's true, X if it's false",
-  lo_sent: "Sent! You can change it until time runs out",
+  lo_sent: "Sent!",
   lo_late: "Time was up, so your answer wasn't sent",
   lo_right: "Correct!",
   lo_wrong: "Wrong",
@@ -3122,8 +3122,8 @@ const en: Translation = {
   lset_summaryHint: "If off, classes are still written down but summaries cannot be made. Each summary and each language translation costs a little AI usage.",
   push_lessonSummary: "Class summary arrived",
   // 수업 중 음성 명령
-  ls_cmdHint: "Voice commands (in Korean): \"웰디야 돌발 OX 내줘\" (pop OX) · \"웰디야 잠깐 멈춰\" (pause) · \"웰디야 수업 끝\" (end class)",
-  ls_cmdOxAsk: "In {{n}} s, a pop OX from the class so far will be made and sent to the class.",
+  ls_cmdHint: "Voice commands (in Korean): \"웰디야 돌발 OX 내줘\" (pop OX; say \"두 문제\" for 2, \"세 문제\" for 3) · \"웰디야 잠깐 멈춰\" (pause) · \"웰디야 수업 끝\" (end class)",
+  ls_cmdOxAsk: "In {{n}} s, {{count}} pop OX question(s) from the class so far will be made and sent to the class.",
   ls_cmdEndAsk: "In {{n}} s, class listening will end and be saved.",
   ls_cmdOxMaking: "Weldy is making a pop OX… (10–20 seconds)",
   ls_cmdOxSent: "Pop OX sent: {{q}}",
@@ -3136,6 +3136,11 @@ const en: Translation = {
   ls_err_lesson_ox_short: "There is not enough class content yet to make a question. Try again after teaching a little more.",
   ls_err_live_no_students: "This class has no trainees to receive the question.",
   ls_err_lesson_ai_failed: "Could not make the question. Try again shortly.",
+  lo_sentWait: "Sent! Please wait a moment.",
+  lo_waitNext: "Getting the next question ready…",
+  lo_setScore: "{{n}} of {{total}} correct",
+  lo_myAnswer: "My answer {{mark}}",
+  ls_cmdOxSentN: "Sent {{n}} pop OX questions. First: {{q}}",
 };
 
 export default en;

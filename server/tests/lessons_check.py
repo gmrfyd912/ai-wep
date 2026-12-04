@@ -170,7 +170,7 @@ def main():
     made = []
     live.make_ox = lambda text, title="", n=1, pages=(0, 0): (made.append(text), [{"question": "역극성은 용입이 얕다.", "answer": 0, "explanation": "", "page": None}])[1]
     started = []
-    live.start_quiz = lambda cid, teacher, q, seconds=20, offset=0: started.append((cid, q["question"]))
+    live.start_quiz = lambda cid, teacher, q, seconds=20, offset=0, rest=None: started.append((cid, q["question"]))
     assert c.post(f"/lessons/{live2}/ox", json={}, headers=T1).status_code == 403
     assert c.post(f"/lessons/{live2}/ox", json={}, headers=T2).json()["detail"]["code"] == "lesson_ox_short"
     c.post(f"/lessons/{live2}/lines", json={"seconds": 70, "lines": [

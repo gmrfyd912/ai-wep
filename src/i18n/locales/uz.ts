@@ -1221,7 +1221,7 @@ const uz: Translation = {
   lo_title: "⚡ Kutilmagan OX!",
   lo_left: "{{n}} soniya qoldi",
   lo_pick: "To'g'ri bo'lsa O, noto'g'ri bo'lsa X ni bosing",
-  lo_sent: "Yuborildi! Vaqt tugaguncha o'zgartirish mumkin",
+  lo_sent: "Yuborildi!",
   lo_late: "Vaqt tugadi, javob yuborilmadi",
   lo_right: "To'g'ri!",
   lo_wrong: "Noto'g'ri",
@@ -3122,8 +3122,8 @@ const uz: Translation = {
   lset_summaryHint: "O'chirilsa, dars yoziladi, lekin xulosa tayyorlab bo'lmaydi. Har bir xulosa va har bir tarjima uchun ozgina AI xarajati bo'ladi.",
   push_lessonSummary: "Dars xulosasi keldi",
   // 수업 중 음성 명령
-  ls_cmdHint: "Ovoz bilan buyruq berish mumkin (koreys tilida): \"웰디야 돌발 OX 내줘\" (OX savol) · \"웰디야 잠깐 멈춰\" (to'xtatish) · \"웰디야 수업 끝\" (tugatish)",
-  ls_cmdOxAsk: "{{n}} soniyadan keyin dars mazmunidan kutilmagan OX savol tuzilib, guruhga yuboriladi.",
+  ls_cmdHint: "Ovoz bilan buyruq berish mumkin (koreys tilida): \"웰디야 돌발 OX 내줘\" (OX savol; \"두 문제\" = 2 ta, \"세 문제\" = 3 ta) · \"웰디야 잠깐 멈춰\" (to'xtatish) · \"웰디야 수업 끝\" (tugatish)",
+  ls_cmdOxAsk: "{{n}} soniyadan keyin dars mazmunidan {{count}} ta kutilmagan OX savol tuzilib, guruhga yuboriladi.",
   ls_cmdEndAsk: "{{n}} soniyadan keyin darsni tinglash tugatilib, saqlanadi.",
   ls_cmdOxMaking: "Weldy OX savol tuzmoqda… (10–20 soniya)",
   ls_cmdOxSent: "OX savol yuborildi: {{q}}",
@@ -3136,6 +3136,11 @@ const uz: Translation = {
   ls_err_lesson_ox_short: "Dars mazmuni hali juda kam, savol tuzib bo'lmaydi. Yana biroz dars o'tib, qayta urinib ko'ring.",
   ls_err_live_no_students: "Bu guruhda savolni oladigan tinglovchi yo'q.",
   ls_err_lesson_ai_failed: "Savol tuzib bo'lmadi. Birozdan keyin urinib ko'ring.",
+  lo_sentWait: "Yuborildi! Biroz kuting.",
+  lo_waitNext: "Keyingi savol tayyorlanmoqda…",
+  lo_setScore: "{{total}} tadan {{n}} tasi to'g'ri",
+  lo_myAnswer: "Mening javobim {{mark}}",
+  ls_cmdOxSentN: "{{n}} ta OX savol yuborildi. Birinchisi: {{q}}",
 };
 
 export default uz;

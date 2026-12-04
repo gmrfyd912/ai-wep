@@ -675,8 +675,12 @@ OX_MINUTES = 10   # 예시 값: 최근 몇 분의 수업 내용으로 문제를 
 OX_MIN_CHARS = 60
 
 
+OX_MAX = 5        # 한 번에 낼 수 있는 문제 수
+
+
 class OxBody(BaseModel):
     minutes: int = OX_MINUTES
+    count: int = 1   # "두 문제 내줘"처럼 말한 문제 수
 
 
 @router.post("/lessons/{lesson_id}/ox")
@@ -697,17 +701,21 @@ def lesson_ox(lesson_id: str, body: OxBody, user=Depends(accounts.current_user))
     if not live._members(row["course_id"]):
         _err(400, "live_no_students")
     try:
-        qs = live.make_ox(text[-12000:], "오늘 수업", 1)
+        qs = live.make_ox(text[-12000:], "오늘 수업", max(1, min(OX_MAX, body.count)))
     except RuntimeError as e:
         print("[lesson] OX 만들기 실패", str(e)[:200], flush=True)
         _err(502, "lesson_ai_failed")
     if not qs:
         _err(502, "lesson_ai_failed")
-    q = {**qs[0], "page": None}
     book = textbook.current_book()
-    if book:  # 저장해 두면 번역·학습 보드에 쓸 수 있다 (매일 문제에는 안 나옴)
-        q = live.save_question(book["id"], q, source="live", status="live", user_id=user["id"])
-    else:
-        q = {**q, "id": None, "book_id": None, "translations": {}}
-    live.start_quiz(row["course_id"], user, q, live.DEFAULT_SECONDS, (book or {}).get("page_offset") or 0)
-    return {"question": q["question"], "answer": q["answer"]}
+    out = []
+    for q in qs:
+        q = {**q, "page": None}
+        if book:  # 저장해 두면 번역·학습 보드에 쓸 수 있다 (매일 문제에는 안 나옴)
+            q = live.save_question(book["id"], q, source="live", status="live", user_id=user["id"])
+        else:
+            q = {**q, "id": None, "book_id": None, "translations": {}}
+        out.append(q)
+    live.start_quiz(row["course_id"], user, out[0], live.DEFAULT_SECONDS, (book or {}).get("page_offset") or 0,
+                    rest=out[1:])
+    return {"question": out[0]["question"], "answer": out[0]["answer"], "count": len(out)}

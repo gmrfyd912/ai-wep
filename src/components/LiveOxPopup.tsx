@@ -155,20 +155,28 @@ function LiveOxPoller() {
 
   if (!quiz) return banner;
   const res = quiz.result;
+  const rows = quiz.set_results ?? null;
+  const total = quiz.set_total ?? 1;
+  // 결과가 보이는가: 한 문제는 답을 고르면 바로, 여러 문제는 다 끝난 뒤
+  const shown = !!res || !!rows;
   // 닫은 뒤에도 웰디 설명이 새로 오면 한 번 더 띄운다
-  const key = `${quiz.id}:${quiz.phase === "ended" ? (res?.explain ? "explain" : "end") : "open"}`;
-  if (closed.has(key) || (quiz.phase === "ended" && !res?.explain && closed.has(`${quiz.id}:explain`))) return banner;
+  const key = `${quiz.id}:${shown ? (res?.explain ? "explain" : "end") : "open"}`;
+  if (closed.has(key) || (shown && !res?.explain && closed.has(`${quiz.id}:explain`))) return banner;
   const close = () => setClosed((s) => new Set(s).add(key));
 
   const left = open ? Math.max(0, Math.ceil((deadline - now) / 1000)) : 0;
   const ratio = open && quiz.seconds ? Math.max(0, Math.min(1, (deadline - now) / 1000 / quiz.seconds)) : 0;
   const choose = async (a: number) => {
-    if (sending || !open) return;
+    // 한 번 고르면 바로 제출되고 바꿀 수 없다
+    if (sending || !open || quiz.my_answer != null) return;
     setSending(true);
     setQuiz({ ...quiz, my_answer: a });
     try {
-      await answerLive(quiz.id, a);
+      const r = await answerLive(quiz.id, a, i18n.language);
+      if (r.quiz) setQuiz(r.quiz);
     } catch (e) {
+      const code = e instanceof NetworkError ? e.detail?.code : undefined;
+      if (code === "live_answered") return; // 이미 제출됨 (다음 확인 때 화면이 맞춰진다)
       if (e instanceof NetworkError && e.status === 409) setLateMsg(true);
       setQuiz({ ...quiz, my_answer: quiz.my_answer });
     } finally {
@@ -178,14 +186,42 @@ function LiveOxPoller() {
 
   const question = quiz.tr || quiz.question;
   return (
-    <Modal visible animationType="slide" onRequestClose={quiz.phase === "ended" ? close : () => null}>
+    <Modal visible animationType="slide" onRequestClose={shown ? close : () => null}>
       <SafeAreaView style={styles.wrap}>
         <ScrollView contentContainerStyle={styles.body}>
           <Text style={styles.head}>{t("lo_title")}</Text>
-          {quiz.tr ? <Text style={styles.small}>{quiz.question}</Text> : null}
-          <Text style={styles.question}>{question}</Text>
+          {total > 1 && !rows ? <Text style={styles.small}>{`${(quiz.set_index ?? 0) + 1} / ${total}`}</Text> : null}
+          {quiz.phase === "wait" || (quiz.phase === "ended" && !shown) ? <Text style={styles.left}>{t("lo_waitNext")}</Text> : null}
+          {rows || quiz.phase === "wait" ? null : (
+            <>
+              {quiz.tr ? <Text style={styles.small}>{quiz.question}</Text> : null}
+              <Text style={styles.question}>{question}</Text>
+            </>
+          )}
 
-          {quiz.phase === "open" ? (
+          {rows ? (
+            <>
+              <Text style={styles.verdictText}>
+                {t("lo_setScore", { n: rows.filter((r) => r.correct).length, total: rows.length })}
+              </Text>
+              {rows.map((r, i) => (
+                <View key={i} style={[styles.box, { borderWidth: 2, borderColor: r.correct ? colors.success : r.correct === false ? colors.danger : colors.border }]}>
+                  <Text style={styles.boxHead}>{`${i + 1}. ${r.correct ? t("lo_right") : r.correct === false ? t("lo_wrong") : t("lo_missed")}`}</Text>
+                  <Text style={styles.text}>{r.tr || r.question}</Text>
+                  <Text style={styles.answer}>
+                    {t("lo_answer", { mark: r.answer === 0 ? "O" : "X" })}
+                    {r.my_answer != null ? ` · ${t("lo_myAnswer", { mark: r.my_answer === 0 ? "O" : "X" })}` : ""}
+                  </Text>
+                  {r.tr_explanation || r.explanation ? <Text style={styles.small2}>{r.tr_explanation || r.explanation}</Text> : null}
+                </View>
+              ))}
+              <Pressable style={styles.primary} onPress={close}>
+                <Text style={[styles.btnText, { color: colors.onPrimary }]}>{t("lo_close")}</Text>
+              </Pressable>
+            </>
+          ) : null}
+
+          {quiz.phase === "open" && !shown ? (
             <>
               <View style={styles.timer}>
                 <View style={[styles.timerFill, { flex: ratio, backgroundColor: left <= 5 ? colors.danger : colors.primary }]} />
@@ -197,12 +233,12 @@ function LiveOxPoller() {
                 <OxButton mark="X" picked={quiz.my_answer === 1} onPress={() => choose(1)} />
               </View>
               <Text style={styles.note}>
-                {lateMsg ? t("lo_late") : quiz.my_answer != null ? t("lo_sent") : t("lo_pick")}
+                {lateMsg ? t("lo_late") : quiz.my_answer != null ? (total > 1 ? t("lo_sentWait") : t("lo_sent")) : t("lo_pick")}
               </Text>
             </>
           ) : null}
 
-          {quiz.phase === "ended" && res ? (
+          {res ? (
             <>
               <View style={[styles.verdict, { borderColor: res.correct ? colors.success : res.correct === false ? colors.danger : colors.border }]}>
                 <Ionicons
@@ -214,7 +250,7 @@ function LiveOxPoller() {
                   {res.correct ? t("lo_right") : res.correct === false ? t("lo_wrong") : t("lo_missed")}
                 </Text>
                 <Text style={styles.answer}>{t("lo_answer", { mark: res.answer === 0 ? "O" : "X" })}</Text>
-                <Text style={styles.small}>{t("lo_classRate", { rate: res.rate, n: res.answered })}</Text>
+                {res.rate != null ? <Text style={styles.small}>{t("lo_classRate", { rate: res.rate, n: res.answered ?? 0 })}</Text> : null}
               </View>
               {res.tr_explanation || res.explanation ? (
                 <View style={styles.box}>
@@ -316,6 +352,7 @@ const styles = StyleSheet.create({
   buddy: { width: 56, height: 85 },
   boxHead: { color: colors.primaryText, fontSize: 14, fontWeight: "700" },
   text: { color: colors.text, fontSize: 15, lineHeight: 22 },
+  small2: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   primary: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 14, alignItems: "center" },
   secondary: {
     backgroundColor: colors.cardAlt,
