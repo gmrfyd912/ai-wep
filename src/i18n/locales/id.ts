@@ -3121,6 +3121,21 @@ const id: Translation = {
   lset_summary: "Pakai ringkasan kelas",
   lset_summaryHint: "Jika mati, kelas tetap ditulis tetapi ringkasan tidak bisa dibuat. Setiap ringkasan dan setiap terjemahan memakai sedikit biaya AI.",
   push_lessonSummary: "Ringkasan kelas tiba",
+  // 수업 중 음성 명령
+  ls_cmdHint: "Bisa diperintah dengan suara (bahasa Korea): \"웰디야 돌발 OX 내줘\" (kuis OX) · \"웰디야 잠깐 멈춰\" (jeda) · \"웰디야 수업 끝\" (akhiri kelas)",
+  ls_cmdOxAsk: "Dalam {{n}} detik, kuis OX dadakan dari isi kelas akan dibuat dan dikirim ke kelas.",
+  ls_cmdEndAsk: "Dalam {{n}} detik, mendengarkan kelas akan diakhiri dan disimpan.",
+  ls_cmdOxMaking: "Weldy sedang membuat kuis OX… (10–20 detik)",
+  ls_cmdOxSent: "Kuis OX terkirim: {{q}}",
+  ls_cmdOxNow: "Kirim kuis OX sekarang",
+  ls_say_ox: "Saya akan mengirim kuis OX.",
+  ls_say_end: "Saya akan mengakhiri mendengarkan kelas.",
+  ls_say_pause: "Saya jeda dulu.",
+  ls_say_sent: "Soal terkirim.",
+  ls_say_fail: "Soal gagal dibuat.",
+  ls_err_lesson_ox_short: "Isi kelas masih terlalu sedikit untuk membuat soal. Coba lagi setelah mengajar sedikit lagi.",
+  ls_err_live_no_students: "Kelas ini tidak punya peserta untuk menerima soal.",
+  ls_err_lesson_ai_failed: "Soal gagal dibuat. Coba lagi sebentar.",
 };
 
 export default id;

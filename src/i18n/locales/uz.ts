@@ -3121,6 +3121,21 @@ const uz: Translation = {
   lset_summary: "Dars xulosasidan foydalanish",
   lset_summaryHint: "O'chirilsa, dars yoziladi, lekin xulosa tayyorlab bo'lmaydi. Har bir xulosa va har bir tarjima uchun ozgina AI xarajati bo'ladi.",
   push_lessonSummary: "Dars xulosasi keldi",
+  // 수업 중 음성 명령
+  ls_cmdHint: "Ovoz bilan buyruq berish mumkin (koreys tilida): \"웰디야 돌발 OX 내줘\" (OX savol) · \"웰디야 잠깐 멈춰\" (to'xtatish) · \"웰디야 수업 끝\" (tugatish)",
+  ls_cmdOxAsk: "{{n}} soniyadan keyin dars mazmunidan kutilmagan OX savol tuzilib, guruhga yuboriladi.",
+  ls_cmdEndAsk: "{{n}} soniyadan keyin darsni tinglash tugatilib, saqlanadi.",
+  ls_cmdOxMaking: "Weldy OX savol tuzmoqda… (10–20 soniya)",
+  ls_cmdOxSent: "OX savol yuborildi: {{q}}",
+  ls_cmdOxNow: "Hozir OX savol berish",
+  ls_say_ox: "OX savol beraman.",
+  ls_say_end: "Darsni tinglashni tugataman.",
+  ls_say_pause: "Vaqtincha to'xtataman.",
+  ls_say_sent: "Savol yuborildi.",
+  ls_say_fail: "Savol tuzib bo'lmadi.",
+  ls_err_lesson_ox_short: "Dars mazmuni hali juda kam, savol tuzib bo'lmaydi. Yana biroz dars o'tib, qayta urinib ko'ring.",
+  ls_err_live_no_students: "Bu guruhda savolni oladigan tinglovchi yo'q.",
+  ls_err_lesson_ai_failed: "Savol tuzib bo'lmadi. Birozdan keyin urinib ko'ring.",
 };
 
 export default uz;

@@ -3121,6 +3121,21 @@ const es: Translation = {
   lset_summary: "Usar resúmenes de clase",
   lset_summaryHint: "Si está desactivado, las clases se siguen transcribiendo pero no se pueden crear resúmenes. Cada resumen y cada traducción tiene un pequeño coste de IA.",
   push_lessonSummary: "Llegó el resumen de la clase",
+  // 수업 중 음성 명령
+  ls_cmdHint: "Órdenes por voz (en coreano): \"웰디야 돌발 OX 내줘\" (OX sorpresa) · \"웰디야 잠깐 멈춰\" (pausa) · \"웰디야 수업 끝\" (terminar)",
+  ls_cmdOxAsk: "En {{n}} s se creará una pregunta OX sorpresa con lo visto en clase y se enviará a la clase.",
+  ls_cmdEndAsk: "En {{n}} s se terminará y guardará la escucha de la clase.",
+  ls_cmdOxMaking: "Weldy está creando una pregunta OX… (10–20 segundos)",
+  ls_cmdOxSent: "Pregunta OX enviada: {{q}}",
+  ls_cmdOxNow: "Enviar OX sorpresa ahora",
+  ls_say_ox: "Voy a enviar una pregunta OX.",
+  ls_say_end: "Voy a terminar la escucha de la clase.",
+  ls_say_pause: "Hago una pausa.",
+  ls_say_sent: "Pregunta enviada.",
+  ls_say_fail: "No se pudo crear la pregunta.",
+  ls_err_lesson_ox_short: "Aún hay muy poco contenido de clase para crear una pregunta. Inténtalo tras enseñar un poco más.",
+  ls_err_live_no_students: "Esta clase no tiene alumnos que reciban la pregunta.",
+  ls_err_lesson_ai_failed: "No se pudo crear la pregunta. Inténtalo en un momento.",
 };
 
 export default es;

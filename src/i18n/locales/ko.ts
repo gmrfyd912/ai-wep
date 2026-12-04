@@ -3134,6 +3134,21 @@ const ko = {
   lset_summary: "수업 요약 만들기 쓰기",
   lset_summaryHint: "끄면 수업은 받아 적지만 요약은 만들 수 없어요. 요약 한 번과 언어별 번역 한 번마다 AI 비용이 조금 들어요.",
   push_lessonSummary: "수업 요약 도착",
+  // 수업 중 음성 명령
+  ls_cmdHint: "말로 할 수 있어요: \"웰디야 돌발 OX 내줘\" · \"웰디야 잠깐 멈춰\" · \"웰디야 수업 끝\"",
+  ls_cmdOxAsk: "{{n}}초 뒤 지금까지 수업 내용으로 돌발 OX를 만들어 반에 보내요.",
+  ls_cmdEndAsk: "{{n}}초 뒤 수업 듣기를 끝내고 저장해요.",
+  ls_cmdOxMaking: "웰디가 돌발 OX를 만드는 중… (10~20초)",
+  ls_cmdOxSent: "돌발 OX를 보냈어요: {{q}}",
+  ls_cmdOxNow: "지금 돌발 OX 내기",
+  ls_say_ox: "돌발 OX 낼게요.",
+  ls_say_end: "수업 듣기를 끝낼게요.",
+  ls_say_pause: "잠깐 멈출게요.",
+  ls_say_sent: "문제를 보냈어요.",
+  ls_say_fail: "문제를 만들지 못했어요.",
+  ls_err_lesson_ox_short: "아직 수업 내용이 너무 적어서 문제를 만들 수 없어요. 조금 더 수업한 뒤에 해 보세요.",
+  ls_err_live_no_students: "이 반에 문제를 받을 교육생이 없어요.",
+  ls_err_lesson_ai_failed: "문제를 만들지 못했어요. 잠시 뒤 다시 해 보세요.",
 } as const;
 
 export default ko;

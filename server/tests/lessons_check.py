@@ -165,6 +165,20 @@ def main():
     c.post(f"/lessons/{live2}/lines", json={"seconds": 60, "lines": [
         {"seq": i, "at_s": i, "speaker": "1", "text": t} for i, t in enumerate(["오늘은 아크와 극성을 배워요.", "역극성은 용입이 얕아요.", "정극성은 언제 쓰나요?", "두꺼운 판에 써요."])]}, headers=T2)
     assert c.post(f"/lessons/{live2}/summary", headers=T2).json()["detail"]["code"] == "lesson_busy"  # 듣는 중
+    # 음성 명령 돌발 OX: 최근 수업 내용으로 만들어 반에 보낸다 (명령으로 한 말은 재료에서 뺌)
+    import live
+    made = []
+    live.make_ox = lambda text, title="", n=1, pages=(0, 0): (made.append(text), [{"question": "역극성은 용입이 얕다.", "answer": 0, "explanation": "", "page": None}])[1]
+    started = []
+    live.start_quiz = lambda cid, teacher, q, seconds=20, offset=0: started.append((cid, q["question"]))
+    assert c.post(f"/lessons/{live2}/ox", json={}, headers=T1).status_code == 403
+    assert c.post(f"/lessons/{live2}/ox", json={}, headers=T2).json()["detail"]["code"] == "lesson_ox_short"
+    c.post(f"/lessons/{live2}/lines", json={"seconds": 70, "lines": [
+        {"seq": 4, "at_s": 65, "speaker": "1", "text": "정극성은 모재 쪽에 열이 많이 가서 용입이 깊고, 역극성은 용접봉 쪽에 열이 많이 가서 용입이 얕습니다."},
+        {"seq": 5, "at_s": 69, "speaker": "1", "text": "웰디야 돌발 OX 내줘."}]}, headers=T2)
+    r = c.post(f"/lessons/{live2}/ox", json={}, headers=T2)
+    assert r.status_code == 200 and r.json()["question"] == "역극성은 용입이 얕다.", r.text
+    assert started == [(c2, "역극성은 용입이 얕다.")] and "웰디야" not in made[0] and "정극성은 모재" in made[0]
     c.post(f"/lessons/{live2}/end", json={"seconds": 60}, headers=T2)
     assert c.get(f"/lessons/{live2}/summary", headers=T2).json() == {"summary": None, "on": True}
     r = c.post(f"/lessons/{live2}/summary", headers=T2)

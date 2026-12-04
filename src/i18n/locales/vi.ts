@@ -3121,6 +3121,21 @@ const vi: Translation = {
   lset_summary: "Dùng tóm tắt buổi học",
   lset_summaryHint: "Nếu tắt, buổi học vẫn được chép lời nhưng không tạo được tóm tắt. Mỗi bản tóm tắt và mỗi bản dịch tốn một ít chi phí AI.",
   push_lessonSummary: "Đã có tóm tắt buổi học",
+  // 수업 중 음성 명령
+  ls_cmdHint: "Có thể ra lệnh bằng giọng nói (tiếng Hàn): \"웰디야 돌발 OX 내줘\" (ra câu OX) · \"웰디야 잠깐 멈춰\" (tạm dừng) · \"웰디야 수업 끝\" (kết thúc)",
+  ls_cmdOxAsk: "Sau {{n}} giây sẽ tạo câu OX bất ngờ từ nội dung buổi học và gửi cho lớp.",
+  ls_cmdEndAsk: "Sau {{n}} giây sẽ kết thúc nghe giảng và lưu.",
+  ls_cmdOxMaking: "Weldy đang tạo câu OX… (10–20 giây)",
+  ls_cmdOxSent: "Đã gửi câu OX: {{q}}",
+  ls_cmdOxNow: "Ra câu OX ngay",
+  ls_say_ox: "Tôi sẽ ra câu OX.",
+  ls_say_end: "Tôi sẽ kết thúc nghe giảng.",
+  ls_say_pause: "Tôi tạm dừng.",
+  ls_say_sent: "Đã gửi câu hỏi.",
+  ls_say_fail: "Không tạo được câu hỏi.",
+  ls_err_lesson_ox_short: "Nội dung buổi học còn quá ít nên chưa tạo được câu hỏi. Hãy dạy thêm một chút rồi thử lại.",
+  ls_err_live_no_students: "Lớp này không có học viên nào để nhận câu hỏi.",
+  ls_err_lesson_ai_failed: "Không tạo được câu hỏi. Thử lại sau ít phút.",
 };
 
 export default vi;

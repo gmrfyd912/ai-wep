@@ -2826,3 +2826,6 @@ export const getLessonSummaries = () => request<{ summaries: LessonSummaryRow[] 
 /** 내 언어로 (처음 여는 언어는 번역하느라 10초쯤 걸릴 수 있다) */
 export const getLessonSummary = (id: string, lang: string) =>
   request<LessonSummary>(`/lesson-summaries/${id}?lang=${lang}`, {}, 120000);
+/** 수업 중 음성 명령: 최근 수업 내용으로 돌발 OX 를 만들어 반에 보낸다 (10~20초) */
+export const sendLessonOx = (id: string) =>
+  request<{ question: string; answer: number }>(`/lessons/${id}/ox`, jsonInit("POST", {}), 90000);

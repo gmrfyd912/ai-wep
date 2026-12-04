@@ -8,11 +8,11 @@ import { useTranslation } from "react-i18next";
 import { VOICE } from "@/components/StudyBuddy";
 import { AppButton, Body, Card, Chips, ErrorRetry, ListRow, LoadingView, Screen, SectionTitle } from "@/components/ui";
 import { endLesson, getLessonConfig, getLessons, type Lesson, type LessonConfig } from "@/lib/api";
-import { LESSON_SUPPORTED, pauseLesson, resumeLesson, startLessonListen, stopLesson, useLesson } from "@/lib/lesson";
+import { cancelLessonCmd, lessonOxNow, LESSON_SUPPORTED, pauseLesson, resumeLesson, startLessonListen, stopLesson, useLesson } from "@/lib/lesson";
 import { colors, font, radius, space } from "@/theme";
 
 const NOTICE_KEY = "aiwep.lessonNotice";
-const ERR = ["lesson_no_key", "lesson_stt_down", "lesson_stt_balance", "lesson_off", "lesson_month_limit", "lesson_busy", "lesson_ended", "mic"] as const;
+const ERR = ["lesson_no_key", "lesson_stt_down", "lesson_stt_balance", "lesson_off", "lesson_month_limit", "lesson_busy", "lesson_ended", "mic", "lesson_ox_short", "live_no_students", "lesson_ai_failed"] as const;
 
 export const clock = (s: number) => {
   const h = Math.floor(s / 3600);
@@ -133,6 +133,22 @@ export default function LessonScreen() {
             </ScrollView>
           </Card>
 
+          {st.cmd ? (
+            <Card style={styles.card}>
+              <Text style={styles.status}>
+                {t(st.cmd.kind === "ox" ? "ls_cmdOxAsk" : "ls_cmdEndAsk", { n: Math.max(1, Math.ceil((st.cmd.until - Date.now()) / 1000)) })}
+              </Text>
+              <AppButton label={t("common_cancel")} icon="close-outline" variant="secondary" onPress={cancelLessonCmd} />
+            </Card>
+          ) : st.ox ? (
+            <Card style={styles.card}>
+              <Text style={[styles.body, st.ox !== "making" && st.ox !== "sent" && { color: colors.danger }]}>
+                {st.ox === "making" ? t("ls_cmdOxMaking") : st.ox === "sent" ? t("ls_cmdOxSent", { q: st.oxText }) : say(st.ox)}
+              </Text>
+            </Card>
+          ) : null}
+          {st.status === "live" && !st.cmd ? <Text style={styles.meta}>{t("ls_cmdHint")}</Text> : null}
+
           {confirmEnd ? (
             <Card style={styles.card}>
               <Text style={styles.status}>{t("ls_endAsk")}</Text>
@@ -146,6 +162,9 @@ export default function LessonScreen() {
               ) : (
                 <AppButton label={t("ls_pause")} icon="pause-outline" variant="secondary" onPress={pauseLesson} disabled={st.status !== "live" && st.status !== "reconnecting"} />
               )}
+              {st.status === "live" ? (
+                <AppButton label={t("ls_cmdOxNow")} icon="flash-outline" variant="secondary" onPress={lessonOxNow} disabled={st.ox === "making" || !!st.cmd} />
+              ) : null}
               <AppButton label={t("ls_end")} icon="stop-circle-outline" variant="secondary" onPress={() => setConfirmEnd(true)} disabled={st.status === "ending" || st.status === "starting"} loading={st.status === "ending"} />
             </>
           )}
