@@ -9,6 +9,10 @@
 - 돌발 OX 가 열리면 자막 화면에도 크게 띄운다.
 - 교육생 휴대폰 자막 (박사 승인 2026-12-04): 교육생 앱이 3초마다 묻는 /live/now 에 자기 반 수업의 자막 코드를 실어 보낸다 (코드를 넣지 않는다).
   교육생 앱은 그 코드로 2초마다 자기 언어만, 지난번보다 늘어난 글만 가져간다 (since). 로그인 확인·DB 를 거치지 않아 가볍다.
+- 수업 뒤 자막 다시 보기: 수업 중에 만들어진 번역 글을 언어마다 lesson_captions 에 저장한다 (1분마다와 수업이 끝날 때).
+  누군가 보고 있던 언어만 번역되므로 그 언어, 그 시간만큼만 남는다. 한국어는 수업 기록(lesson_lines)을 쓴다.
+- "이 부분 모르겠어요": 교육생이 누르면 그때 선생님이 방금 한 말(한국어)과 함께 lesson_marks 에 남기고, 수업 뒤 교사에게
+  어느 부분을 몇 명이 눌렀는지 보여 준다 (누가 눌렀는지는 보여 주지 않는다).
 """
 import random
 import threading
@@ -22,7 +26,9 @@ import daily
 import glossary
 import lessons
 import live
+import manage
 import report
+import store
 
 router = APIRouter()
 # 받아쓰기 서비스가 실시간 번역을 해 주는 언어: 앱 언어 이름 → 서비스 언어 이름
@@ -35,6 +41,11 @@ KEEP_S = 600        # 수업이 끝난 뒤 코드를 남겨 두는 시간
 OX_SHOW_S = 40      # 끝난 돌발 OX 를 자막 화면에 남겨 두는 시간
 SENT_MIN = 40       # 문장마다 번역: 이만큼 모이고 문장이 끝나면 번역
 SENT_MAX = 160
+SAVE_S = 60         # 번역 글을 이만큼마다 저장
+FULL_MAX = 300000   # 언어마다 저장하는 글자 수 한도
+MARK_GAP = 10       # 한 교육생의 "모르겠어요" 표시 사이 최소 시간(초)
+MARK_CHARS = 160    # 표시와 함께 남기는 방금 한 말 길이
+MARK_NEAR = 200     # 이 글자 수 안의 표시는 같은 부분으로 묶는다
 
 _lock = threading.RLock()
 _caps = {}          # 코드 → 자막 상태
@@ -76,13 +87,48 @@ def _new(code, row, user):
     names = lessons._course_names([row["course_id"]])
     cap = {"code": code, "lesson_id": row["id"], "course_id": row["course_id"], "course": names.get(row["course_id"], ""),
            "teacher_id": user["id"], "seq": 0, "streams": {"ko": _stream()}, "watch": {}, "seen": 0.0,
-           "pushed": time.time(), "ended": 0.0, "pend": {}, "busy": set(), "rt_max": _rt_max(), "phones": {}, "phone_on": _phone_on()}
+           "pushed": time.time(), "ended": 0.0, "pend": {}, "busy": set(), "rt_max": _rt_max(), "phones": {}, "phone_on": _phone_on(),
+           "full": {}, "dirty": set(), "saved": time.time(), "marks": {}, "started": _started(row)}
+    try:  # 서버가 수업 중에 다시 켜졌으면 앞서 저장한 번역 글에 이어 붙인다
+        for r in store.select("lesson_captions", {"lesson_id": f"eq.{row['id']}", "select": "lang,text"}):
+            cap["full"][r["lang"]] = r.get("text") or ""
+    except Exception:  # noqa: BLE001
+        pass
     old = _by_lesson.get(row["id"])
     if old and old != code:
         _caps.pop(old, None)
     _caps[code] = cap
     _by_lesson[row["id"]] = code
     return cap
+
+
+def _started(row):
+    try:
+        from datetime import datetime
+        return datetime.fromisoformat(str(row.get("started_at")).replace("Z", "+00:00")).timestamp()
+    except Exception:  # noqa: BLE001
+        return time.time()
+
+
+def _keep(cap, lang, add):
+    """수업 뒤 다시 보기용으로 번역 글을 모아 둔다 (lock 안)."""
+    if add:
+        cap["full"][lang] = (cap["full"].get(lang, "") + add)[-FULL_MAX:]
+        cap["dirty"].add(lang)
+
+
+def _save(cap):
+    with _lock:
+        rows = [{"lesson_id": cap["lesson_id"], "lang": lang, "text": cap["full"].get(lang, ""),
+                 "updated_at": lessons._now().isoformat()} for lang in cap["dirty"]]
+        cap["dirty"] = set()
+        cap["saved"] = time.time()
+    if not rows:
+        return
+    try:
+        store.upsert("lesson_captions", rows, "lesson_id,lang")
+    except Exception as e:  # noqa: BLE001
+        print("[caption] 번역 글 저장 실패", str(e)[:160], flush=True)
 
 
 def _sweep():
@@ -139,6 +185,7 @@ def end_lesson(lesson_id):
             cap["ended"] = time.time()
             for s in cap["streams"].values():
                 s["partial"] = ""
+            _bg(_save, cap)
 
 
 # ---- 문장마다 번역 (실시간 번역이 안 되는 언어) ----
@@ -183,6 +230,7 @@ def _slow_run(cap, lang):
                 s = cap["streams"].setdefault(lang, _stream())
                 s["text"] = (s["text"] + " " + tr)[-TAIL:]
                 s["n"] += len(tr) + 1
+                _keep(cap, lang, " " + tr)
             if not _cut(cap["pend"].get(lang, "")):
                 cap["busy"].discard(lang)
                 return
@@ -246,9 +294,14 @@ def push_caption(lesson_id: str, body: PushBody, user=Depends(accounts.current_u
             if fresh and part.add:
                 s["text"] = (s["text"] + part.add[:2000])[-TAIL:]
                 s["n"] += len(part.add[:2000])
+                if lang != "ko":
+                    _keep(cap, lang, part.add[:2000])
             s["partial"] = part.partial[-400:]
         if fresh and body.ko.add:
             _slow_feed(cap, body.ko.add[:2000])
+        if cap["dirty"] and time.time() - cap["saved"] > SAVE_S:
+            cap["saved"] = time.time()
+            _bg(_save, cap)
         return {"ack": cap["seq"], "watching": time.time() - cap["seen"] < WATCH_S, "rt": _rt(cap), "phones": _phones(cap)}
 
 
@@ -325,3 +378,116 @@ def read_caption(code: str, langs: str = "", since: str = "", phone: str = ""):
         course_cap = cap
     out["ox"] = None if out["status"] == "ended" or phone else _ox(course_cap, want)
     return out
+
+
+# ---- "이 부분 모르겠어요" 표시 ----
+
+class MarkBody(BaseModel):
+    code: str
+
+
+def _mark_save(row):
+    try:
+        store.insert_rows("lesson_marks", row, returning=False)
+    except Exception as e:  # noqa: BLE001
+        print("[caption] 표시 저장 실패", str(e)[:160], flush=True)
+
+
+@router.post("/class-captions/mark")
+def mark(body: MarkBody, user=Depends(accounts.current_user)):
+    """교육생이 자막을 보다가: 방금 선생님이 한 말을 모르겠다고 표시한다. 한 사람은 10초에 한 번."""
+    with _lock:
+        cap = _caps.get(body.code)
+        if not cap or cap["ended"]:
+            _err(404, "caption_not_found")
+        course = cap["course_id"]
+    if course not in manage.course_ids_of(user["id"]):
+        _err(403, "forbidden")
+    with _lock:
+        t = time.time()
+        if t - cap["marks"].get(user["id"], 0) < MARK_GAP:
+            return {"ok": True, "again": True}
+        cap["marks"][user["id"]] = t
+        ko = cap["streams"]["ko"]
+        text = (ko["text"] + ko["partial"]).strip()
+        if len(text) > MARK_CHARS:  # 끝쪽만, 되도록 문장 처음부터
+            text = text[-MARK_CHARS:]
+            cut = max(text.find(". "), text.find("? "), text.find("! "))
+            if 0 <= cut < MARK_CHARS // 2:
+                text = text[cut + 2:]
+        row = {"lesson_id": cap["lesson_id"], "user_id": user["id"], "at_s": max(0, int(t - cap["started"])),
+               "pos": ko["n"], "ko": text}
+    _bg(_mark_save, row)
+    return {"ok": True}
+
+
+@router.get("/lessons/{lesson_id}/marks")
+def lesson_marks(lesson_id: str, user=Depends(accounts.current_user)):
+    """교사: 이 수업에서 교육생들이 모르겠다고 표시한 부분 (많이 누른 순서, 누가 눌렀는지는 안 준다)."""
+    lessons._mine(lesson_id, user)
+    try:
+        rows = store.select("lesson_marks", {"lesson_id": f"eq.{lesson_id}", "select": "user_id,at_s,pos,ko", "order": "pos.asc", "limit": "2000"})
+    except Exception:  # noqa: BLE001
+        rows = []
+    groups = []
+    for r in sorted(rows, key=lambda r: r.get("pos") or 0):
+        g = groups[-1] if groups else None
+        if not g or (r.get("pos") or 0) - g["pos"] > MARK_NEAR:
+            g = {"pos": r.get("pos") or 0, "at_s": r.get("at_s") or 0, "ko": "", "users": set(), "taps": 0}
+            groups.append(g)
+        g["users"].add(r.get("user_id"))
+        g["taps"] += 1
+        if len(r.get("ko") or "") >= len(g["ko"]):
+            g["ko"] = r.get("ko") or ""
+    out = [{"at_s": g["at_s"], "ko": g["ko"], "count": len(g["users"])} for g in groups]
+    out.sort(key=lambda g: (-g["count"], g["at_s"]))
+    return {"marks": out, "students": len({r.get("user_id") for r in rows})}
+
+
+# ---- 수업 뒤 자막 다시 보기 ----
+
+def _can_see(row, user):
+    return user["role"] == "admin" or row["course_id"] in manage.course_ids_of(user["id"])
+
+
+@router.get("/class-captions")
+def past_captions(user=Depends(accounts.current_user)):
+    """내 반의 지난 수업 (새 것부터 20개). langs = 저장된 번역 언어."""
+    if not _phone_on():
+        return {"lessons": []}
+    ids = manage.course_ids_of(user["id"])
+    if not ids:
+        return {"lessons": []}
+    rows = store.select("lessons", {"course_id": f"in.({','.join(ids)})", "status": "eq.ended", "line_count": "gt.0",
+                                    "select": "id,course_id,started_at,seconds", "order": "started_at.desc", "limit": "20"})
+    langs = {}
+    if rows:
+        try:
+            for r in store.select("lesson_captions", {"lesson_id": f"in.({','.join(r['id'] for r in rows)})", "select": "lesson_id,lang"}):
+                langs.setdefault(r["lesson_id"], []).append(r["lang"])
+        except Exception:  # noqa: BLE001
+            pass
+    names = lessons._course_names([r["course_id"] for r in rows])
+    return {"lessons": [{"id": r["id"], "course_name": names.get(r["course_id"], ""), "started_at": r["started_at"],
+                         "seconds": r.get("seconds") or 0, "langs": sorted(langs.get(r["id"], []))} for r in rows]}
+
+
+@router.get("/class-captions/{lesson_id}")
+def past_caption(lesson_id: str, lang: str = "ko", user=Depends(accounts.current_user)):
+    """지난 수업 자막: 한국어(받아쓴 글)와 내 언어 번역(수업 중에 누군가 그 언어로 보고 있던 만큼)."""
+    if not _phone_on():
+        _err(403, "lesson_caption_off")
+    row = lessons._get(lesson_id)
+    if not row or not _can_see(row, user):
+        _err(404, "not_found")
+    lines = store.select_all("lesson_lines", {"lesson_id": f"eq.{lesson_id}", "select": "seq,text", "order": "seq.asc"})
+    tr = ""
+    if lang != "ko" and lang in daily.LANG_NAMES:
+        try:
+            got = store.select("lesson_captions", {"lesson_id": f"eq.{lesson_id}", "lang": f"eq.{lang}", "select": "text", "limit": "1"})
+            tr = (got[0].get("text") or "").strip() if got else ""
+        except Exception:  # noqa: BLE001
+            tr = ""
+    return {"lesson": {"id": row["id"], "course_name": lessons._course_names([row["course_id"]]).get(row["course_id"], ""),
+                       "started_at": row["started_at"], "seconds": row.get("seconds") or 0},
+            "ko": " ".join((ln.get("text") or "").strip() for ln in lines), "tr": tr, "lang": lang}

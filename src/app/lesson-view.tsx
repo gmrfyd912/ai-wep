@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { clock, lessonDate } from "@/app/lesson";
 import { AppButton, Card, DangerZone, EmptyView, ErrorRetry, LoadingView, Screen } from "@/components/ui";
-import { deleteLesson, getLesson, type Lesson, type LessonLine } from "@/lib/api";
+import { deleteLesson, getLesson, getLessonMarks, type Lesson, type LessonLine, type LessonMark } from "@/lib/api";
 import { colors, font, space } from "@/theme";
 
 /** 지난 수업 받아쓴 글 보기 (교사) */
@@ -16,10 +16,12 @@ export default function LessonView() {
   const [failed, setFailed] = useState(false);
   const [ask, setAsk] = useState(false);
   const [err, setErr] = useState("");
+  const [marks, setMarks] = useState<{ marks: LessonMark[]; students: number } | null>(null);
 
   const load = () => {
     setFailed(false);
     getLesson(id).then(setD).catch(() => setFailed(true));
+    getLessonMarks(id).then(setMarks).catch(() => null); // 교육생이 자막에서 "모르겠어요"를 누른 부분
   };
   useEffect(load, [id]);
 
@@ -41,6 +43,21 @@ export default function LessonView() {
         <Text style={styles.meta}>{lessonDate(d.lesson.started_at, i18n.language)}</Text>
         <Text style={styles.meta}>{t("ls_pastDesc", { time: clock(d.lesson.seconds), n: d.lines.length })}</Text>
       </Card>
+      {marks && marks.marks.length > 0 ? (
+        <Card style={{ gap: space.sm }}>
+          <Text style={styles.speaker}>{t("ls_marksTitle")}</Text>
+          <Text style={styles.meta}>{t("ls_marksDesc", { n: marks.students })}</Text>
+          {marks.marks.slice(0, 20).map((m, i) => (
+            <View key={i} style={styles.row}>
+              <Text style={styles.time}>{clock(m.at_s)}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.speaker}>{t("ls_marksCount", { n: m.count })}</Text>
+                <Text style={styles.line} selectable>{m.ko}</Text>
+              </View>
+            </View>
+          ))}
+        </Card>
+      ) : null}
       {d.lines.length === 0 ? (
         <EmptyView icon="document-text-outline" text={t("ls_viewNone")} />
       ) : (
