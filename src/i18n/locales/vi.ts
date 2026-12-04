@@ -3072,6 +3072,10 @@ const vi: Translation = {
   lset_used: "Tháng này: {{n}} buổi học, đã nghe {{h}} giờ {{m}} phút",
   lset_errDays: "Nhập thời gian lưu từ 1 đến 365.",
   lset_errHours: "Nhập giới hạn giờ từ 0 đến 744.",
+  ls_level: "Âm lượng micro",
+  ls_levelLow: "Nhỏ",
+  ls_levelOk: "Nghe rõ",
+  ls_levelHigh: "Quá to",
 };
 
 export default vi;

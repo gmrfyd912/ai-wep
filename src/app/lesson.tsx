@@ -109,6 +109,17 @@ export default function LessonScreen() {
               <Ionicons name={st.bg === "on" ? "moon-outline" : "sunny-outline"} size={16} color={colors.muted} />
               <Text style={[styles.meta, { flex: 1 }]}>{st.bg === "on" ? t("ls_bgOn") : t("ls_bgOff")}</Text>
             </View>
+            {st.status === "live" || st.status === "reconnecting" ? (
+              <View style={styles.row} accessibilityLabel={t("ls_level")}>
+                <Ionicons name="mic-outline" size={16} color={colors.muted} />
+                <View style={styles.levelTrack}>
+                  <View style={[styles.levelFill, { width: `${Math.round(st.level * 100)}%`, backgroundColor: st.level < 0.25 ? colors.faint : st.level > 0.92 ? colors.danger : colors.success }]} />
+                </View>
+                <Text style={[styles.meta, { width: 76, textAlign: "right" }]}>
+                  {st.level < 0.25 ? t("ls_levelLow") : st.level > 0.92 ? t("ls_levelHigh") : t("ls_levelOk")}
+                </Text>
+              </View>
+            ) : null}
             {st.unsent > 20 ? <Text style={[styles.meta, { color: colors.warning }]}>{t("ls_unsent", { n: st.unsent })}</Text> : null}
           </Card>
 
@@ -222,5 +233,7 @@ const styles = StyleSheet.create({
   meta: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   body: { color: colors.text, fontSize: 15, lineHeight: 22 },
   box: { height: 260 },
+  levelTrack: { flex: 1, height: 10, borderRadius: 5, backgroundColor: colors.cardAlt, overflow: "hidden" },
+  levelFill: { height: 10, borderRadius: 5 },
   line: { color: colors.text, fontSize: 16, lineHeight: 24, marginBottom: 6 },
 });

@@ -3072,6 +3072,10 @@ const fil: Translation = {
   lset_used: "Ngayong buwan: {{n}} klase, {{h}} oras {{m}} min na pinakinggan",
   lset_errDays: "Maglagay ng tagal mula 1 hanggang 365.",
   lset_errHours: "Maglagay ng limit ng oras mula 0 hanggang 744.",
+  ls_level: "Lakas ng mikropono",
+  ls_levelLow: "Mahina",
+  ls_levelOk: "Malinaw",
+  ls_levelHigh: "Sobrang lakas",
 };
 
 export default fil;

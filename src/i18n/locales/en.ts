@@ -3072,6 +3072,10 @@ const en: Translation = {
   lset_used: "This month: {{n}} classes, {{h}} h {{m}} min listened",
   lset_errDays: "Enter a keep period between 1 and 365.",
   lset_errHours: "Enter a time limit between 0 and 744.",
+  ls_level: "Mic level",
+  ls_levelLow: "Quiet",
+  ls_levelOk: "Good",
+  ls_levelHigh: "Too loud",
 };
 
 export default en;

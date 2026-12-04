@@ -3085,6 +3085,10 @@ const ko = {
   lset_used: "이번 달: 수업 {{n}}번, 들은 시간 {{h}}시간 {{m}}분",
   lset_errDays: "보관 기간은 1~365 사이 숫자로 적어 주세요.",
   lset_errHours: "시간 한도는 0~744 사이 숫자로 적어 주세요.",
+  ls_level: "마이크 소리 크기",
+  ls_levelLow: "소리 작음",
+  ls_levelOk: "잘 들려요",
+  ls_levelHigh: "너무 큼",
 } as const;
 
 export default ko;

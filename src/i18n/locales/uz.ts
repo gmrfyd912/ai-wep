@@ -3072,6 +3072,10 @@ const uz: Translation = {
   lset_used: "Bu oy: {{n}} ta dars, {{h}} soat {{m}} daqiqa tinglangan",
   lset_errDays: "Saqlash muddatini 1 dan 365 gacha kiriting.",
   lset_errHours: "Vaqt chegarasini 0 dan 744 gacha kiriting.",
+  ls_level: "Mikrofon ovozi",
+  ls_levelLow: "Past",
+  ls_levelOk: "Yaxshi",
+  ls_levelHigh: "Juda baland",
 };
 
 export default uz;

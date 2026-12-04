@@ -3072,6 +3072,10 @@ const id: Translation = {
   lset_used: "Bulan ini: {{n}} kelas, mendengarkan {{h}} jam {{m}} menit",
   lset_errDays: "Isi masa simpan antara 1 dan 365.",
   lset_errHours: "Isi batas waktu antara 0 dan 744.",
+  ls_level: "Level mikrofon",
+  ls_levelLow: "Pelan",
+  ls_levelOk: "Jelas",
+  ls_levelHigh: "Terlalu keras",
 };
 
 export default id;
