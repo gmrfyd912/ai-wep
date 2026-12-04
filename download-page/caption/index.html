@@ -65,7 +65,9 @@ body.qr #stage{padding-right:206px}
 #stage.hid{visibility:hidden}
 #pipmsg{flex:1;display:none;place-items:center;text-align:center;color:var(--mute);font-size:20px;line-height:1.8;padding:24px}
 body.pip #bar{display:none}
-body.pip #stage{padding:6px 8px 8px;gap:6px}
+/* 떠 있는 창에서는 자막 칸들이 창 높이를 나눠 쓴다 (높이를 안 정하면 한국어 칸이 끝없이 길어져 번역 칸이 창 밖으로 밀린다) */
+body.pip #stage{height:100%;padding:6px 8px 8px;gap:6px}
+body.pip .panel{flex:1 1 0}
 body.pip .panel{padding:4px 10px 6px}
 body.pip .panel .hd{height:20px;font-size:12px}
 body.pip .panel .hd button{display:none}
