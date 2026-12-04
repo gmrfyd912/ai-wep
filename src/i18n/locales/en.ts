@@ -3143,6 +3143,7 @@ const en: Translation = {
   ls_cmdOxSentN: "Sent {{n}} pop OX questions. First: {{q}}",
   ls_capTitle: "Classroom captions",
   ls_capHow: "On the classroom PC, open {{url}} in a browser and enter this code.",
+  ls_capPc: "To show transparent captions over PowerPoint, open {{url}} on a Windows PC to get the program. It runs without installing; enter the same code.",
   ls_capWatching: "Caption screen is open",
   ls_capIdle: "Caption screen is not open yet",
   ls_capRt: "Live translation: {{langs}}",

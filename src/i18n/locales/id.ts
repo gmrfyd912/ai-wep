@@ -3143,6 +3143,7 @@ const id: Translation = {
   ls_cmdOxSentN: "{{n}} kuis OX terkirim. Pertama: {{q}}",
   ls_capTitle: "Teks di kelas",
   ls_capHow: "Di PC kelas, buka {{url}} di browser lalu masukkan kode ini.",
+  ls_capPc: "Untuk menampilkan teks transparan di atas PowerPoint, buka {{url}} di PC Windows untuk mengambil programnya. Langsung jalan tanpa instalasi; masukkan kode yang sama.",
   ls_capWatching: "Layar teks terbuka",
   ls_capIdle: "Layar teks belum dibuka",
   ls_capRt: "Terjemahan langsung: {{langs}}",

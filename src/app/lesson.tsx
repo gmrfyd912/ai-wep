@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import { VOICE } from "@/components/StudyBuddy";
 import { AppButton, Body, Card, Chips, ErrorRetry, ListRow, LoadingView, Screen, SectionTitle } from "@/components/ui";
 import { LANGUAGES } from "@/i18n";
-import { CAPTION_URL, endLesson, getLessonConfig, getLessons, type Lesson, type LessonConfig } from "@/lib/api";
+import { CAPTION_PC_URL, CAPTION_URL, endLesson, getLessonConfig, getLessons, type Lesson, type LessonConfig } from "@/lib/api";
 import { cancelLessonCmd, lessonOxNow, LESSON_SUPPORTED, pauseLesson, resumeLesson, startLessonListen, stopLesson, useLesson } from "@/lib/lesson";
 import { colors, font, radius, space } from "@/theme";
 
@@ -131,6 +131,7 @@ export default function LessonScreen() {
                 <Text style={styles.capCode} selectable>{`${st.caption.code.slice(0, 3)} ${st.caption.code.slice(3)}`}</Text>
               </View>
               <Text style={styles.meta}>{t("ls_capHow", { url: CAPTION_URL })}</Text>
+              <Text style={styles.meta}>{t("ls_capPc", { url: CAPTION_PC_URL })}</Text>
               <Text style={[styles.meta, { color: st.caption.watching ? colors.success : colors.muted }]}>
                 {st.caption.watching ? t("ls_capWatching") : t("ls_capIdle")}
                 {st.caption.rt.length ? ` · ${t("ls_capRt", { langs: st.caption.rt.map((c) => LANGUAGES.find((l) => l.code === c)?.nativeName ?? c).join(", ") })}` : ""}

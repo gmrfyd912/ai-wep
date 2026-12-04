@@ -3143,6 +3143,7 @@ const vi: Translation = {
   ls_cmdOxSentN: "Đã gửi {{n}} câu OX. Câu đầu: {{q}}",
   ls_capTitle: "Phụ đề lớp học",
   ls_capHow: "Trên máy tính lớp học, mở {{url}} bằng trình duyệt và nhập mã này.",
+  ls_capPc: "Để hiện phụ đề trong suốt trên PowerPoint, mở {{url}} trên máy tính Windows để tải chương trình. Chạy ngay không cần cài đặt, nhập cùng mã này.",
   ls_capWatching: "Màn hình phụ đề đang mở",
   ls_capIdle: "Màn hình phụ đề chưa mở",
   ls_capRt: "Dịch trực tiếp: {{langs}}",

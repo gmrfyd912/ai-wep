@@ -2818,6 +2818,8 @@ export const saveGlossary = (items: GlossaryItem[]) => request<GlossaryInfo>("/m
 export const fillGlossary = () => request<GlossaryInfo & { filled: number }>("/manage/glossary/fill", { method: "POST" }, 150000);
 /** 교실 PC 에서 여는 자막 주소 */
 export const CAPTION_URL = "gmrfyd912.github.io/ai-wep/caption";
+// PC용 투명 자막 프로그램(윈도우) 받는 곳
+export const CAPTION_PC_URL = "gmrfyd912.github.io/ai-wep/caption/pc";
 export const sendLessonLines = (id: string, lines: LessonLine[], seconds: number) =>
   request<{ saved: number; over: boolean }>(`/lessons/${id}/lines`, jsonInit("POST", { lines, seconds }), 15000);
 export const endLesson = (id: string, seconds: number) => request<Lesson>(`/lessons/${id}/end`, jsonInit("POST", { seconds }));

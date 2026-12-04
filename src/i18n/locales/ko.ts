@@ -3156,6 +3156,7 @@ const ko = {
   ls_cmdOxSentN: "돌발 OX {{n}}문제를 보냈어요. 첫 문제: {{q}}",
   ls_capTitle: "교실 화면 자막",
   ls_capHow: "교실 PC 인터넷 창에서 {{url}} 을 열고 이 코드를 넣으세요.",
+  ls_capPc: "PPT 위에 투명한 자막을 띄우려면 윈도우 PC에서 {{url}} 을 열어 프로그램을 받으세요. 설치 없이 바로 실행하고 같은 코드를 넣어요.",
   ls_capWatching: "자막 화면이 열려 있어요",
   ls_capIdle: "자막 화면이 아직 안 열렸어요",
   ls_capRt: "실시간 번역: {{langs}}",

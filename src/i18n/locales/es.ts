@@ -3143,6 +3143,7 @@ const es: Translation = {
   ls_cmdOxSentN: "Se enviaron {{n}} preguntas OX. Primera: {{q}}",
   ls_capTitle: "Subtítulos del aula",
   ls_capHow: "En el PC del aula, abre {{url}} en el navegador e introduce este código.",
+  ls_capPc: "Para mostrar subtítulos transparentes sobre PowerPoint, abre {{url}} en un PC con Windows para obtener el programa. Se ejecuta sin instalar; introduce el mismo código.",
   ls_capWatching: "La pantalla de subtítulos está abierta",
   ls_capIdle: "La pantalla de subtítulos aún no está abierta",
   ls_capRt: "Traducción en vivo: {{langs}}",
