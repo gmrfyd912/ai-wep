@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>AI W.E.P 자막</title>
+<!-- PC용 투명 자막 프로그램의 자막 창 하나 (언어마다 하나) 또는 돌발 OX 창 (?ox=1).
+     프로그램(caption-pc)이 이 페이지를 투명한 창에 띄우고, 1초마다 자막을 넘겨 준다. -->
+<style>
+:root{--fs:40px;--bg:0;--arc:#3BA7FF;--fire:#FF8A3D;--ok:#5fd39a}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:transparent;overflow:hidden;user-select:none}
+body{color:#fff;font-family:"Malgun Gothic","Noto Sans KR","Leelawadee UI","Noto Sans Thai","Segoe UI",system-ui,sans-serif}
+button{font:inherit;color:#fff;background:#24335a;border:0;border-radius:8px;padding:2px 10px;cursor:pointer;white-space:nowrap}
+button:hover{background:#2f4273}
+#box{position:absolute;inset:0;display:flex;flex-direction:column;border-radius:12px;padding:4px 14px 8px;background:rgba(8,12,24,var(--bg));border:2px dashed transparent}
+/* 잠그지 않았을 때: 창 자리가 보이게 점선 테두리와 옅은 바탕을 깔고, 끌어서 옮긴다 */
+body.free #box{border-color:#ffffffcc;background:rgba(8,12,24,max(var(--bg),.45));cursor:move}
+#hd{display:none;align-items:center;gap:8px;font-size:13px;height:26px;flex:none;color:#cfe0ff}
+body.free #hd{display:flex}
+#hd b{color:var(--arc);font-size:14px}
+#hd .sp{flex:1}
+#past{display:none;color:var(--fire)}
+body.past #past{display:inline}
+body.past #box{border:2px solid var(--fire)}
+#txt{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;font-size:var(--fs);line-height:1.35;font-weight:700;word-break:keep-all;overflow-wrap:anywhere;
+  -webkit-text-stroke:calc(var(--fs) * .14) #000;paint-order:stroke fill;text-shadow:0 0 6px #000,0 2px 4px #000}
+#txt::-webkit-scrollbar{display:none}
+#txt > div{min-height:100%;display:flex;flex-direction:column;justify-content:flex-end}
+#txt i{font-style:normal;color:#cfd8ee}
+#grip{display:none;position:absolute;right:0;bottom:0;width:26px;height:26px;cursor:nwse-resize;border-right:5px solid #fff;border-bottom:5px solid #fff;border-radius:0 0 12px 0}
+body.free #grip{display:block}
+#tag{color:#cfe0ff;font-size:12px}
+/* 돌발 OX */
+#ox{position:absolute;inset:0;display:none;place-items:center}
+#ox .card{width:100%;max-height:100%;overflow:hidden;background:#162038f5;border-radius:22px;padding:3vw;border:3px solid var(--fire)}
+#ox h2{margin:0 0 1vw;color:var(--fire);font-size:clamp(22px,3.2vw,44px);display:flex;gap:16px;align-items:baseline}
+#ox h2 span{color:#fff;font-size:.8em}
+#ox .q{font-size:clamp(24px,4.2vw,60px);font-weight:700;line-height:1.3;margin:.6em 0 .2em}
+#ox .t{font-size:clamp(16px,2.2vw,30px);color:#9fb0d0;line-height:1.35}
+#ox .a{font-size:clamp(20px,3vw,40px);margin:.2em 0 .8em;color:var(--ok);font-weight:700}
+#ox .a small{color:#9fb0d0;font-weight:400;font-size:.7em}
+#ox .tm{height:14px;border-radius:7px;background:#24335a;overflow:hidden;margin-top:1.4vw}
+#ox .tm div{height:100%;background:var(--arc);transition:width 1s linear}
+</style>
+</head>
+<body>
+<div id="box">
+  <div id="hd"><b id="name"></b><span id="tag"></span><span id="past">지난 자막 보는 중 · Enter를 누르면 지금 자막으로</span><span class="sp"></span><span>끌어서 옮기기</span><button id="fm" title="이 창 글자 작게">글자 −</button><button id="fp" title="이 창 글자 크게">글자 ＋</button></div>
+  <div id="txt"><div><span id="sp"></span></div></div>
+  <div id="grip" title="끌어서 크기 바꾸기"></div>
+</div>
+<div id="ox"><div class="card" id="oxc"></div></div>
+<script>
+const NAMES = {ko:"한국어", en:"English", vi:"Tiếng Việt", th:"ไทย", fil:"Filipino", uz:"Oʻzbekcha", id:"Bahasa Indonesia", es:"Español"};
+const Q = new URLSearchParams(location.search);
+const LANG = Q.get("lang") || "ko", IS_OX = Q.get("ox") === "1";
+const pc = window.capPC;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]));
+const HIST_MAX = 30000;
+const tx = $("txt"), sp = $("sp");
+let st = null, hist = "", histN = null, shown = "", size = 40;
+
+$("name").textContent = NAMES[LANG] || LANG;
+if (IS_OX) { $("box").style.display = "none"; }
+
+function apply(s) {
+  st = s;
+  const mine = (s.cfg.win || {})[LANG] || {};
+  size = mine.fs || s.cfg.fs;
+  document.documentElement.style.setProperty("--fs", size + "px");
+  document.documentElement.style.setProperty("--bg", s.cfg.bg);
+  document.body.classList.toggle("free", !s.cfg.locked && !IS_OX);
+  if (s.cfg.locked) toLive();
+  else follow();
+}
+
+// 서버는 끝쪽 글만 준다. n = 지금까지 쌓인 글자 수라서, 지난번보다 늘어난 만큼만 이어 붙인다
+function keep(s) {
+  if (s.n == null || histN == null) hist = s.text;
+  else if (s.n < histN) hist = (hist + " " + s.text).slice(-HIST_MAX);
+  else if (s.n > histN) { const add = s.n - histN; hist = (hist + (add > s.text.length ? " … " : "") + s.text.slice(-Math.min(add, s.text.length))).slice(-HIST_MAX); }
+  histN = s.n == null ? null : s.n;
+}
+
+const isPast = () => document.body.classList.contains("past");
+function follow() { if (!isPast()) tx.scrollTop = tx.scrollHeight; }
+function toLive() { document.body.classList.remove("past"); tx.scrollTop = tx.scrollHeight; }
+
+function render(d) {
+  if (IS_OX) return ox(d.ox);
+  const s = d.streams[LANG];
+  if (!s) return;
+  keep(s);
+  const live = d.status === "live";
+  const html = esc(hist) + (live && s.partial ? "<i>" + esc(s.partial) + "</i>" : "") + (d.status === "ended" ? " <i>(수업이 끝났어요)</i>" : "");
+  if (html !== shown) { shown = html; sp.innerHTML = html; }
+  follow();
+  $("tag").textContent = s.mode === "slow" ? "문장이 끝날 때마다 번역돼요" : d.status === "paused" ? "잠깐 멈춤" : "";
+}
+
+function ox(o) {
+  $("ox").style.display = o ? "grid" : "none";
+  if (!o) return;
+  const n = o.parts.length, ended = o.phase === "ended", tl = (st ? st.cfg.langs : []);
+  let h = "<h2>돌발 OX" + (n > 1 ? " <span>" + n + "문제</span>" : "") + (ended ? " <span>결과</span>" : " <span>남은 시간 " + Math.ceil(o.left || 0) + "초</span>") + "</h2>";
+  o.parts.forEach((p, i) => {
+    h += '<div class="q">' + (n > 1 ? (i + 1) + ". " : "") + esc(p.question) + "</div>";
+    for (const l of tl) if (p.tr && p.tr[l]) h += '<div class="t">' + esc(p.tr[l]) + "</div>";
+    if (ended) h += '<div class="a">정답 ' + (p.answer === 0 ? "O" : "X") + (p.answered ? " <small>반 정답률 " + p.rate + "% (" + p.answered + "명 답함)</small>" : "") + (p.explanation ? '<div class="t">' + esc(p.explanation) + "</div>" : "") + "</div>";
+  });
+  if (!ended) h += '<div class="tm"><div style="width:' + Math.max(0, Math.min(100, (o.left || 0) / o.seconds * 100)) + '%"></div></div><div class="t" style="margin-top:10px">휴대폰 앱에서 답을 골라 주세요.</div>';
+  $("oxc").innerHTML = h;
+}
+
+// 휠로 올리면 지난 자막, 맨 아래로 내리거나 Enter 를 누르면 지금 자막
+tx.addEventListener("wheel", (e) => { tx.scrollTop += e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY; e.preventDefault(); }, {passive: false});
+tx.addEventListener("scroll", () => document.body.classList.toggle("past", tx.scrollTop + tx.clientHeight < tx.scrollHeight - 12));
+addEventListener("keydown", (e) => { if (e.key === "Enter") toLive(); });
+new ResizeObserver(follow).observe(tx);
+
+// 끌어서 옮기기, 오른쪽 아래 모서리를 끌어 크기 바꾸기
+function grab(el, mode) {
+  el.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || e.target.closest("button") || (mode === "move" && e.target.id === "grip")) return;
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+    pc.send("drag-start", {mode, x: e.screenX, y: e.screenY, alt: e.ctrlKey});
+    const move = (ev) => pc.send("drag", {x: ev.screenX, y: ev.screenY});
+    const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); pc.send("drag-end"); };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+  });
+}
+grab($("grip"), "size");
+grab($("box"), "move");
+$("fm").onclick = () => pc.send("patch", {winfs: {key: LANG, fs: size - 4}});
+$("fp").onclick = () => pc.send("patch", {winfs: {key: LANG, fs: size + 4}});
+
+if (pc) {
+  pc.on("state", apply);
+  pc.on("data", render);
+  pc.state().then(apply);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "name": "ai-wep-caption",
+  "productName": "AI W.E.P 자막",
+  "version": "1.0.0",
+  "description": "AI W.E.P 교실 투명 자막 (윈도우)",
+  "author": "AI W.E.P",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pages": "node -e \"require('fs').cpSync('../download-page/caption/pc','pages',{recursive:true})\"",
+    "dist": "npm run pages && electron-builder --win portable --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.aiwep.caption",
+    "files": ["main.js", "preload.js", "icon.png", "pages/**"],
+    "win": { "icon": "icon.png", "target": [{ "target": "portable", "arch": ["x64"] }] },
+    "portable": { "artifactName": "AI-WEP-caption.exe" },
+    "electronLanguages": ["ko", "en-US"]
+  }
+}

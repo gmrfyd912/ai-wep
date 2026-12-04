@@ -1,0 +1,52 @@
+# PC용 투명 자막 프로그램(윈도우) 만들기.
+# - caption-pc/ 를 건드린 PR: 만들어지는지만 확인하고, 실행 파일을 이 실행의 Artifacts 에 둔다.
+# - 직접 실행(workflow_dispatch): GitHub Releases 의 caption-pc 에 AI-WEP-caption.exe 로 올린다
+#   → 자막 페이지의 [PC용 투명 자막 프로그램 내려받기] 단추가 이 파일을 가리킨다.
+name: PC용 자막 프로그램 만들기 (윈도우)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "만들 코드 (보통 main)"
+        required: true
+        default: main
+  pull_request:
+    paths: ["caption-pc/**", "download-page/caption/pc/**", ".github/workflows/caption-pc-build.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    defaults:
+      run: { working-directory: caption-pc, shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.ref || github.ref }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: caption-pc/package-lock.json }
+      - run: npm ci
+      - name: 실행 파일 만들기 (설치 없이 실행하는 파일 하나)
+        run: npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@v4
+        with: { name: AI-WEP-caption, path: caption-pc/dist/AI-WEP-caption.exe, if-no-files-found: error, retention-days: 14 }
+      - name: GitHub Releases 에 올리기
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          if ! gh release view caption-pc >/dev/null 2>&1; then
+            gh release create caption-pc --latest=false --target "$(git rev-parse HEAD)" \
+              --title "AI W.E.P PC용 투명 자막 프로그램" \
+              --notes "윈도우 10·11용. 파일을 받아 바로 실행해요(설치 없음). 처음 실행할 때 'Windows의 PC 보호' 화면이 나오면 [추가 정보] → [실행]을 눌러 주세요."
+          fi
+          gh release upload caption-pc dist/AI-WEP-caption.exe --clobber
+          echo "### PC용 자막 프로그램 ver $VER 올림" >> "$GITHUB_STEP_SUMMARY"
