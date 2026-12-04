@@ -3143,6 +3143,7 @@ const fil: Translation = {
   ls_cmdOxSentN: "Naipadala ang {{n}} biglaang OX. Una: {{q}}",
   ls_capTitle: "Caption sa silid-aralan",
   ls_capHow: "Sa PC ng silid-aralan, buksan ang {{url}} sa browser at ilagay ang code na ito.",
+  ls_capPc: "Para magpakita ng transparent na caption sa ibabaw ng PowerPoint, buksan ang {{url}} sa Windows PC para makuha ang program. Tumatakbo ito nang walang install; ilagay ang parehong code.",
   ls_capWatching: "Bukas ang caption screen",
   ls_capIdle: "Hindi pa bukas ang caption screen",
   ls_capRt: "Live na salin: {{langs}}",
