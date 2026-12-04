@@ -3072,6 +3072,10 @@ const th: Translation = {
   lset_used: "เดือนนี้: {{n}} คาบ ฟัง {{h}} ชม. {{m}} นาที",
   lset_errDays: "กรอกระยะเก็บเป็นตัวเลข 1 ถึง 365",
   lset_errHours: "กรอกขีดจำกัดเวลาเป็นตัวเลข 0 ถึง 744",
+  ls_level: "ระดับเสียงไมค์",
+  ls_levelLow: "เสียงเบา",
+  ls_levelOk: "ได้ยินชัด",
+  ls_levelHigh: "ดังเกินไป",
 };
 
 export default th;

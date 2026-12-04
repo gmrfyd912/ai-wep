@@ -39,6 +39,8 @@ export type LessonState = {
   bg: "on" | "off";
   /** 아직 서버에 못 올린 문장 수 */
   unsent: number;
+  /** 지금 마이크 소리 크기 0~1 (화면 막대용) */
+  level: number;
 };
 
 type Stream = {
@@ -66,7 +68,7 @@ const QUIET_MS = 20000; // 소리를 보내는데 이만큼 답이 없으면 다
 const ZERO_MS = 5000; // 이만큼 0만 들어오면 마이크가 막힌 것
 const HOLD_FILE = "lesson-hold";
 
-let state: LessonState = { status: "idle", lesson: null, lines: [], partial: "", seconds: 0, error: null, bg: "off", unsent: 0 };
+let state: LessonState = { status: "idle", lesson: null, lines: [], partial: "", seconds: 0, error: null, bg: "off", unsent: 0, level: 0 };
 const subs = new Set<() => void>();
 const set = (p: Partial<LessonState>) => {
   state = { ...state, ...p };
@@ -112,6 +114,8 @@ let tick: ReturnType<typeof setInterval> | null = null;
 let uploadTimer: ReturnType<typeof setInterval> | null = null;
 let uploading = false;
 let awake = false;
+let peak = 0;
+let levelAt = 0;
 
 const secondsNow = () => baseSeconds + (liveSince ? Math.floor((Date.now() - liveSince) / 1000) : 0);
 const countOn = () => {
@@ -214,6 +218,18 @@ function onBuffer(b: { data: ArrayBuffer }) {
     }
   }
   const now = Date.now();
+  // 소리 크기: 16비트 표본을 띄엄띄엄 읽어 가장 큰 값 → 1초에 4번 화면에 알림
+  for (let i = 0; i + 1 < u8.length; i += 32) {
+    const v = Math.abs(((u8[i] | (u8[i + 1] << 8)) << 16) >> 16);
+    if (v > peak) peak = v;
+  }
+  if (now - levelAt > 250) {
+    const db = 20 * Math.log10(Math.max(peak, 1) / 32768); // 조용한 교실 -55 쯤, 가까이서 말하면 -10 쯤
+    const level = Math.max(0, Math.min(1, (db + 55) / 45));
+    peak = 0;
+    levelAt = now;
+    if (Math.abs(level - state.level) > 0.02) set({ level });
+  }
   if (sound) lastSoundAt = now;
   else if (recorder && lastSoundAt && now - lastSoundAt > ZERO_MS) {
     lastSoundAt = now;
@@ -273,6 +289,8 @@ function micOff() {
   stream = null;
   chunk = [];
   chunkBytes = 0;
+  peak = 0;
+  if (state.level) set({ level: 0 });
 }
 
 // ---- 받아쓰기 연결 ----

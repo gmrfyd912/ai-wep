@@ -3072,6 +3072,10 @@ const es: Translation = {
   lset_used: "Este mes: {{n}} clases, {{h}} h {{m}} min escuchados",
   lset_errDays: "Escribe una conservación entre 1 y 365.",
   lset_errHours: "Escribe un límite entre 0 y 744.",
+  ls_level: "Nivel del micrófono",
+  ls_levelLow: "Bajo",
+  ls_levelOk: "Bien",
+  ls_levelHigh: "Muy alto",
 };
 
 export default es;
