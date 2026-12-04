@@ -48,7 +48,12 @@ body.full .panel{flex:1}
 .panel .hd button{padding:2px 10px;font-size:13px;background:transparent;color:var(--mute)}
 #bar.hide ~ #stage .hd button{visibility:hidden}
 #bar.hide ~ #stage .hd select{appearance:none;-webkit-appearance:none;background:transparent;padding-left:0;color:var(--arc);pointer-events:none}
-.txt{font-size:var(--fs);line-height:1.35;font-weight:600;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;height:calc(var(--fs) * 1.35 * 2);word-break:keep-all;overflow-wrap:anywhere}
+.txt{font-size:var(--fs);line-height:1.35;font-weight:600;overflow-y:auto;scrollbar-width:none;height:calc(var(--fs) * 1.35 * 2);word-break:keep-all;overflow-wrap:anywhere}
+.txt::-webkit-scrollbar{display:none}
+.txt > div{min-height:100%;display:flex;flex-direction:column;justify-content:flex-end}
+.panel.past{outline:2px solid var(--fire)}
+.panel .past{display:none;color:var(--fire);font-size:13px}
+.panel.past .past{display:inline}
 body.full .txt{height:auto;flex:1;min-height:0}
 .txt i{font-style:normal;color:#8fa0c4}
 .panel.ko .txt{font-size:calc(var(--fs) * 1.1);height:calc(var(--fs) * 1.1 * 1.35 * 2)}
@@ -57,6 +62,14 @@ body.full .panel.ko .txt{height:auto}
 #qr{position:fixed;right:16px;top:64px;background:#101830ee;border-radius:14px;padding:12px;text-align:center;display:none;font-size:14px;color:var(--mute)}
 #qr.show{display:block}
 body.qr #stage{padding-right:206px}
+#stage.hid{visibility:hidden}
+#pipmsg{flex:1;display:none;place-items:center;text-align:center;color:var(--mute);font-size:20px;line-height:1.8;padding:24px}
+body.pip #bar{display:none}
+body.pip #stage{padding:6px 8px 8px;gap:6px}
+body.pip .panel{padding:4px 10px 6px}
+body.pip .panel .hd{height:20px;font-size:12px}
+body.pip .panel .hd button{display:none}
+body.pip .panel .hd select{appearance:none;-webkit-appearance:none;background:transparent;padding-left:0;color:var(--arc);pointer-events:none}
 /* 돌발 OX */
 #ox{position:fixed;inset:0;background:#0b1020f2;display:none;place-items:center;padding:3vw;overflow:auto}
 #ox .card{width:min(100%,1300px);background:var(--panel);border-radius:22px;padding:3vw;border:3px solid var(--fire)}
@@ -91,11 +104,14 @@ body.qr #stage{padding-right:206px}
     <button id="add">언어 칸 더하기</button>
     <button id="ko">한국어 줄</button>
     <button id="full">화면 가득</button>
+    <button id="hide" title="단축키 H">자막 숨기기</button>
+    <button id="pip" title="다른 프로그램 위에 항상 떠 있는 작은 자막 창">떠 있는 창으로 보기</button>
     <button id="qrb">앱 QR</button>
     <button id="fs">전체 화면</button>
     <button id="out">나가기</button>
   </div>
   <div id="stage"></div>
+  <div id="pipmsg"><div>자막이 떠 있는 창에 보이고 있어요.<br>떠 있는 창은 PPT 같은 다른 프로그램 위에 항상 보여요. 창 가장자리를 끌어 크기를 바꾸고, 제목 줄을 끌어 자리를 옮기세요.<br><br><button id="pipback">이 창으로 돌려놓기</button><br><br>마우스 휠을 위로 올리면 지난 자막을 볼 수 있고, 맨 아래로 내리거나 Enter를 누르면 지금 자막으로 돌아와요.<br>단축키: H 자막 숨기기</div></div>
 </div>
 <div id="note"></div>
 <div id="qr"><div class="qrbox"><img src="../qr.svg" alt="앱 내려받기 QR"></div><div style="margin-top:6px">AI W.E.P 앱 내려받기</div></div>
@@ -106,6 +122,12 @@ const API = "https://ai-wep-server.onrender.com";
 const LANGS = {en:"English", vi:"Tiếng Việt", th:"ไทย", fil:"Filipino", uz:"Oʻzbekcha", id:"Bahasa Indonesia", es:"Español"};
 const $ = (id) => document.getElementById(id);
 const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem("aiwep.cap." + k)); localStorage.setItem("aiwep.cap." + k, JSON.stringify(v)); } catch { return null; } };
+// 떠 있는 창으로 옮겨도 찾을 수 있게 자막 쪽 요소는 미리 잡아 둔다
+const stageEl = $("stage"), oxEl = $("ox"), oxcEl = $("oxc"), noteEl = $("note");
+let pipWin = null, hidden = false;
+// 언어마다 지금까지 받은 자막 (이 창을 연 뒤부터). 마우스 휠로 올려 볼 수 있다
+const HIST_MAX = 30000;
+let hist = {}, histN = {};
 let cfg = Object.assign({langs: ["en"], fs: 34, full: false, ko: true, qr: false}, store("cfg") || {});
 let code = "", timer = null, fails = 0, last = null, hideAt = 0, oxTick = null;
 const save = () => store("cfg", cfg);
@@ -113,7 +135,10 @@ const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({"&": "&amp;", "<": "&lt;
 
 function apply() {
   document.documentElement.style.setProperty("--fs", cfg.fs + "px");
+  if (pipWin) pipWin.document.documentElement.style.setProperty("--fs", cfg.fs + "px");
   document.body.classList.toggle("full", cfg.full);
+  stageEl.classList.toggle("hid", hidden);
+  $("hide").classList.toggle("on", hidden);
   $("full").classList.toggle("on", cfg.full);
   $("ko").classList.toggle("on", cfg.ko);
   $("qrb").classList.toggle("on", cfg.qr);
@@ -124,7 +149,7 @@ function apply() {
 }
 
 function build() {
-  const st = $("stage");
+  const st = stageEl;
   st.innerHTML = "";
   const mk = (lang) => {
     const p = document.createElement("div");
@@ -132,7 +157,7 @@ function build() {
     p.dataset.lang = lang;
     const hd = document.createElement("div");
     hd.className = "hd";
-    if (lang === "ko") hd.innerHTML = "<span>한국어</span>";
+    if (lang === "ko") hd.innerHTML = '<span>한국어</span><span class="past">지난 자막 보는 중 · Enter를 누르면 지금 자막으로</span>';
     else {
       const sel = document.createElement("select");
       for (const [c, n] of Object.entries(LANGS)) {
@@ -141,13 +166,17 @@ function build() {
       }
       sel.onchange = () => { cfg.langs[cfg.langs.indexOf(lang)] = sel.value; save(); build(); };
       const tag = document.createElement("span"); tag.className = "tag";
+      const past = document.createElement("span"); past.className = "past"; past.textContent = "지난 자막 보는 중 · Enter를 누르면 지금 자막으로";
       const sp = document.createElement("span"); sp.className = "sp";
       const rm = document.createElement("button"); rm.textContent = "칸 지우기";
       rm.onclick = () => { cfg.langs = cfg.langs.filter((l) => l !== lang); save(); build(); };
-      hd.append(sel, tag, sp, rm);
+      hd.append(sel, tag, past, sp, rm);
     }
     const tx = document.createElement("div"); tx.className = "txt";
-    tx.innerHTML = "<div></div>";
+    tx.innerHTML = "<div><span></span></div>";
+    // 휠로 올리면 그 칸은 따라 내려가기를 멈추고, 맨 아래로 내리면 다시 지금 자막을 따라간다
+    tx.addEventListener("wheel", (e) => { tx.scrollTop += e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY; e.preventDefault(); }, {passive: false});
+    tx.addEventListener("scroll", () => p.classList.toggle("past", tx.scrollTop + tx.clientHeight < tx.scrollHeight - 12));
     p.append(hd, tx);
     st.appendChild(p);
   };
@@ -157,14 +186,32 @@ function build() {
   if (last) render(last);
 }
 
+function keep(d) {
+  // 서버는 끝쪽 글만 준다. n = 지금까지 쌓인 글자 수라서, 지난번보다 늘어난 만큼만 이어 붙인다
+  for (const [l, s] of Object.entries(d.streams)) {
+    if (s.n == null || histN[l] == null) hist[l] = s.text;
+    else if (s.n < histN[l]) hist[l] = ((hist[l] || "") + " " + s.text).slice(-HIST_MAX); // 서버가 다시 켜짐
+    else if (s.n > histN[l]) {
+      const add = s.n - histN[l];
+      hist[l] = ((hist[l] || "") + (add > s.text.length ? " … " : "") + s.text.slice(-Math.min(add, s.text.length))).slice(-HIST_MAX);
+    }
+    histN[l] = s.n == null ? null : s.n;
+  }
+}
+
+function toLive() { for (const p of stageEl.children) { const tx = p.querySelector(".txt"); p.classList.remove("past"); tx.scrollTop = tx.scrollHeight; } }
+
 function render(d) {
   last = d;
   $("course").textContent = d.course || "";
-  for (const p of $("stage").children) {
+  for (const p of stageEl.children) {
     const s = d.streams[p.dataset.lang];
     if (!s) continue;
-    // 끝쪽 글만 그린다 (칸은 아래쪽 줄만 보인다)
-    p.querySelector(".txt > div").innerHTML = esc(s.text.slice(-500)) + (s.partial ? "<i>" + esc(s.partial) + "</i>" : "");
+    const l = p.dataset.lang;
+    const html = esc(hist[l] || "") + (s.partial ? "<i>" + esc(s.partial) + "</i>" : "");
+    const tx = p.querySelector(".txt"), sp = tx.querySelector("span");
+    if (sp._h !== html) { sp._h = html; sp.innerHTML = html; }
+    if (!p.classList.contains("past")) tx.scrollTop = tx.scrollHeight;
     const tag = p.querySelector(".tag");
     if (tag) tag.textContent = s.mode === "slow" ? "문장이 끝날 때마다 번역돼요" : "";
   }
@@ -175,10 +222,10 @@ function render(d) {
   ox(d.ox);
 }
 
-function note(t) { $("note").style.display = t ? "block" : "none"; $("note").textContent = t; }
+function note(t) { noteEl.style.display = t ? "block" : "none"; noteEl.textContent = t; }
 
 function ox(o) {
-  const el = $("ox");
+  const el = oxEl;
   if (!o) { el.style.display = "none"; return; }
   el.style.display = "grid";
   const n = o.parts.length, ended = o.phase === "ended";
@@ -190,7 +237,7 @@ function ox(o) {
     if (ended) h += '<div class="a">정답 ' + (p.answer === 0 ? "O" : "X") + (p.answered ? " <small>반 정답률 " + p.rate + "% (" + p.answered + "명 답함)</small>" : "") + (p.explanation ? '<div class="t">' + esc(p.explanation) + "</div>" : "") + "</div>";
   });
   if (!ended) h += '<div class="tm"><div style="width:' + Math.max(0, Math.min(100, (o.left || 0) / o.seconds * 100)) + '%"></div></div><div class="t" style="margin-top:10px">휴대폰 앱에서 답을 골라 주세요.</div>';
-  $("oxc").innerHTML = h;
+  oxcEl.innerHTML = h;
 }
 
 async function poll() {
@@ -199,7 +246,9 @@ async function poll() {
     if (r.status === 404) return leave("코드가 맞지 않거나 수업이 끝났어요. 휴대폰의 자막 코드를 다시 확인해 주세요.");
     if (!r.ok) throw new Error(r.status);
     fails = 0;
-    render(await r.json());
+    const d = await r.json();
+    keep(d);
+    render(d);
   } catch {
     fails += 1;
     if (fails >= 3) { $("dot").className = "bad"; $("stt").textContent = "다시 연결하는 중"; }
@@ -219,13 +268,15 @@ function join(c) {
 
 function leave(msg) {
   clearInterval(timer);
-  timer = null; code = ""; last = null; fails = 0;
+  timer = null; code = ""; last = null; fails = 0; hist = {}; histN = {};
   store("code", "");
   $("view").style.display = "none";
   $("join").style.display = "grid";
   $("jmsg").textContent = msg || "";
-  $("ox").style.display = "none";
+  oxEl.style.display = "none";
   note("");
+  pipClose();
+  hidden = false;
   apply();
   $("code").focus();
 }
@@ -234,6 +285,49 @@ function leave(msg) {
 function wake() { hideAt = Date.now() + 4000; $("bar").classList.remove("hide"); document.body.style.cursor = ""; }
 setInterval(() => { if (code && Date.now() > hideAt) { $("bar").classList.add("hide"); document.body.style.cursor = "none"; } }, 500);
 ["mousemove", "mousedown", "keydown", "touchstart"].forEach((e) => addEventListener(e, wake));
+
+// 자막 잠깐 숨기기(H), 지금 자막으로 돌아가기(Enter)
+function toggleHide() { hidden = !hidden; apply(); }
+function onKey(e) {
+  if (!code || e.ctrlKey || e.altKey || e.metaKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  const k = e.key.toLowerCase();
+  if (k === "h" || k === "ㅗ") toggleHide();
+  else if (k === "enter") toLive();
+}
+addEventListener("keydown", onKey);
+
+// 떠 있는 창: 크롬·엣지의 '문서 PIP' 기능. 다른 프로그램 위에 항상 떠 있는 작은 창으로 자막을 옮긴다.
+const PIP_OK = "documentPictureInPicture" in window;
+async function pipOpen() {
+  if (!PIP_OK || pipWin) return;
+  let w;
+  try {
+    const size = store("pip") || {width: 1000, height: 300};
+    w = await documentPictureInPicture.requestWindow({width: size.width, height: size.height});
+  } catch { return; }
+  pipWin = w;
+  const st = w.document.createElement("style");
+  st.textContent = document.querySelector("style").textContent;
+  w.document.head.appendChild(st);
+  w.document.title = "AI W.E.P 자막";
+  w.document.body.className = "pip full";
+  w.document.body.append(stageEl, noteEl, oxEl);
+  w.addEventListener("keydown", onKey);
+  w.addEventListener("resize", () => store("pip", {width: w.innerWidth, height: w.innerHeight}));
+  w.addEventListener("pagehide", pipClose);
+  $("pipmsg").style.display = "grid";
+  apply();
+}
+function pipClose() {
+  const w = pipWin;
+  if (!w) return;
+  pipWin = null;
+  $("view").insertBefore(stageEl, $("pipmsg"));
+  document.body.append(noteEl, oxEl);
+  $("pipmsg").style.display = "none";
+  try { w.close(); } catch {}
+  apply();
+}
 
 $("code").addEventListener("input", (e) => {
   const d = e.target.value.replace(/\D/g, "").slice(0, 6);
@@ -260,6 +354,10 @@ $("ko").onclick = () => { cfg.ko = !cfg.ko; save(); build(); };
 $("full").onclick = () => { cfg.full = !cfg.full; save(); apply(); };
 $("qrb").onclick = () => { cfg.qr = !cfg.qr; save(); apply(); };
 $("fs").onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => null); };
+$("hide").onclick = toggleHide;
+$("pip").onclick = pipOpen;
+$("pipback").onclick = pipClose;
+if (!PIP_OK) { $("pip").disabled = true; $("pip").style.opacity = .4; $("pip").title = "크롬이나 엣지 최신 버전에서 쓸 수 있어요"; }
 $("out").onclick = () => leave("");
 
 cfg.langs = (cfg.langs || []).filter((l) => LANGS[l]).slice(0, 5);
