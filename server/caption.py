@@ -63,7 +63,7 @@ def _rt_max():
 
 
 def _stream():
-    return {"text": "", "partial": ""}
+    return {"text": "", "partial": "", "n": 0}  # n = 지금까지 쌓인 글자 수 (자막 화면이 지난 자막을 이어 붙이는 데 쓴다)
 
 
 def _new(code, row, user):
@@ -150,6 +150,7 @@ def _slow_run(cap, lang):
             if tr:
                 s = cap["streams"].setdefault(lang, _stream())
                 s["text"] = (s["text"] + " " + tr)[-TAIL:]
+                s["n"] += len(tr) + 1
             if not _cut(cap["pend"].get(lang, "")):
                 cap["busy"].discard(lang)
                 return
@@ -212,6 +213,7 @@ def push_caption(lesson_id: str, body: PushBody, user=Depends(accounts.current_u
             s = cap["streams"].setdefault(lang, _stream())
             if fresh and part.add:
                 s["text"] = (s["text"] + part.add[:2000])[-TAIL:]
+                s["n"] += len(part.add[:2000])
             s["partial"] = part.partial[-400:]
         if fresh and body.ko.add:
             _slow_feed(cap, body.ko.add[:2000])
@@ -271,7 +273,7 @@ def read_caption(code: str, langs: str = ""):
         streams = {}
         for lang in ["ko", *want]:
             s = cap["streams"].get(lang) or _stream()
-            streams[lang] = {"text": s["text"], "partial": s["partial"] if status == "live" else "",
+            streams[lang] = {"text": s["text"], "n": s["n"], "partial": s["partial"] if status == "live" else "",
                              "mode": "ko" if lang == "ko" else "rt" if lang in rt else "slow"}
         out = {"status": status, "course": cap["course"], "streams": streams, "max_langs": MAX_LANGS}
         course_cap = cap

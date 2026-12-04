@@ -64,7 +64,7 @@ def main():
     # 자막 페이지: 로그인 없이 코드로, 고른 언어만
     v = c.get(f"/caption/{code}?langs=en,uz,xx,ko").json()
     assert v["status"] == "live" and v["course"] == "뉴딜4기" and list(v["streams"]) == ["ko", "en", "uz"], v
-    assert v["streams"]["ko"] == {"text": "아크는 전기의 흐름입니다. ", "partial": "전기가", "mode": "ko"}
+    assert v["streams"]["ko"] == {"text": "아크는 전기의 흐름입니다. ", "n": 15, "partial": "전기가", "mode": "ko"}
     assert v["streams"]["en"]["mode"] == "rt" and v["streams"]["uz"]["mode"] == "slow"
     # 이제 휴대폰에게 영어 실시간 번역을 열라고 알려 준다 (우즈베크어는 서버가 문장마다 번역)
     r = push_(2, {"add": "전기가 흘러가면서 저항 열이 발생합니다. 그래서 불꽃과 열이 생기는 겁니다. ", "partial": ""},
@@ -72,7 +72,7 @@ def main():
     assert r["watching"] is True and r["rt"] == ["en"], r
     assert len(asked) == 1 and "Uzbek" in asked[0][0] and asked[0][1].startswith("전기가 흘러가면서"), asked
     v = c.get(f"/caption/{code}?langs=en,uz").json()
-    assert v["streams"]["en"] == {"text": "The arc is the flow of electricity.", "partial": " As electricity", "mode": "rt"}
+    assert v["streams"]["en"] == {"text": "The arc is the flow of electricity.", "n": 35, "partial": " As electricity", "mode": "rt"}
     assert v["streams"]["uz"]["text"].strip().startswith("UZ:전기가")
     # 같은 번호를 다시 보내면 글이 겹치지 않는다
     push_(2, {"add": "겹침", "partial": "말하는 중"})
