@@ -1,7 +1,5 @@
-"""돌발 OX 시험: 고르면 바로 제출(못 바꿈)·바로 맞았는지 보기·모두 답하면 끝, 여러 문제 이어 내기와 한꺼번에 결과.
+"""돌발 OX 시험: 고르면 바로 제출(못 바꿈)·바로 맞았는지 보기·모두 답하면 끝, 여러 문제는 교육생마다 기다리지 않고 넘어가고 마지막 뒤 바로 결과.
 실행: python -m tests.liveox_check"""
-import time
-
 from fastapi.testclient import TestClient
 
 import accounts
@@ -44,26 +42,45 @@ def main():
     q = now(S2)
     assert q["phase"] == "ended" and q["result"]["correct"] is True and q["result"]["rate"] == 50, q
 
-    # 여러 문제: 한 문제가 끝나면 다음 문제, 다 끝나면 결과를 한꺼번에
+    # 여러 문제: 답을 고르면 다른 사람을 기다리지 않고 바로 자기 다음 문제, 마지막 문제를 풀면 바로 자기 결과
     q1 = {"question": "역극성은 용입이 얕다.", "answer": 0, "explanation": "", "page": None, "id": None, "book_id": None, "translations": {}}
     q2 = {**q1, "question": "정극성은 얇은 판에 쓴다.", "answer": 1}
+    q3 = {**q1, "question": "아르곤은 불활성 가스이다.", "answer": 0}
+    live.start_quiz(cid, {"id": uid["t1"]}, q1, 20, 0, rest=[q2, q3])
+    a = now(S1)
+    assert a["phase"] == "open" and a["set_index"] == 0 and a["set_total"] == 3 and a["seconds"] == 60, a
+    ans = lambda h, v, i=None: c.post("/live/answer", json={"quiz_id": a["id"], "answer": v, **({"index": i} if i is not None else {})}, headers=h)
+    r = ans(S1, 0, 0).json()["quiz"]
+    assert r["set_index"] == 1 and r["question"] == q2["question"] and r["my_answer"] is None and r["set_results"] is None, r
+    assert ans(S1, 0, 0).status_code == 409  # 같은 문제를 두 번 누른 것은 다음 문제 답으로 치지 않는다
+    b = now(S1)
+    assert b["id"] == a["id"] and b["phase"] == "open" and b["set_index"] == 1 and b["my_answer"] is None, b
+    assert now(S2)["set_index"] == 0 and now(S2)["question"] == q1["question"]  # s2 는 아직 첫 문제
+    ans(S1, 1, 1)
+    r = ans(S1, 1, 2).json()["quiz"]  # 마지막 문제 → 바로 자기 결과 (s2 는 아직 푸는 중)
+    assert r["phase"] == "open" and [x["correct"] for x in r["set_results"]] == [True, True, False], r
+    assert r["set_results"][0]["rate"] is None  # 반 정답률은 모두 끝난 뒤에
+    assert ans(S1, 0).status_code == 409 and [x["my_answer"] for x in now(S1)["set_results"]] == [0, 1, 1]
+    st = c.get(f"/live/status/{a['id']}", headers=T).json()["quiz"]
+    assert st["answered"] == 1 and st["waiting"] == ["s2"] and st["phase"] == "open", st
+    ans(S2, 1)  # 번호를 안 보내는 예전 앱도 자기 차례 문제에 들어간다
+    ans(S2, 1)
+    assert now(S2)["set_index"] == 2 and now(S2)["set_results"] is None
+    ans(S2, 0)  # 모두 끝까지 풀었으니 시간을 기다리지 않고 끝
+    e = now(S2)
+    assert e["phase"] == "ended" and [x["correct"] for x in e["set_results"]] == [False, True, True], e
+    assert [x["rate"] for x in e["set_results"]] == [50, 100, 50], e
+    assert len(db.TABLES["live_ox"]) == 4 and all(r.get("ended_at") for r in db.TABLES["live_ox"])
+    assert len(db.TABLES["live_ox_answers"]) == 8
+
+    # 시간이 끝나면: 못 푼 문제는 안 푼 것으로 결과에 나온다
     live.start_quiz(cid, {"id": uid["t1"]}, q1, 20, 0, rest=[q2])
     a = now(S1)
-    assert a["phase"] == "open" and a["set_index"] == 0 and a["set_total"] == 2
-    r = c.post("/live/answer", json={"quiz_id": a["id"], "answer": 0}, headers=S1).json()["quiz"]
-    assert r["result"] is None and r["set_results"] is None and r["my_answer"] == 0  # 아직 결과 안 보임
-    c.post("/live/answer", json={"quiz_id": a["id"], "answer": 1}, headers=S2)  # 모두 답함 → 다음 문제
-    b = now(S1)
-    assert b["id"] != a["id"] and b["set_index"] == 1 and b["phase"] in ("wait", "open"), b
-    time.sleep(0.01)
-    b = now(S1)
-    assert b["phase"] == "open" and b["question"] == "정극성은 얇은 판에 쓴다."
-    c.post("/live/answer", json={"quiz_id": b["id"], "answer": 1}, headers=S1)
-    c.post("/live/answer", json={"quiz_id": b["id"], "answer": 1}, headers=S2)
+    ans(S1, 0, 0)
+    c.post(f"/live/end/{a['id']}", headers=T)
     e = now(S1)
-    assert e["phase"] == "ended" and [x["correct"] for x in e["set_results"]] == [True, True], e
-    assert [x["correct"] for x in now(S2)["set_results"]] == [False, True]
-    assert len([r for r in db.TABLES["live_ox"]]) == 3
+    assert e["phase"] == "ended" and [x["correct"] for x in e["set_results"]] == [True, None], e
+    assert [x["correct"] for x in now(S2)["set_results"]] == [None, None]
     print("liveox_check OK")
 
 

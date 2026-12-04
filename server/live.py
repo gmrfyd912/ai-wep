@@ -255,35 +255,19 @@ def _tick(quiz):
 
 
 def _finish(quiz):
-    """문제 끝내기: 채점·통계 (lock 안). 저장은 뒤에서."""
+    """문제 끝내기: 채점·통계 (lock 안). 저장은 뒤에서. 여러 문제면 문제마다 따로 채점한다."""
     if quiz["phase"] == "ended":
         return
     quiz["phase"] = "ended"
     quiz["ended_at"] = _now()
-    ans = quiz["answers"]
-    right = quiz["q"]["answer"]
-    correct = sum(1 for a, _ in ans.values() if a == right)
-    quiz["stats"] = {"answered": len(ans), "correct": correct, "targets": len(quiz["members"]),
-                     "rate": round(correct * 100 / len(ans)) if ans else 0}
-    _bg(_save_result, quiz["id"], quiz["course_id"], dict(ans), dict(quiz["stats"]), dict(quiz["q"]), _wall())
-    # 여러 문제를 이어서 내는 중이면 다음 문제를 연다 (교사가 끝냈거나 새 문제로 바뀐 경우는 빼고)
-    st = quiz.get("set")
-    if st and st["rest"] and not st.get("stopped"):
-        st["done"].append(quiz)
-        _bg(_start_next, quiz)
-
-
-def _start_next(prev):
-    st = prev["set"]
-    with _lock:
-        if _live.get(prev["course_id"]) is not prev or not st["rest"] or st.get("stopped"):
-            return
-        q = st["rest"].pop(0)
-    try:
-        start_quiz(prev["course_id"], {"id": prev["teacher_id"]}, q, prev["seconds"], prev.get("offset") or 0,
-                   set_state=st, notify=False)
-    except Exception as e:  # noqa: BLE001
-        print("[live] 다음 문제 열기 실패", str(e)[:200], flush=True)
+    for part in quiz["parts"]:
+        ans = part["answers"]
+        right = part["q"]["answer"]
+        correct = sum(1 for a, _ in ans.values() if a == right)
+        part["stats"] = {"answered": len(ans), "correct": correct, "targets": len(quiz["members"]),
+                         "rate": round(correct * 100 / len(ans)) if ans else 0}
+        _bg(_save_result, part["id"], quiz["course_id"], dict(ans), dict(part["stats"]), dict(part["q"]), _wall())
+    quiz["stats"] = quiz["parts"][0]["stats"]
 
 
 def _save_result(quiz_id, course_id, answers, stats, q, ended_at):
@@ -303,39 +287,45 @@ def _save_result(quiz_id, course_id, answers, stats, q, ended_at):
 
 def _prepare(quiz):
     langs = _course_langs(quiz["course_id"])
-    if quiz["q"].get("book_id") and langs:
-        _translate_question(quiz["q"], langs)
+    for part in quiz["parts"]:
+        if part["q"].get("book_id") and langs:
+            _translate_question(part["q"], langs)
     with _lock:
         quiz["ready"] = True
 
 
-def start_quiz(course_id, teacher, q, seconds=DEFAULT_SECONDS, offset=0, rest=None, set_state=None, notify=True):
-    """문제 하나(quiz_questions 행 모양)를 반에 보낸다 → 상태. 이미 열린 문제가 있으면 그것을 끝낸다.
-    rest = 이어서 낼 문제들: 한 문제가 끝나면(시간이 끝나거나 모두 답하면) 다음 문제가 열리고, 다 끝나면 결과를 한꺼번에 보여 준다."""
+def start_quiz(course_id, teacher, q, seconds=DEFAULT_SECONDS, offset=0, rest=None):
+    """문제(quiz_questions 행 모양)를 반에 보낸다 → 상태. 이미 열린 문제가 있으면 그것을 끝낸다.
+    rest = 함께 낼 문제들: 교육생마다 답을 고르면 바로 자기 다음 문제로 넘어가고(다른 사람을 기다리지 않음),
+    마지막 문제를 풀면 바로 자기 결과를 본다. 제한 시간은 문제 수만큼 늘어난다(문제마다 seconds 초)."""
     members = _members(course_id)
-    if set_state is None and rest:
-        set_state = {"total": 1 + len(rest), "rest": list(rest), "done": []}
-    qid = str(uuid.uuid4())
-    store.insert_rows("live_ox", [{"id": qid, "course_id": course_id, "teacher_id": teacher["id"],
-                                   "book_id": q.get("book_id"), "question_id": q.get("id") if q.get("book_id") else None,
-                                   "question": q["question"], "answer": q["answer"], "seconds": seconds,
-                                   "targets": len(members), "started_at": _wall()}], returning=False)
-    quiz = {"id": qid, "course_id": course_id, "teacher_id": teacher["id"], "q": q, "seconds": seconds,
-            "members": members, "answers": {}, "phase": "prep", "ready": False, "created": _now(),
+    qs = [q, *(rest or [])]
+    at = _wall()
+    parts = [{"id": str(uuid.uuid4()), "q": x, "answers": {}, "stats": None} for x in qs]
+    store.insert_rows("live_ox", [{"id": part["id"], "course_id": course_id, "teacher_id": teacher["id"],
+                                   "book_id": part["q"].get("book_id"),
+                                   "question_id": part["q"].get("id") if part["q"].get("book_id") else None,
+                                   "question": part["q"]["question"], "answer": part["q"]["answer"], "seconds": seconds,
+                                   "targets": len(members), "started_at": at} for part in parts], returning=False)
+    # id·q·answers 는 첫 문제의 것 (한 문제일 때와 교사 화면이 그대로 쓴다)
+    quiz = {"id": parts[0]["id"], "course_id": course_id, "teacher_id": teacher["id"], "q": q,
+            "seconds": seconds * len(parts), "parts": parts,
+            "members": members, "answers": parts[0]["answers"], "phase": "prep", "ready": False, "created": _now(),
             "open_at": None, "ends_at": None, "ended_at": None, "stats": None,
-            "explain": None, "explain_status": "none", "explain_busy": set(), "offset": offset,
-            "set": set_state, "index": len(set_state["done"]) if set_state else 0}
+            "explain": None, "explain_status": "none", "explain_busy": set(), "offset": offset}
     with _lock:
         old = _live.get(course_id)
-        if old and old.get("set") and old["set"] is not set_state:
-            old["set"]["stopped"] = True  # 새 문제를 보내면 이어서 내던 문제는 그만둔다
         if old and old["phase"] != "ended":
             _finish(old)
         _live[course_id] = quiz
     _bg(_prepare, quiz)
-    if notify:
-        push.send(list(members), "live_ox", data={"course_id": course_id})  # 휴대폰 알림 (앱이 꺼져 있어도)
+    push.send(list(members), "live_ox", data={"course_id": course_id})  # 휴대폰 알림 (앱이 꺼져 있어도)
     return quiz
+
+
+def _my_index(quiz, uid):
+    """이 교육생이 지금 풀 문제 번호 (0부터) = 이미 답한 문제 수."""
+    return sum(1 for part in quiz["parts"] if uid in part["answers"])
 
 
 def _get_quiz(quiz_id):
@@ -353,22 +343,24 @@ def _q_lang(q, lang):
 
 
 def _student_view(quiz, uid, lang):
-    q = quiz["q"]
+    parts = quiz["parts"]
+    n = len(parts)
+    ended = quiz["phase"] == "ended"
+    idx = _my_index(quiz, uid)
+    part = parts[min(idx, n - 1)] if n > 1 else parts[0]
+    q = part["q"]
     tr = _q_lang(q, lang)
     t = _now()
-    mine = quiz["answers"].get(uid)
+    mine = part["answers"].get(uid)
     out = {"id": quiz["id"], "phase": quiz["phase"], "question": q["question"],
            "tr": tr.get("question") if tr else None, "seconds": quiz["seconds"],
            "left": max(0, round(quiz["ends_at"] - t, 1)) if quiz["phase"] == "open" else None,
            "my_answer": mine[0] if mine else None, "result": None,
-           "set_index": quiz.get("index") or 0, "set_total": (quiz.get("set") or {}).get("total") or 1,
-           "set_results": None}
-    st = quiz.get("set")
-    ended = quiz["phase"] == "ended"
-    if st:
-        # 여러 문제: 마지막 문제까지 끝나야 결과를 보여 준다
-        if ended and (not st["rest"] or st.get("stopped")):
-            out["set_results"] = [_set_row(x, uid, lang) for x in [*st["done"], quiz]]
+           "set_index": min(idx, n - 1) if n > 1 else 0, "set_total": n, "set_results": None}
+    if n > 1:
+        # 여러 문제: 자기 마지막 문제까지 풀었거나 시간이 끝나면 결과를 한꺼번에 보여 준다
+        if ended or idx >= n:
+            out["set_results"] = [_set_row(x, uid, lang) for x in parts]
         return out
     # 한 문제: 답을 고르면 바로 맞았는지 보여 준다 (반 정답률은 문제가 끝난 뒤에)
     if ended or mine:
@@ -385,15 +377,15 @@ def _student_view(quiz, uid, lang):
     return out
 
 
-def _set_row(quiz, uid, lang):
-    """여러 문제 결과의 한 줄."""
-    q = quiz["q"]
+def _set_row(part, uid, lang):
+    """여러 문제 결과의 한 줄 (반 정답률은 모두 끝난 뒤에)."""
+    q = part["q"]
     tr = _q_lang(q, lang)
-    mine = quiz["answers"].get(uid)
+    mine = part["answers"].get(uid)
     return {"question": q["question"], "tr": tr.get("question") if tr else None, "answer": q["answer"],
             "my_answer": mine[0] if mine else None, "correct": (mine[0] == q["answer"]) if mine else None,
             "explanation": q.get("explanation") or "", "tr_explanation": tr.get("explanation") if tr else None,
-            "rate": (quiz.get("stats") or {}).get("rate")}
+            "rate": (part.get("stats") or {}).get("rate")}
 
 
 def _teacher_view(quiz):
@@ -402,11 +394,12 @@ def _teacher_view(quiz):
     ans = quiz["answers"]
     o = sum(1 for a, _ in ans.values() if a == 0)
     names = quiz["members"]
+    done = quiz["parts"][-1]["answers"]  # 여러 문제면 마지막 문제까지 다 푼 사람
     out = {"id": quiz["id"], "course_id": quiz["course_id"], "phase": quiz["phase"], "question": q["question"],
            "answer": q["answer"], "explanation": q.get("explanation") or "", "page": q.get("page"),
            "seconds": quiz["seconds"], "left": max(0, round(quiz["ends_at"] - t, 1)) if quiz["phase"] == "open" else None,
-           "targets": len(names), "answered": len(ans), "o": o, "x": len(ans) - o,
-           "waiting": sorted(n for uid, n in names.items() if uid not in ans),
+           "targets": len(names), "answered": len(done), "o": o, "x": len(ans) - o,
+           "waiting": sorted(n for uid, n in names.items() if uid not in done), "set_total": len(quiz["parts"]),
            "wrong": [], "stats": quiz["stats"], "explain_status": quiz["explain_status"],
            "explain": (quiz.get("explain") or {}).get("ko")}
     if quiz["phase"] == "ended":
@@ -443,11 +436,6 @@ def live_now(lang: str = "ko", authorization: str | None = Header(None)):
                 continue
             _tick(quiz)
             if quiz["phase"] == "prep":
-                if quiz.get("index"):  # 이어서 내는 다음 문제를 준비하는 중
-                    return {"quiz": {"id": quiz["id"], "phase": "wait", "question": "", "tr": None,
-                                     "seconds": quiz["seconds"], "left": None, "my_answer": None, "result": None,
-                                     "set_index": quiz["index"], "set_total": quiz["set"]["total"], "set_results": None},
-                            "launches": launches, "gifts": gifts}
                 continue
             if quiz["phase"] == "ended" and _now() - quiz["ended_at"] > KEEP_ENDED:
                 continue
@@ -468,6 +456,7 @@ class AnswerBody(BaseModel):
     quiz_id: str
     answer: int
     lang: str = "ko"
+    index: int | None = None    # 여러 문제일 때 화면에 보이던 문제 번호 (두 번 눌러 다음 문제에 답이 들어가는 것을 막는다)
 
 
 @router.post("/live/answer")
@@ -479,11 +468,13 @@ def live_answer(body: AnswerBody, user=Depends(accounts.current_user)):
         _err(404, "not_found")
     with _lock:
         if quiz["phase"] == "open" and _now() <= quiz["ends_at"] + GRACE:
-            if user["id"] in quiz["answers"]:
+            parts = quiz["parts"]
+            i = _my_index(quiz, user["id"])
+            if i >= len(parts) or (body.index is not None and body.index != i):
                 _err(409, "live_answered")  # 한 번 고르면 바꿀 수 없다
-            quiz["answers"][user["id"]] = (body.answer, _wall())
-            if len(quiz["answers"]) >= len(quiz["members"]):
-                _finish(quiz)  # 모두 답했으면 시간을 기다리지 않는다
+            parts[i]["answers"][user["id"]] = (body.answer, _wall())
+            if len(parts[-1]["answers"]) >= len(quiz["members"]):
+                _finish(quiz)  # 모두 끝까지 답했으면 시간을 기다리지 않는다
             return {"ok": True, "quiz": _student_view(quiz, user["id"], daily._lang(body.lang))}
     _err(409, "live_closed")
 

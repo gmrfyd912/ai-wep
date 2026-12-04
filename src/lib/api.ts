@@ -1585,10 +1585,10 @@ export type LiveNow = {
     explain_status: "none" | "making" | "ready" | "failed";
     explain: string | null;
   } | null;
-  /** 여러 문제를 이어서 낼 때: 지금 몇 번째(0부터)·모두 몇 문제 */
+  /** 여러 문제를 낼 때: 내가 지금 풀 문제(0부터)·모두 몇 문제. 답을 고르면 다른 사람을 기다리지 않고 넘어간다 */
   set_index?: number;
   set_total?: number;
-  /** 여러 문제가 다 끝난 뒤의 결과 (한 문제일 때는 result) */
+  /** 여러 문제: 내 마지막 문제까지 풀었거나 시간이 끝난 뒤의 결과 (한 문제일 때는 result) */
   set_results?: LiveSetRow[] | null;
 };
 export type LiveSetRow = {
@@ -1606,9 +1606,9 @@ export type LaunchNews = { id: string; name: string; kind: GameShipKind; at: str
 /** 관리자(선생님)가 보낸 게임 자원 (받은 것만) */
 export type GameGift = { id: string; memo: string; at: string | null; steel?: number; rods?: number; tech?: number; passes?: number; fame?: number };
 export const getLiveNow = (lang: string) => request<{ quiz: LiveNow | null; launches?: LaunchNews[]; gifts?: GameGift[] }>(`/live/now?lang=${lang}`, {}, 8000);
-/** 답 고르기: 한 번 고르면 바꿀 수 없다. 한 문제짜리는 답과 함께 맞았는지가 바로 온다 */
-export const answerLive = (quiz_id: string, answer: number, lang = "ko") =>
-  request<{ ok: boolean; quiz?: LiveNow }>("/live/answer", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ quiz_id, answer, lang }) }, 8000);
+/** 답 고르기: 한 번 고르면 바꿀 수 없다. 한 문제짜리는 맞았는지가, 여러 문제는 자기 다음 문제(마지막이면 결과)가 바로 온다 */
+export const answerLive = (quiz_id: string, answer: number, lang = "ko", index?: number) =>
+  request<{ ok: boolean; quiz?: LiveNow }>("/live/answer", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ quiz_id, answer, lang, index }) }, 8000);
 
 /** 교사 실시간 화면 */
 export type LiveTeacher = {
