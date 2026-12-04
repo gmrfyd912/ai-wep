@@ -55,6 +55,7 @@ export default function AdminHome() {
         { icon: "phone-portrait-outline", title: t("av_title"), desc: t("av_desc"), href: "/manage/app-version" },
         { icon: "notifications-outline", title: t("push_title"), desc: t("push_desc"), href: "/manage/push" },
         { icon: "mic-outline", title: t("ls_title"), desc: t("lset_desc"), href: "/manage/lessons" },
+        { icon: "language-outline", title: t("gl_title"), desc: t("gl_desc"), href: "/manage/glossary" },
       ],
     },
     {

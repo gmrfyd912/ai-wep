@@ -2810,6 +2810,12 @@ export const openLessonCaption = (id: string, code = "") =>
   request<{ code: string }>(`/lessons/${id}/caption`, jsonInit("POST", { code }), 10000);
 export const pushLessonCaption = (id: string, code: string, seq: number, ko: CaptionPart, tr: Record<string, CaptionPart>) =>
   request<{ ack: number; watching: boolean; rt: string[] }>(`/lessons/${id}/caption/push`, jsonInit("POST", { code, seq, ko, tr }), 6000);
+// 용접 용어집 (관리자): ai = AI 가 채워서 아직 확인 전인 언어
+export type GlossaryItem = { ko: string; tr: Record<string, string>; ai: string[] };
+export type GlossaryInfo = { items: GlossaryItem[]; langs: string[]; max: number; ai_on: boolean };
+export const getGlossary = () => request<GlossaryInfo>("/manage/glossary");
+export const saveGlossary = (items: GlossaryItem[]) => request<GlossaryInfo>("/manage/glossary", jsonInit("PUT", { items }), 20000);
+export const fillGlossary = () => request<GlossaryInfo & { filled: number }>("/manage/glossary/fill", { method: "POST" }, 150000);
 /** 교실 PC 에서 여는 자막 주소 */
 export const CAPTION_URL = "gmrfyd912.github.io/ai-wep/caption";
 export const sendLessonLines = (id: string, lines: LessonLine[], seconds: number) =>

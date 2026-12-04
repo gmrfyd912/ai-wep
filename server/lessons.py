@@ -97,12 +97,13 @@ def _book_terms():
     return out
 
 
-def terms():
+def terms(limit=6000):
+    import glossary
     extra = [t.strip() for t in re.split(r"[,\n]", settings().get("terms") or "") if t.strip()]
     seen, out, size = set(), [], 0
-    for t in [*extra, *BASE_TERMS, *_book_terms()]:
+    for t in [*extra, *glossary.ko_terms(), *BASE_TERMS, *_book_terms()]:
         t = t[:40]
-        if t in seen or size + len(t) > 6000:  # 받아쓰기 서비스가 받는 글자 수 안에서
+        if t in seen or size + len(t) > limit:  # 받아쓰기 서비스가 받는 글자 수 안에서
             continue
         seen.add(t)
         out.append(t)
@@ -112,7 +113,7 @@ def terms():
 
 # ---- 받아쓰기 임시 열쇠 ----
 
-def _stt(lang="ko", tr=""):
+def _stt(lang="ko", tr="", tr_app=""):
     """tr = 실시간 번역할 언어 (받아쓰기 서비스의 언어 이름, 교실 화면 자막용). 연결 하나에 언어 하나만 된다."""
     key = os.environ.get("SONIOX_API_KEY")
     if not key:
@@ -144,7 +145,13 @@ def _stt(lang="ko", tr=""):
         },
     }
     if tr:
+        import glossary
         out["config"]["translation"] = {"type": "one_way", "target_language": tr}
+        # 용어집: 이 언어로 옮길 말을 알려 준다. 서비스가 받는 길이(8000 토큰) 안에 들도록 용어 목록을 줄인다.
+        pairs = glossary.pairs(tr_app or tr)
+        if pairs:
+            out["config"]["context"]["terms"] = terms(3000)
+            out["config"]["context"]["translation_terms"] = pairs
     return out
 
 
@@ -282,7 +289,7 @@ def new_key(lesson_id: str, body: KeyBody, user=Depends(accounts.current_user)):
     import caption
     if body.tr and body.tr not in caption.RT_LANGS:
         _err(400, "caption_bad_lang")
-    return {"stt": _stt(body.lang, caption.RT_LANGS.get(body.tr, ""))}
+    return {"stt": _stt(body.lang, caption.RT_LANGS.get(body.tr, ""), body.tr)}
 
 
 class Line(BaseModel):
@@ -655,8 +662,10 @@ def _translated(row, lang):
             return got
         src = {"title": fresh.get("title") or "", **(fresh.get("content") or {})}
         try:
-            out = daily._ask(report.model_name(), SUM_TR_SYSTEM.format(lang=daily.LANG_NAMES[lang]),
-                             json.dumps(src, ensure_ascii=False), 4000, timeout=90)
+            import glossary
+            text = json.dumps(src, ensure_ascii=False)
+            out = daily._ask(report.model_name(), SUM_TR_SYSTEM.format(lang=daily.LANG_NAMES[lang]) + glossary.hint(lang, text),
+                             text, 4000, timeout=90)
         except Exception as e:  # noqa: BLE001
             print("[lesson] 요약 번역 실패", str(e)[:200], flush=True)
             return None
