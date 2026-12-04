@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
@@ -8,7 +8,7 @@ import { Avatar } from "@/components/Avatar";
 import { EvalHomeCard } from "@/components/EvalHomeCard";
 import { ScoreSpark } from "@/components/ScoreSpark";
 import { AppButton, Card, ErrorRetry, LoadingView, Screen, type IconName } from "@/components/ui";
-import { claimHomeBonus, getStudentHome, type StudentHome } from "@/lib/api";
+import { claimHomeBonus, getLessonLive, getStudentHome, type StudentHome } from "@/lib/api";
 import { ProgressBar } from "@/screens/TextbookParts";
 import { printed } from "@/screens/TheoryHome";
 import { useSession } from "@/state/session";
@@ -74,6 +74,7 @@ function HomeBody({ d, onChange }: { d: StudentHome; onChange: (d: StudentHome) 
 
   return (
     <>
+      <LessonLive />
       <EvalHomeCard />
       {rows.length ? (
         <Card style={styles.card}>
@@ -107,6 +108,35 @@ function HomeBody({ d, onChange }: { d: StudentHome; onChange: (d: StudentHome) 
       <Yard y={d.yard} />
       <News n={d.news} />
     </>
+  );
+}
+
+/** 웰디가 지금 우리 반 수업을 듣고 있으면 알려 주는 띠 (30초마다 확인) */
+function LessonLive() {
+  const { t } = useTranslation();
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const check = () =>
+      getLessonLive()
+        .then((r) => alive && setName(r.live ? r.course_name ?? "" : null))
+        .catch(() => null);
+    check();
+    const id = setInterval(check, 30000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, []);
+  if (name == null) return null;
+  return (
+    <Card style={styles.lesson}>
+      <Ionicons name="ear-outline" size={22} color={colors.primaryText} />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.cardTitle}>{t("ls_stuTitle")}</Text>
+        <Text style={styles.todoSub}>{t("ls_stuDesc")}</Text>
+      </View>
+    </Card>
   );
 }
 
@@ -317,6 +347,7 @@ function shortDate(iso: string) {
 }
 
 const styles = StyleSheet.create({
+  lesson: { flexDirection: "row", alignItems: "center", gap: space.md, backgroundColor: colors.primaryDim },
   hero: {
     flexDirection: "row",
     alignItems: "center",

@@ -2731,3 +2731,56 @@ export const removePushToken = (token: string) =>
 export const getPushSettings = () => request<PushSettings>("/manage/push");
 export const savePushSettings = (v: PushSettings) => request<PushSettings>("/manage/push", jsonInit("PUT", v));
 export const testPush = () => request<{ sent: number }>("/manage/push/test", { method: "POST" });
+
+// ---- 수업 듣기 웰디 1번: 받아쓰기와 수업 기록 ----
+
+export type Lesson = {
+  id: string;
+  course_id: string;
+  course_name: string;
+  teacher_id: string | null;
+  started_at: string;
+  ended_at: string | null;
+  /** 실제로 들은 시간(초) */
+  seconds: number;
+  /** 받아쓴 문장 수 */
+  lines: number;
+  /** 지금 듣는 중 */
+  live: boolean;
+};
+export type LessonLine = { seq: number; at_s: number; speaker: string; text: string };
+/** 받아쓰기 서비스 연결 정보: 주소와 맨 처음 보낼 설정 (임시 열쇠가 들어 있다) */
+export type LessonStt = { url: string; config: Record<string, unknown> };
+export type LessonConfig = {
+  on: boolean;
+  can: boolean;
+  /** left_s = 이번 달 남은 시간(초), null 이면 한도 없음 */
+  courses: { id: string; name: string; used_s: number; left_s: number | null }[];
+  keep_days?: number;
+  /** 끝나지 않은 내 수업 */
+  active: Lesson | null;
+};
+export type LessonSettings = { on: boolean; keep_days: number; month_hours: number; terms: string };
+export type LessonSettingsInfo = LessonSettings & {
+  has_key: boolean;
+  month_used_s: number;
+  month_lessons: number;
+  base_terms: number;
+  book_terms: number;
+};
+
+export const getLessonConfig = () => request<LessonConfig>("/lessons/config");
+export const startLesson = (course_id: string, lang: string) =>
+  request<{ lesson: Lesson; stt: LessonStt }>("/lessons/start", jsonInit("POST", { course_id, lang }));
+export const getLessonKey = (id: string, lang: string) =>
+  request<{ stt: LessonStt }>(`/lessons/${id}/key`, jsonInit("POST", { lang }));
+export const sendLessonLines = (id: string, lines: LessonLine[], seconds: number) =>
+  request<{ saved: number; over: boolean }>(`/lessons/${id}/lines`, jsonInit("POST", { lines, seconds }), 15000);
+export const endLesson = (id: string, seconds: number) => request<Lesson>(`/lessons/${id}/end`, jsonInit("POST", { seconds }));
+export const getLessons = (courseId?: string) =>
+  request<{ lessons: Lesson[]; keep_days: number }>(`/lessons${courseId ? `?course_id=${courseId}` : ""}`);
+export const getLessonLive = () => request<{ live: boolean; course_name?: string }>("/lessons/live-now", {}, 10000);
+export const getLesson = (id: string) => request<{ lesson: Lesson; lines: LessonLine[] }>(`/lessons/${id}`);
+export const deleteLesson = (id: string) => request<{ ok: boolean }>(`/lessons/${id}`, { method: "DELETE" });
+export const getLessonSettings = () => request<LessonSettingsInfo>("/manage/lessons");
+export const saveLessonSettings = (v: LessonSettings) => request<LessonSettings>("/manage/lessons", jsonInit("PUT", v));

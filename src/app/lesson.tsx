@@ -1,0 +1,226 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
+import { useTranslation } from "react-i18next";
+
+import { VOICE } from "@/components/StudyBuddy";
+import { AppButton, Body, Card, Chips, ErrorRetry, ListRow, LoadingView, Screen, SectionTitle } from "@/components/ui";
+import { endLesson, getLessonConfig, getLessons, type Lesson, type LessonConfig } from "@/lib/api";
+import { LESSON_SUPPORTED, pauseLesson, resumeLesson, startLessonListen, stopLesson, useLesson } from "@/lib/lesson";
+import { colors, font, radius, space } from "@/theme";
+
+const NOTICE_KEY = "aiwep.lessonNotice";
+const ERR = ["lesson_no_key", "lesson_stt_down", "lesson_stt_balance", "lesson_off", "lesson_month_limit", "lesson_busy", "lesson_ended", "mic"] as const;
+
+export const clock = (s: number) => {
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return h ? `${h}:${p(m)}:${p(s % 60)}` : `${p(m)}:${p(s % 60)}`;
+};
+export const lessonDate = (iso: string, lang: string) =>
+  new Date(iso).toLocaleString(lang, { month: "short", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
+
+/** 수업 듣기 웰디 (교사): 시작·잠깐 멈춤·끝, 받아쓰는 글자, 지난 수업 */
+export default function LessonScreen() {
+  const { t, i18n } = useTranslation();
+  const st = useLesson();
+  const [cfg, setCfg] = useState<LessonConfig | null>(null);
+  const [past, setPast] = useState<Lesson[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [course, setCourse] = useState("");
+  const [notice, setNotice] = useState(false);
+  const [confirmEnd, setConfirmEnd] = useState(false);
+  const [err, setErr] = useState("");
+  const [done, setDone] = useState<Lesson | null>(null);
+  const box = useRef<ScrollViewInstance | null>(null);
+  const lang = (VOICE[i18n.language] ?? i18n.language).slice(0, 2);
+
+  const load = useCallback(() => {
+    setFailed(false);
+    Promise.all([getLessonConfig(), getLessons()])
+      .then(([c, l]) => {
+        setCfg(c);
+        setPast(l.lessons);
+        setCourse((v) => v || c.active?.course_id || c.courses[0]?.id || "");
+      })
+      .catch(() => setFailed(true));
+  }, []);
+  useFocusEffect(load);
+
+  const say = (code: string | null | undefined) =>
+    code ? ((ERR as readonly string[]).includes(code) ? t(`ls_err_${code as (typeof ERR)[number]}`) : t("error_network")) : "";
+  useEffect(() => {
+    if (st.error) setErr(say(st.error));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [st.error]);
+
+  const begin = async (resume?: Lesson) => {
+    setErr("");
+    setDone(null);
+    if (!resume && (await AsyncStorage.getItem(NOTICE_KEY)) !== "ok") return setNotice(true);
+    const e = await startLessonListen(resume?.course_id ?? course, lang, resume);
+    if (e) setErr(say(e));
+  };
+  const agree = async () => {
+    await AsyncStorage.setItem(NOTICE_KEY, "ok");
+    setNotice(false);
+    await begin();
+  };
+  const finish = async () => {
+    setConfirmEnd(false);
+    const l = await stopLesson();
+    setDone(l);
+    load();
+  };
+  const endOld = async (l: Lesson) => {
+    try {
+      await endLesson(l.id, l.seconds);
+    } catch {
+      setErr(t("error_network"));
+    }
+    load();
+  };
+
+  if (failed) return <Screen><ErrorRetry onRetry={load} /></Screen>;
+  if (!cfg) return <Screen><LoadingView /></Screen>;
+
+  const busy = st.status !== "idle";
+  const pick = cfg.courses.find((c) => c.id === course);
+  const old = !busy && cfg.active ? cfg.active : null;
+  const shown = st.lines.slice(-40);
+
+  return (
+    <Screen>
+      {busy ? (
+        <>
+          <Card style={styles.card}>
+            <View style={styles.row}>
+              <View style={[styles.dot, { backgroundColor: st.status === "live" ? colors.danger : colors.faint }]} />
+              <Text style={styles.status}>
+                {st.status === "live" ? t("ls_live") : st.status === "paused" ? t("ls_paused") : st.status === "ending" ? t("ls_ending") : st.status === "starting" ? t("ls_starting") : t("ls_reconnecting")}
+              </Text>
+              <Text style={styles.clock}>{clock(st.seconds)}</Text>
+            </View>
+            <Text style={styles.meta}>{st.lesson?.course_name ?? ""}</Text>
+            <View style={styles.row}>
+              <Ionicons name={st.bg === "on" ? "moon-outline" : "sunny-outline"} size={16} color={colors.muted} />
+              <Text style={[styles.meta, { flex: 1 }]}>{st.bg === "on" ? t("ls_bgOn") : t("ls_bgOff")}</Text>
+            </View>
+            {st.unsent > 20 ? <Text style={[styles.meta, { color: colors.warning }]}>{t("ls_unsent", { n: st.unsent })}</Text> : null}
+          </Card>
+
+          <Card style={styles.card}>
+            <ScrollView ref={box} style={styles.box} nestedScrollEnabled onContentSizeChange={() => box.current?.scrollToEnd({ animated: true })}>
+              {shown.length === 0 && !st.partial ? <Text style={styles.meta}>{t("ls_waiting")}</Text> : null}
+              {shown.map((l) => (
+                <Text key={l.seq} style={styles.line}>{l.text}</Text>
+              ))}
+              {st.partial ? <Text style={[styles.line, { color: colors.faint }]}>{st.partial}</Text> : null}
+            </ScrollView>
+          </Card>
+
+          {confirmEnd ? (
+            <Card style={styles.card}>
+              <Text style={styles.status}>{t("ls_endAsk")}</Text>
+              <AppButton label={t("ls_endYes")} icon="stop-circle-outline" variant="danger" onPress={finish} />
+              <AppButton label={t("ls_endNo")} variant="secondary" onPress={() => setConfirmEnd(false)} />
+            </Card>
+          ) : (
+            <>
+              {st.status === "paused" ? (
+                <AppButton label={t("ls_resume")} icon="play-outline" onPress={async () => setErr(say(await resumeLesson()))} />
+              ) : (
+                <AppButton label={t("ls_pause")} icon="pause-outline" variant="secondary" onPress={pauseLesson} disabled={st.status !== "live" && st.status !== "reconnecting"} />
+              )}
+              <AppButton label={t("ls_end")} icon="stop-circle-outline" variant="secondary" onPress={() => setConfirmEnd(true)} disabled={st.status === "ending" || st.status === "starting"} loading={st.status === "ending"} />
+            </>
+          )}
+        </>
+      ) : !cfg.on ? (
+        <Body muted>{t("ls_err_lesson_off")}</Body>
+      ) : !LESSON_SUPPORTED ? (
+        <Body muted>{t("ls_webOnly")}</Body>
+      ) : notice ? (
+        <Card style={styles.card}>
+          <Text style={styles.status}>{t("ls_noticeTitle")}</Text>
+          <Text style={styles.body}>{t("ls_notice1")}</Text>
+          <Text style={styles.body}>{t("ls_notice2", { days: cfg.keep_days ?? 30 })}</Text>
+          <Text style={styles.body}>{t("ls_notice3")}</Text>
+          <AppButton label={t("ls_noticeOk")} icon="mic-outline" onPress={agree} />
+          <AppButton label={t("common_cancel")} variant="secondary" onPress={() => setNotice(false)} />
+        </Card>
+      ) : (
+        <>
+          <Body muted>{t("ls_intro", { days: cfg.keep_days ?? 30 })}</Body>
+          {done ? (
+            <Card style={styles.card} onPress={() => router.push({ pathname: "/lesson-view", params: { id: done.id } })}>
+              <View style={styles.row}>
+                <Ionicons name="checkmark-circle" size={22} color={colors.success} />
+                <Text style={[styles.status, { flex: 1 }]}>{t("ls_saved", { time: clock(done.seconds) })}</Text>
+                <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+              </View>
+            </Card>
+          ) : null}
+          {old ? (
+            <Card style={styles.card}>
+              <Text style={styles.status}>{t("ls_oldTitle")}</Text>
+              <Text style={styles.meta}>{`${old.course_name} · ${lessonDate(old.started_at, i18n.language)} · ${clock(old.seconds)}`}</Text>
+              <AppButton label={t("ls_oldResume")} icon="mic-outline" onPress={() => begin(old)} />
+              <AppButton label={t("ls_oldEnd")} variant="secondary" onPress={() => endOld(old)} />
+            </Card>
+          ) : cfg.courses.length === 0 ? (
+            <Body muted>{t("ls_noCourse")}</Body>
+          ) : (
+            <>
+              {cfg.courses.length > 1 ? (
+                <Chips options={cfg.courses.map((c) => ({ value: c.id, label: c.name }))} value={course} onChange={setCourse} />
+              ) : null}
+              {pick && pick.left_s != null ? (
+                <Text style={styles.meta}>{t("ls_left", { name: pick.name, h: Math.floor(pick.left_s / 3600), m: Math.floor((pick.left_s % 3600) / 60) })}</Text>
+              ) : null}
+              <AppButton label={t("ls_start")} icon="mic-outline" onPress={() => begin()} disabled={!pick} />
+            </>
+          )}
+        </>
+      )}
+      {err ? <Text style={{ color: colors.danger }}>{err}</Text> : null}
+
+      {!busy && cfg.can ? (
+        <>
+          <SectionTitle>{t("ls_past")}</SectionTitle>
+          {past.filter((l) => !l.live && l.id !== old?.id).length === 0 ? (
+            <Text style={styles.meta}>{t("ls_pastNone")}</Text>
+          ) : (
+            past
+              .filter((l) => !l.live && l.id !== old?.id)
+              .map((l) => (
+                <ListRow
+                  key={l.id}
+                  icon="document-text-outline"
+                  title={`${lessonDate(l.started_at, i18n.language)} · ${l.course_name}`}
+                  desc={t("ls_pastDesc", { time: clock(l.seconds), n: l.lines })}
+                  onPress={() => router.push({ pathname: "/lesson-view", params: { id: l.id } })}
+                />
+              ))
+          )}
+          <Text style={styles.meta}>{t("ls_keep", { days: cfg.keep_days ?? 30 })}</Text>
+        </>
+      ) : null}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { gap: space.sm },
+  row: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  dot: { width: 12, height: 12, borderRadius: radius.md },
+  status: { color: colors.text, fontSize: font.body, fontWeight: "800" },
+  clock: { marginLeft: "auto", color: colors.text, fontSize: 22, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  meta: { color: colors.muted, fontSize: 13, lineHeight: 18 },
+  body: { color: colors.text, fontSize: 15, lineHeight: 22 },
+  box: { height: 260 },
+  line: { color: colors.text, fontSize: 16, lineHeight: 24, marginBottom: 6 },
+});
