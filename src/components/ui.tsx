@@ -16,6 +16,7 @@ import {
   type ViewInstance,
   type ViewStyle,
 } from "react-native";
+import { lastApiError } from "@/lib/api";
 import { useTranslation } from "react-i18next";
 import { BottomTabBarHeightContext } from "expo-router/js-tabs";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -434,6 +435,7 @@ export function ErrorRetry({ text, onRetry }: { text?: string; onRetry?: () => v
     <View style={styles.state}>
       <Ionicons name="cloud-offline-outline" size={40} color={colors.danger} />
       <Text style={styles.stateText}>{text ?? t("error_network")}</Text>
+      {lastApiError() ? <Text style={{ color: colors.faint, fontSize: 12 }}>{`(${lastApiError()})`}</Text> : null}
       {onRetry ? <AppButton label={t("common_retry")} icon="refresh" variant="secondary" onPress={onRetry} /> : null}
     </View>
   );

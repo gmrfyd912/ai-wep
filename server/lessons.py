@@ -666,3 +666,48 @@ def get_summary(sid: str, lang: str = "ko", user=Depends(accounts.current_user))
         if tr:
             return _sum_out(row, names, tr, lang, True)
     return _sum_out(row, names)
+
+
+# ---- 수업 중 음성 명령: "웰디야 돌발 OX 내줘" ----
+# 앱이 받아쓴 글에서 명령을 알아듣고(5초 확인 뒤) 여기를 부른다. 최근 수업 내용으로 OX 를 만들어 반에 보낸다.
+
+OX_MINUTES = 10   # 예시 값: 최근 몇 분의 수업 내용으로 문제를 만들지
+OX_MIN_CHARS = 60
+
+
+class OxBody(BaseModel):
+    minutes: int = OX_MINUTES
+
+
+@router.post("/lessons/{lesson_id}/ox")
+def lesson_ox(lesson_id: str, body: OxBody, user=Depends(accounts.current_user)):
+    import live
+    import textbook
+    row = _mine(lesson_id, user)
+    if row.get("status") != "live":
+        _err(409, "lesson_ended")
+    minutes = max(1, min(60, body.minutes))
+    since = max(0, int(row.get("seconds") or 0) - minutes * 60)
+    lines = store.select("lesson_lines", {"lesson_id": f"eq.{lesson_id}", "at_s": f"gte.{since}",
+                                          "select": "seq,text", "order": "seq.asc", "limit": "1000"})
+    # 명령으로 한 말("웰디야 돌발 OX 내줘")은 문제 재료에서 뺀다
+    text = "\n".join(ln["text"] for ln in lines if not re.search(r"웰\s?디", ln["text"]))
+    if len(text) < OX_MIN_CHARS:
+        _err(400, "lesson_ox_short")
+    if not live._members(row["course_id"]):
+        _err(400, "live_no_students")
+    try:
+        qs = live.make_ox(text[-12000:], "오늘 수업", 1)
+    except RuntimeError as e:
+        print("[lesson] OX 만들기 실패", str(e)[:200], flush=True)
+        _err(502, "lesson_ai_failed")
+    if not qs:
+        _err(502, "lesson_ai_failed")
+    q = {**qs[0], "page": None}
+    book = textbook.current_book()
+    if book:  # 저장해 두면 번역·학습 보드에 쓸 수 있다 (매일 문제에는 안 나옴)
+        q = live.save_question(book["id"], q, source="live", status="live", user_id=user["id"])
+    else:
+        q = {**q, "id": None, "book_id": None, "translations": {}}
+    live.start_quiz(row["course_id"], user, q, live.DEFAULT_SECONDS, (book or {}).get("page_offset") or 0)
+    return {"question": q["question"], "answer": q["answer"]}

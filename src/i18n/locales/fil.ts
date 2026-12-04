@@ -3121,6 +3121,21 @@ const fil: Translation = {
   lset_summary: "Gamitin ang buod ng klase",
   lset_summaryHint: "Kapag naka-off, isinusulat pa rin ang klase pero hindi makakagawa ng buod. May kaunting gastos sa AI ang bawat buod at bawat salin.",
   push_lessonSummary: "Dumating ang buod ng klase",
+  // 수업 중 음성 명령
+  ls_cmdHint: "Puwedeng utusan sa boses (Korean): \"웰디야 돌발 OX 내줘\" (biglaang OX) · \"웰디야 잠깐 멈춰\" (pause) · \"웰디야 수업 끝\" (tapusin)",
+  ls_cmdOxAsk: "Sa loob ng {{n}} segundo, gagawa ng biglaang OX mula sa klase at ipapadala sa klase.",
+  ls_cmdEndAsk: "Sa loob ng {{n}} segundo, tatapusin at ise-save ang pakikinig sa klase.",
+  ls_cmdOxMaking: "Gumagawa si Weldy ng biglaang OX… (10–20 segundo)",
+  ls_cmdOxSent: "Naipadala ang biglaang OX: {{q}}",
+  ls_cmdOxNow: "Magbigay ng biglaang OX ngayon",
+  ls_say_ox: "Magbibigay ako ng biglaang OX.",
+  ls_say_end: "Tatapusin ko ang pakikinig sa klase.",
+  ls_say_pause: "Magpo-pause ako.",
+  ls_say_sent: "Naipadala ang tanong.",
+  ls_say_fail: "Hindi nagawa ang tanong.",
+  ls_err_lesson_ox_short: "Kulang pa ang nilalaman ng klase para makagawa ng tanong. Subukan muli pagkatapos magturo nang kaunti pa.",
+  ls_err_live_no_students: "Walang trainee sa klaseng ito na tatanggap ng tanong.",
+  ls_err_lesson_ai_failed: "Hindi nagawa ang tanong. Subukan muli maya-maya.",
 };
 
 export default fil;

@@ -3121,6 +3121,21 @@ const en: Translation = {
   lset_summary: "Use class summaries",
   lset_summaryHint: "If off, classes are still written down but summaries cannot be made. Each summary and each language translation costs a little AI usage.",
   push_lessonSummary: "Class summary arrived",
+  // 수업 중 음성 명령
+  ls_cmdHint: "Voice commands (in Korean): \"웰디야 돌발 OX 내줘\" (pop OX) · \"웰디야 잠깐 멈춰\" (pause) · \"웰디야 수업 끝\" (end class)",
+  ls_cmdOxAsk: "In {{n}} s, a pop OX from the class so far will be made and sent to the class.",
+  ls_cmdEndAsk: "In {{n}} s, class listening will end and be saved.",
+  ls_cmdOxMaking: "Weldy is making a pop OX… (10–20 seconds)",
+  ls_cmdOxSent: "Pop OX sent: {{q}}",
+  ls_cmdOxNow: "Send a pop OX now",
+  ls_say_ox: "Sending a pop OX.",
+  ls_say_end: "Ending class listening.",
+  ls_say_pause: "Pausing.",
+  ls_say_sent: "Question sent.",
+  ls_say_fail: "Could not make the question.",
+  ls_err_lesson_ox_short: "There is not enough class content yet to make a question. Try again after teaching a little more.",
+  ls_err_live_no_students: "This class has no trainees to receive the question.",
+  ls_err_lesson_ai_failed: "Could not make the question. Try again shortly.",
 };
 
 export default en;

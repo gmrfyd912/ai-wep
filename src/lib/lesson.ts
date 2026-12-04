@@ -9,14 +9,19 @@
  * 수업이 끝나면 그 임시 파일을 바로 지운다 (어디에도 올리지 않는다). 그 때문에 마이크 소리가 끊기면(0만 들어옴)
  * 임시 녹음을 끄고 "화면을 켜 두기" 방식으로 바꾼다.
  */
+import * as Speech from "expo-speech";
 import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
+
+import { VOICE } from "@/components/StudyBuddy";
+import i18n from "@/i18n";
 
 import {
   endLesson,
   getLessonKey,
   NetworkError,
   sendLessonLines,
+  sendLessonOx,
   startLesson,
   type Lesson,
   type LessonLine,
@@ -41,6 +46,11 @@ export type LessonState = {
   unsent: number;
   /** 지금 마이크 소리 크기 0~1 (화면 막대용) */
   level: number;
+  /** 말로 한 명령이 실행을 기다리는 중 (until 까지 취소할 수 있다) */
+  cmd: { kind: "ox" | "end"; until: number } | null;
+  /** 돌발 OX 진행: making = 만드는 중, sent = 보냄(oxText 가 문제), 그 밖은 실패 까닭(서버 오류 이름) */
+  ox: string;
+  oxText: string;
 };
 
 type Stream = {
@@ -68,7 +78,7 @@ const QUIET_MS = 20000; // 소리를 보내는데 이만큼 답이 없으면 다
 const ZERO_MS = 5000; // 이만큼 0만 들어오면 마이크가 막힌 것
 const HOLD_FILE = "lesson-hold";
 
-let state: LessonState = { status: "idle", lesson: null, lines: [], partial: "", seconds: 0, error: null, bg: "off", unsent: 0, level: 0 };
+let state: LessonState = { status: "idle", lesson: null, lines: [], partial: "", seconds: 0, error: null, bg: "off", unsent: 0, level: 0, cmd: null, ox: "", oxText: "" };
 const subs = new Set<() => void>();
 const set = (p: Partial<LessonState>) => {
   state = { ...state, ...p };
@@ -300,8 +310,82 @@ function flush() {
   if (text) {
     // 새 배열로 바꾼다 (화면이 바뀐 것을 알아채도록)
     state = { ...state, lines: [...state.lines, { seq: nextSeq++, at_s: cur.at, speaker: cur.speaker, text }] };
+    hear(text);
   }
   cur = { text: "", speaker: "", at: 0 };
+}
+
+// ---- 말로 하는 명령: "웰디야 돌발 OX 내줘 / 잠깐 멈춰 / 수업 끝" ----
+// 받아쓴 문장에서 부르는 말("웰디야", "헤이 웰디") 뒤의 말을 본다. OX·수업 끝은 5초 동안 취소할 수 있다.
+
+const CALL_RE = /(?:(?:헤이|해이|hey)\s*(?:웰\s?디|웰지|웰리|웰띠|weldy)\s*(?:야|아)?|(?:웰\s?디|웰지|웰리|웰띠|weldy)\s*(?:야|아))[\s,.!?]*(.*)$/i;
+const CMD_WAIT_MS = 5000;
+let cmdTimer: ReturnType<typeof setTimeout> | null = null;
+let oxTimer: ReturnType<typeof setTimeout> | null = null;
+
+export function lessonCommand(text: string): "ox" | "pause" | "end" | null {
+  const m = CALL_RE.exec(text);
+  if (!m) return null;
+  const rest = m[1];
+  if (/멈춰|멈추|멈춤|정지|스톱/.test(rest)) return "pause";
+  if (/(수업|듣기)\s*(끝|종료|마쳐|마치|그만)|^(끝|종료|그만)/.test(rest)) return "end";
+  if (/돌발|오\s?엑스|o\s?x|퀴즈|문제|가즈아|가자|시작/i.test(rest)) return "ox";
+  return null;
+}
+
+function speak(key: "ls_say_ox" | "ls_say_end" | "ls_say_pause" | "ls_say_sent" | "ls_say_fail") {
+  try {
+    Speech.speak(i18n.t(key), { language: VOICE[i18n.language] ?? i18n.language, rate: 1.05 });
+  } catch {
+    // 소리를 못 내도 명령은 진행한다
+  }
+}
+
+function hear(text: string) {
+  if (state.status !== "live" || state.cmd || state.ox === "making") return;
+  const kind = lessonCommand(text);
+  if (!kind) return;
+  if (kind === "pause") {
+    speak("ls_say_pause");
+    // 문장을 다 적은 뒤에 멈춘다
+    setTimeout(pauseLesson, 0);
+    return;
+  }
+  speak(kind === "ox" ? "ls_say_ox" : "ls_say_end");
+  state = { ...state, cmd: { kind, until: Date.now() + CMD_WAIT_MS } };
+  cmdTimer = setTimeout(() => {
+    cmdTimer = null;
+    const c = state.cmd;
+    set({ cmd: null });
+    if (c?.kind === "ox") void lessonOxNow();
+    else if (c?.kind === "end") void stopLesson();
+  }, CMD_WAIT_MS);
+}
+
+/** 5초 안에 취소 */
+export function cancelLessonCmd() {
+  if (cmdTimer) clearTimeout(cmdTimer);
+  cmdTimer = null;
+  if (state.cmd) set({ cmd: null });
+}
+
+/** 지금까지 수업 내용으로 돌발 OX 를 만들어 반에 보낸다 (말로 한 명령 또는 화면 단추) */
+export async function lessonOxNow() {
+  const l = state.lesson;
+  if (!l || state.status !== "live" || state.ox === "making") return;
+  if (oxTimer) clearTimeout(oxTimer);
+  set({ ox: "making", oxText: "" });
+  try {
+    while (uploading) await new Promise((r) => setTimeout(r, 100));
+    await upload(); // 방금 한 말까지 서버에 올린 뒤에 만든다
+    const r = await sendLessonOx(l.id);
+    set({ ox: "sent", oxText: r.question });
+    speak("ls_say_sent");
+  } catch (e) {
+    set({ ox: (e instanceof NetworkError ? e.detail?.code : undefined) ?? "network" });
+    speak("ls_say_fail");
+  }
+  oxTimer = setTimeout(() => set({ ox: "", oxText: "" }), 30000);
 }
 
 type Token = { text?: string; is_final?: boolean; speaker?: string | number };
@@ -537,6 +621,7 @@ export function pauseLesson() {
   } catch {
     // 무시
   }
+  cancelLessonCmd();
   set({ status: "paused", partial: "" });
   closeWs(true);
 }
@@ -561,7 +646,8 @@ export async function stopLesson(): Promise<Lesson | null> {
   if (!l || state.status === "idle" || state.status === "ending") return null;
   const wasOpen = wsOpen;
   countOff();
-  set({ status: "ending" });
+  cancelLessonCmd();
+  set({ status: "ending", ox: "", oxText: "" });
   micOff();
   if (retryTimer) clearTimeout(retryTimer);
   retryTimer = null;
