@@ -1221,7 +1221,7 @@ const vi: Translation = {
   lo_title: "⚡ Câu hỏi OX bất ngờ!",
   lo_left: "Còn {{n}} giây",
   lo_pick: "Đúng thì bấm O, sai thì bấm X",
-  lo_sent: "Đã gửi! Có thể đổi trước khi hết giờ",
+  lo_sent: "Đã gửi!",
   lo_late: "Đã hết giờ nên không gửi được câu trả lời",
   lo_right: "Đúng rồi!",
   lo_wrong: "Sai rồi",
@@ -3122,8 +3122,8 @@ const vi: Translation = {
   lset_summaryHint: "Nếu tắt, buổi học vẫn được chép lời nhưng không tạo được tóm tắt. Mỗi bản tóm tắt và mỗi bản dịch tốn một ít chi phí AI.",
   push_lessonSummary: "Đã có tóm tắt buổi học",
   // 수업 중 음성 명령
-  ls_cmdHint: "Có thể ra lệnh bằng giọng nói (tiếng Hàn): \"웰디야 돌발 OX 내줘\" (ra câu OX) · \"웰디야 잠깐 멈춰\" (tạm dừng) · \"웰디야 수업 끝\" (kết thúc)",
-  ls_cmdOxAsk: "Sau {{n}} giây sẽ tạo câu OX bất ngờ từ nội dung buổi học và gửi cho lớp.",
+  ls_cmdHint: "Có thể ra lệnh bằng giọng nói (tiếng Hàn): \"웰디야 돌발 OX 내줘\" (ra câu OX; nói \"두 문제\" = 2 câu, \"세 문제\" = 3 câu) · \"웰디야 잠깐 멈춰\" (tạm dừng) · \"웰디야 수업 끝\" (kết thúc)",
+  ls_cmdOxAsk: "Sau {{n}} giây sẽ tạo {{count}} câu OX bất ngờ từ nội dung buổi học và gửi cho lớp.",
   ls_cmdEndAsk: "Sau {{n}} giây sẽ kết thúc nghe giảng và lưu.",
   ls_cmdOxMaking: "Weldy đang tạo câu OX… (10–20 giây)",
   ls_cmdOxSent: "Đã gửi câu OX: {{q}}",
@@ -3136,6 +3136,11 @@ const vi: Translation = {
   ls_err_lesson_ox_short: "Nội dung buổi học còn quá ít nên chưa tạo được câu hỏi. Hãy dạy thêm một chút rồi thử lại.",
   ls_err_live_no_students: "Lớp này không có học viên nào để nhận câu hỏi.",
   ls_err_lesson_ai_failed: "Không tạo được câu hỏi. Thử lại sau ít phút.",
+  lo_sentWait: "Đã gửi! Vui lòng chờ một chút.",
+  lo_waitNext: "Đang chuẩn bị câu tiếp theo…",
+  lo_setScore: "Đúng {{n}} trên {{total}} câu",
+  lo_myAnswer: "Tôi chọn {{mark}}",
+  ls_cmdOxSentN: "Đã gửi {{n}} câu OX. Câu đầu: {{q}}",
 };
 
 export default vi;

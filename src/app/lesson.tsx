@@ -136,14 +136,14 @@ export default function LessonScreen() {
           {st.cmd ? (
             <Card style={styles.card}>
               <Text style={styles.status}>
-                {t(st.cmd.kind === "ox" ? "ls_cmdOxAsk" : "ls_cmdEndAsk", { n: Math.max(1, Math.ceil((st.cmd.until - Date.now()) / 1000)) })}
+                {t(st.cmd.kind === "ox" ? "ls_cmdOxAsk" : "ls_cmdEndAsk", { n: Math.max(1, Math.ceil((st.cmd.until - Date.now()) / 1000)), count: st.cmd.count })}
               </Text>
               <AppButton label={t("common_cancel")} icon="close-outline" variant="secondary" onPress={cancelLessonCmd} />
             </Card>
           ) : st.ox ? (
             <Card style={styles.card}>
               <Text style={[styles.body, st.ox !== "making" && st.ox !== "sent" && { color: colors.danger }]}>
-                {st.ox === "making" ? t("ls_cmdOxMaking") : st.ox === "sent" ? t("ls_cmdOxSent", { q: st.oxText }) : say(st.ox)}
+                {st.ox === "making" ? t("ls_cmdOxMaking") : st.ox === "sent" ? (st.oxCount > 1 ? t("ls_cmdOxSentN", { n: st.oxCount, q: st.oxText }) : t("ls_cmdOxSent", { q: st.oxText })) : say(st.ox)}
               </Text>
             </Card>
           ) : null}
@@ -163,7 +163,7 @@ export default function LessonScreen() {
                 <AppButton label={t("ls_pause")} icon="pause-outline" variant="secondary" onPress={pauseLesson} disabled={st.status !== "live" && st.status !== "reconnecting"} />
               )}
               {st.status === "live" ? (
-                <AppButton label={t("ls_cmdOxNow")} icon="flash-outline" variant="secondary" onPress={lessonOxNow} disabled={st.ox === "making" || !!st.cmd} />
+                <AppButton label={t("ls_cmdOxNow")} icon="flash-outline" variant="secondary" onPress={() => lessonOxNow(1)} disabled={st.ox === "making" || !!st.cmd} />
               ) : null}
               <AppButton label={t("ls_end")} icon="stop-circle-outline" variant="secondary" onPress={() => setConfirmEnd(true)} disabled={st.status === "ending" || st.status === "starting"} loading={st.status === "ending"} />
             </>

@@ -1221,7 +1221,7 @@ const es: Translation = {
   lo_title: "⚡ ¡OX sorpresa!",
   lo_left: "Quedan {{n}} s",
   lo_pick: "Toca O si es verdad, X si es falso",
-  lo_sent: "¡Enviado! Puedes cambiarla hasta que acabe el tiempo",
+  lo_sent: "¡Enviado!",
   lo_late: "Se acabó el tiempo y no se envió tu respuesta",
   lo_right: "¡Correcto!",
   lo_wrong: "Incorrecto",
@@ -3122,8 +3122,8 @@ const es: Translation = {
   lset_summaryHint: "Si está desactivado, las clases se siguen transcribiendo pero no se pueden crear resúmenes. Cada resumen y cada traducción tiene un pequeño coste de IA.",
   push_lessonSummary: "Llegó el resumen de la clase",
   // 수업 중 음성 명령
-  ls_cmdHint: "Órdenes por voz (en coreano): \"웰디야 돌발 OX 내줘\" (OX sorpresa) · \"웰디야 잠깐 멈춰\" (pausa) · \"웰디야 수업 끝\" (terminar)",
-  ls_cmdOxAsk: "En {{n}} s se creará una pregunta OX sorpresa con lo visto en clase y se enviará a la clase.",
+  ls_cmdHint: "Órdenes por voz (en coreano): \"웰디야 돌발 OX 내줘\" (OX sorpresa; di \"두 문제\" para 2, \"세 문제\" para 3) · \"웰디야 잠깐 멈춰\" (pausa) · \"웰디야 수업 끝\" (terminar)",
+  ls_cmdOxAsk: "En {{n}} s se crearán {{count}} pregunta(s) OX sorpresa con lo visto en clase y se enviarán a la clase.",
   ls_cmdEndAsk: "En {{n}} s se terminará y guardará la escucha de la clase.",
   ls_cmdOxMaking: "Weldy está creando una pregunta OX… (10–20 segundos)",
   ls_cmdOxSent: "Pregunta OX enviada: {{q}}",
@@ -3136,6 +3136,11 @@ const es: Translation = {
   ls_err_lesson_ox_short: "Aún hay muy poco contenido de clase para crear una pregunta. Inténtalo tras enseñar un poco más.",
   ls_err_live_no_students: "Esta clase no tiene alumnos que reciban la pregunta.",
   ls_err_lesson_ai_failed: "No se pudo crear la pregunta. Inténtalo en un momento.",
+  lo_sentWait: "¡Enviado! Espera un momento.",
+  lo_waitNext: "Preparando la siguiente pregunta…",
+  lo_setScore: "{{n}} de {{total}} correctas",
+  lo_myAnswer: "Mi respuesta {{mark}}",
+  ls_cmdOxSentN: "Se enviaron {{n}} preguntas OX. Primera: {{q}}",
 };
 
 export default es;

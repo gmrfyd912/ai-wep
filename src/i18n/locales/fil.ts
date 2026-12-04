@@ -1221,7 +1221,7 @@ const fil: Translation = {
   lo_title: "⚡ Biglaang OX!",
   lo_left: "{{n}} segundo pa",
   lo_pick: "Pindutin ang O kung tama, X kung mali",
-  lo_sent: "Naipadala! Puwede mo pang palitan bago maubos ang oras",
+  lo_sent: "Naipadala!",
   lo_late: "Ubos na ang oras kaya hindi naipadala ang sagot",
   lo_right: "Tama!",
   lo_wrong: "Mali",
@@ -3122,8 +3122,8 @@ const fil: Translation = {
   lset_summaryHint: "Kapag naka-off, isinusulat pa rin ang klase pero hindi makakagawa ng buod. May kaunting gastos sa AI ang bawat buod at bawat salin.",
   push_lessonSummary: "Dumating ang buod ng klase",
   // 수업 중 음성 명령
-  ls_cmdHint: "Puwedeng utusan sa boses (Korean): \"웰디야 돌발 OX 내줘\" (biglaang OX) · \"웰디야 잠깐 멈춰\" (pause) · \"웰디야 수업 끝\" (tapusin)",
-  ls_cmdOxAsk: "Sa loob ng {{n}} segundo, gagawa ng biglaang OX mula sa klase at ipapadala sa klase.",
+  ls_cmdHint: "Puwedeng utusan sa boses (Korean): \"웰디야 돌발 OX 내줘\" (biglaang OX; sabihin ang \"두 문제\" para sa 2, \"세 문제\" para sa 3) · \"웰디야 잠깐 멈춰\" (pause) · \"웰디야 수업 끝\" (tapusin)",
+  ls_cmdOxAsk: "Sa loob ng {{n}} segundo, gagawa ng {{count}} biglaang OX mula sa klase at ipapadala sa klase.",
   ls_cmdEndAsk: "Sa loob ng {{n}} segundo, tatapusin at ise-save ang pakikinig sa klase.",
   ls_cmdOxMaking: "Gumagawa si Weldy ng biglaang OX… (10–20 segundo)",
   ls_cmdOxSent: "Naipadala ang biglaang OX: {{q}}",
@@ -3136,6 +3136,11 @@ const fil: Translation = {
   ls_err_lesson_ox_short: "Kulang pa ang nilalaman ng klase para makagawa ng tanong. Subukan muli pagkatapos magturo nang kaunti pa.",
   ls_err_live_no_students: "Walang trainee sa klaseng ito na tatanggap ng tanong.",
   ls_err_lesson_ai_failed: "Hindi nagawa ang tanong. Subukan muli maya-maya.",
+  lo_sentWait: "Naipadala! Sandali lang.",
+  lo_waitNext: "Inihahanda ang susunod na tanong…",
+  lo_setScore: "{{n}} sa {{total}} ang tama",
+  lo_myAnswer: "Sagot ko {{mark}}",
+  ls_cmdOxSentN: "Naipadala ang {{n}} biglaang OX. Una: {{q}}",
 };
 
 export default fil;

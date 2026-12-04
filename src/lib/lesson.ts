@@ -47,10 +47,12 @@ export type LessonState = {
   /** 지금 마이크 소리 크기 0~1 (화면 막대용) */
   level: number;
   /** 말로 한 명령이 실행을 기다리는 중 (until 까지 취소할 수 있다) */
-  cmd: { kind: "ox" | "end"; until: number } | null;
+  cmd: { kind: "ox" | "end"; until: number; count: number } | null;
   /** 돌발 OX 진행: making = 만드는 중, sent = 보냄(oxText 가 문제), 그 밖은 실패 까닭(서버 오류 이름) */
   ox: string;
   oxText: string;
+  /** 보낸 문제 수 */
+  oxCount: number;
 };
 
 type Stream = {
@@ -78,7 +80,7 @@ const QUIET_MS = 20000; // 소리를 보내는데 이만큼 답이 없으면 다
 const ZERO_MS = 5000; // 이만큼 0만 들어오면 마이크가 막힌 것
 const HOLD_FILE = "lesson-hold";
 
-let state: LessonState = { status: "idle", lesson: null, lines: [], partial: "", seconds: 0, error: null, bg: "off", unsent: 0, level: 0, cmd: null, ox: "", oxText: "" };
+let state: LessonState = { status: "idle", lesson: null, lines: [], partial: "", seconds: 0, error: null, bg: "off", unsent: 0, level: 0, cmd: null, ox: "", oxText: "", oxCount: 0 };
 const subs = new Set<() => void>();
 const set = (p: Partial<LessonState>) => {
   state = { ...state, ...p };
@@ -333,6 +335,15 @@ export function lessonCommand(text: string): "ox" | "pause" | "end" | null {
   return null;
 }
 
+const NUM: Record<string, number> = { 한: 1, 하나: 1, 두: 2, 둘: 2, 세: 3, 셋: 3, 네: 4, 넷: 4, 다섯: 5 };
+/** "두 문제 내줘", "3문제" → 문제 수 (말하지 않으면 1, 많아도 5) */
+export function lessonOxCount(text: string): number {
+  const m = /(\d+|하나|다섯|한|두|둘|세|셋|네|넷)\s*(문제|문항|개)/.exec(text);
+  if (!m) return 1;
+  const n = NUM[m[1]] ?? Number(m[1]);
+  return Number.isFinite(n) ? Math.max(1, Math.min(5, n)) : 1;
+}
+
 function speak(key: "ls_say_ox" | "ls_say_end" | "ls_say_pause" | "ls_say_sent" | "ls_say_fail") {
   try {
     Speech.speak(i18n.t(key), { language: VOICE[i18n.language] ?? i18n.language, rate: 1.05 });
@@ -352,12 +363,12 @@ function hear(text: string) {
     return;
   }
   speak(kind === "ox" ? "ls_say_ox" : "ls_say_end");
-  state = { ...state, cmd: { kind, until: Date.now() + CMD_WAIT_MS } };
+  state = { ...state, cmd: { kind, until: Date.now() + CMD_WAIT_MS, count: kind === "ox" ? lessonOxCount(text) : 1 } };
   cmdTimer = setTimeout(() => {
     cmdTimer = null;
     const c = state.cmd;
     set({ cmd: null });
-    if (c?.kind === "ox") void lessonOxNow();
+    if (c?.kind === "ox") void lessonOxNow(c.count);
     else if (c?.kind === "end") void stopLesson();
   }, CMD_WAIT_MS);
 }
@@ -370,7 +381,7 @@ export function cancelLessonCmd() {
 }
 
 /** 지금까지 수업 내용으로 돌발 OX 를 만들어 반에 보낸다 (말로 한 명령 또는 화면 단추) */
-export async function lessonOxNow() {
+export async function lessonOxNow(count = 1) {
   const l = state.lesson;
   if (!l || state.status !== "live" || state.ox === "making") return;
   if (oxTimer) clearTimeout(oxTimer);
@@ -378,8 +389,8 @@ export async function lessonOxNow() {
   try {
     while (uploading) await new Promise((r) => setTimeout(r, 100));
     await upload(); // 방금 한 말까지 서버에 올린 뒤에 만든다
-    const r = await sendLessonOx(l.id);
-    set({ ox: "sent", oxText: r.question });
+    const r = await sendLessonOx(l.id, count);
+    set({ ox: "sent", oxText: r.question, oxCount: r.count });
     speak("ls_say_sent");
   } catch (e) {
     set({ ox: (e instanceof NetworkError ? e.detail?.code : undefined) ?? "network" });

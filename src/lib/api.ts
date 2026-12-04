@@ -1558,7 +1558,8 @@ export const getLastWeek = () => request<LastWeek>("/study-board/last-week", {},
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
-export type LivePhase = "prep" | "open" | "ended";
+/** wait = 이어서 내는 다음 문제를 준비하는 중 */
+export type LivePhase = "prep" | "open" | "ended" | "wait";
 /** 교육생 화면 (3초마다) */
 export type LiveNow = {
   id: string;
@@ -1578,19 +1579,36 @@ export type LiveNow = {
     page: number | null;
     printed_page?: number;
     book_id: string | null;
-    rate: number;
-    answered: number;
+    /** 반 정답률: 문제가 끝난 뒤에만 (그 전에는 null) */
+    rate: number | null;
+    answered: number | null;
     explain_status: "none" | "making" | "ready" | "failed";
     explain: string | null;
   } | null;
+  /** 여러 문제를 이어서 낼 때: 지금 몇 번째(0부터)·모두 몇 문제 */
+  set_index?: number;
+  set_total?: number;
+  /** 여러 문제가 다 끝난 뒤의 결과 (한 문제일 때는 result) */
+  set_results?: LiveSetRow[] | null;
+};
+export type LiveSetRow = {
+  question: string;
+  tr: string | null;
+  answer: number;
+  my_answer: number | null;
+  correct: boolean | null;
+  explanation: string;
+  tr_explanation: string | null;
+  rate: number | null;
 };
 /** 같은 반 친구의 최근 진수식 (G1 웰디의 조선소, 10분 동안) */
 export type LaunchNews = { id: string; name: string; kind: GameShipKind; at: string };
 /** 관리자(선생님)가 보낸 게임 자원 (받은 것만) */
 export type GameGift = { id: string; memo: string; at: string | null; steel?: number; rods?: number; tech?: number; passes?: number; fame?: number };
 export const getLiveNow = (lang: string) => request<{ quiz: LiveNow | null; launches?: LaunchNews[]; gifts?: GameGift[] }>(`/live/now?lang=${lang}`, {}, 8000);
-export const answerLive = (quiz_id: string, answer: number) =>
-  request<{ ok: boolean }>("/live/answer", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ quiz_id, answer }) }, 8000);
+/** 답 고르기: 한 번 고르면 바꿀 수 없다. 한 문제짜리는 답과 함께 맞았는지가 바로 온다 */
+export const answerLive = (quiz_id: string, answer: number, lang = "ko") =>
+  request<{ ok: boolean; quiz?: LiveNow }>("/live/answer", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ quiz_id, answer, lang }) }, 8000);
 
 /** 교사 실시간 화면 */
 export type LiveTeacher = {
@@ -2827,5 +2845,5 @@ export const getLessonSummaries = () => request<{ summaries: LessonSummaryRow[] 
 export const getLessonSummary = (id: string, lang: string) =>
   request<LessonSummary>(`/lesson-summaries/${id}?lang=${lang}`, {}, 120000);
 /** 수업 중 음성 명령: 최근 수업 내용으로 돌발 OX 를 만들어 반에 보낸다 (10~20초) */
-export const sendLessonOx = (id: string) =>
-  request<{ question: string; answer: number }>(`/lessons/${id}/ox`, jsonInit("POST", {}), 90000);
+export const sendLessonOx = (id: string, count = 1) =>
+  request<{ question: string; answer: number; count: number }>(`/lessons/${id}/ox`, jsonInit("POST", { count }), 90000);
