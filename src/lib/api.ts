@@ -2723,7 +2723,7 @@ export const getFinalLink = (cid: string, uid?: string) =>
 
 // ---- 설치용 앱 2단계: 휴대폰 알림 ----
 
-export type PushSettings = { live_ox: boolean; daily: boolean; launch: boolean; daily_time: string; devices?: number };
+export type PushSettings = { live_ox: boolean; daily: boolean; launch: boolean; lesson_summary: boolean; daily_time: string; devices?: number };
 export const savePushToken = (token: string, platform: string, lang: string) =>
   request<{ ok: boolean }>("/push/token", jsonInit("POST", { token, platform, lang }), 15000);
 export const removePushToken = (token: string) =>
@@ -2757,10 +2757,12 @@ export type LessonConfig = {
   /** left_s = 이번 달 남은 시간(초), null 이면 한도 없음 */
   courses: { id: string; name: string; used_s: number; left_s: number | null }[];
   keep_days?: number;
+  /** 수업 요약 만들기를 쓸 수 있는가 (관리자 설정) */
+  summary?: boolean;
   /** 끝나지 않은 내 수업 */
   active: Lesson | null;
 };
-export type LessonSettings = { on: boolean; keep_days: number; month_hours: number; terms: string };
+export type LessonSettings = { on: boolean; summary: boolean; keep_days: number; month_hours: number; terms: string };
 export type LessonSettingsInfo = LessonSettings & {
   has_key: boolean;
   month_used_s: number;
@@ -2784,3 +2786,37 @@ export const getLesson = (id: string) => request<{ lesson: Lesson; lines: Lesson
 export const deleteLesson = (id: string) => request<{ ok: boolean }>(`/lessons/${id}`, { method: "DELETE" });
 export const getLessonSettings = () => request<LessonSettingsInfo>("/manage/lessons");
 export const saveLessonSettings = (v: LessonSettings) => request<LessonSettings>("/manage/lessons", jsonInit("PUT", v));
+
+// ---- 수업 듣기 웰디 2번: 수업 요약과 보내기 ----
+
+export type LessonSummary = {
+  id: string;
+  lesson_id: string | null;
+  course_id: string;
+  course_name: string;
+  lesson_at: string;
+  title: string;
+  points: string[];
+  qa: { q: string; a: string }[];
+  terms: { term: string; meaning: string }[];
+  status: "draft" | "sent";
+  sent_at: string | null;
+  lang: string;
+  translated: boolean;
+};
+export type LessonSummaryRow = Pick<LessonSummary, "id" | "lesson_id" | "course_name" | "lesson_at" | "title" | "status" | "sent_at">;
+export type LessonSummaryEdit = Pick<LessonSummary, "title" | "points" | "qa" | "terms">;
+
+export const getLessonSummaryOf = (lessonId: string) =>
+  request<{ summary: LessonSummary | null; on: boolean }>(`/lessons/${lessonId}/summary`);
+/** 요약 만들기: AI 가 받아쓴 글을 읽고 만든다 (20초쯤) */
+export const makeLessonSummary = (lessonId: string) =>
+  request<LessonSummary>(`/lessons/${lessonId}/summary`, { method: "POST" }, 150000);
+export const saveLessonSummary = (id: string, v: LessonSummaryEdit) =>
+  request<LessonSummary>(`/lesson-summaries/${id}`, jsonInit("PUT", v));
+export const sendLessonSummary = (id: string) => request<LessonSummary>(`/lesson-summaries/${id}/send`, { method: "POST" });
+export const deleteLessonSummary = (id: string) => request<{ ok: boolean }>(`/lesson-summaries/${id}`, { method: "DELETE" });
+export const getLessonSummaries = () => request<{ summaries: LessonSummaryRow[] }>("/lesson-summaries");
+/** 내 언어로 (처음 여는 언어는 번역하느라 10초쯤 걸릴 수 있다) */
+export const getLessonSummary = (id: string, lang: string) =>
+  request<LessonSummary>(`/lesson-summaries/${id}?lang=${lang}`, {}, 120000);

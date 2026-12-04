@@ -137,6 +137,79 @@ def main():
     assert lid not in {r["id"] for r in db.TABLES["lessons"]}
     assert not [x for x in db.TABLES["lesson_lines"] if x["lesson_id"] == lid]
 
+    # ---- 2번: 수업 요약과 보내기 ----
+    import daily
+    import push
+    import report
+    report.configured = lambda: True
+    asked = []
+
+    def fake_ask(model, system, text, max_tokens, timeout=180):
+        asked.append((system, text))
+        if "Translate" in system:
+            src = __import__("json").loads(text)
+            return {"title": "EN " + src["title"], "points": ["EN " + p for p in src["points"]],
+                    "qa": [{"q": "EN " + x["q"], "a": "EN " + x["a"]} for x in src["qa"]],
+                    "terms": [{"term": x["term"] + " (en)", "meaning": "EN"} for x in src["terms"]]}
+        return {"title": "아크와 극성", "points": ["아크는 전기 불꽃이다.", "역극성은 용입이 얕다.", " "],
+                "qa": [{"q": "정극성은 언제 쓰나요?", "a": "두꺼운 판에 써요."}, {"q": "", "a": "x"}],
+                "terms": [{"term": "아크", "meaning": "전기 불꽃"}]}
+    daily._ask = fake_ask
+    pushed = []
+    push.send = lambda ids, kind, name="", data=None: pushed.append((sorted(ids), kind, name, data))
+
+    assert c.post(f"/lessons/{lid3}/summary", headers=T2).status_code == 403  # 남의 반
+    r = c.post(f"/lessons/{lid3}/summary", headers=T1)
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "lesson_short", r.text
+    live2 = [x for x in db.TABLES["lessons"] if x["course_id"] == c2 and x["status"] == "live"][0]["id"]
+    c.post(f"/lessons/{live2}/lines", json={"seconds": 60, "lines": [
+        {"seq": i, "at_s": i, "speaker": "1", "text": t} for i, t in enumerate(["오늘은 아크와 극성을 배워요.", "역극성은 용입이 얕아요.", "정극성은 언제 쓰나요?", "두꺼운 판에 써요."])]}, headers=T2)
+    assert c.post(f"/lessons/{live2}/summary", headers=T2).json()["detail"]["code"] == "lesson_busy"  # 듣는 중
+    c.post(f"/lessons/{live2}/end", json={"seconds": 60}, headers=T2)
+    assert c.get(f"/lessons/{live2}/summary", headers=T2).json() == {"summary": None, "on": True}
+    r = c.post(f"/lessons/{live2}/summary", headers=T2)
+    assert r.status_code == 200, r.text
+    sm = r.json()
+    assert sm["title"] == "아크와 극성" and len(sm["points"]) == 2 and len(sm["qa"]) == 1 and sm["status"] == "draft", sm
+    assert "[말하는 사람 1] 오늘은 아크와 극성을 배워요." in asked[-1][1]
+    sid = sm["id"]
+    # 아직 안 보낸 요약: 교육생은 못 봄
+    assert c.get("/lesson-summaries", headers=S2).json()["summaries"] == []
+    assert c.get(f"/lesson-summaries/{sid}", headers=S2).status_code == 403
+    assert len(c.get("/lesson-summaries", headers=T2).json()["summaries"]) == 1
+    # 고치기
+    assert c.put(f"/lesson-summaries/{sid}", json={"title": "", "points": ["a"]}, headers=T2).json()["detail"]["code"] == "lesson_summary_empty"
+    assert c.put(f"/lesson-summaries/{sid}", json={"title": "x", "points": ["a"]}, headers=T1).status_code == 403
+    r = c.put(f"/lesson-summaries/{sid}", json={"title": "아크와 극성 기초", "points": ["아크는 전기 불꽃이다.", "역극성은 용입이 얕다."],
+                                               "qa": sm["qa"], "terms": sm["terms"]}, headers=T2)
+    assert r.status_code == 200 and r.json()["title"] == "아크와 극성 기초", r.text
+    # 보내기: 그 반 교육생에게 알림, 두 번 눌러도 한 번만
+    assert c.post(f"/lesson-summaries/{sid}/send", headers=T2).json()["status"] == "sent"
+    c.post(f"/lesson-summaries/{sid}/send", headers=T2)
+    assert pushed == [([uid["s2"]], "lesson_summary", "아크와 극성 기초", {"id": sid})], pushed
+    assert c.post(f"/lessons/{live2}/summary", headers=T2).json()["detail"]["code"] == "lesson_summary_sent"
+    # 교육생: 우리 반 것만, 내 언어로 (번역은 한 번만 만든다)
+    assert [x["title"] for x in c.get("/lesson-summaries", headers=S2).json()["summaries"]] == ["아크와 극성 기초"]
+    assert c.get("/lesson-summaries", headers=S1).json()["summaries"] == []
+    assert c.get(f"/lesson-summaries/{sid}", headers=S1).status_code == 403
+    j = c.get(f"/lesson-summaries/{sid}", headers=S2).json()
+    assert j["points"][0] == "아크는 전기 불꽃이다." and not j["translated"]
+    n = len(asked)
+    j = c.get(f"/lesson-summaries/{sid}?lang=en", headers=S2).json()
+    assert j["translated"] and j["title"] == "EN 아크와 극성 기초" and j["terms"][0]["term"] == "아크 (en)", j
+    c.get(f"/lesson-summaries/{sid}?lang=en", headers=S2)
+    assert len(asked) == n + 1
+    # 고치면 번역을 다시 만든다
+    c.put(f"/lesson-summaries/{sid}", json={"title": "아크", "points": ["하나"]}, headers=T2)
+    assert c.get(f"/lesson-summaries/{sid}?lang=en", headers=S2).json()["points"] == ["EN 하나"]
+    # 수업 기록을 지워도 요약은 남는다 / 요약 끄기
+    c.delete(f"/lessons/{live2}", headers=T2)
+    assert len(c.get("/lesson-summaries", headers=S2).json()["summaries"]) == 1
+    c.put("/manage/lessons", json={"on": True, "summary": False, "keep_days": 14, "month_hours": 0}, headers=A)
+    assert c.post(f"/lessons/{lid3}/summary", headers=A).json()["detail"]["code"] == "lesson_summary_off"
+    assert c.delete(f"/lesson-summaries/{sid}", headers=S2).status_code == 403
+    assert c.delete(f"/lesson-summaries/{sid}", headers=T2).status_code == 200
+
     # 지우기: 그 수업 교사·관리자만
     assert c.delete(f"/lessons/{lid3}", headers=T1).status_code == 403
     assert c.delete(f"/lessons/{lid3}", headers=A).status_code == 200

@@ -27,7 +27,7 @@ SONIOX_KEY_URL = "https://api.soniox.com/v1/auth/temporary-api-key"
 WS_URL = "wss://stt-rt.soniox.com/transcribe-websocket"
 MODEL = "stt-rt-v6"
 # 보관 기간·한도는 예시 값 (관리자가 바꾼다)
-DEFAULT = {"on": True, "keep_days": 30, "month_hours": 150, "terms": ""}
+DEFAULT = {"on": True, "keep_days": 30, "month_hours": 150, "terms": "", "summary": True}
 STALE_S = 180  # 이만큼 글자·신호가 없으면 듣는 중이 아닌 것으로 본다 (앱이 꺼졌을 때)
 MAX_LINE = 2000
 MAX_BATCH = 200
@@ -232,6 +232,7 @@ def config(user=Depends(accounts.current_user)):
                                     "order": "started_at.desc", "limit": "1"})
     names = {c["id"]: c["name"] for c in courses}
     return {"on": bool(s["on"]), "can": True, "courses": out, "keep_days": int(s["keep_days"]),
+            "summary": bool(s.get("summary", True)),
             "active": _out(live[0], names) if live else None}
 
 
@@ -394,6 +395,7 @@ def delete_lesson(lesson_id: str, user=Depends(accounts.current_user)):
 
 class LessonSettings(BaseModel):
     on: bool = True
+    summary: bool = True
     keep_days: int = 30
     month_hours: int = 150
     terms: str = ""
@@ -404,7 +406,8 @@ def get_settings(user=Depends(_need_admin)):
     s = settings()
     since = _month_start().isoformat()
     rows = store.select("lessons", {"started_at": f"gte.{since}", "select": "seconds"})
-    return {"on": bool(s["on"]), "keep_days": int(s["keep_days"]), "month_hours": int(s["month_hours"]),
+    return {"on": bool(s["on"]), "summary": bool(s.get("summary", True)), "keep_days": int(s["keep_days"]),
+            "month_hours": int(s["month_hours"]),
             "terms": s.get("terms") or "", "has_key": bool(os.environ.get("SONIOX_API_KEY")),
             "month_used_s": sum(int(r.get("seconds") or 0) for r in rows), "month_lessons": len(rows),
             "base_terms": len(BASE_TERMS), "book_terms": len(_book_terms())}
@@ -416,10 +419,250 @@ def put_settings(body: LessonSettings, user=Depends(_need_admin)):
         _err(400, "lesson_bad_days")
     if not 0 <= body.month_hours <= 744:
         _err(400, "lesson_bad_hours")
-    value = {"on": body.on, "keep_days": body.keep_days, "month_hours": body.month_hours, "terms": body.terms.strip()[:3000]}
+    value = {"on": body.on, "summary": body.summary, "keep_days": body.keep_days, "month_hours": body.month_hours, "terms": body.terms.strip()[:3000]}
     now = _now().isoformat()
     if store.select("app_settings", {"key": "eq.lessons", "select": "key"}):
         store.patch("app_settings", {"key": "eq.lessons"}, {"value": value, "updated_at": now})
     else:
         store.insert_rows("app_settings", {"key": "lessons", "value": value}, returning=False)
     return value
+
+
+# ---- 수업 듣기 웰디 2번: 수업 요약과 보내기 ----
+# 수업이 끝나면 받아쓴 글로 요약(핵심·질문과 답·용어)을 만들고, 교사가 고친 뒤 보내면 교육생이 자기 언어로 본다.
+# 요약은 수업 기록(30일 뒤 지움)과 따로 남는다. 번역은 교육생이 처음 열 때 언어별로 한 번 만들어 저장한다.
+
+SUM_SYSTEM = """You summarize one welding class for trainees at a shipyard technical training center, from its speech-to-text transcript.
+The transcript is automatic, so it may have recognition mistakes; fix obvious ones from context, and never invent content that was not said.
+Write in plain, short Korean sentences (many trainees are foreign workers). Skip greetings, attendance, jokes and small talk.
+Reply with ONLY this JSON object:
+{"title":"수업 주제 (20자 안팎)","points":["핵심 내용 한 문장", "..."],"qa":[{"q":"수업 중 나온 질문","a":"그 답"}],"terms":[{"term":"용어","meaning":"쉬운 뜻 한 문장"}]}
+- points: 3 to 8 items, the things a trainee must remember, in class order.
+- qa: only questions actually asked in class and their answers (0 to 6). Empty list if none.
+- terms: welding terms explained or used importantly in class (0 to 8)."""
+SUM_TR_SYSTEM = """Translate this welding class summary for a foreign welding trainee from Korean into {lang}.
+Keep it plain and short. Keep technical abbreviations (GTAW, SMAW, HAZ...) and numbers/units as they are.
+For each term, keep the original Korean term and add the translation in parentheses, e.g. "용가재 (filler metal)".
+Input and output have the same JSON shape. Reply with ONLY the JSON object."""
+SUM_MAX_INPUT = 120000
+MIN_LINES = 3
+_sum_locks = {}
+_sum_guard = threading.Lock()
+
+
+def _sum_lock(key):
+    with _sum_guard:
+        return _sum_locks.setdefault(key, threading.Lock())
+
+
+def _clean_content(d):
+    """AI 답·교사가 고친 글을 같은 모양으로 다듬는다."""
+    d = d if isinstance(d, dict) else {}
+    txt = lambda v, n: re.sub(r"\s+", " ", str(v or "")).strip()[:n]
+    points = [p for p in (txt(x, 400) for x in (d.get("points") or []) if not isinstance(x, (dict, list))) if p][:12]
+    qa = [{"q": txt(x.get("q"), 300), "a": txt(x.get("a"), 600)} for x in (d.get("qa") or []) if isinstance(x, dict)]
+    terms = [{"term": txt(x.get("term"), 80), "meaning": txt(x.get("meaning"), 300)} for x in (d.get("terms") or []) if isinstance(x, dict)]
+    return {"points": points, "qa": [x for x in qa if x["q"] and x["a"]][:10],
+            "terms": [x for x in terms if x["term"] and x["meaning"]][:12]}
+
+
+def _sum_out(row, names=None, content=None, lang="ko", translated=False):
+    c = content or row.get("content") or {}
+    return {"id": row["id"], "lesson_id": row.get("lesson_id"), "course_id": row["course_id"],
+            "course_name": (names or {}).get(row["course_id"], ""), "lesson_at": row.get("lesson_at"),
+            "title": c.get("title") or row.get("title") or "", "points": c.get("points") or [], "qa": c.get("qa") or [],
+            "terms": c.get("terms") or [], "status": row.get("status"), "sent_at": row.get("sent_at"),
+            "lang": lang, "translated": translated}
+
+
+def _summary(sid):
+    rows = store.select("lesson_summaries", {"id": f"eq.{sid}", "select": "*", "limit": "1"})
+    if not rows:
+        _err(404, "lesson_not_found")
+    return rows[0]
+
+
+def _my_summary(sid, user):
+    row = _summary(sid)
+    if not _can_teach(user, row["course_id"]):
+        _err(403, "forbidden")
+    return row
+
+
+def _make_summary(lesson_id):
+    import daily
+    import report
+    lines = store.select_all("lesson_lines", {"lesson_id": f"eq.{lesson_id}", "select": "seq,speaker,text", "order": "seq.asc"})
+    if len(lines) < MIN_LINES:
+        _err(400, "lesson_short")
+    text, prev = [], None
+    for ln in lines:
+        mark = f"[말하는 사람 {ln['speaker']}] " if ln.get("speaker") and ln["speaker"] != prev else ""
+        prev = ln.get("speaker") or prev
+        text.append(mark + ln["text"])
+    body = "\n".join(text)
+    if len(body) > SUM_MAX_INPUT:  # 아주 긴 수업: 앞뒤를 남기고 가운데를 줄인다
+        half = SUM_MAX_INPUT // 2
+        body = body[:half] + "\n(…중간 생략…)\n" + body[-half:]
+    try:
+        out = daily._ask(report.model_name(), SUM_SYSTEM, body, 3000, timeout=120)
+    except RuntimeError as e:
+        print("[lesson] 요약 실패", str(e)[:200], flush=True)
+        _err(502, "lesson_ai_failed")
+    content = _clean_content(out)
+    if not content["points"]:
+        _err(502, "lesson_ai_failed")
+    return re.sub(r"\s+", " ", str(out.get("title") or "")).strip()[:60], content
+
+
+@router.get("/lessons/{lesson_id}/summary")
+def get_lesson_summary(lesson_id: str, user=Depends(accounts.current_user)):
+    row = _mine(lesson_id, user)
+    rows = store.select("lesson_summaries", {"lesson_id": f"eq.{lesson_id}", "select": "*", "limit": "1"})
+    return {"summary": _sum_out(rows[0], _course_names([row["course_id"]])) if rows else None,
+            "on": bool(settings().get("summary", True))}
+
+
+@router.post("/lessons/{lesson_id}/summary")
+def make_lesson_summary(lesson_id: str, user=Depends(accounts.current_user)):
+    """받아쓴 글로 요약 만들기 (이미 있으면 다시 만든다. 보낸 요약은 다시 만들지 않는다)."""
+    row = _mine(lesson_id, user)
+    if not settings().get("summary", True):
+        _err(403, "lesson_summary_off")
+    if row.get("status") == "live" and _is_live(row):
+        _err(409, "lesson_busy")
+    with _sum_lock(lesson_id):
+        old = store.select("lesson_summaries", {"lesson_id": f"eq.{lesson_id}", "select": "*", "limit": "1"})
+        if old and old[0].get("status") == "sent":
+            _err(409, "lesson_summary_sent")
+        title, content = _make_summary(lesson_id)
+        now = _now().isoformat()
+        if old:
+            store.patch("lesson_summaries", {"id": f"eq.{old[0]['id']}"},
+                        {"title": title, "content": content, "translations": {}, "updated_at": now})
+            out = {**old[0], "title": title, "content": content}
+        else:
+            out = store.insert_rows("lesson_summaries", {
+                "lesson_id": lesson_id, "course_id": row["course_id"], "teacher_id": user["id"],
+                "lesson_at": row.get("started_at"), "title": title, "content": content, "translations": {},
+                "status": "draft"})[0]
+    return _sum_out(out, _course_names([row["course_id"]]))
+
+
+class QA(BaseModel):
+    q: str = ""
+    a: str = ""
+
+
+class Term(BaseModel):
+    term: str = ""
+    meaning: str = ""
+
+
+class SummaryBody(BaseModel):
+    title: str = ""
+    points: list[str] = []
+    qa: list[QA] = []
+    terms: list[Term] = []
+
+
+@router.put("/lesson-summaries/{sid}")
+def edit_summary(sid: str, body: SummaryBody, user=Depends(accounts.current_user)):
+    """교사가 요약 고치기. 고치면 번역은 지우고 다음에 열 때 다시 만든다."""
+    row = _my_summary(sid, user)
+    content = _clean_content(body.model_dump())
+    title = re.sub(r"\s+", " ", body.title).strip()[:60]
+    if not title or not content["points"]:
+        _err(400, "lesson_summary_empty")
+    store.patch("lesson_summaries", {"id": f"eq.{sid}"},
+                {"title": title, "content": content, "translations": {}, "updated_at": _now().isoformat()})
+    return _sum_out({**row, "title": title, "content": content}, _course_names([row["course_id"]]))
+
+
+@router.post("/lesson-summaries/{sid}/send")
+def send_summary(sid: str, user=Depends(accounts.current_user)):
+    """교육생에게 보내기: 이론 탭 '수업 요약'에 보이고 휴대폰 알림이 간다."""
+    row = _my_summary(sid, user)
+    first = row.get("status") != "sent"
+    if first:
+        now = _now().isoformat()
+        store.patch("lesson_summaries", {"id": f"eq.{sid}"}, {"status": "sent", "sent_at": now})
+        row = {**row, "status": "sent", "sent_at": now}
+        try:
+            import push
+            students, _ = manage._students_of(row["course_id"])
+            push.send([s["id"] for s in students if s.get("status") == "active"], "lesson_summary",
+                      name=row.get("title") or "", data={"id": sid})
+        except Exception as e:  # noqa: BLE001
+            print("[lesson] 알림 실패", str(e)[:150], flush=True)
+    return _sum_out(row, _course_names([row["course_id"]]))
+
+
+@router.delete("/lesson-summaries/{sid}")
+def delete_summary(sid: str, user=Depends(accounts.current_user)):
+    _my_summary(sid, user)
+    store.delete("lesson_summaries", {"id": f"eq.{sid}"})
+    return {"ok": True}
+
+
+@router.get("/lesson-summaries")
+def list_summaries(user=Depends(accounts.current_user)):
+    """수업 요약 목록 (새 것부터 60개). 교육생은 보낸 것만, 교사·관리자는 아직 안 보낸 것도."""
+    params = {"select": "id,lesson_id,course_id,lesson_at,title,status,sent_at", "order": "lesson_at.desc", "limit": "60"}
+    teach = user["role"] in ("teacher", "admin")
+    if user["role"] != "admin":
+        ids = manage.course_ids_of(user["id"])
+        if not ids:
+            return {"summaries": []}
+        params["course_id"] = f"in.({','.join(ids)})"
+    if not teach:
+        params["status"] = "eq.sent"
+    rows = store.select("lesson_summaries", params)
+    names = _course_names([r["course_id"] for r in rows])
+    return {"summaries": [{"id": r["id"], "lesson_id": r.get("lesson_id"), "course_name": names.get(r["course_id"], ""),
+                           "lesson_at": r.get("lesson_at"), "title": r.get("title") or "", "status": r.get("status"),
+                           "sent_at": r.get("sent_at")} for r in rows]}
+
+
+def _translated(row, lang):
+    """요약을 그 언어로 (없으면 한 번 만들어 저장). 실패하면 None → 한국어 그대로."""
+    import daily
+    import json
+    import report
+    got = (row.get("translations") or {}).get(lang)
+    if got:
+        return got
+    with _sum_lock((row["id"], lang)):
+        fresh = _summary(row["id"])
+        got = (fresh.get("translations") or {}).get(lang)
+        if got:
+            return got
+        src = {"title": fresh.get("title") or "", **(fresh.get("content") or {})}
+        try:
+            out = daily._ask(report.model_name(), SUM_TR_SYSTEM.format(lang=daily.LANG_NAMES[lang]),
+                             json.dumps(src, ensure_ascii=False), 4000, timeout=90)
+        except Exception as e:  # noqa: BLE001
+            print("[lesson] 요약 번역 실패", str(e)[:200], flush=True)
+            return None
+        tr = _clean_content(out)
+        if len(tr["points"]) != len(src.get("points") or []):
+            return None
+        tr["title"] = re.sub(r"\s+", " ", str(out.get("title") or "")).strip()[:120] or src["title"]
+        store.patch("lesson_summaries", {"id": f"eq.{row['id']}"},
+                    {"translations": {**(fresh.get("translations") or {}), lang: tr}})
+        return tr
+
+
+@router.get("/lesson-summaries/{sid}")
+def get_summary(sid: str, lang: str = "ko", user=Depends(accounts.current_user)):
+    import daily
+    row = _summary(sid)
+    teach = _can_teach(user, row["course_id"])
+    if not teach and (row.get("status") != "sent" or row["course_id"] not in manage.course_ids_of(user["id"])):
+        _err(403, "forbidden")
+    names = _course_names([row["course_id"]])
+    if lang != "ko" and lang in daily.LANG_NAMES and row.get("status") == "sent":
+        tr = _translated(row, lang)
+        if tr:
+            return _sum_out(row, names, tr, lang, True)
+    return _sum_out(row, names)
