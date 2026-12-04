@@ -2,7 +2,7 @@
   "expo": {
     "name": "AI W.E.P",
     "slug": "ai-wep",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "aiwep",
@@ -59,6 +59,13 @@
         {
           "icon": "./assets/images/android-icon-monochrome.png",
           "color": "#1E2A4A"
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow AI W.E.P to use the microphone so Weldy can listen to the class.",
+          "enableBackgroundRecording": true
         }
       ]
     ],

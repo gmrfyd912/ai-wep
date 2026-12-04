@@ -1,0 +1,86 @@
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { useTranslation } from "react-i18next";
+
+import { clock, lessonDate } from "@/app/lesson";
+import { AppButton, Card, DangerZone, EmptyView, ErrorRetry, LoadingView, Screen } from "@/components/ui";
+import { deleteLesson, getLesson, type Lesson, type LessonLine } from "@/lib/api";
+import { colors, font, space } from "@/theme";
+
+/** 지난 수업 받아쓴 글 보기 (교사) */
+export default function LessonView() {
+  const { t, i18n } = useTranslation();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const [d, setD] = useState<{ lesson: Lesson; lines: LessonLine[] } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [ask, setAsk] = useState(false);
+  const [err, setErr] = useState("");
+
+  const load = () => {
+    setFailed(false);
+    getLesson(id).then(setD).catch(() => setFailed(true));
+  };
+  useEffect(load, [id]);
+
+  const remove = async () => {
+    try {
+      await deleteLesson(id);
+      router.back();
+    } catch {
+      setErr(t("error_network"));
+    }
+  };
+
+  if (failed) return <Screen><ErrorRetry onRetry={load} /></Screen>;
+  if (!d) return <Screen><LoadingView /></Screen>;
+  return (
+    <Screen>
+      <Card style={{ gap: 4 }}>
+        <Text style={styles.title}>{d.lesson.course_name}</Text>
+        <Text style={styles.meta}>{lessonDate(d.lesson.started_at, i18n.language)}</Text>
+        <Text style={styles.meta}>{t("ls_pastDesc", { time: clock(d.lesson.seconds), n: d.lines.length })}</Text>
+      </Card>
+      {d.lines.length === 0 ? (
+        <EmptyView icon="document-text-outline" text={t("ls_viewNone")} />
+      ) : (
+        <Card style={{ gap: space.sm }}>
+          <Text style={styles.meta}>{t("ls_viewLegend")}</Text>
+          {d.lines.map((l, i) => {
+            const turn = l.speaker && l.speaker !== d.lines[i - 1]?.speaker;
+            return (
+              <View key={l.seq} style={styles.row}>
+                <Text style={styles.time}>{clock(l.at_s)}</Text>
+                <View style={{ flex: 1 }}>
+                  {turn ? <Text style={styles.speaker}>{t("ls_speaker", { n: l.speaker })}</Text> : null}
+                  <Text style={styles.line} selectable>{l.text}</Text>
+                </View>
+              </View>
+            );
+          })}
+        </Card>
+      )}
+      {err ? <Text style={{ color: colors.danger }}>{err}</Text> : null}
+      <DangerZone>
+        {ask ? (
+          <>
+            <Text style={styles.meta}>{t("ls_deleteAsk")}</Text>
+            <AppButton label={t("ls_deleteYes")} icon="trash-outline" variant="danger" onPress={remove} />
+            <AppButton label={t("common_cancel")} variant="secondary" onPress={() => setAsk(false)} />
+          </>
+        ) : (
+          <AppButton label={t("ls_delete")} icon="trash-outline" variant="secondary" onPress={() => setAsk(true)} />
+        )}
+      </DangerZone>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  title: { color: colors.text, fontSize: font.body, fontWeight: "800" },
+  meta: { color: colors.muted, fontSize: 13, lineHeight: 18 },
+  row: { flexDirection: "row", gap: space.sm },
+  time: { width: 52, color: colors.faint, fontSize: 12, lineHeight: 24, fontVariant: ["tabular-nums"] },
+  speaker: { color: colors.primaryText, fontSize: 12, fontWeight: "700" },
+  line: { color: colors.text, fontSize: 16, lineHeight: 24 },
+});

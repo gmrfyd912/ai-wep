@@ -16,7 +16,8 @@ UNIQUE = {"users": "login_key", "sessions": "token_hash"}
 CASCADE = {"users": [("sessions", "user_id"), ("user_courses", "user_id"), ("email_codes", "user_id"),
                      ("submissions", "user_id"), ("reports", "user_id"), ("comments", "user_id"),
                      ("reactions", "user_id"), ("notifications", "user_id")],
-           "comments": [("comments", "parent_id"), ("notifications", "comment_id")]}
+           "comments": [("comments", "parent_id"), ("notifications", "comment_id")],
+           "lessons": [("lesson_lines", "lesson_id")]}
 
 
 def _now():

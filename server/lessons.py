@@ -1,0 +1,425 @@
+"""수업 듣기 웰디 1번: 받아쓰기와 수업 기록 (설치용 앱 4단계, 박사 승인 2026-12-04).
+
+- 교사 휴대폰이 마이크 소리를 받아쓰기 서비스(Soniox)로 바로 보내고, 돌아온 글자를 문장 단위로 여기에 올린다.
+  서버는 소리를 받지 않는다. 녹음은 어디에도 올리지 않고 글자만 저장한다 (보관 기간 예시 30일).
+  (화면을 꺼도 듣기 위해 수업 중 교사 휴대폰에만 임시 녹음이 생기고, 수업이 끝나면 앱이 바로 지운다.)
+- 서버가 하는 일: 수업 시작·끝, 받아쓰기 임시 열쇠 발급(진짜 키 SONIOX_API_KEY 는 서버에만), 글자 저장,
+  용접 용어 사전(받아쓰기가 용어를 잘 알아듣게), 관리자 설정(켜기/끄기·보관 기간·반마다 한 달 시간 한도).
+- 실시간 번역 자막(나중 단계)은 여기 lesson_lines 에 올라오는 글자를 그대로 받아 번역하면 된다:
+  GET /lessons/{id}/lines?after=번호 로 새 글자만 가져갈 수 있게 해 두었다.
+"""
+import os
+import re
+import threading
+from datetime import datetime, timedelta, timezone
+
+import requests
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
+
+import accounts
+import manage
+import store
+
+router = APIRouter()
+KST = timezone(timedelta(hours=9))
+SONIOX_KEY_URL = "https://api.soniox.com/v1/auth/temporary-api-key"
+WS_URL = "wss://stt-rt.soniox.com/transcribe-websocket"
+MODEL = "stt-rt-v6"
+# 보관 기간·한도는 예시 값 (관리자가 바꾼다)
+DEFAULT = {"on": True, "keep_days": 30, "month_hours": 150, "terms": ""}
+STALE_S = 180  # 이만큼 글자·신호가 없으면 듣는 중이 아닌 것으로 본다 (앱이 꺼졌을 때)
+MAX_LINE = 2000
+MAX_BATCH = 200
+# 받아쓰기 서비스에 미리 알려 주는 기본 용접 용어 (교재 목차 제목·관리자가 넣은 말과 합친다)
+BASE_TERMS = [
+    "웰디", "헤이 웰디", "아크", "열원", "모재", "용가재", "용접봉", "용접 와이어", "입열량", "용입", "용융지", "용착 금속",
+    "비드", "비드 폭", "덧살", "루트", "루트 간격", "루트면", "개선각", "개선면", "이면 비드", "패스", "층간 온도", "예열", "후열",
+    "극성", "정극성", "역극성", "직류", "교류", "전류", "전압", "아크 길이", "아크 쏠림", "핀치 효과", "스패터", "슬래그", "플럭스",
+    "피복 아크 용접", "가스 메탈 아크 용접", "플럭스 코어드 아크 용접", "서브머지드 아크 용접", "티그 용접", "미그 용접",
+    "보호 가스", "이산화탄소", "아르곤", "텅스텐", "토치", "위빙", "운봉", "전진법", "후진법", "가접", "맞대기 용접", "필렛 용접",
+    "각장", "목두께", "언더컷", "오버랩", "기공", "균열", "용입 불량", "융합 불량", "크레이터", "열영향부", "잔류 응력", "변형",
+    "결정립", "탄소 당량", "비파괴 검사", "방사선 투과 검사", "초음파 탐상", "자분 탐상", "침투 탐상", "선급", "용접 절차서",
+    "아래보기", "수평", "수직", "위보기", "평판", "배관", "조선소", "블록", "선체", "피뢰침",
+]
+# 말 사이 군말: 저장할 때 뺀다
+FILLER_RE = re.compile(r"(?<![가-힣A-Za-z])(어+|음+|으음|에+|그+)\s*[,，]\s*")
+END_MARK_RE = re.compile(r"<[a-z_]+>")
+
+_http = requests.Session()
+_clean_lock = threading.Lock()
+_cleaned_day = [""]
+
+
+def _err(status, code, **extra):
+    raise HTTPException(status, {"code": code, **extra})
+
+
+def _now():
+    return datetime.now(timezone.utc)
+
+
+def settings():
+    return accounts._setting("lessons", DEFAULT)
+
+
+def _need_admin(user=Depends(accounts.current_user)):
+    if user["role"] != "admin":
+        _err(403, "forbidden")
+    return user
+
+
+def _can_teach(user, course_id):
+    return user["role"] == "admin" or (user["role"] == "teacher" and course_id in manage.course_ids_of(user["id"]))
+
+
+def clean_text(s):
+    """받아쓴 글자에서 끝 표시(<end>)와 군말("어,")을 빼고 다듬는다."""
+    s = END_MARK_RE.sub(" ", s or "")
+    s = FILLER_RE.sub("", " " + s)
+    return re.sub(r"\s+", " ", s).strip()[:MAX_LINE]
+
+
+# ---- 용접 용어 사전 ----
+
+def _book_terms():
+    """지금 쓰는 교재의 목차 제목 (편·장 이름)."""
+    try:
+        rows = store.select("textbooks", {"is_current": "eq.true", "status": "eq.ready", "select": "toc", "limit": "1"})
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    for part in (rows[0].get("toc") or []) if rows else []:
+        for item in [part, *(part.get("chapters") or [])]:
+            t = re.sub(r"^\s*(제?\s*\d+\s*[편장절.]?|[IVX]+\.)\s*", "", str(item.get("title") or "")).strip()
+            if 2 <= len(t) <= 30:
+                out.append(t)
+    return out
+
+
+def terms():
+    extra = [t.strip() for t in re.split(r"[,\n]", settings().get("terms") or "") if t.strip()]
+    seen, out, size = set(), [], 0
+    for t in [*extra, *BASE_TERMS, *_book_terms()]:
+        t = t[:40]
+        if t in seen or size + len(t) > 6000:  # 받아쓰기 서비스가 받는 글자 수 안에서
+            continue
+        seen.add(t)
+        out.append(t)
+        size += len(t) + 1
+    return out
+
+
+# ---- 받아쓰기 임시 열쇠 ----
+
+def _stt(lang="ko"):
+    key = os.environ.get("SONIOX_API_KEY")
+    if not key:
+        _err(503, "lesson_no_key")
+    try:
+        r = _http.post(SONIOX_KEY_URL, headers={"Authorization": f"Bearer {key}"},
+                       json={"usage_type": "transcribe_websocket", "expires_in_seconds": 300}, timeout=15)
+    except requests.RequestException:
+        _err(502, "lesson_stt_down")
+    if r.status_code == 402 or "balance" in r.text.lower():
+        _err(502, "lesson_stt_balance")
+    if r.status_code != 200 and r.status_code != 201:
+        _err(502, "lesson_stt_down")
+    temp = (r.json() or {}).get("api_key")
+    if not temp:
+        _err(502, "lesson_stt_down")
+    return {
+        "url": WS_URL,
+        "config": {
+            "api_key": temp,
+            "model": MODEL,
+            "audio_format": "pcm_s16le",
+            "sample_rate": 16000,
+            "num_channels": 1,
+            "language_hints": [lang if lang in ("ko", "en", "vi", "th", "id", "es", "uz") else "ko"],
+            "enable_speaker_diarization": True,
+            "enable_endpoint_detection": True,
+            "context": {"general": [{"key": "domain", "value": "용접 이론·실습 수업 (조선소 기술교육원)"}], "terms": terms()},
+        },
+    }
+
+
+# ---- 수업 ----
+
+def _month_start(now=None):
+    k = (now or _now()).astimezone(KST)
+    return k.replace(day=1, hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+
+
+def _month_used(course_id):
+    rows = store.select("lessons", {"course_id": f"eq.{course_id}", "started_at": f"gte.{_month_start().isoformat()}",
+                                    "select": "seconds"})
+    return sum(int(r.get("seconds") or 0) for r in rows)
+
+
+def _is_live(row, now=None):
+    if row.get("status") != "live":
+        return False
+    last = row.get("last_at") or row.get("started_at")
+    try:
+        at = datetime.fromisoformat(str(last).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return ((now or _now()) - at).total_seconds() < STALE_S
+
+
+def _cleanup():
+    """보관 기간이 지난 수업 기록 지우기 (하루에 한 번, 수업을 시작할 때)."""
+    day = _now().date().isoformat()
+    with _clean_lock:
+        if _cleaned_day[0] == day:
+            return
+        _cleaned_day[0] = day
+    keep = max(1, int(settings().get("keep_days") or DEFAULT["keep_days"]))
+    try:
+        store.delete("lessons", {"started_at": f"lt.{(_now() - timedelta(days=keep)).isoformat()}"})
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _get(lesson_id):
+    rows = store.select("lessons", {"id": f"eq.{lesson_id}", "select": "*", "limit": "1"})
+    if not rows:
+        _err(404, "lesson_not_found")
+    return rows[0]
+
+
+def _mine(lesson_id, user):
+    row = _get(lesson_id)
+    if not _can_teach(user, row["course_id"]):
+        _err(403, "forbidden")
+    return row
+
+
+def _out(row, names=None):
+    return {"id": row["id"], "course_id": row["course_id"], "course_name": (names or {}).get(row["course_id"], ""),
+            "teacher_id": row.get("teacher_id"), "started_at": row.get("started_at"), "ended_at": row.get("ended_at"),
+            "seconds": int(row.get("seconds") or 0), "lines": int(row.get("line_count") or 0),
+            "live": _is_live(row)}
+
+
+def _course_names(ids):
+    ids = [i for i in set(ids) if i]
+    if not ids:
+        return {}
+    rows = store.select("courses", {"id": f"in.({','.join(ids)})", "select": "id,name"})
+    return {r["id"]: r["name"] for r in rows}
+
+
+@router.get("/lessons/config")
+def config(user=Depends(accounts.current_user)):
+    """교사 화면: 수업 듣기를 쓸 수 있는지, 맡은 반, 반마다 이번 달 남은 시간, 지금 듣는 중인 내 수업."""
+    s = settings()
+    if user["role"] not in ("teacher", "admin"):
+        return {"on": bool(s["on"]), "can": False, "courses": [], "active": None}
+    if user["role"] == "admin":
+        courses = store.select("courses", {"active": "eq.true", "select": "id,name", "order": "sort.asc,name.asc"})
+    else:
+        ids = manage.course_ids_of(user["id"])
+        courses = store.select("courses", {"id": f"in.({','.join(ids)})", "active": "eq.true", "select": "id,name",
+                                           "order": "sort.asc,name.asc"}) if ids else []
+    limit = int(s.get("month_hours") or 0) * 3600
+    out = []
+    for c in courses:
+        used = _month_used(c["id"])
+        out.append({"id": c["id"], "name": c["name"], "used_s": used, "left_s": max(0, limit - used) if limit else None})
+    live = store.select("lessons", {"teacher_id": f"eq.{user['id']}", "status": "eq.live", "select": "*",
+                                    "order": "started_at.desc", "limit": "1"})
+    names = {c["id"]: c["name"] for c in courses}
+    return {"on": bool(s["on"]), "can": True, "courses": out, "keep_days": int(s["keep_days"]),
+            "active": _out(live[0], names) if live else None}
+
+
+class StartBody(BaseModel):
+    course_id: str
+    lang: str = "ko"
+
+
+@router.post("/lessons/start")
+def start(body: StartBody, user=Depends(accounts.current_user)):
+    s = settings()
+    if not s["on"]:
+        _err(403, "lesson_off")
+    if not _can_teach(user, body.course_id):
+        _err(403, "forbidden")
+    limit = int(s.get("month_hours") or 0) * 3600
+    if limit and _month_used(body.course_id) >= limit:
+        _err(403, "lesson_month_limit", hours=int(s["month_hours"]))
+    _cleanup()
+    stt = _stt(body.lang)  # 열쇠를 못 받으면 수업을 만들지 않는다
+    now = _now().isoformat()
+    # 이 반에서 듣던 수업이 남아 있으면 끝낸다 (앱이 꺼졌던 수업, 같은 교사가 다시 시작)
+    for old in store.select("lessons", {"course_id": f"eq.{body.course_id}", "status": "eq.live", "select": "*"}):
+        if old.get("teacher_id") != user["id"] and _is_live(old):
+            _err(409, "lesson_busy")
+        store.patch("lessons", {"id": f"eq.{old['id']}"}, {"status": "ended", "ended_at": old.get("last_at") or now})
+    row = store.insert_rows("lessons", {"course_id": body.course_id, "teacher_id": user["id"], "started_at": now,
+                                        "last_at": now, "seconds": 0, "line_count": 0, "status": "live"})[0]
+    return {"lesson": _out(row, _course_names([body.course_id])), "stt": stt}
+
+
+class KeyBody(BaseModel):
+    lang: str = "ko"
+
+
+@router.post("/lessons/{lesson_id}/key")
+def new_key(lesson_id: str, body: KeyBody, user=Depends(accounts.current_user)):
+    """받아쓰기 연결이 끊겨 다시 이을 때 새 임시 열쇠."""
+    row = _mine(lesson_id, user)
+    if row.get("status") != "live":
+        _err(409, "lesson_ended")
+    return {"stt": _stt(body.lang)}
+
+
+class Line(BaseModel):
+    seq: int
+    at_s: int = 0
+    speaker: str = ""
+    text: str
+
+
+class LinesBody(BaseModel):
+    lines: list[Line] = []
+    seconds: int = 0
+
+
+@router.post("/lessons/{lesson_id}/lines")
+def add_lines(lesson_id: str, body: LinesBody, user=Depends(accounts.current_user)):
+    """받아쓴 문장 올리기 (10초쯤마다). 문장이 없어도 '듣는 중' 신호와 들은 시간을 올린다.
+    같은 번호(seq)를 다시 올리면 덮어쓴다 (인터넷이 끊겼다 다시 보낼 때 겹치지 않게)."""
+    row = _mine(lesson_id, user)
+    if row.get("status") != "live":
+        _err(409, "lesson_ended")
+    if len(body.lines) > MAX_BATCH:
+        _err(400, "too_many")
+    rows = []
+    for ln in body.lines:
+        text = clean_text(ln.text)
+        if not text or ln.seq < 0:
+            continue
+        rows.append({"lesson_id": lesson_id, "seq": ln.seq, "at_s": max(0, ln.at_s),
+                     "speaker": (ln.speaker or "")[:8], "text": text})
+    if rows:
+        store.upsert("lesson_lines", rows, "lesson_id,seq")
+    top = max([int(row.get("line_count") or 0), *[r["seq"] + 1 for r in rows]])
+    seconds = max(int(row.get("seconds") or 0), min(int(body.seconds or 0), 24 * 3600))
+    store.patch("lessons", {"id": f"eq.{lesson_id}"},
+                {"last_at": _now().isoformat(), "seconds": seconds, "line_count": top})
+    limit = int(settings().get("month_hours") or 0) * 3600
+    over = bool(limit) and _month_used(row["course_id"]) >= limit
+    return {"saved": len(rows), "over": over}
+
+
+class EndBody(BaseModel):
+    seconds: int = 0
+
+
+@router.post("/lessons/{lesson_id}/end")
+def end(lesson_id: str, body: EndBody, user=Depends(accounts.current_user)):
+    row = _mine(lesson_id, user)
+    seconds = max(int(row.get("seconds") or 0), min(int(body.seconds or 0), 24 * 3600))
+    if row.get("status") == "live":
+        now = _now().isoformat()
+        store.patch("lessons", {"id": f"eq.{lesson_id}"}, {"status": "ended", "ended_at": now, "seconds": seconds})
+        row = {**row, "status": "ended", "ended_at": now, "seconds": seconds}
+    return _out(row, _course_names([row["course_id"]]))
+
+
+@router.get("/lessons")
+def list_lessons(course_id: str = "", user=Depends(accounts.current_user)):
+    """지난 수업 (맡은 반만, 새 것부터 50개)."""
+    if user["role"] not in ("teacher", "admin"):
+        _err(403, "forbidden")
+    params = {"select": "*", "order": "started_at.desc", "limit": "50"}
+    if course_id:
+        if not _can_teach(user, course_id):
+            _err(403, "forbidden")
+        params["course_id"] = f"eq.{course_id}"
+    elif user["role"] == "teacher":
+        ids = manage.course_ids_of(user["id"])
+        if not ids:
+            return {"lessons": [], "keep_days": int(settings()["keep_days"])}
+        params["course_id"] = f"in.({','.join(ids)})"
+    rows = store.select("lessons", params)
+    names = _course_names([r["course_id"] for r in rows])
+    return {"lessons": [_out(r, names) for r in rows], "keep_days": int(settings()["keep_days"])}
+
+
+@router.get("/lessons/live-now")
+def live_now(user=Depends(accounts.current_user)):
+    """교육생 홈: 지금 우리 반 수업을 웰디가 듣고 있는지."""
+    ids = manage.course_ids_of(user["id"])
+    if not ids:
+        return {"live": False}
+    rows = store.select("lessons", {"course_id": f"in.({','.join(ids)})", "status": "eq.live",
+                                    "select": "id,course_id,status,started_at,last_at"})
+    rows = [r for r in rows if _is_live(r)]
+    if not rows:
+        return {"live": False}
+    return {"live": True, "course_name": _course_names([rows[0]["course_id"]]).get(rows[0]["course_id"], "")}
+
+
+@router.get("/lessons/{lesson_id}")
+def get_lesson(lesson_id: str, user=Depends(accounts.current_user)):
+    row = _mine(lesson_id, user)
+    lines = store.select_all("lesson_lines", {"lesson_id": f"eq.{lesson_id}", "select": "seq,at_s,speaker,text",
+                                              "order": "seq.asc"})
+    return {"lesson": _out(row, _course_names([row["course_id"]])), "lines": lines}
+
+
+@router.get("/lessons/{lesson_id}/lines")
+def get_lines(lesson_id: str, after: int = Query(-1), user=Depends(accounts.current_user)):
+    """새로 올라온 글자만 (나중에 실시간 번역 자막이 이걸 받아 쓴다)."""
+    row = _mine(lesson_id, user)
+    lines = store.select("lesson_lines", {"lesson_id": f"eq.{lesson_id}", "seq": f"gt.{int(after)}",
+                                          "select": "seq,at_s,speaker,text", "order": "seq.asc", "limit": "500"})
+    return {"lines": lines, "live": _is_live(row)}
+
+
+@router.delete("/lessons/{lesson_id}")
+def delete_lesson(lesson_id: str, user=Depends(accounts.current_user)):
+    row = _mine(lesson_id, user)
+    if user["role"] != "admin" and row.get("teacher_id") != user["id"]:
+        _err(403, "forbidden")
+    store.delete("lessons", {"id": f"eq.{lesson_id}"})
+    return {"ok": True}
+
+
+# ---- 관리자 설정 ----
+
+class LessonSettings(BaseModel):
+    on: bool = True
+    keep_days: int = 30
+    month_hours: int = 150
+    terms: str = ""
+
+
+@router.get("/manage/lessons")
+def get_settings(user=Depends(_need_admin)):
+    s = settings()
+    since = _month_start().isoformat()
+    rows = store.select("lessons", {"started_at": f"gte.{since}", "select": "seconds"})
+    return {"on": bool(s["on"]), "keep_days": int(s["keep_days"]), "month_hours": int(s["month_hours"]),
+            "terms": s.get("terms") or "", "has_key": bool(os.environ.get("SONIOX_API_KEY")),
+            "month_used_s": sum(int(r.get("seconds") or 0) for r in rows), "month_lessons": len(rows),
+            "base_terms": len(BASE_TERMS), "book_terms": len(_book_terms())}
+
+
+@router.put("/manage/lessons")
+def put_settings(body: LessonSettings, user=Depends(_need_admin)):
+    if not 1 <= body.keep_days <= 365:
+        _err(400, "lesson_bad_days")
+    if not 0 <= body.month_hours <= 744:
+        _err(400, "lesson_bad_hours")
+    value = {"on": body.on, "keep_days": body.keep_days, "month_hours": body.month_hours, "terms": body.terms.strip()[:3000]}
+    now = _now().isoformat()
+    if store.select("app_settings", {"key": "eq.lessons", "select": "key"}):
+        store.patch("app_settings", {"key": "eq.lessons"}, {"value": value, "updated_at": now})
+    else:
+        store.insert_rows("app_settings", {"key": "lessons", "value": value}, returning=False)
+    return value

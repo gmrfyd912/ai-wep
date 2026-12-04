@@ -17,6 +17,8 @@ import {
   type HelpReason,
   type StudentCard,
 } from "@/lib/api";
+import { clock } from "@/app/lesson";
+import { useLesson } from "@/lib/lesson";
 import { DailyBoardSection } from "@/screens/DailyBoard";
 import { colors, font, radius, scoreColor, space } from "@/theme";
 
@@ -33,6 +35,22 @@ export function TeacherLine({ teachers, light }: { teachers: CourseTeacher[]; li
     assistants.length ? `${t("course_assistant")}: ${assistants.join(", ")}` : null,
   ].filter(Boolean);
   return <Text style={[styles.meta, light && { color: "#C9D2E6" }]}>{parts.join(" · ")}</Text>;
+}
+
+/** 수업 듣기 웰디: 듣는 중이면 시간을 보여 준다 */
+function LessonCard() {
+  const { t } = useTranslation();
+  const st = useLesson();
+  const live = st.status !== "idle";
+  return (
+    <MiniCard
+      icon="mic-outline"
+      tint={live ? TINT.orange : TINT.navy}
+      title={t("ls_title")}
+      desc={live ? t("ls_cardLive", { time: clock(st.seconds) }) : t("ls_cardDesc")}
+      onPress={() => router.push("/lesson")}
+    />
+  );
 }
 
 type Care = "pending" | "daily_left" | "no_photo_week";
@@ -132,6 +150,8 @@ export function TeacherBoard({ courseId, quick = true }: { courseId: string; qui
           <MiniCard icon="podium-outline" tint={TINT.blue} title={t("sb_title")} desc={t("theory_sbDesc")} onPress={() => router.push("/study-board")} />
         </View>
       ) : null}
+
+      {quick ? <LessonCard /> : null}
 
       {/* 평가 (평가 E1): 실습 평가 열기·점수 확정·평가표 */}
       <MiniCard

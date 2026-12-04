@@ -54,6 +54,7 @@ export default function AdminHome() {
         { icon: "person-add-outline", title: t("admin_signupSettings"), desc: t("admin_signupSettingsDesc"), href: "/manage/signup-settings" },
         { icon: "phone-portrait-outline", title: t("av_title"), desc: t("av_desc"), href: "/manage/app-version" },
         { icon: "notifications-outline", title: t("push_title"), desc: t("push_desc"), href: "/manage/push" },
+        { icon: "mic-outline", title: t("ls_title"), desc: t("lset_desc"), href: "/manage/lessons" },
       ],
     },
     {

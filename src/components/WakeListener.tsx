@@ -5,6 +5,7 @@ import { AppState } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { VOICE } from "@/components/StudyBuddy";
+import { lessonBusy, onLesson } from "@/lib/lesson";
 import { canListenInline, startWake } from "@/lib/listen";
 import { useSession } from "@/state/session";
 
@@ -12,7 +13,7 @@ export const WAKE_KEY = "aiwep.heyWeldy"; // "on" 이면 듣기 (기본 꺼짐)
 const listeners = new Set<(on: boolean) => void>();
 const hearingListeners = new Set<(on: boolean) => void>();
 /** 듣지 않는 화면: 웰디 화면(거기서 직접 들음), 시험, 게임(소리), 로그인 전 화면, 돌발 OX 출제 */
-const OFF = ["/tutor", "/exam-take", "/assess/exam/live", "/game", "/login", "/signup", "/pending", "/forgot", "/live-ox"];
+const OFF = ["/tutor", "/exam-take", "/assess/exam/live", "/game", "/login", "/signup", "/pending", "/forgot", "/live-ox", "/lesson"];
 
 export const CAN_WAKE = canListenInline();
 
@@ -48,7 +49,10 @@ export function WakeListener() {
     };
   }, []);
 
-  const off = OFF.some((h) => path === h || path.startsWith(h + "/"));
+  // 수업 듣기 중에는 마이크를 수업 듣기가 쓴다
+  const [lesson, setLesson] = useState(lessonBusy());
+  useEffect(() => onLesson(() => setLesson(lessonBusy())), []);
+  const off = lesson || OFF.some((h) => path === h || path.startsWith(h + "/"));
   const lang = VOICE[i18n.language] ?? i18n.language;
   useEffect(() => {
     if (!CAN_WAKE || !on || !user || !active || off) return;
