@@ -245,6 +245,10 @@ export class NetworkError extends Error {
   }
 }
 
+/** 마지막 실패 원인 (예: "lessons: server 500"). '다시 시도' 화면 아래에 작게 보여 준다 */
+let lastFail = "";
+export const lastApiError = () => lastFail;
+
 async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 30000): Promise<T> {
   const step = path.split("?")[0].split("/")[1] || "api";
   const started = Date.now();
@@ -263,6 +267,7 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 3000
         ? `${step}: timeout ${secs}s`
         : `${step}: network ${secs}s ${msg}`;
     console.warn(`[api] ${init.method ?? "GET"} ${API_URL}${path} 실패:`, code);
+    lastFail = code;
     throw new NetworkError(code);
   } finally {
     clearTimeout(timer);
@@ -279,6 +284,7 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 3000
     }
     if (res.status === 401 && token && !path.startsWith("/auth/")) onUnauthorized?.();
     if (res.status === 426) onTooOld?.();
+    lastFail = `${step}: server ${res.status}${detail?.code ? ` ${detail.code}` : ""}`;
     throw new NetworkError(`${step}: server ${res.status}`, res.status, detail);
   }
   return (await res.json()) as T;
