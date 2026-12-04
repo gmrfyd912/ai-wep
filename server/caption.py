@@ -17,6 +17,7 @@ from pydantic import BaseModel
 
 import accounts
 import daily
+import glossary
 import lessons
 import live
 import report
@@ -140,7 +141,7 @@ def _slow_run(cap, lang):
                 cap["busy"].discard(lang)
                 return
         try:
-            out = daily._ask(report.model_name(), TR_SYSTEM.format(lang=daily.LANG_NAMES[lang]), text, 600, timeout=20)
+            out = daily._ask(report.model_name(), TR_SYSTEM.format(lang=daily.LANG_NAMES[lang]) + glossary.hint(lang, text), text, 600, timeout=20)
             tr = str(out.get("text") or "").strip()
         except Exception as e:  # noqa: BLE001
             print("[caption] 번역 실패", lang, str(e)[:160], flush=True)
