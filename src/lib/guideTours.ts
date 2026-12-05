@@ -261,13 +261,14 @@ export const TOURS: Tour[] = [
   },
   {
     id: "student.settings",
-    ver: 1,
+    ver: 2,
     roles: ["student"],
     titleKey: "settings_title",
     route: "/settings",
     steps: [
       { key: "gd_sst_hello" },
       { key: "gd_sst_profile", spot: "set.profile" },
+      { key: "gd_sst_share", spot: "set.share", since: 2 },
       { key: "gd_sst_big", spot: "set.big" },
       { key: "gd_sst_wake", spot: "set.wake" },
       { key: "gd_sst_guide", spot: "set.guide" },
@@ -283,15 +284,17 @@ export const TOURS: Tour[] = [
 ];
 
 /** 교육생 안내를 다른 역할에도 그대로 쓰기 (말이 같은 화면). hello 등 몇 단계만 바꿀 때 swap */
-function copyTour(from: string, role: Role, route?: string, swap: Record<string, string> = {}, drop: string[] = []): Tour {
+function copyTour(from: string, role: Role, route?: string, swap: Record<string, string> = {}, drop: string[] = [], keepVer = false): Tour {
   const t = TOURS.find((x) => x.id === from)!;
   return {
     ...t,
     id: `${role}.${from.split(".")[1]}`,
-    ver: 1,
+    ver: keepVer ? t.ver : 1,
     roles: [role],
     route: route ?? t.route,
-    steps: t.steps.filter((st) => !drop.includes(st.key)).map(({ since: _s, ...st }) => ({ ...st, key: swap[st.key] ?? st.key })),
+    steps: t.steps
+      .filter((st) => !drop.includes(st.key))
+      .map(({ since, ...st }) => ({ ...st, ...(keepVer && since ? { since } : {}), key: swap[st.key] ?? st.key })),
   };
 }
 
@@ -349,7 +352,7 @@ TOURS.push(
   copyTour("student.popular", "teacher"),
   copyTour("student.studyBoard", "teacher", undefined, { gd_ssb_hello: "gd_tsb_hello" }, ["gd_ssb_me"]),
   copyTour("student.book", "teacher", "/teacher/theory"),
-  copyTour("student.settings", "teacher"),
+  copyTour("student.settings", "teacher", undefined, {}, [], true),
   { id: "teacher.summaries", ver: 1, roles: ["teacher"], titleKey: "lsum_title", route: "/lesson-summaries", steps: [{ key: "gd_tsm_hello" }, { key: "gd_tsm_draft" }] },
   {
     id: "teacher.lesson",
@@ -492,7 +495,7 @@ TOURS.push(
   copyTour("student.popular", "staff"),
   copyTour("student.tutor", "staff"),
   copyTour("student.result", "staff"),
-  copyTour("student.settings", "staff"),
+  copyTour("student.settings", "staff", undefined, {}, [], true),
   copyTour("teacher.assess", "staff", "/staff"),
   copyTour("teacher.studentView", "staff", "/staff"),
   one("staff.members", ["staff"], "admin_members", "/staff", ["gd_xmem_hello", "gd_xmem_more"]),
@@ -528,7 +531,7 @@ TOURS.push(
   copyTour("student.popular", "admin"),
   copyTour("student.tutor", "admin"),
   copyTour("student.result", "admin"),
-  copyTour("student.settings", "admin", undefined, { gd_sst_guide: "gd_adst_guide" }),
+  copyTour("student.settings", "admin", undefined, { gd_sst_guide: "gd_adst_guide" }, [], true),
   copyTour("teacher.liveOx", "admin"),
   copyTour("teacher.assess", "admin", "/boards"),
   copyTour("teacher.summaries", "admin"),
@@ -552,4 +555,9 @@ TOURS.push(
   one("admin.gameSettings", ["admin"], "gm_setTitle", "/manage/game", ["gd_xgm_hello"]),
   one("admin.gameGrant", ["admin"], "gg_title", "/manage/game-grant", ["gd_xgg_hello"]),
   one("admin.training", ["admin"], "admin_training", "/manage/training", ["gd_xtrn_hello"]),
+  // 링크 공유 (2026-12-05): 교육생은 앱 설치 페이지만, 나머지는 자막 프로그램·교실 자막 웹도
+  one("student.share", ["student"], "sl_title", "/share-links", ["gd_sl_hello", "gd_sl_btns"]),
+  one("teacher.share", ["teacher"], "sl_title", "/share-links", ["gd_sl_helloStaff", "gd_sl_btns"]),
+  one("staff.share", ["staff"], "sl_title", "/share-links", ["gd_sl_helloStaff", "gd_sl_btns"]),
+  one("admin.share", ["admin"], "sl_title", "/share-links", ["gd_sl_helloStaff", "gd_sl_btns"]),
 );

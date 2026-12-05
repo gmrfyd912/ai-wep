@@ -3719,6 +3719,26 @@ const es: Translation = {
   fwt_askNow: "Toca para preguntar ›",
   fwt_showMe: "Muéstramelo ahora ›",
   gm_rotate: "Gira el teléfono en horizontal\n'{{name}}' se juega en horizontal",
+  // 링크 공유 (2026-12-05)
+  sl_title: "Compartir enlaces",
+  sl_rowDesc: "Envía el enlace para instalar la app o muéstralo como QR",
+  sl_intro: "Envía un enlace a otra persona, o toca [Ver QR grande] para que lo escanee con la cámara del móvil.",
+  sl_install: "Página para instalar la app",
+  sl_installDesc: "Android: descarga el archivo de instalación. iPhone: añade la versión web a la pantalla de inicio.",
+  sl_pc: "Programa de subtítulos transparentes para Windows",
+  sl_pcDesc: "Página para descargar el programa que muestra subtítulos traducidos sobre la pantalla del PC del aula.",
+  sl_web: "Subtítulos en la pantalla del aula (web)",
+  sl_webDesc: "Sin instalar: ábrelo en el navegador del PC del aula e introduce el código de 6 dígitos.",
+  sl_copy: "Copiar enlace",
+  sl_send: "Enviar o copiar",
+  sl_copied: "Copiado",
+  sl_qr: "Ver QR grande",
+  sl_qrHint: "Escanea este QR con la cámara del móvil para abrirlo",
+  sl_close: "Cerrar",
+  gd_sst_share: "Aquí puedes enviar a otros el enlace para instalar la app o mostrarlo como QR.",
+  gd_sl_hello: "Aquí puedes enviar a tus amigos el enlace de la página para instalar la app.",
+  gd_sl_helloStaff: "Aquí están la página para instalar la app, el programa de subtítulos para Windows y el enlace de subtítulos del aula.",
+  gd_sl_btns: "[Enviar o copiar] lo manda por KakaoTalk y más. Con [Ver QR grande] otros lo escanean al instante con la cámara del móvil.",
 };
 
 export default es;

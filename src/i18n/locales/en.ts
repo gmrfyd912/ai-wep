@@ -3719,6 +3719,26 @@ const en: Translation = {
   fwt_askNow: "Tap to ask ›",
   fwt_showMe: "Show me now ›",
   gm_rotate: "Please turn your phone sideways\n'{{name}}' plays in landscape",
+  // 링크 공유 (2026-12-05)
+  sl_title: "Share links",
+  sl_rowDesc: "Send the app install link or show it as a QR code",
+  sl_intro: "Send a link to someone, or tap [Show big QR] so they can scan it with their phone camera.",
+  sl_install: "App install page",
+  sl_installDesc: "Android: download the install file. iPhone: add the web version to the home screen.",
+  sl_pc: "Windows transparent caption program",
+  sl_pcDesc: "Download page for the program that shows translated captions on top of the classroom PC screen.",
+  sl_web: "Classroom screen captions (web)",
+  sl_webDesc: "No install needed: open it in the classroom PC browser and enter the 6-digit caption code.",
+  sl_copy: "Copy link",
+  sl_send: "Send or copy",
+  sl_copied: "Copied",
+  sl_qr: "Show big QR",
+  sl_qrHint: "Scan this QR with a phone camera to open it",
+  sl_close: "Close",
+  gd_sst_share: "Here you can send the app install link to others or show it as a QR code.",
+  gd_sl_hello: "Here you can send the app install page link to your friends.",
+  gd_sl_helloStaff: "The app install page, the Windows caption program and the classroom caption link are all here.",
+  gd_sl_btns: "[Send or copy] sends it by KakaoTalk and more. [Show big QR] lets others scan it right away with their phone camera.",
 };
 
 export default en;

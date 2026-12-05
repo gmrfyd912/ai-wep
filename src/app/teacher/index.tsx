@@ -1,8 +1,9 @@
+import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { InboxCard } from "@/components/InboxCard";
-import { Chips, EmptyView, Screen } from "@/components/ui";
+import { Chips, EmptyView, ListRow, Screen } from "@/components/ui";
 import { useSession } from "@/state/session";
 import { TeacherBoard } from "@/screens/TeacherBoard";
 import { Spot } from "@/components/Guide";
@@ -21,6 +22,7 @@ export default function TeacherHome() {
       <Screen>
         <InboxCard />
         <EmptyView icon="people-outline" text={t("board_noCourses")} />
+        <ListRow icon="share-social-outline" title={t("sl_title")} desc={t("sl_rowDesc")} onPress={() => router.push("/share-links")} />
       </Screen>
     );
   }
@@ -33,6 +35,7 @@ export default function TeacherHome() {
         <Chips options={courses.map((c) => ({ value: c.id, label: c.name }))} value={courseId} onChange={setCourseId} />
       ) : null}
       <TeacherBoard key={courseId} courseId={courseId} />
+      <ListRow icon="share-social-outline" title={t("sl_title")} desc={t("sl_rowDesc")} onPress={() => router.push("/share-links")} />
     </Screen>
   );
 }
