@@ -183,6 +183,25 @@ export async function resetSeen(ids: string[] = []) {
   await resetGuides(ids).catch(() => null);
 }
 
+// ---------------- 소리로 읽어 주기 (박사 요청 2026-12-05, 기본 켜짐) ----------------
+
+const VOICE_KEY = "aiwep.guideVoice"; // "off" 이면 소리 없이 글만
+let voiceOn = true;
+AsyncStorage.getItem(VOICE_KEY)
+  .then((v) => {
+    voiceOn = v !== "off";
+    emit();
+  })
+  .catch(() => null);
+export function setGuideVoice(on: boolean) {
+  voiceOn = on;
+  AsyncStorage.setItem(VOICE_KEY, on ? "on" : "off").catch(() => null);
+  emit();
+}
+export function useGuideVoice() {
+  return useSyncExternalStore(subscribeGuide, () => voiceOn);
+}
+
 // ---------------- 지금 보여 주는 안내 ----------------
 
 export type Active = { tour: Tour; step: number; dir: 1 | -1 };

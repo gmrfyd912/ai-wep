@@ -3393,6 +3393,10 @@ const uz: Translation = {
   gl_errBusy: "Hozir to'ldirilmoqda. Birozdan so'ng qayta bosing.",
   gl_errFill: "AI to'ldira olmadi. Birozdan so'ng qayta bosing.",
   // 웰디 사용법 안내 (박사 승인 2026-12-05)
+  gd_voiceOn: "Ovozni yoqish",
+  gd_voiceOff: "Ovozni o‘chirish",
+  gd_setVoice: "Ovoz chiqarib o‘qish",
+  gd_setVoiceHint: "Weldy xabarni sizning tilingizda ovoz chiqarib o‘qiydi. Xabardagi karnay tugmasi bilan ham yoqib-o‘chirish mumkin.",
   gd_help: "Bu ekrandan foydalanishni qayta eshitish",
   gd_next: "Keyingi",
   gd_prev: "Orqaga",

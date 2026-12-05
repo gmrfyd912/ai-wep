@@ -3393,6 +3393,10 @@ const fil: Translation = {
   gl_errBusy: "Kasalukuyang pinupunan. Subukan ulit mamaya.",
   gl_errFill: "Hindi nakapuno ang AI. Subukan ulit mamaya.",
   // 웰디 사용법 안내 (박사 승인 2026-12-05)
+  gd_voiceOn: "I-on ang tunog",
+  gd_voiceOff: "I-off ang tunog",
+  gd_setVoice: "Basahin nang malakas",
+  gd_setVoiceHint: "Babasahin ni Weldy nang malakas ang mensahe sa sarili mong wika. Puwede ring gamitin ang speaker button sa mensahe.",
   gd_help: "Pakinggan ulit kung paano gamitin ang screen na ito",
   gd_next: "Susunod",
   gd_prev: "Bumalik",

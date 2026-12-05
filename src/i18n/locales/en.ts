@@ -3393,6 +3393,10 @@ const en: Translation = {
   gl_errBusy: "Filling is in progress. Try again shortly.",
   gl_errFill: "AI could not fill. Try again shortly.",
   // 웰디 사용법 안내 (박사 승인 2026-12-05)
+  gd_voiceOn: "Turn sound on",
+  gd_voiceOff: "Turn sound off",
+  gd_setVoice: "Read aloud",
+  gd_setVoiceHint: "Weldy reads the speech bubble aloud in your language. You can also use the speaker button in the bubble.",
   gd_help: "Hear how to use this screen again",
   gd_next: "Next",
   gd_prev: "Back",

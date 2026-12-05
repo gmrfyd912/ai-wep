@@ -3393,6 +3393,10 @@ const id: Translation = {
   gl_errBusy: "Sedang mengisi. Coba lagi nanti.",
   gl_errFill: "AI gagal mengisi. Coba lagi nanti.",
   // 웰디 사용법 안내 (박사 승인 2026-12-05)
+  gd_voiceOn: "Nyalakan suara",
+  gd_voiceOff: "Matikan suara",
+  gd_setVoice: "Bacakan dengan suara",
+  gd_setVoiceHint: "Weldy membacakan isi balon kata dalam bahasamu. Bisa juga dinyalakan/dimatikan dengan tombol speaker di balon.",
   gd_help: "Dengar lagi cara memakai layar ini",
   gd_next: "Lanjut",
   gd_prev: "Kembali",
