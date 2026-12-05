@@ -35,6 +35,9 @@ SCREENS = [
      "웰디와 대화. 떠 있는 웰디 단추를 누르거나 '헤이 웰디'·'웰디야'라고 부르면 열려요. 말이나 글로 묻고, 교재 쪽 열기·문제 내 달라고 할 수 있어요."),
     ("game", (S, T, A), "/game", None,
      "'웰디의 조선소' 게임. 홈 '오늘 할 일'이나 이론 탭 카드에서 들어가요. 공부·실습을 하면 자원을 받아 조선소를 키워요."),
+    ("popular", ALL, "/popular-questions", None,
+     "웰디에게 많이 한 질문. 이론 탭 아래쪽이나 웰디 화면 '많이 한 질문 전체 보기'에서 들어가요. 최근 30일 많이 나온 질문 10위, "
+     "위에서 전체·이론·실습·앱 사용 탭을 골라요. 누르면 웰디에게 바로 물어봐요. 누가 물었는지는 안 보여요."),
     ("inbox", ALL, "/inbox", None, "확인할 일 목록. 홈 맨 위 '확인할 일' 카드를 누르면 전체 목록, 체크해서 확인 처리하거나 [모두 확인]."),
     ("notifications", ALL, "/notifications", None, "알림 목록. 화면 위 종 모양 단추. 오늘 알림과 지난 알림."),
     ("captions", (S,), "/class-caption", None,
@@ -88,7 +91,8 @@ WELDY_CAN = (
     "WELDY (you) can: answer welding/safety/textbook questions with textbook pages, open a textbook page, give a quiz, "
     "explain things again more simply, and explain how to use this app. People call you by tapping the floating Weldy button "
     "or saying '헤이 웰디' or '웰디야' (voice wake-up must be turned on in 설정). During a conversation they can say "
-    "'다시 말해줘', '천천히', or '끝' to finish."
+    "'다시 말해줘', '천천히', or '끝' to finish. After you explain where a screen is, they can say '거기로 가 줘' "
+    "(the app opens that screen) or '안내 보여 줘' (the app opens it with the step-by-step guide)."
 )
 
 ROLE_KO = {S: "교육생 (trainee)", T: "교사 (teacher)", F: "행정 (office staff)", A: "관리자 (admin)"}

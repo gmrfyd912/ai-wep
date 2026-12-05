@@ -104,6 +104,7 @@ function RootStack() {
       <Stack.Screen name="settings/index" options={{ title: t("settings_title") }} />
       <Stack.Screen name="settings/profile" options={{ title: t("profile_title") }} />
       <Stack.Screen name="settings/guide" options={{ title: t("gd_setTitle") }} />
+      <Stack.Screen name="popular-questions" options={{ title: t("pq_title") }} />
       <Stack.Screen name="settings/privacy" options={{ title: t("privacy_title") }} />
       <Stack.Screen name="settings/delete-account" options={{ title: t("delete_title") }} />
       <Stack.Screen name="live-ox" options={{ title: t("lo_teacherTitle") }} />
