@@ -15,7 +15,8 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, us
 import { Dimensions, type ScrollViewInstance, type ViewInstance } from "react-native";
 
 import { getGuideState, markGuideSeen, resetGuides, setGuidesOff, type Role } from "@/lib/api";
-import { TOURS, type Tour } from "@/lib/guideTours";
+import { TOURS, type GuideStep, type Tour } from "@/lib/guideTours";
+import { useSession } from "@/state/session";
 
 export type { GuideStep, Tour } from "@/lib/guideTours";
 export { TOURS } from "@/lib/guideTours";
@@ -159,10 +160,28 @@ export const guidesOff = () => mem.off;
 export const isSeen = (t: Tour) => (mem.seen[t.id] ?? 0) >= t.ver;
 export const toursFor = (r: Role | null) => TOURS.filter((t) => r && t.roles.includes(r));
 
-function markSeen(t: Tour) {
+function markSeen(t: Tour, done = false) {
   mem = { ...mem, seen: { ...mem.seen, [t.id]: t.ver } };
   saveLocal();
-  markGuideSeen(t.id, t.ver).catch(() => null);
+  markGuideSeen(t.id, t.ver, done)
+    .then((r) => {
+      // 홈·탭 5개 안내를 끝까지 다 보면 '웰디의 조선소' 보상 (서버가 한 번만 줌)
+      if (r?.reward) {
+        reward = r.reward;
+        emit();
+      }
+    })
+    .catch(() => null);
+}
+
+// ---------------- 안내 다 보기 보상 (박사 승인 2026-12-05) ----------------
+let reward: Record<string, number> | null = null;
+export function useGuideReward() {
+  return useSyncExternalStore(subscribeGuide, () => reward);
+}
+export function clearGuideReward() {
+  reward = null;
+  emit();
 }
 
 export async function setAllOff(off: boolean) {
@@ -204,7 +223,8 @@ export function useGuideVoice() {
 
 // ---------------- 지금 보여 주는 안내 ----------------
 
-export type Active = { tour: Tour; step: number; dir: 1 | -1 };
+/** steps: 이번에 보여 줄 단계 (새 기능만 다시 안내면 새 단계만). fresh: "새로 생겼어요!" 안내인지 */
+export type Active = { tour: Tour; steps: GuideStep[]; step: number; dir: 1 | -1; fresh: boolean };
 let active: Active | null = null;
 let current: string | null = null; // 지금 보고 있는 화면의 안내 이름 (? 단추용)
 let pendingForce: string | null = null; // 설정에서 골라서 그 화면으로 가는 중이면 그 안내 이름
@@ -220,10 +240,14 @@ export function subscribeGuide(f: () => void) {
 export const activeGuide = () => active;
 export const currentGuide = () => current;
 
-export function startTour(id: string) {
+/** full: 처음부터 모두 (설정에서 고르거나 ? 단추). 아니면 예전에 본 사람에게는 그 뒤에 생긴 단계만 */
+export function startTour(id: string, full = false) {
   const tour = TOURS.find((t) => t.id === id);
   if (!tour) return;
-  active = { tour, step: 0, dir: 1 };
+  const was = mem.seen[tour.id] ?? 0;
+  const fresh = !full && was > 0 && was < tour.ver ? tour.steps.filter((s) => (s.since ?? 1) > was) : [];
+  const steps = fresh.length ? [{ key: "gd_newIntro" }, ...fresh] : tour.steps;
+  active = { tour, steps, step: 0, dir: 1, fresh: fresh.length > 0 };
   emit();
 }
 
@@ -231,7 +255,7 @@ export function goStep(delta: 1 | -1) {
   if (!active) return;
   const n = active.step + delta;
   if (n < 0) return;
-  if (n >= active.tour.steps.length) {
+  if (n >= active.steps.length) {
     finishTour();
     return;
   }
@@ -241,7 +265,7 @@ export function goStep(delta: 1 | -1) {
 
 /** 끝까지 봤다 (또는 "직접 눌러 보기"를 했다) */
 export function finishTour() {
-  if (active) markSeen(active.tour);
+  if (active) markSeen(active.tour, true);
   active = null;
   emit();
 }
@@ -265,7 +289,7 @@ export function requestTour(id: string) {
 
 /** 화면의 ? 단추: 지금 화면 안내를 처음부터 */
 export function replayCurrent() {
-  if (current) startTour(current);
+  if (current) startTour(current, true);
 }
 
 /** 그 화면이 보이는 동안 안내 이름을 알리고, 처음이면 저절로 시작한다 */
@@ -280,7 +304,7 @@ export function useGuide(id: string, ready = true) {
         if (current === id) current = null;
         if (active?.tour.id === id) {
           // "직접 눌러 보세요" 단계에서 눌러서 넘어간 것이면 끝까지 본 것, 아니면 닫기만 (다음에 다시 나옴)
-          if (active.tour.steps[active.step]?.until) finishTour();
+          if (active.steps[active.step]?.until) finishTour();
           else stopTour(null);
         }
         setFocused(false);
@@ -295,12 +319,13 @@ export function useGuide(id: string, ready = true) {
     const tour = TOURS.find((t) => t.id === id);
     if (!tour || !role || !tour.roles.includes(role)) return;
     const forced = pendingForce === id;
-    if (!forced && (mem.off || isSeen(tour) || active)) return;
+    if (!forced && (mem.off || isSeen(tour) || active || tour.auto === false)) return;
     const timer = setTimeout(() => {
       if (current !== id) return;
-      if (pendingForce === id) pendingForce = null;
+      const full = pendingForce === id;
+      if (full) pendingForce = null;
       else if (active || mem.off || isSeen(tour)) return;
-      startTour(id);
+      startTour(id, full);
     }, 700);
     return () => clearTimeout(timer);
   }, [focused, ready, id, tick]);
@@ -326,5 +351,11 @@ export function guideBusy() {
   if (active) return true;
   if (!current || mem.off || !loaded) return !loaded;
   const t = TOURS.find((x) => x.id === current);
-  return !!t && !!role && t.roles.includes(role) && !isSeen(t);
+  return !!t && !!role && t.roles.includes(role) && !isSeen(t) && t.auto !== false;
+}
+
+/** 역할마다 따로인 화면 안내: useRoleGuide("daily") → 교육생은 "student.daily", 교사는 "teacher.daily" */
+export function useRoleGuide(name: string, ready = true) {
+  const { user } = useSession();
+  useGuide(`${user?.role ?? "student"}.${name}`, ready);
 }

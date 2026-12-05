@@ -3084,6 +3084,7 @@ export const seenInboxAll = () => request<{ ok: boolean }>("/inbox/seen-all", { 
 // ---- 웰디 사용법 안내 (박사 승인 2026-12-05): 본 안내 기억 ----
 export type GuideState = { ok: boolean; seen: Record<string, number>; off: boolean };
 export const getGuideState = () => request<GuideState>("/guide", {}, 20000);
-export const markGuideSeen = (id: string, ver: number) => request<{ ok: boolean }>("/guide/seen", json("POST", { id, ver }));
+export const markGuideSeen = (id: string, ver: number, done = false) =>
+  request<{ ok: boolean; reward?: Record<string, number> | null }>("/guide/seen", json("POST", { id, ver, done }));
 export const resetGuides = (ids: string[] = []) => request<{ ok: boolean }>("/guide/reset", json("POST", { ids }));
 export const setGuidesOff = (off: boolean) => request<{ ok: boolean }>("/guide/off", json("POST", { off }));

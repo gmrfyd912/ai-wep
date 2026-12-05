@@ -172,7 +172,9 @@ export function TheoryHome() {
       <Spot id="theory.summary">
         <ListRow icon="reader-outline" title={t("lsum_title")} desc={t("lsum_listDesc")} onPress={() => router.push("/lesson-summaries")} />
       </Spot>
-      <ListRow icon="trophy-outline" title={t("pq_title")} desc={t("pq_desc")} onPress={() => router.push("/popular-questions")} />
+      <Spot id="theory.popular">
+        <ListRow icon="trophy-outline" title={t("pq_title")} desc={t("pq_desc")} onPress={() => router.push("/popular-questions")} />
+      </Spot>
       {user?.role === "student" ? (
         <Spot id="theory.captions">
           <ListRow icon="chatbox-ellipses-outline" title={t("cc_pastTitle")} desc={t("cc_pastDesc")} onPress={() => router.push("/class-captions")} />

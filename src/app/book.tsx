@@ -22,8 +22,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 
+import { Spot } from "@/components/Guide";
 import { ZoomablePage } from "@/components/ZoomablePage";
 import { getMyTextbook, getTextbook, getTextbookPages, saveTextbookProgress, type TextbookPage, type TocPart } from "@/lib/api";
+import { useRoleGuide } from "@/lib/guide";
 import { textbookError } from "@/screens/TextbookParts";
 import { colors, radius, space } from "@/theme";
 
@@ -56,6 +58,7 @@ export default function BookViewer() {
   const list = useRef<FlatList<number>>(null);
   // 사용법 안내 줄은 처음 3번 열 때만 (익숙해지면 화면을 넓게)
   const [showHint, setShowHint] = useState(false);
+  useRoleGuide("book", !!meta && size.w > 0);
   useEffect(() => {
     AsyncStorage.getItem(HINT_KEY).then((v) => {
       const n = Number(v) || 0;
@@ -263,6 +266,7 @@ export default function BookViewer() {
       />
       <StatusBar hidden={full} />
       {preview && !full ? <Text style={styles.previewBar}>{t("tb_previewBar")}</Text> : null}
+      <Spot id="book.page" style={{ flex: 1 }}>
       <View style={{ flex: 1 }} onLayout={onLayout}>
         {size.w > 0 ? (
           <FlatList
@@ -304,6 +308,7 @@ export default function BookViewer() {
           />
         ) : null}
       </View>
+      </Spot>
 
       {full ? null : (
         <View style={styles.track}>
@@ -311,6 +316,7 @@ export default function BookViewer() {
         </View>
       )}
       {full ? null : (
+        <Spot id="book.bar">
         <SafeAreaView edges={["bottom", "left", "right"]} style={styles.bar}>
           <Pressable onPress={() => step(-1)} hitSlop={10} disabled={pageNo <= 1} style={styles.arrow}>
             <Ionicons name="chevron-back" size={26} color={pageNo <= 1 ? colors.faint : colors.text} />
@@ -332,6 +338,7 @@ export default function BookViewer() {
             <Ionicons name="chevron-forward" size={26} color={pageNo >= meta.pages ? colors.faint : colors.text} />
           </Pressable>
         </SafeAreaView>
+        </Spot>
       )}
       {fitWidth || full || !showHint ? null : <Text style={styles.hint}>{t("viewer_hint")}</Text>}
 

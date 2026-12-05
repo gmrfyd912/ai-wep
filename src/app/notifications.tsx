@@ -8,6 +8,7 @@ import { setUnread } from "@/components/NotificationBell";
 import { Avatar } from "@/components/Avatar";
 import { Card, EmptyView, ErrorRetry, LoadingView, Screen } from "@/components/ui";
 import { listNotifications, markNotificationsRead, type NotificationItem } from "@/lib/api";
+import { useRoleGuide } from "@/lib/guide";
 import { colors, font, space } from "@/theme";
 
 /** 알림: 내 글에 댓글, 내 댓글에 답글. 열면 모두 읽음으로 바뀌고, 누르면 그 결과(댓글)로 간다 */
@@ -30,6 +31,7 @@ export default function Notifications() {
       .catch(() => setError(true));
   }, []);
   useFocusEffect(load);
+  useRoleGuide("notifications", !!items?.length);
 
   if (error)
     return (

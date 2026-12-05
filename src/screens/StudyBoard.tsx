@@ -7,7 +7,9 @@ import { useTranslation } from "react-i18next";
 
 import { Avatar } from "@/components/Avatar";
 import { TeacherGameTab } from "@/components/TeacherGame";
+import { Spot } from "@/components/Guide";
 import { AppButton, Body, Card, Chips, Screen } from "@/components/ui";
+import { useRoleGuide } from "@/lib/guide";
 import {
   answerTutorQuiz,
   getStudyBoard,
@@ -54,6 +56,7 @@ export function StudyBoardScreen() {
   const [data, setData] = useState<StudyBoard | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  useRoleGuide("studyBoard", !!data?.book && !data.hidden);
   const req = useRef(0);
 
   useEffect(() => {
@@ -123,7 +126,7 @@ export function StudyBoardScreen() {
     <Screen>
       {!f ? <ActivityIndicator color={colors.primary} /> : null}
       {f ? (
-        <View style={styles.pills}>
+        <Spot id="sb.filters" style={styles.pills}>
           {groups.map((g) => (
             <Pressable key={g.key} onPress={() => setOpen(g.key)} style={styles.pill} accessibilityLabel={g.title}>
               <Text style={styles.pillTitle}>{g.title}</Text>
@@ -133,7 +136,7 @@ export function StudyBoardScreen() {
               <Ionicons name="chevron-down" size={14} color={colors.muted} />
             </Pressable>
           ))}
-        </View>
+        </Spot>
       ) : null}
       <OptionSheet
         group={sheet}
@@ -151,7 +154,12 @@ export function StudyBoardScreen() {
 
       {data?.book && !data.hidden && f ? (
         <>
-          {data.me ? <MeCard me={data.me} total={data.total} sort={f.sort} minRate={data.min_rate_solved} /> : null}
+          {data.me ? (
+            <Spot id="sb.me">
+              <MeCard me={data.me} total={data.total} sort={f.sort} minRate={data.min_rate_solved} />
+            </Spot>
+          ) : null}
+          <Spot id="sb.tabs">
           <Chips<Tab>
             options={[
               { value: "solve", label: t("sb_tabSolve") },
@@ -164,6 +172,7 @@ export function StudyBoardScreen() {
             value={tab}
             onChange={(v) => change({ tab: v })}
           />
+          </Spot>
           {tab === "solve" ? (
             <SolveTab data={data} sort={f.sort} period={f.period} onSort={(v) => change({ sort: v })} />
           ) : null}

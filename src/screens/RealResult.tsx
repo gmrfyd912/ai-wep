@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 
 import { Avatar } from "@/components/Avatar";
 import { ClassJudgmentCard } from "@/components/ClassJudgmentCard";
+import { Spot } from "@/components/Guide";
 import { AppButton, Body, Card, Chips, Screen, SectionTitle } from "@/components/ui";
 import { ZoomImage } from "@/components/ZoomImage";
 import { getSubmission, listStudentSubmissions, listSubmissions, statusKey, type ScoreInfo, type Submission, type SubmissionListItem } from "@/lib/api";
@@ -15,6 +16,7 @@ import { AiReport } from "@/screens/AiReport";
 import { Cumulative, RecordLegend, RecordRow, groupOf } from "@/screens/Cumulative";
 import { ResultCharts } from "@/screens/ResultCharts";
 import { ResultSocial } from "@/screens/ResultSocial";
+import { useGuide } from "@/lib/guide";
 import { useSession } from "@/state/session";
 import { colors, radius, scoreColor, space } from "@/theme";
 
@@ -47,6 +49,9 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(false);
   const [history, setHistory] = useState<SubmissionListItem[] | null>(null);
+  // 예시 결과 (웰디 사용법 안내의 '예시 사진으로 연습 분석'): 기록·랭킹·댓글·지난 분석 없이
+  const sample = id === "sample";
+  useGuide(`${user?.role ?? "student"}.result`, !!data);
 
   useEffect(() => {
     let alive = true;
@@ -54,6 +59,7 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
       .then((d) => {
         if (!alive) return;
         setData(d);
+        if (id === "sample") return setHistory([]);
         // 누적 분석·지난 분석 목록용: 교사 등이 학생 결과를 볼 때는 그 학생의 기록
         // (실패해도 이번 결과는 보이게 조용히 넘어감)
         const owner = d.owner_name ? d.user_id : undefined;
@@ -120,8 +126,15 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
           </Pressable>
         ) : null}
         <Text style={styles.title}>{info || t("result_title")}</Text>
-        <Text style={styles.meta}>{date}</Text>
+        <Text style={styles.meta}>{sample ? t("gd_sampleMeta") : date}</Text>
       </View>
+      {sample ? (
+        <Card style={styles.sampleCard}>
+          <Text style={styles.sampleTitle}>{t("gd_sampleTitle")}</Text>
+          <Body>{t("gd_sampleBody")}</Body>
+          <AppButton label={t("gd_sampleMine")} icon="camera-outline" onPress={() => router.replace("/student/upload")} />
+        </Card>
+      ) : null}
 
       {data.eval ? (
         <View style={[styles.evalBox, data.eval.status === "confirmed" && { backgroundColor: colors.successDim, borderColor: colors.success }]}>
@@ -137,7 +150,11 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
         </View>
       ) : null}
 
-      {data.status === "ok" ? <ScoreSummary sc={side === "back" && back ? back.score : data.score} /> : null}
+      {data.status === "ok" ? (
+        <Spot id="result.score">
+          <ScoreSummary sc={side === "back" && back ? back.score : data.score} />
+        </Spot>
+      ) : null}
 
       {back ? (
         <View style={styles.sideRow}>
@@ -159,17 +176,21 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
       ) : null}
       {back && side === "back" ? <Text style={styles.sideHint}>{t("side_backHint")}</Text> : null}
 
-      <Chips<Tab>
-        options={[
-          { value: "metrics", label: t("result_tabMetrics") },
-          { value: "report", label: t("result_tabReport") },
-        ]}
-        value={tab}
-        onChange={(v) => {
-          setTab(v);
-          if (v === "report") setReportOpened(true);
-        }}
-      />
+      {sample ? null : (
+        <Spot id="result.tabs">
+          <Chips<Tab>
+            options={[
+              { value: "metrics", label: t("result_tabMetrics") },
+              { value: "report", label: t("result_tabReport") },
+            ]}
+            value={tab}
+            onChange={(v) => {
+              setTab(v);
+              if (v === "report") setReportOpened(true);
+            }}
+          />
+        </Spot>
+      )}
 
       {/* AI 리포트: 탭을 처음 열 때 만들고, 다른 탭에 갔다 와도 다시 부르지 않게 숨겨 둔다 */}
       {reportOpened ? (
@@ -218,7 +239,11 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
               <Text style={styles.note}>{t("outline_checkNote")}</Text>
             </Card>
           ) : null}
-          {res ? <ResultCharts result={res} checkUrl={view.check_url} /> : null}
+          {res ? (
+            <Spot id="result.chart">
+              <ResultCharts result={res} checkUrl={view.check_url} />
+            </Spot>
+          ) : null}
           {view.check_url && !res?.check_layout ? (
             <Text style={styles.caption}>{t("result_checkImage")}</Text>
           ) : null}
@@ -231,6 +256,7 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
               <ZoomImage uri={view.check_url} visible={zoom} onClose={() => setZoom(false)} />
             </>
           ) : null}
+          <Spot id="result.metrics">
           <Card style={styles.metricCard}>
           <Metric label={t("result_widthMean")} value={mm(bead?.width.mean_mm)} big first />
           <Metric label={t("result_widthMin")} value={mm(bead?.width.min_mm)} sub={at(bead?.width.min_pos_mm, bead?.width.min_pos_arc_mm)} colors={[C.min]} />
@@ -253,6 +279,7 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
             }
           />
           </Card>
+          </Spot>
           {view.class_judgment ? <ClassJudgmentCard cj={view.class_judgment} /> : null}
           {res?.warnings?.length ? (
             <Card>
@@ -262,6 +289,7 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
               ))}
             </Card>
           ) : null}
+          <Spot id="result.legend">
           <Card>
             <Text style={styles.legendTitle}>{t("legend_title")}</Text>
             {(
@@ -282,11 +310,13 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
               </View>
             ))}
           </Card>
+          </Spot>
           <Text style={styles.note}>{t("result_measureNote")}</Text>
           <Text style={styles.note}>{t("result_betaNote")}</Text>
         </>
       )}
-      {data.status === "ok" ? (
+      {data.status === "ok" && !sample ? (
+        <Spot id="result.social">
         <View
           onLayout={(e) => {
             // 알림에서 왔으면 댓글 쪽으로 바로 내려 준다 (한 번만)
@@ -299,8 +329,9 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
         >
           <ResultSocial sid={data.id} />
         </View>
+        </Spot>
       ) : null}
-      {tab === "metrics" ? <History data={data} history={history} /> : null}
+      {tab === "metrics" && !sample ? <History data={data} history={history} /> : null}
       {/* 맨 아래가 휴대폰 버튼 줄에 붙지 않게 여백 */}
       <View style={{ height: 32 }} />
     </Screen>
@@ -412,6 +443,8 @@ function ScoreSummary({ sc }: { sc?: ScoreInfo | null }) {
 }
 
 const styles = StyleSheet.create({
+  sampleCard: { gap: space.sm, backgroundColor: "#EAF7F0", borderColor: "#2F9E6B", borderWidth: 1 },
+  sampleTitle: { color: "#1F7A50", fontSize: 16, fontWeight: "800" },
   evalBox: {
     flexDirection: "row",
     alignItems: "center",

@@ -6,8 +6,10 @@ import { useTranslation } from "react-i18next";
 
 import { lessonDate } from "@/app/lesson";
 import { goInbox, INBOX_ICON, inboxText } from "@/components/InboxCard";
+import { Spot } from "@/components/Guide";
 import { AppButton, Card, ErrorRetry, LoadingView, Screen } from "@/components/ui";
 import { getInbox, seenInbox, seenInboxSome, type InboxItem } from "@/lib/api";
+import { useRoleGuide } from "@/lib/guide";
 import { useSession } from "@/state/session";
 import { colors, font, radius, space } from "@/theme";
 
@@ -33,6 +35,7 @@ export default function InboxScreen() {
       .catch(() => setFailed(true));
   }, []);
   useFocusEffect(load);
+  useRoleGuide("inbox", !!items?.length);
 
   if (failed) return <Screen><ErrorRetry onRetry={load} /></Screen>;
   if (!items) return <Screen><LoadingView /></Screen>;
@@ -88,10 +91,12 @@ export default function InboxScreen() {
       }
     >
       <Text style={styles.guide}>{t("ib_guide")}</Text>
+      <Spot id="inbox.all">
       <Pressable onPress={() => setPicked(all ? new Set() : new Set(items.map((x) => x.id)))} style={styles.allRow} accessibilityRole="checkbox" accessibilityState={{ checked: all }}>
         <Ionicons name={all ? "checkbox" : "square-outline"} size={28} color={all ? colors.primary : colors.muted} />
         <Text style={styles.allText}>{t("ib_pickAll", { n: items.length })}</Text>
       </Pressable>
+      </Spot>
       {items.map((it) => {
         const on = picked.has(it.id);
         const lang = i18n.language;

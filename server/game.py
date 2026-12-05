@@ -180,6 +180,9 @@ DEFAULTS = {
     "lesson_quiz_on": True,
     "lesson_quiz_steel": 100,
     "lesson_quiz_tech": 10,
+    # 웰디 사용법 안내(홈·탭 5개)를 끝까지 다 보면 한 번 주는 자원 (박사 승인 2026-12-05, 숫자는 예시)
+    "guide_reward_on": True,
+    "guide_reward_steel": 200,
     "pass_day_max": 2,                # 즉시 완료권 하루 최대
     "pass_high_score": 90,            # 고득점 기준
     "pass_jump": 10,                  # 실력 급상승: 같은 자세 지난 5번 평균보다 이만큼 이상

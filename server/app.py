@@ -10,6 +10,8 @@
 6-1단계부터 로그인한 계정으로 기록을 저장·조회한다 (accounts.py).
 device_id 는 로그인 전 기록을 계정으로 가져올 때와, 한도 없는 시험용 휴대폰 확인에만 쓴다.
 """
+import json
+import os
 import re
 import threading
 import time
@@ -18,9 +20,10 @@ from datetime import datetime, timedelta, timezone
 
 import cv2
 import numpy as np
-from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 import accounts
@@ -467,6 +470,43 @@ def _own_row(sid, user):
     if not social.can_view_submission(user, row):
         raise HTTPException(404, "not_found")
     return row
+
+
+SAMPLE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sample")
+
+
+@app.get("/sample/{name}")
+def sample_file(name: str):
+    """예시 사진·확인 그림 (합성 그림, 누구나 봄)."""
+    if name not in ("photo.jpg", "check.jpg"):
+        raise HTTPException(404, "not_found")
+    return FileResponse(os.path.join(SAMPLE_DIR, name), media_type="image/jpeg",
+                        headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/submissions/sample")
+def sample_submission(request: Request, user=Depends(accounts.current_user)):
+    """웰디 사용법 안내의 '예시 사진으로 연습 분석' 결과 (박사 승인 2026-12-05).
+    합성 예시 사진을 실제 분석 엔진으로 미리 분석해 둔 결과. 기록·랭킹·갤러리에는 안 남는다."""
+    with open(os.path.join(SAMPLE_DIR, "result.json"), encoding="utf-8") as f:
+        res = json.load(f)
+    b = res.get("bead") or {}
+    w = b.get("width") or {}
+    row = {"id": "sample", "status": "ok", "process": "SMAW", "position": "1G", "material": None, "work_type": "plate",
+           "created_at": datetime.now(timezone.utc).isoformat(), "width_mean_mm": w.get("mean_mm"),
+           "straight_max_dev_mm": (b.get("straightness") or {}).get("max_dev_mm"), "defect_count": len(res.get("defects") or []),
+           "result": res}
+    out = _summary(row)
+    out["result"] = _strip_outline(res, user)
+    base = str(request.base_url).rstrip("/")
+    if request.headers.get("x-forwarded-proto") == "https":
+        base = base.replace("http://", "https://", 1)
+    out["photo_url"], out["check_url"] = f"{base}/sample/photo.jpg", f"{base}/sample/check.jpg"
+    out["score"] = scoring.score_of_row(row)
+    out["user_id"] = user["id"]
+    out["can_report"] = False
+    out["sample"] = True
+    return out
 
 
 @app.get("/submissions/{sid}")

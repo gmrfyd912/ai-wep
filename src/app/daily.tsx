@@ -4,9 +4,11 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { Spot } from "@/components/Guide";
 import { LessonQuizRetryCard } from "@/components/LessonQuizRetryCard";
 import { AppButton, Body, Card, Screen, SectionTitle } from "@/components/ui";
 import { answerDaily, getDailyHistory, getMyDaily, reportQuestion, type DailyItem, type MyDaily } from "@/lib/api";
+import { useRoleGuide } from "@/lib/guide";
 import { kindKey } from "@/screens/QuizBank";
 import { textbookError } from "@/screens/TextbookParts";
 import { colors, radius, space } from "@/theme";
@@ -36,6 +38,7 @@ export default function DailyScreen() {
       .catch((e) => setError(textbookError(t, e)));
   }, [lang, t]);
   useFocusEffect(load);
+  useRoleGuide("daily", !!data?.ready);
 
   if (error && !data) return <Screen>{<Text style={styles.error}>{error}</Text>}</Screen>;
   if (!data) {
@@ -73,6 +76,7 @@ export default function DailyScreen() {
   return (
     <Screen>
       <LessonQuizRetryCard />
+      <Spot id="daily.dots">
       <View style={styles.dots}>
         {data.items.map((it, i) => (
           <Pressable key={it.id} onPress={() => setAt(i)} style={[styles.dot, { borderColor: i === at ? colors.text : "transparent", backgroundColor: dotColor(it) }]}>
@@ -91,9 +95,13 @@ export default function DailyScreen() {
           </Pressable>
         ) : null}
       </View>
-      <Legend />
+      </Spot>
+      <Spot id="daily.legend">
+        <Legend />
+      </Spot>
 
       {at < data.items.length ? (
+        <Spot id="daily.card">
         <QuestionCard
           key={data.items[at].id}
           item={data.items[at]}
@@ -108,6 +116,7 @@ export default function DailyScreen() {
             setAt(next >= 0 ? next : any >= 0 ? any : data.items.length);
           }}
         />
+        </Spot>
       ) : null}
 
       {finished ? (
@@ -121,7 +130,9 @@ export default function DailyScreen() {
         </Card>
       ) : null}
 
-      <SectionTitle>{t("dq_history")}</SectionTitle>
+      <Spot id="daily.history">
+        <SectionTitle>{t("dq_history")}</SectionTitle>
+      </Spot>
       {history === null ? <AppButton label={t("dq_showHistory")} variant="secondary" icon="time-outline" onPress={showHistory} /> : null}
       {history && history.length === 0 ? <Body muted>{t("dq_noHistory")}</Body> : null}
       {history?.map((d) => (

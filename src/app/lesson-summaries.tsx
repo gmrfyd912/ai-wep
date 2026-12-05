@@ -6,6 +6,7 @@ import { lessonDate } from "@/app/lesson";
 import { LessonQuizRetryCard } from "@/components/LessonQuizRetryCard";
 import { Body, EmptyView, ErrorRetry, ListRow, LoadingView, Screen, SectionTitle } from "@/components/ui";
 import { getLessonNotes, getLessonSummaries, type LessonNoteRow, type LessonSummaryRow } from "@/lib/api";
+import { useRoleGuide } from "@/lib/guide";
 import { useSession } from "@/state/session";
 
 /** 수업 요약 목록: 교육생은 받은 것, 교사는 아직 안 보낸 것도 */
@@ -27,6 +28,7 @@ export default function LessonSummaries() {
       .catch(() => null);
   }, [i18n.language]);
   useFocusEffect(load);
+  useRoleGuide("summaries", rows !== null);
 
   if (failed) return <Screen><ErrorRetry onRetry={load} /></Screen>;
   if (!rows) return <Screen><LoadingView /></Screen>;
