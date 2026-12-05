@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { AppButton, Card, Chips, Screen } from "@/components/ui";
-import { requestTour, resetSeen, setAllOff, toursFor, useGuideMem } from "@/lib/guide";
+import { requestTour, resetSeen, setAllOff, setGuideVoice, toursFor, useGuideMem, useGuideVoice } from "@/lib/guide";
 import { getTipFreq, setTipFreq, type TipFreq } from "@/lib/weldyTips";
 import { useSession } from "@/state/session";
 import { colors, font, radius, space } from "@/theme";
@@ -15,6 +15,7 @@ export default function GuideSettings() {
   const { t } = useTranslation();
   const { user } = useSession();
   const mem = useGuideMem();
+  const voice = useGuideVoice();
   const [freq, setFreq] = useState<TipFreq>("some");
   const [done, setDone] = useState(false);
   useEffect(() => {
@@ -49,6 +50,23 @@ export default function GuideSettings() {
           trackColor={{ true: colors.primary, false: colors.border }}
           thumbColor={colors.card}
           accessibilityLabel={t("gd_setOn")}
+        />
+      </Card>
+
+      <Card style={styles.row}>
+        <View style={styles.tile}>
+          <Ionicons name="volume-high-outline" size={22} color={colors.primary} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.rowTitle}>{t("gd_setVoice")}</Text>
+          <Text style={styles.meta}>{t("gd_setVoiceHint")}</Text>
+        </View>
+        <Switch
+          value={voice}
+          onValueChange={(v) => setGuideVoice(v)}
+          trackColor={{ true: colors.primary, false: colors.border }}
+          thumbColor={colors.card}
+          accessibilityLabel={t("gd_setVoice")}
         />
       </Card>
 

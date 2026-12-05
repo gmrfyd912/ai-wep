@@ -3393,6 +3393,10 @@ const vi: Translation = {
   gl_errBusy: "Đang điền. Hãy thử lại sau.",
   gl_errFill: "AI không điền được. Hãy thử lại sau.",
   // 웰디 사용법 안내 (박사 승인 2026-12-05)
+  gd_voiceOn: "Bật âm thanh",
+  gd_voiceOff: "Tắt âm thanh",
+  gd_setVoice: "Đọc thành tiếng",
+  gd_setVoiceHint: "Weldy đọc lời trong bóng thoại bằng ngôn ngữ của bạn. Cũng có thể bật/tắt bằng nút loa trong bóng thoại.",
   gd_help: "Nghe lại cách dùng màn hình này",
   gd_next: "Tiếp",
   gd_prev: "Trước",

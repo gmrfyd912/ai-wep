@@ -3393,6 +3393,10 @@ const es: Translation = {
   gl_errBusy: "Se está rellenando. Inténtalo luego.",
   gl_errFill: "La IA no pudo rellenar. Inténtalo luego.",
   // 웰디 사용법 안내 (박사 승인 2026-12-05)
+  gd_voiceOn: "Activar sonido",
+  gd_voiceOff: "Quitar sonido",
+  gd_setVoice: "Leer en voz alta",
+  gd_setVoiceHint: "Weldy lee el globo en voz alta en tu idioma. También puedes usar el botón de altavoz del globo.",
   gd_help: "Escuchar de nuevo cómo usar esta pantalla",
   gd_next: "Siguiente",
   gd_prev: "Atrás",

@@ -4,12 +4,14 @@
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import * as Speech from "expo-speech";
 import { usePathname } from "expo-router";
 import { BottomTabBar, type BottomTabBarProps } from "expo-router/js-tabs";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, Image, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { voiceLang } from "@/components/StudyBuddy";
 import { CAN_WAKE, setWake, WAKE_KEY } from "@/components/WakeListener";
 import {
   activeGuide,
@@ -17,9 +19,11 @@ import {
   finishTour,
   locateSpot,
   replayCurrent,
+  setGuideVoice,
   stopTour,
   subscribeGuide,
   useCurrentGuide,
+  useGuideVoice,
   useSpotRef,
   type Active,
   type Rect,
@@ -68,7 +72,8 @@ const DIM = "rgba(11,16,32,0.66)";
 
 /** 앱 맨 위에 한 번만 둔다 (_layout). 안내 중이면 화면을 어둡게 하고 칸을 노란 테두리로 짚고 웰디 말풍선을 띄운다 */
 export function GuideOverlay() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const voice = useGuideVoice();
   const path = usePathname();
   const { width: W, height: H } = useWindowDimensions();
   const [a, setA] = useState<Active | null>(activeGuide());
@@ -85,6 +90,17 @@ export function GuideOverlay() {
   }, [a?.tour.id]);
 
   const step = a ? a.tour.steps[a.step] : null;
+  const words = step ? t(!CAN_WAKE && step.keyNoWake ? step.keyNoWake : step.key, { take: t("upload_takePhoto"), pick: t("upload_pickPhoto") }) : "";
+
+  // 소리로 읽어 주기: 말풍선이 뜨면 자기 언어로 읽고, 다음 단계·그만 보기·끄기면 멈춘다
+  useEffect(() => {
+    Speech.stop();
+    if (!ready || !words || !voice) return;
+    Speech.speak(words, { language: voiceLang(i18n.language), rate: 1.0, pitch: 1.15 });
+    return () => {
+      Speech.stop();
+    };
+  }, [ready, words, voice, i18n.language]);
 
   // 단계가 바뀌면 칸을 찾는다. 없으면(그 사람에게 안 보이는 칸) 같은 방향으로 건너뛴다
   useEffect(() => {
@@ -164,7 +180,16 @@ export function GuideOverlay() {
             <View style={styles.face}>
               <Image source={require("../../assets/buddy/m0.png")} style={styles.faceImg} />
             </View>
-            <Text style={styles.text}>{t(!CAN_WAKE && step.keyNoWake ? step.keyNoWake : step.key, { take: t("upload_takePhoto"), pick: t("upload_pickPhoto") })}</Text>
+            <Text style={styles.text}>{words}</Text>
+            <Pressable
+              onPress={() => setGuideVoice(!voice)}
+              hitSlop={8}
+              style={styles.speaker}
+              accessibilityRole="button"
+              accessibilityLabel={t(voice ? "gd_voiceOff" : "gd_voiceOn")}
+            >
+              <Ionicons name={voice ? "volume-high" : "volume-mute"} size={22} color={voice ? "#1E2A4A" : "#9aa3b8"} />
+            </Pressable>
           </View>
 
           {showWake ? (
@@ -264,6 +289,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: space.sm, alignItems: "flex-start" },
   face: { width: 52, height: 52, borderRadius: 26, backgroundColor: "#2c3d68", overflow: "hidden", alignItems: "center" },
   faceImg: { width: 56, height: 56 * (364 / 240), marginTop: -1 },
+  speaker: { width: 36, height: 36, borderRadius: 18, backgroundColor: "#eef1f7", alignItems: "center", justifyContent: "center" },
   text: { flex: 1, color: "#1a2033", fontSize: font.body, lineHeight: font.body * 1.45 },
   progress: { flexDirection: "row", alignItems: "center", gap: space.sm },
   foot: { flexDirection: "row", alignItems: "center", gap: space.sm },
