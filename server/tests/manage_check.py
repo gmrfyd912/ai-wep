@@ -28,13 +28,17 @@ def main():
     assert c.patch(f"/manage/courses/{c2}", headers=A, json={"name": "뉴딜2기"}).status_code == 409
 
     def signup(lid, role, courses=()):
-        r = c.post("/auth/signup", json={"login_id": lid, "password": "p", "name": lid, "role": role,
+        r = c.post("/auth/signup", json={"login_id": lid, "password": "pppp", "name": lid, "role": role,
                                          "course_ids": list(courses)})
         assert r.status_code == 200, r.text
+        if role != "student":   # 교사·행정 관리자는 늘 승인 대기 (점검 고1) → 시험에서는 바로 승인
+            assert r.json() == {"pending": True}
+            db.patch("users", {"login_key": f"eq.{lid}"}, {"status": "active"})
+            r = c.post("/auth/login", json={"login_id": lid, "password": "pppp"})
         return r.json()["user"]["id"], H(r.json()["token"])
 
     def relogin(lid):
-        r = c.post("/auth/login", json={"login_id": lid, "password": "p"})
+        r = c.post("/auth/login", json={"login_id": lid, "password": "pppp"})
         assert r.status_code == 200, r.text
         return H(r.json()["token"])
 
@@ -97,12 +101,13 @@ def main():
     assert c.post(f"/manage/members/{s2}/reset-password", headers=T1).status_code == 403
     assert c.post(f"/manage/members/{t2}/reset-password", headers=T1).status_code == 403
     r = c.post(f"/manage/members/{s1}/reset-password", headers=T1)
-    assert r.json() == {"ok": True, "password": "0000"}
+    pw = r.json()["password"]
+    assert r.json()["ok"] is True and len(pw) == 4 and pw.isdigit()   # 매번 무작위 4자리 (점검 고3)
     assert c.get("/me", headers=S1).status_code == 401  # 쓰던 휴대폰 로그아웃
-    r = c.post("/auth/login", json={"login_id": "s1", "password": "0000"}).json()
+    r = c.post("/auth/login", json={"login_id": "s1", "password": pw}).json()
     assert r["user"]["must_change_password"] is True
     S1 = H(r["token"])
-    c.post("/me/password", headers=S1, json={"new": "p"})
+    c.post("/me/password", headers=S1, json={"new": "pppp"})
 
     # 반 이동·역할 변경은 회원 관리 권한자만
     assert c.patch(f"/manage/members/{s1}", headers=T1, json={"course_ids": [c2]}).status_code == 403
@@ -117,15 +122,15 @@ def main():
     # 사용 중지 → 로그인 불가, 다시 사용
     c.patch(f"/manage/members/{s2}", headers=A, json={"status": "disabled"})
     assert c.get("/me", headers=S2).status_code == 401
-    assert c.post("/auth/login", json={"login_id": "s2", "password": "p"}).json()["detail"]["code"] == "disabled"
+    assert c.post("/auth/login", json={"login_id": "s2", "password": "pppp"}).json()["detail"]["code"] == "disabled"
     c.patch(f"/manage/members/{s2}", headers=A, json={"status": "active"})
-    S2 = H(c.post("/auth/login", json={"login_id": "s2", "password": "p"}).json()["token"])
+    S2 = H(c.post("/auth/login", json={"login_id": "s2", "password": "pppp"}).json()["token"])
 
     # 가입 방식 설정 + 교사가 자기 반 가입 승인
-    assert c.get("/manage/settings/signup", headers=A).json() == {"student_approval": False, "staff_approval": False, "avatar_required": False}
+    assert c.get("/manage/settings/signup", headers=A).json() == {"student_approval": False, "staff_approval": True, "avatar_required": False}
     assert c.put("/manage/settings/signup", headers=A, json={"student_approval": True, "staff_approval": False, "avatar_required": False}).status_code == 200
     db.SETTINGS["signup"] = next(r["value"] for r in db.TABLES["app_settings"] if r["key"] == "signup")
-    r = c.post("/auth/signup", json={"login_id": "s3", "password": "p", "name": "s3", "role": "student", "course_ids": [c1]})
+    r = c.post("/auth/signup", json={"login_id": "s3", "password": "pppp", "name": "s3", "role": "student", "course_ids": [c1]})
     assert r.json() == {"pending": True}
     s3 = next(u["id"] for u in db.TABLES["users"] if u["login_id"] == "s3")
     board = c.get(f"/boards/courses/{c1}", headers=T1).json()

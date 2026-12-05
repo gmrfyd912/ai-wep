@@ -12,6 +12,10 @@ device_id 는 로그인 전 기록을 계정으로 가져올 때와, 한도 없�
 """
 import json
 import os
+
+# 아주 큰 그림(작은 파일인데 풀면 수 GB인 '압축 폭탄')을 거절: 6천만 화소 넘으면 읽지 않음 (점검 고9).
+# cv2 를 처음 불러오기 전에 정해야 해서 맨 위에 둔다. 휴대폰 사진은 앱이 줄여서 보내요.
+os.environ.setdefault("OPENCV_IO_MAX_IMAGE_PIXELS", str(60_000_000))
 import re
 import threading
 import time
@@ -209,7 +213,7 @@ async def _read_photo(photo):
     data = await photo.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise HTTPException(413, "photo_too_large")
-    img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    img = media.decode(data)
     if img is None:
         raise HTTPException(400, "image_read_failed")
     h, w = img.shape[:2]

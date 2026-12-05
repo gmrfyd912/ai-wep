@@ -45,7 +45,7 @@ const NUMBER_KEYS = [
 /** 본관 승급 시험 칸 (종류별 문제 수 + 합격 개수) */
 const EXAM_KEYS = ["hq_exam_ox", "hq_exam_mc", "hq_exam_word", "hq_exam_short", "hq_exam_pass"] as const;
 /** 자재 조달 칸 (종류별 문제 수 + 1문제 보상 + 하루 횟수) */
-const SUPPLY_KEYS = ["supply_ox", "supply_mc", "supply_word", "supply_steel", "supply_rods", "supply_day_max"] as const;
+const SUPPLY_KEYS = ["supply_ox", "supply_mc", "supply_word", "supply_steel", "supply_rods", "supply_day_max", "swap_rate", "swap_day_max"] as const;
 /** 바다 지도·공격 칸 (약탈 %·하루 정찰 횟수). 같은 과정 공격 허용은 스위치 */
 const RAID_KEYS = ["raid_loot_pct", "scout_day_max", "raid_day_max", "raid_shield_hours", "raid_newbie_days", "raid_level_gap",
   "raid_rest_days", "raid_defend_rods", "gift_amount", "gift_tech", "gift_recv_max",

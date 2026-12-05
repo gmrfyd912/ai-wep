@@ -18,6 +18,7 @@ import accounts
 import exam as ex
 import exam_paper as ep
 import manage
+import ratelimit
 import store
 
 router = APIRouter()
@@ -242,7 +243,10 @@ def app_enter(eid: str, body: EnterBody, user=Depends(accounts.current_user)):
     if row and row.get("mode") != "app":
         _err(409, "ex_has_paper")
     if not row:
+        tries = f"exam-code:{e['id']}:{user['id']}"
+        ratelimit.check(tries, 5)   # 입장 번호 5번 틀리면 10분 쉼 (점검 고11)
         if body.code.strip() != (e.get("app_code") or ""):
+            ratelimit.add(tries)
             _err(400, "ex_bad_code")
         roster = sorted(ex.exam_students(e), key=lambda s: (s.get("name") or "", s["id"]))
         idx = next((i for i, s in enumerate(roster) if s["id"] == user["id"]), 0)

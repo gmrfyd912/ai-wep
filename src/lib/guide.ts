@@ -54,6 +54,11 @@ export function useSpotRef(id: string) {
   return ref;
 }
 
+/** 이 이름의 칸이 지금 화면 어딘가에 붙어 있는지 (안내 단계 수 세기) */
+export function spotExists(id: string) {
+  return (spots.get(id)?.length ?? 0) > 0;
+}
+
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function windowRect(node: ViewInstance): Promise<Rect | null> {

@@ -125,6 +125,12 @@ export default function DailyScreen() {
           <Text style={styles.score}>
             {data.score} / {data.max_score}
           </Text>
+          {/* 서술형이 채점 대기면 점수가 낮아 보이지 않게 알려 줌 (점검 방5) */}
+          {data.items.some((x) => x.result?.graded_by === "pending") ? (
+            <Text style={[styles.small, { color: colors.warning, fontWeight: "700" }]}>
+              {t("dq_endPending", { n: data.items.filter((x) => x.result?.graded_by === "pending").length })}
+            </Text>
+          ) : null}
           <Text style={styles.small}>{t("dq_streak", { n: Math.max(1, data.streak) })}</Text>
           {at < data.items.length ? null : <AppButton label={t("dq_review")} variant="secondary" onPress={() => setAt(0)} />}
         </Card>

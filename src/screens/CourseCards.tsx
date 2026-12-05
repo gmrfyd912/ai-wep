@@ -27,12 +27,12 @@ export function CourseCards({ summary = false }: { summary?: boolean }) {
   if (!cards) return <LoadingView />;
   if (cards.length === 0) return <EmptyView icon="school-outline" text={t("board_noCourses")} />;
 
-  // 전체 요약: 교육생 수 합, 이번 주 분석 합, 평균 점수(교육생 수로 가중)
+  // 전체 요약: 교육생 수 합, 이번 주 분석 합, 평균 점수(과정 카드·교사 보드와 같은 계산: 분석 점수 전부의 평균, 점검 고6)
   const students = cards.reduce((a, c) => a + c.student_count, 0);
   const weekly = cards.reduce((a, c) => a + c.weekly_submissions, 0);
-  const scored = cards.filter((c) => c.avg_score != null && c.student_count > 0);
-  const w = scored.reduce((a, c) => a + c.student_count, 0);
-  const avg = w ? Math.round(scored.reduce((a, c) => a + (c.avg_score ?? 0) * c.student_count, 0) / w) : null;
+  const scored = cards.filter((c) => c.avg_score != null);
+  const w = scored.reduce((a, c) => a + (c.scored_count ?? c.student_count), 0);
+  const avg = w ? Math.round(scored.reduce((a, c) => a + (c.avg_score ?? 0) * (c.scored_count ?? c.student_count), 0) / w) : null;
 
   return (
     <>

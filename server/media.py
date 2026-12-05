@@ -51,9 +51,17 @@ def check_thumb_bytes(vis):
     return _jpeg(_shrink(vis, max_w=CHECK_THUMB_W), 82)
 
 
+def decode(data: bytes):
+    """그림 bytes → 이미지. 그림이 아니거나 너무 크면(6천만 화소 넘음, app.py 참고) None."""
+    try:
+        return cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    except cv2.error:
+        return None
+
+
 def avatar_bytes(data: bytes):
     """가운데를 정사각형으로 잘라 256px. 사진이 아니면 ValueError."""
-    img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    img = decode(data)
     if img is None:
         raise ValueError("image_read_failed")
     h, w = img.shape[:2]

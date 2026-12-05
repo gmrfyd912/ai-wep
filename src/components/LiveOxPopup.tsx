@@ -10,7 +10,15 @@ import { answerLive, getLiveNow, NetworkError, type GameGift, type LaunchNews, t
 import { useSession } from "@/state/session";
 import { colors, radius, space } from "@/theme";
 
+/** 수업 시간(평일 8시~18시 반, 한국)이거나 돌발 OX·수업 자막이 있을 때는 3초, 아니면 30초마다 (점검 방3: 무료 서버·휴대폰 데이터 아끼기) */
 const POLL_MS = 3000;
+const IDLE_MS = 30000;
+function classHours(d = new Date()) {
+  const k = new Date(d.getTime() + 9 * 3600 * 1000); // 한국 시각
+  const day = k.getUTCDay();
+  const m = k.getUTCHours() * 60 + k.getUTCMinutes();
+  return day >= 1 && day <= 5 && m >= 8 * 60 && m <= 18 * 60 + 30;
+}
 const GIFT_RES = ["steel", "rods", "tech", "passes", "fame"] as const;
 
 /** 선생님이 보낸 자원 한 줄: "강판 +5000 · 용접봉 +300" */
@@ -59,10 +67,12 @@ function LiveOxPoller() {
   const inGame = usePathname() === "/game";
   const active = useRef(AppState.currentState === "active");
 
+  const busy = useRef(false); // 돌발 OX 나 수업 자막이 있으면 빨리 묻는다
   const poll = useCallback(async () => {
     if (!active.current) return;
     try {
       const { quiz: q, launches, gifts, caption } = await getLiveNow(i18n.language);
+      busy.current = !!q || !!caption;
       setClassCaption(caption); // 지금 내 반 수업 자막 (홈 화면 카드와 자막 화면이 쓴다)
       // 선생님이 보낸 자원: 앱 어디서든 한 번씩 (게임 화면에서 '받았어요'를 누르면 서버가 더 안 보냄)
       for (const g of gifts ?? []) {
@@ -93,14 +103,28 @@ function LiveOxPoller() {
   }, [i18n.language]);
 
   useEffect(() => {
-    poll();
-    const timer = setInterval(poll, POLL_MS);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let last = 0;
+    let alive = true;
+    // 3초마다 깨어나서, 바쁠 때는 바로 묻고 한가할 때는 30초가 지났을 때만 묻는다
+    const tick = async () => {
+      if (Date.now() - last >= (busy.current || classHours() ? POLL_MS : IDLE_MS) - 200) {
+        last = Date.now();
+        await poll();
+      }
+      if (alive) timer = setTimeout(tick, POLL_MS);
+    };
+    tick();
     const sub = AppState.addEventListener("change", (s) => {
       active.current = s === "active";
-      if (active.current) poll();
+      if (active.current) {
+        last = Date.now();
+        poll();
+      }
     });
     return () => {
-      clearInterval(timer);
+      alive = false;
+      if (timer) clearTimeout(timer);
       sub.remove();
     };
   }, [poll]);

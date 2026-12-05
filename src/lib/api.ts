@@ -75,7 +75,11 @@ export type Me = {
   avatar_key?: string | null;
   /** 사진 필수인데 아직 없음 → 로그인 뒤 사진 올리기 화면 */
   needs_avatar?: boolean;
+  /** 계정에 기억한 앱 언어 (없으면 아직 안 정함) */
+  lang?: string | null;
 };
+/** 계정별 앱 언어 저장 (점검 방2) */
+export const saveMyLang = (lang: string) => request<{ ok: boolean }>("/me/lang", json("PUT", { lang }), 8000);
 
 /** 이름 옆 둥근 사진 */
 export type AvatarFields = { avatar_url?: string | null; avatar_key?: string | null };
@@ -239,7 +243,7 @@ export class NetworkError extends Error {
   constructor(
     public code: string,
     public status = 0,
-    public detail: { code?: string; limit?: number; min?: number } | null = null,
+    public detail: { code?: string; limit?: number; min?: number; wait?: number } | null = null,
   ) {
     super(code);
   }
@@ -275,7 +279,7 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 3000
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     console.warn(`[api] ${path} 서버 오류 ${res.status}:`, body.slice(0, 300));
-    let detail: { code?: string; limit?: number; min?: number } | null = null;
+    let detail: { code?: string; limit?: number; min?: number; wait?: number } | null = null;
     try {
       const d = JSON.parse(body)?.detail;
       if (d && typeof d === "object") detail = d;
@@ -555,9 +559,10 @@ export async function deleteAccount(password: string): Promise<void> {
 }
 
 /** 서버 오류 → 화면 문구 키 (auth_err_...) 와 값 */
-export function authErrorKey(e: unknown): { key: string; values: { min?: number } } {
+export function authErrorKey(e: unknown): { key: string; values: { min?: number; minutes?: number } } {
   if (e instanceof NetworkError && e.detail?.code) {
-    return { key: `auth_err_${e.detail.code}`, values: { min: e.detail.min } };
+    const wait = Number(e.detail.wait) || 0;
+    return { key: `auth_err_${e.detail.code}`, values: { min: e.detail.min, minutes: Math.max(1, Math.ceil(wait / 60)) } };
   }
   return { key: "error_network", values: {} };
 }
@@ -596,6 +601,7 @@ export type CourseCard = {
   student_count: number;
   pending_count: number;
   weekly_submissions: number;
+  scored_count?: number;
   avg_score: number | null;
 };
 export type StudentCard = {
@@ -707,7 +713,7 @@ export type GalleryItem = {
 export function getGallery(q: { course?: string; process?: string; position?: string; before?: string; work_type?: string }) {
   const p = new URLSearchParams();
   Object.entries(q).forEach(([k, v]) => v && p.set(k, v));
-  return request<{ items: GalleryItem[]; more: boolean }>(`/gallery?${p.toString()}`, {}, BOARD_TIMEOUT);
+  return request<{ items: GalleryItem[]; more: boolean; next?: string | null }>(`/gallery?${p.toString()}`, {}, BOARD_TIMEOUT);
 }
 
 export type CommentItem = {
@@ -793,7 +799,7 @@ export type AdminSettings = {
   /** 이론 시험 서술형 AI 예비 채점 켜기 (비용 발생, 기본 끔) */
   exam_ai_mark?: boolean;
   password_min_length: number;
-  reset_password: string;
+  reset_password?: string; // 예전 서버 호환 (이제 안 씀)
   updated_at?: string | null;
   updated_by?: string | null;
   /** 과정 종합 평가표 AI 최종 의견 (비용, 기본 끔) */
@@ -1771,6 +1777,8 @@ export type GameState = {
   now: string;
   resources: GameRes;
   caps: { steel: number; rods: number };
+  /** 용접봉 → 강판 바꾸기: 강판 1 = 용접봉 rate, 하루 day_max(0 = 끔), 오늘 바꾼 강판 used */
+  swap?: { rate: number; day_max: number; used: number };
   pending: { steel: number; rods: number };
   /** 창고 자리가 없어 아직 못 들어온 공부 보상 (자리가 나면 들어옴) */
   waiting?: { steel: number; rods: number };
@@ -1851,6 +1859,7 @@ export const gameBuild = (type: GameBuildingType, x: number, y: number) => post<
 /** 방파 장벽 여러 칸 한 번에 (놓을 수 없는 칸은 건너뜀) */
 export const gameWallsBuild = (spots: number[][]) =>
   post<GameState & { placed: number; skipped: number }>("/game/walls/build", { spots }, GAME_TIMEOUT);
+export const gameSwap = (steel: number) => post<GameState>("/game/swap", { steel }, GAME_TIMEOUT);
 export const gameUpgrade = (id: string) => post<GameState>("/game/upgrade", { id }, GAME_TIMEOUT);
 export const gameMove = (id: string, x: number, y: number) => post<GameState>("/game/move", { id, x, y }, GAME_TIMEOUT);
 export const gameScrapClear = (id: string) => post<GameState>("/game/scrap/clear", { id }, GAME_TIMEOUT);

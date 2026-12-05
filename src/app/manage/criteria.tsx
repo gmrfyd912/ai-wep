@@ -39,7 +39,7 @@ function get(o: AdminSettings, key: string): number {
 }
 
 function toForm(s: AdminSettings): Form {
-  const f: Form = { reset_password: s.reset_password };
+  const f = {} as Form;
   NUM_KEYS.forEach((k) => (f[k] = String(get(s, k) ?? (k === "tutor_daily_limit" ? 50 : ""))));
   return f;
 }
@@ -69,7 +69,6 @@ function fromForm(f: Form, crack: boolean, outline: OutlineMode, aiMark: boolean
     final_ai: finalAi,
     exam_translate: examTr,
     password_min_length: Math.round(n(f.password_min_length)),
-    reset_password: f.reset_password.trim(),
   };
 }
 
@@ -244,8 +243,6 @@ export default function CriteriaScreen() {
       <Card>
         {num("password_min_length", t("crit_pwMin"), t("crit_unitChars"))}
         <Text style={styles.hint}>{t("crit_pwMinHint")}</Text>
-        <Field label={t("crit_resetPw")} value={form.reset_password} onChangeText={set("reset_password")} />
-        <Text style={styles.hint}>{t("crit_resetPwHint")}</Text>
       </Card>
 
       <Text style={styles.warn}>{t("crit_confirm")}</Text>

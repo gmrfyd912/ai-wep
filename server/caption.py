@@ -19,7 +19,7 @@ import re
 import threading
 import time
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 import accounts
@@ -28,6 +28,7 @@ import glossary
 import lessons
 import live
 import manage
+import ratelimit
 import report
 import store
 
@@ -360,7 +361,7 @@ def _ox(cap, langs):
 
 
 @router.get("/caption/{code}")
-def read_caption(code: str, langs: str = "", since: str = "", phone: str = ""):
+def read_caption(code: str, langs: str = "", since: str = "", phone: str = "", request: Request = None):
     """자막 페이지가 1초마다: 지금 자막. langs = 화면에 띄운 언어들(쉼표). 그 언어만 번역한다.
     교육생 휴대폰은 2초마다: phone = 휴대폰마다 다른 아무 글자(보는 사람 수를 센다), since = "ko:120,vi:98" 처럼
     지난번에 받은 글자 수. 그러면 그 뒤로 늘어난 글만 준다(delta). 돌발 OX 는 앱이 따로 띄우므로 안 준다."""
@@ -374,9 +375,13 @@ def read_caption(code: str, langs: str = "", since: str = "", phone: str = ""):
         if lang in daily.LANG_NAMES and lang != "ko" and lang not in want:
             want.append(lang)
     want = want[:MAX_LANGS]
+    # 없는 코드를 계속 넣어 보는 것 막기: 같은 IP에서 10분에 30번 틀리면 10분 쉼 (6자리 코드는 그대로, 점검 고5)
+    miss = "caption-ip:" + ratelimit.client_ip(request)
+    ratelimit.check(miss, 30)
     with _lock:
         cap = _caps.get(code)
         if not cap:
+            ratelimit.add(miss)
             _err(404, "caption_not_found")
         t = time.time()
         cap["seen"] = t

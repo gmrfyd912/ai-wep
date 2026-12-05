@@ -27,11 +27,11 @@ def main():
     # 과정 목록: 운영 중인 것만
     assert [x["name"] for x in c.get("/courses").json()] == ["뉴딜2기", "뉴딜3기"]
 
-    # 가입: 교육생은 과정 1개 필수, 비밀번호 규칙 없음(1글자도 OK)
-    base = {"login_id": "Kim01", "password": "1", "name": "김민수", "role": "student"}
+    # 가입: 교육생은 과정 1개 필수, 비밀번호 4자 이상 (점검 고3)
+    base = {"login_id": "Kim01", "password": "1111", "name": "김민수", "role": "student"}
     assert c.post("/auth/signup", json=base).json()["detail"]["code"] == "course_required"
     assert c.post("/auth/signup", json=base | {"course_ids": [c_old]}).json()["detail"]["code"] == "bad_course"
-    assert c.post("/auth/signup", json=base | {"course_ids": [c1], "password": ""}).json()["detail"]["code"] == "password_short"
+    assert c.post("/auth/signup", json=base | {"course_ids": [c1], "password": "123"}).json()["detail"] == {"code": "password_short", "min": 4}
     assert c.post("/auth/signup", json=base | {"course_ids": [c1], "email": "x"}).json()["detail"]["code"] == "bad_email"
     # 프로필 사진: 기본 필수
     assert c.post("/auth/signup", json=base | {"course_ids": [c1]}).json()["detail"]["code"] == "avatar_required"
@@ -60,40 +60,46 @@ def main():
     assert c.get("/me", headers={"Authorization": "Bearer nope"}).status_code == 401
 
     # 로그인: 대소문자 무시, 틀린 비밀번호
-    assert c.post("/auth/login", json={"login_id": "KIM01", "password": "2"}).json()["detail"]["code"] == "bad_login"
-    r = c.post("/auth/login", json={"login_id": "kim01", "password": "1"})
+    assert c.post("/auth/login", json={"login_id": "KIM01", "password": "2222"}).json()["detail"]["code"] == "bad_login"
+    r = c.post("/auth/login", json={"login_id": "kim01", "password": "1111"})
     assert r.status_code == 200
     tok2 = r.json()["token"]
     H2 = {"Authorization": f"Bearer {tok2}"}
 
     # 교사: 담당 과정 여러 개 / 행정 관리자: 과정 없음 / admin 역할은 가입 불가
-    r = c.post("/auth/signup", json={"login_id": "t1", "password": "pw", "name": "이교사", "role": "teacher",
+    # 교사·행정 관리자는 설정과 상관없이 늘 승인 대기 (점검 고1)
+    r = c.post("/auth/signup", json={"login_id": "t1", "password": "pwpw", "name": "이교사", "role": "teacher",
                                      "course_ids": [c1, c2]})
-    assert len(r.json()["user"]["courses"]) == 2
-    r = c.post("/auth/signup", json={"login_id": "s1", "password": "pw", "name": "박행정", "role": "staff",
+    assert r.json() == {"pending": True}
+    t1row = next(x for x in db.TABLES["users"] if x["login_id"] == "t1")
+    assert t1row["status"] == "pending" and len([x for x in db.TABLES["user_courses"] if x["user_id"] == t1row["id"]]) == 2
+    r = c.post("/auth/signup", json={"login_id": "s1", "password": "pwpw", "name": "박행정", "role": "staff",
                                      "course_ids": [c1]})
-    assert r.json()["user"]["courses"] == []
-    assert c.post("/auth/signup", json={"login_id": "a2", "password": "pw", "name": "x", "role": "admin"}).status_code == 400
+    assert r.json() == {"pending": True}
+    s1row = next(x for x in db.TABLES["users"] if x["login_id"] == "s1")
+    assert not [x for x in db.TABLES["user_courses"] if x["user_id"] == s1row["id"]]
+    db.patch("users", {"login_id": "eq.t1"}, {"status": "active"})
+    assert c.post("/auth/signup", json={"login_id": "a2", "password": "pwpw", "name": "x", "role": "admin"}).status_code == 400
 
     # 승인 필요 설정이 켜지면 승인 대기
     db.SETTINGS["signup"] = {"student_approval": True, "staff_approval": False, "avatar_required": False}
     r = c.post("/auth/signup", json=base | {"login_id": "wait1", "course_ids": [c2]})
     assert r.json() == {"pending": True}
-    assert c.post("/auth/login", json={"login_id": "wait1", "password": "1"}).json()["detail"]["code"] == "pending"
+    assert c.post("/auth/login", json={"login_id": "wait1", "password": "1111"}).json()["detail"]["code"] == "pending"
     db.SETTINGS["signup"] = {"avatar_required": False}
 
     # 비밀번호 규칙 (6-4단계 관리자 설정)
-    db.SETTINGS["auth"] = {"password_min_length": 4}
-    r = c.post("/auth/signup", json=base | {"login_id": "short", "course_ids": [c1], "password": "123"})
-    assert r.json()["detail"] == {"code": "password_short", "min": 4}
+    db.SETTINGS["auth"] = {"password_min_length": 6}
+    r = c.post("/auth/signup", json=base | {"login_id": "short", "course_ids": [c1], "password": "12345"})
+    assert r.json()["detail"] == {"code": "password_short", "min": 6}
     db.SETTINGS.pop("auth")
 
     # 비밀번호 변경: 지금 비밀번호 확인, 다른 휴대폰 로그인은 끊김
-    assert c.post("/me/password", headers=H, json={"current": "x", "new": "new"}).json()["detail"]["code"] == "wrong_password"
-    assert c.post("/me/password", headers=H, json={"current": "1", "new": "new"}).status_code == 200
+    assert c.post("/me/password", headers=H, json={"current": "x", "new": "newpw"}).json()["detail"]["code"] == "wrong_password"
+    assert c.post("/me/password", headers=H, json={"current": "1111", "new": "newpw"}).status_code == 200
     assert c.get("/me", headers=H).status_code == 200
     assert c.get("/me", headers=H2).status_code == 401
-    assert c.post("/auth/login", json={"login_id": "kim01", "password": "new"}).status_code == 200
+    assert c.post("/auth/login", json={"login_id": "kim01", "password": "newpw"}).status_code == 200
 
     # 첫 로그인 비밀번호 변경 (admin: SQL 로 만든 bcrypt 값)
     db.insert_rows("users", {"login_id": "admin", "login_key": "admin", "name": "관리자", "role": "admin",
@@ -101,17 +107,17 @@ def main():
     r = c.post("/auth/login", json={"login_id": "admin", "password": "first"}).json()
     assert r["user"]["must_change_password"] is True
     HA = {"Authorization": f"Bearer {r['token']}"}
-    r = c.post("/me/password", headers=HA, json={"new": "changed"})  # 지금 비밀번호 안 물음
+    r = c.post("/me/password", headers=HA, json={"new": "changed1"})  # 지금 비밀번호 안 물음
     assert r.status_code == 200 and r.json()["must_change_password"] is False
-    assert c.post("/me/password", headers=HA, json={"new": "again"}).status_code == 400  # 이제는 물음
-    assert c.post("/me/delete", headers=HA, json={"password": "changed"}).json()["detail"]["code"] == "admin_cannot_delete"
+    assert c.post("/me/password", headers=HA, json={"new": "again1"}).status_code == 400  # 이제는 물음
+    assert c.post("/me/delete", headers=HA, json={"password": "changed1"}).json()["detail"]["code"] == "admin_cannot_delete"
 
     # 이메일: 변경 / 메일 서비스 설정 전
     assert c.patch("/me", headers=H, json={"email": "new@example.com"}).json()["email"] == "new@example.com"
     os.environ.pop("BREVO_API_KEY", None)
     assert c.post("/auth/forgot", json={"login_id": "kim01"}).json()["detail"]["code"] == "mail_not_configured"
     assert c.post("/auth/forgot", json={"login_id": "t1"}).json()["detail"]["code"] == "no_email"
-    assert c.post("/auth/forgot", json={"login_id": "nobody"}).status_code == 404
+    assert c.post("/auth/forgot", json={"login_id": "nobody"}).json() == {"sent": True, "email": ""}  # 없는 아이디도 같은 대답
 
     # 메일 서비스 설정 후: 아이디 찾기 / 재설정 번호
     os.environ.update(BREVO_API_KEY="test", MAIL_FROM="noreply@example.com")
@@ -127,12 +133,12 @@ def main():
     code = sent[-1][2].split("번호는 ")[1][:6]
     assert c.post("/auth/forgot", json={"login_id": "kim01"}).json()["detail"]["code"] == "too_soon"
     bad = "000000" if code != "000000" else "111111"
-    assert c.post("/auth/reset", json={"login_id": "kim01", "code": bad, "new_password": "z"}).json()["detail"]["code"] == "bad_code"
-    r = c.post("/auth/reset", json={"login_id": "kim01", "code": code, "new_password": "reset"})
+    assert c.post("/auth/reset", json={"login_id": "kim01", "code": bad, "new_password": "zzzz"}).json()["detail"]["code"] == "bad_code"
+    r = c.post("/auth/reset", json={"login_id": "kim01", "code": code, "new_password": "reset1"})
     assert r.status_code == 200, r.text
     assert c.get("/me", headers=H).status_code == 401  # 재설정하면 모든 휴대폰 로그아웃
     H = {"Authorization": f"Bearer {r.json()['token']}"}
-    assert c.post("/auth/reset", json={"login_id": "kim01", "code": code, "new_password": "x"}).json()["detail"]["code"] == "code_expired"
+    assert c.post("/auth/reset", json={"login_id": "kim01", "code": code, "new_password": "xxxx"}).json()["detail"]["code"] == "code_expired"
 
     # 로그인 전 이 휴대폰 기록 가져오기
     db.insert_rows("submissions", [
@@ -147,7 +153,7 @@ def main():
     assert len(c.get("/submissions", headers=H).json()) == 2
 
     # 로그아웃
-    r = c.post("/auth/login", json={"login_id": "kim01", "password": "reset"}).json()
+    r = c.post("/auth/login", json={"login_id": "kim01", "password": "reset1"}).json()
     HL = {"Authorization": f"Bearer {r['token']}"}
     assert c.post("/auth/logout", headers=HL).status_code == 200
     assert c.get("/me", headers=HL).status_code == 401
@@ -156,13 +162,15 @@ def main():
     # 계정 삭제: 비밀번호 확인 후 기록·사진까지 삭제
     db.FILES[f"photos/{DEV}/a.jpg"] = b"1"
     assert c.post("/me/delete", headers=H, json={"password": "x"}).json()["detail"]["code"] == "wrong_password"
-    assert c.post("/me/delete", headers=H, json={"password": "reset"}).status_code == 200
+    assert c.post("/me/delete", headers=H, json={"password": "reset1"}).status_code == 200
     assert c.get("/me", headers=H).status_code == 401
     assert not any(r.get("device_id") == DEV for r in db.TABLES["submissions"])
     assert not db.TABLES["reports"] and f"photos/{DEV}/a.jpg" not in db.FILES
-    assert c.post("/auth/login", json={"login_id": "kim01", "password": "reset"}).status_code == 401
+    assert c.post("/auth/login", json={"login_id": "kim01", "password": "reset1"}).status_code == 401
     # 사진 없이 가입한 사람: 필수로 바뀌면 needs_avatar → 올리면 해제, 바꾸면 예전 파일 삭제
-    r = c.post("/auth/signup", json={"login_id": "noface", "password": "p", "name": "무사진", "role": "staff"}).json()
+    c.post("/auth/signup", json={"login_id": "noface", "password": "pppp", "name": "무사진", "role": "staff"})
+    db.patch("users", {"login_id": "eq.noface"}, {"status": "active"})
+    r = c.post("/auth/login", json={"login_id": "noface", "password": "pppp"}).json()
     HN = {"Authorization": f"Bearer {r['token']}"}
     assert r["user"]["needs_avatar"] is False and r["user"]["avatar_url"] is None
     db.SETTINGS["signup"] = {}

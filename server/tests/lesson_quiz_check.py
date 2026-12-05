@@ -1,6 +1,7 @@
 """수업 요약 복습 문제 시험: 요약과 같이 만들기·개수 바꿔 다시 만들기·고치기·빼기·하나 더·보내기·
 교육생 풀기와 채점(4종류)·교사 결과·점수 넣기·틀린 문제 다음 날 한 번 더·모르겠어요 표시 반영·조선소 보상·지난 수업 복습 OX·끄기.
 실행: python -m tests.lesson_quiz_check"""
+import os
 from datetime import timedelta
 
 from fastapi.testclient import TestClient
@@ -29,6 +30,7 @@ BANK = {
 
 def main():
     db.install()
+    os.environ.setdefault("SONIOX_API_KEY", "test_key")   # 수업 시작에 키가 있어야 함 (진짜로 부르지는 않음)
     db.SETTINGS["signup"] = {"avatar_required": False}
     pushed = []
     push.send = lambda ids, kind, name="", data=None: pushed.append((kind, name))

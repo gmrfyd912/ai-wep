@@ -43,7 +43,7 @@ def main():
     v = c.get("/admin/settings", headers=A).json()
     assert v["pass_score"] == 80 and v["width"] == {"points": 40, "full_mm": 1.0, "zero_mm": 4.0}
     assert v["defects"]["porosity"] == 10 and v["defects"]["spatter"] == 0 and v["crack_fail"] is True
-    assert v["report_daily_limit"] == 5 and v["password_min_length"] == 0 and v["reset_password"] == "0000"
+    assert v["report_daily_limit"] == 5 and v["password_min_length"] == 4 and "reset_password" not in v
 
     # 점수가 기준에 따라 바뀌는 분석 하나 (폭 차이 2mm, 직진 1mm, 기공 1개)
     sid = db.insert_rows("submissions", {
@@ -57,7 +57,7 @@ def main():
     before = c.get(f"/submissions/{sid}", headers=S1).json()["score"]["score"]
 
     body = {**{k: v[k] for k in ("pass_score", "width", "straight", "crack_fail", "fail_score_cap",
-                                  "report_daily_limit", "password_min_length", "reset_password")},
+                                  "report_daily_limit", "password_min_length")},
             "defects": dict(v["defects"])}
     bad = json.loads(json.dumps(body))
     bad["width"]["points"] = 50
@@ -67,13 +67,13 @@ def main():
     bad["straight"]["zero_mm"] = 0.2
     assert c.put("/admin/settings", headers=A, json=bad).json()["detail"]["code"] == "bad_range"
     bad = json.loads(json.dumps(body))
-    bad["password_min_length"] = 6
-    assert c.put("/admin/settings", headers=A, json=bad).json()["detail"] == {"code": "reset_too_short", "min": 6}
+    bad["password_min_length"] = 3   # 4자 아래로는 못 정함 (점검 고3)
+    assert c.put("/admin/settings", headers=A, json=bad).json()["detail"]["code"] == "bad_value"
 
     # 기공 감점 20, 합격 점수 90, 한도 2, 비밀번호 4자 이상·초기화 1234
     good = json.loads(json.dumps(body))
     good["defects"]["porosity"] = 20
-    good.update(pass_score=90, report_daily_limit=2, password_min_length=4, reset_password="1234")
+    good.update(pass_score=90, report_daily_limit=2, password_min_length=4)
     out = c.put("/admin/settings", headers=A, json=good).json()
     assert out["pass_score"] == 90 and out["defects"]["porosity"] == 20 and out["updated_by"] == "ad"
     after = c.get(f"/submissions/{sid}", headers=S1).json()["score"]
@@ -84,7 +84,8 @@ def main():
     # 비밀번호 규칙·초기화 비밀번호가 실제로 쓰인다
     r = c.post("/me/password", headers=S1, json={"current": "p", "new": "abc"})
     assert r.status_code == 400 and r.json()["detail"]["code"] == "password_short"
-    assert c.post(f"/manage/members/{s1}/reset-password", headers=A).json()["password"] == "1234"
+    pw = c.post(f"/manage/members/{s1}/reset-password", headers=A).json()["password"]
+    assert len(pw) == 4 and pw.isdigit()
 
     # ---- 학습용 사진 받기 ----
     sid2 = db.insert_rows("submissions", {  # 예전 사진 (라벨 없음), 다른 반

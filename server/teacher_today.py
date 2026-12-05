@@ -47,7 +47,8 @@ def _days_ago(iso: str | None, now: datetime) -> int | None:
         return None
     if t.tzinfo is None:
         t = t.replace(tzinfo=timezone.utc)
-    return max(0, (now - t).days)
+    # 한국 날짜로 센다 (어제 저녁 사진 = 1일 전)
+    return max(0, (daily.today(now) - daily.today(t)).days)
 
 
 @router.get("/boards/courses/{cid}/today")
@@ -66,7 +67,8 @@ def course_today(cid: str, user=Depends(accounts.current_user)):
     need_today: dict[str, int] = {}
     if ids:
         inn = f"in.({','.join(ids)})"
-        for r in store.select("daily_answers", {"user_id": inn, "day": f"gte.{since.isoformat()}", "select": "user_id,day"}):
+        for r in store.select_all("daily_answers", {"user_id": inn, "day": f"gte.{since.isoformat()}", "select": "user_id,day",
+                                                    "order": "user_id.asc,day.asc,question_id.asc"}):
             by_day = answered.setdefault(r["user_id"], {})
             by_day[r["day"]] = by_day.get(r["day"], 0) + 1
         for r in store.select("daily_sets", {"user_id": inn, "day": f"eq.{today.isoformat()}", "select": "user_id,question_ids"}):

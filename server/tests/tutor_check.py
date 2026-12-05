@@ -540,7 +540,7 @@ def main():
     st = c.get("/admin/settings", headers=A).json()
     assert st["tutor_daily_limit"] == 5
     body = {k: st[k] for k in ("pass_score", "width", "straight", "defects", "crack_fail", "fail_score_cap",
-                               "report_daily_limit", "password_min_length", "reset_password")}
+                               "report_daily_limit", "password_min_length")}
     assert c.put("/admin/settings", json=body, headers=A).json()["tutor_daily_limit"] == 5
     assert c.put("/admin/settings", json={**body, "tutor_daily_limit": 501}, headers=A).status_code == 400
     assert c.put("/admin/settings", json={**body, "tutor_daily_limit": 80}, headers=A).json()["tutor_daily_limit"] == 80

@@ -23,7 +23,7 @@ import store
 
 router = APIRouter()
 KST = timezone(timedelta(hours=9))
-AUTH_DEFAULT = {"password_min_length": 0, "reset_password": "0000"}
+AUTH_DEFAULT = {"password_min_length": 4}
 OUTLINE_MODES = ("off", "staff", "all")  # 윤곽 2차 검토: 끔 / 교사·관리자만 보임 / 모두 보임
 PART_SIZE = 200  # ZIP 하나에 넣는 사진 수
 LINK_SECONDS = 3600  # 다운로드 링크 유효 시간
@@ -91,8 +91,7 @@ def _view():
         "exam_ai_mark": exam_ai_mark_on(),
         "final_ai": final_ai_on(),
         "exam_translate": exam_translate_on(),
-        "password_min_length": int(a.get("password_min_length") or 0),
-        "reset_password": str(a.get("reset_password") or "0000"),
+        "password_min_length": max(4, int(a.get("password_min_length") or 0)),
         "updated_at": c.get("_updated_at"),
         "updated_by": c.get("_updated_by"),
     }
@@ -127,7 +126,7 @@ class SettingsBody(BaseModel):
     final_ai: bool | None = None
     exam_translate: bool | None = None
     password_min_length: int
-    reset_password: str
+    reset_password: str = ""   # 예전 앱 호환 (이제 안 씀: 초기화 비밀번호는 매번 무작위 4자리)
 
 
 @router.get("/admin/settings")
@@ -152,15 +151,10 @@ def put_settings(body: SettingsBody, user=Depends(need_admin)):
         _err(400, "bad_value")
     if body.tutor_daily_limit is not None and not 0 <= body.tutor_daily_limit <= 500:
         _err(400, "bad_value")
-    if not 0 <= body.password_min_length <= 32:
+    if not 4 <= body.password_min_length <= 32:
         _err(400, "bad_value")
     if body.outline_review is not None and body.outline_review not in OUTLINE_MODES:
         _err(400, "bad_value")
-    reset = body.reset_password.strip()
-    if not reset or len(reset) > 50:
-        _err(400, "bad_reset_password")
-    if len(reset) < body.password_min_length:
-        _err(400, "reset_too_short", min=body.password_min_length)
 
     try:
         cur = store.get_setting("criteria")
@@ -191,7 +185,8 @@ def put_settings(body: SettingsBody, user=Depends(need_admin)):
     cur.pop("report_unlimited_devices", None)
     _save_setting("criteria", cur)
     auth = accounts._setting("auth", AUTH_DEFAULT)
-    auth.update(password_min_length=body.password_min_length, reset_password=reset)
+    auth.update(password_min_length=body.password_min_length)
+    auth.pop("reset_password", None)
     _save_setting("auth", auth)
     scoring.clear_cache()  # 지난 분석 점수도 새 기준으로 다시 계산된다 (점수는 볼 때마다 계산)
     return _view()

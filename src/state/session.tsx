@@ -3,7 +3,8 @@ import { router } from "expo-router";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
 
-import { getMe, loadToken, saveToken, setUnauthorizedHandler, type Me, type Role } from "@/lib/api";
+import i18n, { LANGUAGES, setLanguage, type LangCode } from "@/i18n";
+import { getMe, loadToken, saveMyLang, saveToken, setUnauthorizedHandler, type Me, type Role } from "@/lib/api";
 import { unregisterPush } from "@/lib/push";
 
 export type { Role };
@@ -57,6 +58,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setUser(u);
       setNotice(null);
       setLastLoginId(u.login_id);
+      // 계정별 언어 (점검 방2): 계정에 언어가 있으면 그 언어로, 없으면 지금 언어를 계정에 기억
+      if (u.lang && LANGUAGES.some((l) => l.code === u.lang)) {
+        if (u.lang !== i18n.language) setLanguage(u.lang as LangCode).catch(() => null);
+      } else {
+        saveMyLang(i18n.language).catch(() => null);
+      }
       AsyncStorage.multiSet([
         [LAST_ID_KEY, u.login_id],
         [RELOGIN_KEY, String(RELOGIN_VERSION)],

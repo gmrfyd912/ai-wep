@@ -38,7 +38,8 @@ export default function SignupSettings() {
       {rules ? (
         <Card>
           <Row label={t("admin_approveStudents")} value={rules.student_approval} onChange={(v) => change({ ...rules, student_approval: v })} />
-          <Row label={t("admin_approveStaff")} value={rules.staff_approval} onChange={(v) => change({ ...rules, staff_approval: v })} />
+          <Row label={t("admin_approveStaff")} value onChange={() => null} disabled />
+          <Text style={styles.hint}>{t("admin_approveStaffHint")}</Text>
         </Card>
       ) : null}
       {error ? <Text style={{ color: colors.danger }}>{error}</Text> : null}
@@ -54,11 +55,11 @@ export default function SignupSettings() {
   );
 }
 
-function Row({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+function Row({ label, value, onChange, disabled }: { label: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <View style={styles.row}>
       <Text style={styles.label}>{label}</Text>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.primary, false: colors.border }} />
+      <Switch value={value} onValueChange={onChange} disabled={disabled} trackColor={{ true: colors.primary, false: colors.border }} />
     </View>
   );
 }

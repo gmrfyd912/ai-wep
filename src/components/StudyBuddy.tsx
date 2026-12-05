@@ -205,7 +205,15 @@ export function StudyBuddy({
         <View style={[styles.bubble, styles.bubbleSmall]}>
           {/* 말풍선 꼬리: 웰디 쪽을 가리키는 작은 세모 (흰 네모를 돌려 반만 보이게) */}
           <View style={styles.tail} />
-          <Text style={[styles.textSmall, boxLines ? { height: boxLines * 18 + 12 } : null]} numberOfLines={lines}>{shown || " "}</Text>
+          {boxLines || lines ? (
+            <Text style={[styles.textSmall, boxLines ? { height: boxLines * 18 + 12 } : null]} numberOfLines={lines}>{shown || " "}</Text>
+          ) : (
+            // 말 전체 자리를 먼저 잡아 두고 그 위에 한 글자씩: 말풍선이 처음부터 글 높이에 맞고 끝 줄이 잘리지 않음 (점검 디6)
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.textSmall, { opacity: 0 }]} importantForAccessibility="no" accessibilityElementsHidden>{text || " "}</Text>
+              <Text style={[styles.textSmall, StyleSheet.absoluteFill]}>{shown}</Text>
+            </View>
+          )}
           <Pressable onPress={toggleSound} hitSlop={10} style={styles.soundSmall} accessibilityLabel={sound ? t("buddy_soundOn") : t("buddy_soundOff")}>
             <Ionicons name={sound ? "volume-high-outline" : "volume-mute-outline"} size={15} color="#6B7C93" />
           </Pressable>
