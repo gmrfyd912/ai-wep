@@ -3058,8 +3058,14 @@ export const getLessonWeekReport = (courseId: string) => request<LessonWeekRepor
 export const makeLessonWeekReport = (courseId: string) => request<LessonWeekReport>("/lesson-reports/week", jsonInit("POST", { course_id: courseId }), 120000);
 
 // ---- 홈 맨 위 "확인할 일" ----
-export type InboxKind = "lesson_summary" | "lesson_note" | "quiz_scored" | "quiz_pending" | "quiz_report" | "signup" | "tutor_report";
-export type InboxItem = { id: string; kind: InboxKind; ref_id: string; name: string; data: { quiz?: number; role?: string }; created_at: string | null };
+export type InboxKind =
+  | "lesson_summary" | "lesson_note" | "quiz_scored" | "quiz_pending" | "quiz_report" | "signup" | "tutor_report" | "practice_photo" | "ox_result";
+export type InboxOxQ = { question: string; answer: number; explanation?: string; tr?: Record<string, { question?: string | null; explanation?: string | null }> };
+export type InboxItem = {
+  id: string; kind: InboxKind; ref_id: string; name: string; created_at: string | null;
+  data: { quiz?: number; role?: string; n?: number; answered?: number; correct?: number; mine?: (number | null)[]; qs?: InboxOxQ[] };
+};
 export const getInbox = () => request<{ count: number; items: InboxItem[] }>("/inbox", {}, 20000);
 export const seenInbox = (id: string) => request<{ ok: boolean }>(`/inbox/${id}/seen`, { method: "POST" });
+export const seenInboxSome = (ids: string[]) => request<{ ok: boolean }>("/inbox/seen", json("POST", { ids }));
 export const seenInboxAll = () => request<{ ok: boolean }>("/inbox/seen-all", { method: "POST" });

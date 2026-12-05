@@ -11,6 +11,7 @@
 device_id 는 로그인 전 기록을 계정으로 가져올 때와, 한도 없는 시험용 휴대폰 확인에만 쓴다.
 """
 import re
+import threading
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -351,7 +352,18 @@ async def analyze(
     row = await _step("save_result", store.update, sid, update)
     out = await _step("make_links", _detail, row, user)
     _set_progress(job_id, "done")
+    if user.get("role") == "student" and not ev:  # 교사의 "확인할 일": 우리 반 교육생이 실습 사진을 올렸다 (평가 제출은 평가 관리에서 본다)
+        _inbox_photo(user, sid)
     return out
+
+
+def _inbox_photo(user, sid):
+    def work():
+        try:
+            inbox.add(inbox.teachers_of_student(user["id"]), "practice_photo", sid, user.get("name") or "", wait=True)
+        except Exception as e:  # noqa: BLE001
+            print("[inbox] 실습 사진 알림 실패", str(e)[:150], flush=True)
+    threading.Thread(target=work, daemon=True).start()
 
 
 def _can_see_outline(user):

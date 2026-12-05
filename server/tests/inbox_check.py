@@ -131,6 +131,48 @@ def main():
     assert c.post("/tutor/report", json={"message_id": mid, "note": "이상해요"}, headers=S1).status_code == 200
     assert kinds(A) == ["signup", "tutor_report"] and box(A)["items"][0]["kind"] == "tutor_report"   # 새 것부터
 
+    # 8) 돌발 OX 가 끝나면 반 교육생 모두에게 결과 (답한 사람·놓친 사람)
+    c.post("/inbox/seen-all", headers=S1), c.post("/inbox/seen-all", headers=S2)
+    r = c.post("/live/start", json={"course_id": c1, "text": "아크는 전기 불꽃이다.", "answer": 0, "seconds": 20}, headers=T1)
+    assert r.status_code == 200, r.text
+    import time
+    lv = {}
+    for _ in range(40):
+        lv = (c.get("/live/now", headers=S1).json() or {}).get("quiz") or {}
+        if lv.get("phase") == "open":
+            break
+        time.sleep(0.2)
+    qid = lv["id"]
+    c.post("/live/answer", json={"quiz_id": qid, "answer": 0}, headers=S1)
+    c.post(f"/live/end/{qid}", headers=T1)
+    it = [i for i in box(S1)["items"] if i["kind"] == "ox_result"]
+    assert len(it) == 1 and it[0]["ref_id"] == qid, box(S1)
+    d = it[0]["data"]
+    assert (d["n"], d["answered"], d["correct"], d["mine"]) == (1, 1, 1, [0]) and d["qs"][0]["question"] == "아크는 전기 불꽃이다.", d
+    d2 = [i for i in box(S2)["items"] if i["kind"] == "ox_result"][0]["data"]
+    assert (d2["answered"], d2["mine"]) == (0, [None]) and "ox_result" not in kinds(S3) and "ox_result" not in kinds(T1)
+
+    # 9) 교육생이 실습 사진을 올리면 그 반 교사에게
+    c.post("/inbox/seen-all", headers=T1)
+    server._inbox_photo({"id": uid["s1"], "name": "s1"}, "11111111-1111-4111-8111-111111111111")
+    for _ in range(20):
+        if box(T1)["count"]:
+            break
+        time.sleep(0.1)
+    assert [(i["kind"], i["ref_id"], i["name"]) for i in box(T1)["items"]] == [("practice_photo", "11111111-1111-4111-8111-111111111111", "s1")]
+    assert "practice_photo" not in kinds(T2)
+
+    # 10) 골라서 확인: 내 것만 없어진다
+    server._inbox_photo({"id": uid["s1"], "name": "s1"}, "22222222-2222-4222-8222-222222222222")
+    for _ in range(20):
+        if box(T1)["count"] == 2:
+            break
+        time.sleep(0.1)
+    ids = [i["id"] for i in box(T1)["items"]]
+    other = box(T2)["items"][0]["id"]
+    assert c.post("/inbox/seen", json={"ids": [ids[0], other, "bad id"]}, headers=T1).json()["ok"] is True
+    assert [i["id"] for i in box(T1)["items"]] == [ids[1]] and box(T2)["count"] == 1
+
     # 모두 확인
     assert c.post("/inbox/seen-all", headers=A).json() == {"ok": True}
     assert box(A)["count"] == 0 and box(T2)["count"] == 1

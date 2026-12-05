@@ -268,6 +268,24 @@ def _finish(quiz):
                          "rate": round(correct * 100 / len(ans)) if ans else 0}
         _bg(_save_result, part["id"], quiz["course_id"], dict(ans), dict(part["stats"]), dict(part["q"]), _wall())
     quiz["stats"] = quiz["parts"][0]["stats"]
+    _bg(_inbox_result, quiz["id"], list(quiz["members"]),
+          [{"q": p["q"], "answers": dict(p["answers"])} for p in quiz["parts"]])
+
+
+def _inbox_result(quiz_id, members, parts):
+    """교육생의 "확인할 일": 돌발 OX 결과 (문제·정답·내 답·해설을 같이 담아, 놓친 사람도 나중에 볼 수 있다)."""
+    try:
+        import inbox
+        qs = [{"question": p["q"]["question"], "answer": int(p["q"]["answer"]), "explanation": str(p["q"].get("explanation") or "")[:400],
+               "tr": {k: {"question": v.get("question"), "explanation": str(v.get("explanation") or "")[:400]}
+                      for k, v in (p["q"].get("translations") or {}).items() if isinstance(v, dict)}} for p in parts]
+        for uid in members:
+            mine = [(p["answers"][uid][0] if uid in p["answers"] else None) for p in parts]
+            got = sum(1 for a in mine if a is not None)
+            ok = sum(1 for a, p in zip(mine, parts) if a is not None and a == p["q"]["answer"])
+            inbox.add([uid], "ox_result", quiz_id, qs[0]["question"], {"n": len(parts), "answered": got, "correct": ok, "mine": mine, "qs": qs}, wait=True)
+    except Exception as e:  # noqa: BLE001
+        print("[live] 확인할 일 쌓기 실패", str(e)[:200], flush=True)
 
 
 def _save_result(quiz_id, course_id, answers, stats, q, ended_at):
