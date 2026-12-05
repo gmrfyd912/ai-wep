@@ -144,6 +144,7 @@ export default function TutorScreen() {
   const lastHeard = useRef(0);
   const turnTick = useRef<ReturnType<typeof setInterval> | null>(null);
   const echoUntil = useRef(0); // 웰디가 제 이름을 말한 동안은 "웰디야"로 치지 않는다
+  const sayingNow = useRef(""); // 지금 말하는 문장 (들린 "웰디"가 웰디 목소리인지 가려 볼 때)
   const wakeOn = useRef(false); // 설정의 '헤이 웰디' (켜져 있으면 대화가 끝나도 "웰디야"를 듣는다)
   const autoRef = useRef(auto);
   autoRef.current = auto;
@@ -226,6 +227,7 @@ export default function TutorScreen() {
     if (WAKE_RE.test(s)) echoUntil.current = Number.MAX_SAFE_INTEGER;
     else if (echoUntil.current === Number.MAX_SAFE_INTEGER) echoUntil.current = Date.now() + 1500;
     afterSpeak.current = then ?? null;
+    sayingNow.current = s;
     setLine(s);
     setNonce((n) => n + 1);
     setPhase("speaking");
@@ -439,7 +441,9 @@ export default function TutorScreen() {
       return;
     }
     if (mode.current === "wait" && WAKE_RE.test(s)) {
-      if (Date.now() < echoUntil.current) {
+      // 웰디가 제 이름이 든 문장을 말하는 중이면, 들린 말이 그 문장과 같을 때만 웰디 목소리로 친다
+      const busy = echoUntil.current === Number.MAX_SAFE_INTEGER && speaking.current;
+      if (Date.now() < echoUntil.current && !(busy && !isEcho(s, sayingNow.current))) {
         note("웰디 목소리라 부름으로 안 침");
         return;
       }
@@ -1010,6 +1014,30 @@ function MicDiag() {
       {open ? <Text style={styles.diagText}>{lines.slice(-10).join("\n") || "-"}</Text> : null}
     </Pressable>
   );
+}
+
+const squeeze = (x: string) => x.toLowerCase().replace(/[\s.,!?'"‘’“”·~()…-]+/g, "");
+const NAME_RE = /(헤이|해이|hey|hi)?\s*(웰\s?디|웰지|웰리|웰띠|웰드|weldy|welldy|wel\s?dee|wendy)(야|아)?/gi;
+/** 들린 "웰디"가 웰디 자신의 목소리(지금 말하는 문장)인지.
+ *  앱 사용법 대답처럼 문장에 "웰디"가 자주 들어가도, 사람이 "웰디야"·"헤이 웰디"라고 부르면 끊을 수 있게
+ *  들린 이름 앞뒤 글자가 지금 문장에 그대로 있을 때만 웰디 목소리로 본다. */
+function isEcho(heard: string, line: string) {
+  const L = squeeze(line);
+  if (!L) return false;
+  for (const m of heard.matchAll(NAME_RE)) {
+    const i = m.index ?? 0;
+    const before = squeeze(heard.slice(Math.max(0, i - 8), i)).slice(-3);
+    const after = squeeze(heard.slice(i + m[0].length, i + m[0].length + 8)).slice(0, 3);
+    const name = squeeze(m[0]);
+    // "웰디야"·"헤이 웰디"처럼 부르는 꼴이 지금 문장에 없으면 사람이 부른 것
+    if ((m[1] || m[3]) && !L.includes(name)) return false;
+    if (before.length >= 2 && L.includes(before + name)) continue;
+    if (after.length >= 2 && L.includes(name + after)) continue;
+    if (!before && !after && !m[1] && !m[3]) continue; // "웰디" 한 마디: 어느 쪽인지 몰라 웰디 목소리로
+    if (before.length < 2 && after.length < 2 && L.includes(name)) continue;
+    return false;
+  }
+  return true;
 }
 
 /** 처음 화면: "이렇게 말해 보세요" 예시를 누르면 바로 물어보는 단추로 (따옴표 안 글을 단추로) */
