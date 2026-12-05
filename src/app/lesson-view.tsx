@@ -77,6 +77,9 @@ export default function LessonView() {
           })}
         </Card>
       )}
+      {!d.lesson.live ? (
+        <AppButton label={t("lr_open")} icon="help-buoy-outline" variant="secondary" onPress={() => router.push({ pathname: "/lesson-report", params: { lesson: id } })} />
+      ) : null}
       {!d.lesson.live && d.lines.length >= 3 ? (
         <AppButton label={t("lsum_open")} icon="sparkles-outline" onPress={() => router.push({ pathname: "/lesson-summary-edit", params: { lesson: id } })} />
       ) : null}

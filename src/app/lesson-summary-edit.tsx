@@ -203,6 +203,9 @@ export default function LessonSummaryEditScreen() {
           )}
         </>
       )}
+      {s.lesson_id ? (
+        <AppButton label={t("lr_open")} icon="help-buoy-outline" variant="secondary" onPress={() => router.push({ pathname: "/lesson-report", params: { lesson: s.lesson_id as string } })} />
+      ) : null}
       {!sent && s.lesson_id ? (
         ask === "remake" ? (
           <Card style={styles.card}>

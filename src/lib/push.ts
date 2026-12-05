@@ -62,6 +62,8 @@ function openFor(data: unknown) {
   const id = (data as { id?: string } | undefined)?.id;
   if (kind === "lesson_summary" && id) router.push({ pathname: "/lesson-summary", params: { id } });
   else if (kind === "lesson_summary") router.push("/lesson-summaries");
+  else if (kind === "lesson_note" && id) router.push({ pathname: "/lesson-note", params: { id } });
+  else if (kind === "lesson_note") router.push("/lesson-summaries");
   else if (kind === "daily") router.push("/daily");
   else if (kind === "launch") router.push("/game");
   else if (kind === "live_ox") router.navigate("/");

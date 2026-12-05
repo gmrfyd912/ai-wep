@@ -2787,11 +2787,13 @@ export type LessonConfig = {
   caption?: boolean;
   /** 수업 요약 복습 문제를 쓸 수 있는가 (관리자 설정) */
   quiz?: boolean;
+  /** 교사용 헷갈린 것 보고를 쓸 수 있는가 (관리자 설정) */
+  report?: boolean;
   /** 끝나지 않은 내 수업 */
   active: Lesson | null;
 };
 /** caption = 교실 화면 자막, caption_rt = 실시간으로 번역할 언어 수 (0~5, 넘는 언어는 문장마다 번역) */
-export type LessonSettings = { on: boolean; summary: boolean; keep_days: number; month_hours: number; terms: string; caption: boolean; caption_rt: number; caption_phone: boolean; quiz: boolean; quiz_ox: number; quiz_mc: number; quiz_word: number; quiz_short: number };
+export type LessonSettings = { on: boolean; summary: boolean; keep_days: number; month_hours: number; terms: string; caption: boolean; caption_rt: number; caption_phone: boolean; quiz: boolean; quiz_ox: number; quiz_mc: number; quiz_word: number; quiz_short: number; report: boolean };
 export type LessonSettingsInfo = LessonSettings & {
   quiz_max: KindCounts;
   quiz_total_max: number;
@@ -2970,3 +2972,83 @@ export const getLessonQuizRetry = (lang: string) => request<{ questions: MyLesso
 export const getPastLessonOx = (lessonId: string) => request<{ count: number; title: string }>(`/lessons/${lessonId}/quiz-ox`);
 export const sendPastLessonOx = (lessonId: string) =>
   request<{ count: number; title: string; question: string }>(`/lessons/${lessonId}/quiz-ox`, { method: "POST" }, 60000);
+
+// ---- 교사용 "헷갈린 것 보고" ----
+export type LessonReportNoteRef = { id: string; status: "draft" | "sent" } | null;
+export type LessonReportTopic = {
+  /** 저장된 주제 번호. -1 = 아직 주제로 묶지 않은 새 자료 */
+  index: number;
+  title: string;
+  tip: string;
+  students: number;
+  marks: { ko: string; at_s: number; count: number; names: string[] }[];
+  quiz: { id: string; kind: QuizKind; question: string; answered: number; correct: number; names: string[]; retry: number; retry_correct: number }[];
+  ox: { question: string; answered: number; correct: number; names: string[] }[];
+  /** 수업 뒤 이 주제를 웰디에게 물어본 교육생 수 (누구인지는 안 준다) */
+  tutor: number;
+  langs: { lang: string; n: number }[];
+  /** 한 언어에 몰려 있으면 그 언어 */
+  lang_hint: string | null;
+  note: LessonReportNoteRef;
+};
+export type LessonReport = {
+  on: boolean;
+  lesson_id: string;
+  course_id: string;
+  course_name: string;
+  lesson_at: string | null;
+  title: string;
+  made: boolean;
+  made_at: string | null;
+  /** 만든 뒤에 새 자료가 생겼다 */
+  stale: boolean;
+  /** 수업 기록이 지워져서 만든 때의 모습만 보여 준다 */
+  kept: boolean;
+  sources: { marks: number; mark_students: number; quiz_students: number; quiz_questions: number; ox: number; tutor: number; students: number; answers: number };
+  evidence: number;
+  thin: boolean;
+  topics: LessonReportTopic[];
+  help: { name: string; marks: number; wrong: number }[];
+  help_min: number;
+  has_summary: boolean;
+  summary_sent: boolean;
+};
+export const getLessonReport = (lessonId: string) => request<LessonReport>(`/lessons/${lessonId}/report`, {}, 30000);
+export const makeLessonReport = (lessonId: string) => request<LessonReport>(`/lessons/${lessonId}/report`, { method: "POST" }, 120000);
+export const sendReportOx = (lessonId: string, index: number) =>
+  request<{ count: number; question: string; made: boolean }>(`/lessons/${lessonId}/report/topics/${index}/ox`, { method: "POST" }, 90000);
+export type LessonNote = {
+  id: string;
+  lesson_id: string | null;
+  course_name: string;
+  title: string;
+  lesson_title: string;
+  body: string;
+  status: "draft" | "sent";
+  sent_at: string | null;
+  created_at: string | null;
+  translated: boolean;
+};
+export const makeReportNote = (lessonId: string, index: number) =>
+  request<{ note: LessonNote }>(`/lessons/${lessonId}/report/topics/${index}/note`, { method: "POST" }, 90000);
+export const getLessonNote = (id: string, lang: string) => request<{ note: LessonNote }>(`/lesson-notes/${id}?lang=${lang}`, {}, 90000);
+export const saveLessonNote = (id: string, v: { title: string; body: string }) => request<{ note: LessonNote }>(`/lesson-notes/${id}`, jsonInit("PUT", v));
+export const sendLessonNote = (id: string) => request<{ note: LessonNote }>(`/lesson-notes/${id}/send`, { method: "POST" });
+export const deleteLessonNote = (id: string) => request<{ ok: boolean }>(`/lesson-notes/${id}`, { method: "DELETE" });
+export type LessonNoteRow = { id: string; title: string; lesson_title: string; sent_at: string | null };
+export const getLessonNotes = (lang: string) => request<{ notes: LessonNoteRow[] }>(`/lesson-notes?lang=${lang}`);
+export type LessonReportCard = { lesson_id: string; lesson_at: string | null; made: boolean; topics: string[] } | null;
+export const getLessonReportCard = (courseId: string) => request<{ card: LessonReportCard }>(`/lesson-reports/card?course_id=${courseId}`);
+export type LessonWeekReport = {
+  on: boolean;
+  course_id: string;
+  days: number;
+  /** 최근 며칠 안에 보고가 있는 수업 수 */
+  lessons: number;
+  made: boolean;
+  made_at: string | null;
+  stale: boolean;
+  themes: { title: string; tip: string; lessons: number; students: number; items: { lesson_id: string; lesson_title: string; lesson_at: string | null; topic: string; students: number }[] }[];
+};
+export const getLessonWeekReport = (courseId: string) => request<LessonWeekReport>(`/lesson-reports/week?course_id=${courseId}`);
+export const makeLessonWeekReport = (courseId: string) => request<LessonWeekReport>("/lesson-reports/week", jsonInit("POST", { course_id: courseId }), 120000);

@@ -41,7 +41,7 @@ export default function LessonSettingsScreen() {
     setBusy(true);
     setMsg(null);
     try {
-      const r = await saveLessonSettings({ on: v.on, summary: v.summary, keep_days: d, month_hours: h, terms: v.terms, caption: v.caption, caption_rt: n, caption_phone: v.caption_phone, quiz: v.quiz, quiz_ox: v.quiz_ox, quiz_mc: v.quiz_mc, quiz_word: v.quiz_word, quiz_short: v.quiz_short });
+      const r = await saveLessonSettings({ on: v.on, summary: v.summary, keep_days: d, month_hours: h, terms: v.terms, caption: v.caption, caption_rt: n, caption_phone: v.caption_phone, quiz: v.quiz, quiz_ox: v.quiz_ox, quiz_mc: v.quiz_mc, quiz_word: v.quiz_word, quiz_short: v.quiz_short, report: v.report });
       setV({ ...v, ...r });
       setMsg({ ok: true, text: t("av_saved") });
     } catch (e) {
@@ -113,6 +113,19 @@ export default function LessonSettingsScreen() {
                   );
                 })
               : null}
+          </Card>
+          <Card style={styles.card}>
+            <View style={styles.row}>
+              <Text style={styles.label}>{t("lset_report")}</Text>
+              <Switch
+                value={v.report}
+                onValueChange={(b) => setV({ ...v, report: b })}
+                trackColor={{ true: colors.primary, false: colors.border }}
+                thumbColor={colors.card}
+                accessibilityLabel={t("lset_report")}
+              />
+            </View>
+            <Text style={styles.hint}>{t("lset_reportHint")}</Text>
           </Card>
           <Card style={styles.card}>
             <Field label={t("lset_days")} value={days} onChangeText={setDays} keyboardType="number-pad" maxLength={3} />
