@@ -1250,6 +1250,8 @@ export type TutorReply = {
   cached?: boolean;
   /** 이번에 새로 만들어 문제 은행에 넣은 문제 */
   made?: boolean;
+  /** 앱 사용법 대답이면 갈 화면 (route) 과 그 화면 사용법 안내 이름 (없으면 null) */
+  go?: { id: string; route: string; tour: string | null } | null;
 };
 export const askTutor = (
   text: string,

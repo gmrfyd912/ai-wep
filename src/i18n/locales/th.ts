@@ -1058,6 +1058,8 @@ const th: Translation = {
   tutor_howTo: "วิธีใช้",
   tutor_outside: "นอกตำรา",
   tutor_openBtn: "เปิดหน้า {{page}}",
+  tutor_goScreen: "ไปที่หน้านั้น",
+  tutor_goGuide: "ดูคำแนะนำ",
   tutor_report: "คำตอบแปลก",
   tutor_reported: "แจ้งแล้ว",
   tutor_practice: "ฝึก (ไม่คิดคะแนน)",

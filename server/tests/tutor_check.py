@@ -44,6 +44,13 @@ def fake_ask(model, system, text, max_tokens, timeout=180):
         return {"words": "가스 차폐"}
     if system.startswith("You are Weldy"):
         CALLS.append(text)
+        if "APP MAP" in system and "USER ROLE" in system:
+            if "갤러리 어디" in text:
+                return {"reply": "아래 탭 '모두의 작품'을 누르세요.", "pages": [], "screen": "community"}
+            if "사진 분석 어떻게" in text:
+                return {"reply": "가운데 카메라 단추를 누르세요.", "pages": [], "screen": "upload"}
+            if "관리자 화면 어디" in text:
+                return {"reply": "그런 화면은 없어요.", "pages": [], "screen": "admin_home"}
         if "날씨" in text:
             return {"reply": "용접 공부 이야기를 해요.", "pages": [], "offtopic": True}
         if "따옴표" in text:  # JSON 이 깨진 대답도 살린다
@@ -318,6 +325,13 @@ def main():
 
     ask = lambda text, h=S1, **kw: c.post("/tutor/ask", json={"text": text, **kw}, headers=h)
     assert ask("안녕").json()["key"] == "tutor_noBook"
+    # 교재가 없어도 앱 사용법 질문은 대답 + 갈 화면 (역할마다 주소가 다르다)
+    r = ask("갤러리 어디서 봐?").json()
+    assert r["reply"].startswith("아래 탭") and r["go"] == {"id": "community", "route": "/student/community", "tour": "student.community"}, r
+    assert ask("갤러리 어디서 봐?", T1).json()["go"] == {"id": "community", "route": "/teacher/community", "tour": None}
+    assert ask("갤러리 어디서 봐?", A).json()["go"]["route"] == "/community"
+    assert ask("관리자 화면 어디야?").json()["go"] is None  # 교육생 지도에 없는 화면
+    assert "- members:" not in tutor.app_map.map_text("student") and "- members:" in tutor.app_map.map_text("admin")
 
     bid = c.post("/admin/textbooks/upload", files={"file": ("b.pdf", book_pdf(), "application/pdf")}, headers=A).json()["id"]
     toc = [{"title": "Part 1", "page": 4, "chapters": [{"title": "Chapter 1 Basics", "page": 4, "sections": []},
@@ -544,6 +558,12 @@ def main():
     assert r["key"] == "tutor_fail_other" and "boom" in r["params"]["code"], r
     assert db.TABLES["tutor_messages"][-1]["answer"].startswith("error: other"), db.TABLES["tutor_messages"][-1]
     tutor.stream_ai = fake_stream
+    # 교재가 있을 때 앱 사용법: 단추 + 같은 질문 저장(캐시)에 넣지 않는다
+    r = ask("사진 분석 어떻게 해?").json()
+    assert r["go"] == {"id": "upload", "route": "/student/upload", "tour": "student.upload"} and not r["pages"], r
+    assert db.TABLES["tutor_messages"][-1]["kind"] == "app"
+    r = ask("사진 분석 어떻게 해?").json()
+    assert not r["cached"] and r["go"], r
     r = ask("보호 가스 따옴표 대답 해줘").json()
     assert r["reply"] == '그건 "보호 가스"예요.' and r["pages"] == [{"page": 6, "printed": 6}], r
 

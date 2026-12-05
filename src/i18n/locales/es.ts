@@ -1058,6 +1058,8 @@ const es: Translation = {
   tutor_howTo: "Cómo usar",
   tutor_outside: "Fuera del libro",
   tutor_openBtn: "Abrir p.{{page}}",
+  tutor_goScreen: "Ir a esa pantalla",
+  tutor_goGuide: "Ver la guía",
   tutor_report: "Respuesta rara",
   tutor_reported: "Reportado",
   tutor_practice: "Práctica (sin puntos)",

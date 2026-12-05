@@ -1058,6 +1058,8 @@ const uz: Translation = {
   tutor_howTo: "Qanday ishlatish",
   tutor_outside: "Darslikda yo'q",
   tutor_openBtn: "{{page}}-betni ochish",
+  tutor_goScreen: "O'sha ekranga o'tish",
+  tutor_goGuide: "Qo'llanmani ko'rish",
   tutor_report: "G'alati javob",
   tutor_reported: "Xabar berildi",
   tutor_practice: "Mashq (ball yo'q)",

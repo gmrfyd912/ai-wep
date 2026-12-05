@@ -1058,6 +1058,8 @@ const id: Translation = {
   tutor_howTo: "Cara pakai",
   tutor_outside: "Di luar buku",
   tutor_openBtn: "Buka hlm.{{page}}",
+  tutor_goScreen: "Buka layar itu",
+  tutor_goGuide: "Lihat panduan",
   tutor_report: "Jawaban aneh",
   tutor_reported: "Sudah dilaporkan",
   tutor_practice: "Latihan (tanpa nilai)",
