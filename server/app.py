@@ -58,6 +58,7 @@ import lessons
 import caption
 import inbox
 import guide
+import popular
 import lesson_quiz
 import lesson_report
 import glossary
@@ -121,6 +122,7 @@ app.include_router(lesson_quiz.router)
 app.include_router(lesson_report.router)
 app.include_router(inbox.router)
 app.include_router(guide.router)
+app.include_router(popular.router)
 app.include_router(glossary.router)
 # 너무 오래된 설치본(최소 설치본 번호 미만)의 요청은 426 으로 돌려보낸다 (app_version.py)
 app.middleware("http")(app_version.guard)

@@ -1387,6 +1387,12 @@ export type TutorReport = {
 /** 틀린 개념 복습: 시험에서 반이 많이 틀린 장 (웰디 화면 추천 질문) */
 export type ReviewUnit = { key: string; name: string; rate: number };
 export const getTutorReview = () => request<{ units: ReviewUnit[] }>("/tutor/review", {}, BOARD_TIMEOUT);
+
+/** 웰디에게 많이 한 질문 (최근 30일, 2명 이상이 물은 것만, 누가 물었는지는 없음) */
+export type PopularCat = "all" | "theory" | "practice" | "app";
+export type PopularItem = { q: string; n: number; cat: Exclude<PopularCat, "all"> };
+export const getPopularQuestions = (lang: string) =>
+  request<{ tabs: Record<PopularCat, PopularItem[]>; days: number }>(`/tutor/popular?lang=${encodeURIComponent(lang)}`, {}, BOARD_TIMEOUT);
 export type ExamReview = {
   units: { key: string; title: string; rate: number }[];
   until: string;

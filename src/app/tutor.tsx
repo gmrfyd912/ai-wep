@@ -26,6 +26,7 @@ import { StudyBuddy, VOICE } from "@/components/StudyBuddy";
 import {
   answerTutorQuiz,
   askTutorStream,
+  getPopularQuestions,
   getTutorReview,
   reportQuestion,
   reportTutor,
@@ -56,6 +57,12 @@ const SLOW_RE =
 /** "원래대로": 보통 빠르기로 */
 const FAST_RE =
   /^\s*(원래대로(\s*(말해|해)\s*(줘|주세요)?)?|(원래|보통)\s*(속도|빠르기)로?(\s*(말해|해)\s*(줘|주세요)?)?|빠르게(\s*(말해|해)\s*(줘|주세요)?)?|normal speed|faster|nhanh (lên|hơn)|lebih cepat|más rápido|bilisan|tezroq|เร็วขึ้น)[.!?\s]*$/i;
+/** 앱 사용법 대답 뒤 "거기로 가 줘": 그 화면으로 (서버에 묻지 않음) */
+const GO_RE =
+  /^\s*((거기|그\s*화면|그리로|그쪽|그\s*곳)\s*(으로|로|에)?\s*(가|이동|열어|보여|데려)|(바로\s*)?(가\s*(줘|주세요|줄래|자)|이동해\s*(줘|주세요)|데려가\s*(줘|주세요))[.!?\s]*$)|take me there|go there|open (it|that( screen)?)|đi (đến )?(đó|đấy)|mở (màn hình )?(đó|đấy)|ไปที่นั่น|ไปหน้านั้น|pumunta (tayo )?(doon|dun)|dalhin mo ako|bawa saya ke sana|buka (layar )?itu|ll[eé]vame|ir all[ií]|o'?sha (yerga|ekranga)/i;
+/** "안내 보여 줘": 그 화면으로 가서 말풍선 안내 시작 */
+const GUIDE_RE =
+  /안내\s*(해|보여|시작|틀어|부탁)|사용법\s*(보여|알려)|show me how|guide me|hướng dẫn|แนะนำ|gabay|panduan|gu[ií]a|qo'?llanma/i;
 const SILENT_SEND_MS = 3000; // 설치한 앱에서 들을 때: 말한 뒤 이만큼 조용하면 보낸다
 const FIRST_WAIT_MS = 12000;
 const MIC_WAIT_MS = 6000; // 이만큼 지나도 마이크로 소리가 안 들어오면 구글 음성 입력 창으로 // 설치한 앱: 처음 물어볼 때 말을 기다리는 시간
@@ -162,6 +169,13 @@ export default function TutorScreen() {
       };
     }, []), // eslint-disable-line react-hooks/exhaustive-deps
   );
+
+  const [popular, setPopular] = useState<string[]>([]);
+  useEffect(() => {
+    getPopularQuestions(lang)
+      .then((r) => setPopular((r.tabs.all ?? []).slice(0, 3).map((x) => x.q)))
+      .catch(() => setPopular([]));
+  }, [lang]);
 
   const [reviewUnits, setReviewUnits] = useState<ReviewUnit[]>([]);
   useEffect(() => {
@@ -597,6 +611,18 @@ export default function TutorScreen() {
       say(line, prev?.quiz ? () => setPhase("closed") : undefined);
       return;
     }
+    const lastGo = [...msgs].reverse().find((m) => m.who === "buddy" && m.res)?.res?.go;
+    if (lastGo && (GO_RE.test(q) || GUIDE_RE.test(q))) {
+      // 방금 대답한 화면으로 바로 간다 ("안내"를 말하면 도착해서 말풍선 안내까지)
+      const tour = !!lastGo.tour && GUIDE_RE.test(q);
+      const line = t(tour ? "tutor_goingGuide" : "tutor_goingNow");
+      push({ who: "buddy", text: line });
+      Keyboard.dismiss();
+      silent.current = false;
+      say(line);
+      setTimeout(() => goScreen(lastGo, tour), 1400);
+      return;
+    }
     asked.current = [...asked.current, q];
     Speech.stop();
     speaking.current = false;
@@ -829,6 +855,7 @@ export default function TutorScreen() {
       <ScrollView ref={list} style={{ flex: 1 }} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
         {msgs.length === 0 && reviewUnits.length ? <ReviewChips units={reviewUnits} onPick={(q) => send(q)} /> : null}
         {msgs.length === 0 ? <Examples text={t("tutor_examples")} onPick={(q) => send(q)} /> : null}
+        {msgs.length === 0 ? <FaqBox role={user?.role ?? "student"} popular={popular} onPick={(q) => send(q)} /> : null}
         {msgs.map((m) =>
           m.who === "me" ? (
             <View key={m.n} style={styles.meRow}>
@@ -1005,6 +1032,34 @@ function Examples({ text, onPick }: { text: string; onPick: (q: string) => void 
   );
 }
 
+/** 자주 묻는 질문: 많이 한 질문 위 3개 + 역할마다 앱 사용법 질문 3개. 오른쪽 위 '전체 보기'는 많이 한 질문 화면 */
+function FaqBox({ role, popular, onPick }: { role: string; popular: string[]; onPick: (q: string) => void }) {
+  const { t } = useTranslation();
+  const fixed = t(`tutor_faq_${["teacher", "staff", "admin"].includes(role) ? role : "student"}`)
+    .split("|")
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const qs = [...new Set([...popular, ...fixed])].slice(0, 6);
+  return (
+    <View style={{ gap: space.sm }}>
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
+        <Text style={[styles.examplesHead, { flex: 1 }]}>{t("tutor_faqHead")}</Text>
+        <Pressable onPress={() => router.push("/popular-questions")} hitSlop={8} accessibilityRole="button">
+          <Text style={styles.faqAll}>{t("tutor_faqAll")} ›</Text>
+        </Pressable>
+      </View>
+      <View style={styles.exRow}>
+        {qs.map((q, i) => (
+          <Pressable key={q} onPress={() => onPick(q)} style={({ pressed }) => [styles.exChip, pressed && { opacity: 0.6 }]}>
+            <Ionicons name={i < popular.length ? "trophy-outline" : "help-circle-outline"} size={14} color={colors.primary} />
+            <Text style={styles.exText}>{q}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 /** 틀린 개념 복습: 시험에서 반이 많이 틀린 장 → "○○ 문제 내 줘" 추천 질문 */
 function ReviewChips({ units, onPick }: { units: ReviewUnit[]; onPick: (q: string) => void }) {
   const { t } = useTranslation();
@@ -1160,6 +1215,7 @@ const styles = StyleSheet.create({
   list: { padding: space.lg, gap: space.sm },
   examples: { color: colors.muted, fontSize: 13, lineHeight: 20 },
   examplesHead: { color: colors.muted, fontSize: 14, fontWeight: "700" },
+  faqAll: { color: colors.primaryText, fontSize: 13, fontWeight: "600" },
   exRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   exChip: {
     flexDirection: "row",
