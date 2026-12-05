@@ -17,6 +17,7 @@ import { confirm } from "@/screens/Comments";
 import { textbookError } from "@/screens/TextbookParts";
 import { useSession } from "@/state/session";
 import { colors, space } from "@/theme";
+import { useRoleGuide } from "@/lib/guide";
 
 /** 판정 → 표시 (✓ 맞음, ✗ 엉뚱한 쪽·"교재에 없다", △ 근거 쪽 없음) */
 const MARK: Record<string, { sign: string; color: string; key: string }> = {
@@ -28,6 +29,7 @@ const MARK: Record<string, { sign: string; color: string; key: string }> = {
 
 /** 시스템관리자: 웰디 점검 — 질문과 정답 쪽을 넣어 두고 실제 웰디로 한꺼번에 물어 근거 쪽이 맞는지 본다 */
 export default function TutorChecksScreen() {
+  useRoleGuide("tutorChecks");
   const { t } = useTranslation();
   const { user } = useSession();
   const [items, setItems] = useState<TutorCheck[] | null>(null);

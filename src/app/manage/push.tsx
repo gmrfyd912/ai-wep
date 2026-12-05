@@ -5,9 +5,11 @@ import { useTranslation } from "react-i18next";
 import { AppButton, Body, Card, Field, Screen } from "@/components/ui";
 import { getPushSettings, NetworkError, savePushSettings, testPush, type PushSettings } from "@/lib/api";
 import { colors, space } from "@/theme";
+import { useRoleGuide } from "@/lib/guide";
 
 /** 휴대폰 알림 (시스템관리자만): 종류별 켜기/끄기, 매일 문제 알림 시각, 내 휴대폰으로 시험 알림 */
 export default function PushSettingsScreen() {
+  useRoleGuide("push");
   const { t } = useTranslation();
   const [v, setV] = useState<PushSettings | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);

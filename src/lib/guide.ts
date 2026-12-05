@@ -110,7 +110,10 @@ export async function locateSpot(id: string, waitMs = 1200): Promise<Rect | null
 // ---------------- 기억 (본 안내·끄기) ----------------
 
 const LOCAL_KEY = (uid: string) => `aiwep.guide.${uid}`;
-type Mem = { seen: Record<string, number>; off: boolean };
+/** rs: 관리자가 "모든 사람 본 표시 지우기"를 한 때 (이 휴대폰이 이미 반영한 것) */
+type Mem = { seen: Record<string, number>; off: boolean; rs?: string | null };
+/** 관리자가 "안내 저절로 띄우기"를 끄면 false (? 단추·설정에서만 나옴) */
+let globalOn = true;
 let uid: string | null = null;
 let role: Role | null = null;
 let mem: Mem = { seen: {}, off: false };
@@ -133,7 +136,7 @@ export async function loadGuides(userId: string | null, userRole: Role | null) {
     const raw = await AsyncStorage.getItem(LOCAL_KEY(userId));
     if (raw) {
       const m = JSON.parse(raw) as Partial<Mem>;
-      mem = { seen: m.seen ?? {}, off: !!m.off };
+      mem = { seen: m.seen ?? {}, off: !!m.off, rs: m.rs ?? null };
     }
   } catch {
     // 휴대폰 기억이 없거나 깨졌으면 처음부터
@@ -142,9 +145,12 @@ export async function loadGuides(userId: string | null, userRole: Role | null) {
     const s = await getGuideState();
     if (s.ok && userId === uid) {
       // 둘 중 더 많이 본 쪽을 쓴다. 끄기는 서버 값이 이긴다 (다른 기기에서 켜고 끈 것)
-      const seen = { ...mem.seen };
+      // 관리자가 본 표시를 지웠으면 이 휴대폰 기억도 지운다 (한 번만)
+      const wiped = !!s.reset_at && s.reset_at !== mem.rs;
+      const seen = wiped ? {} : { ...mem.seen };
       for (const [k, v] of Object.entries(s.seen)) seen[k] = Math.max(seen[k] ?? 0, v);
-      mem = { seen, off: s.off };
+      mem = { seen, off: s.off, rs: s.reset_at ?? mem.rs ?? null };
+      globalOn = s.global_on !== false;
       saveLocal();
     }
   } catch {
@@ -196,7 +202,7 @@ export async function setAllOff(off: boolean) {
 export async function resetSeen(ids: string[] = []) {
   const seen = { ...mem.seen };
   if (ids.length) ids.forEach((i) => delete seen[i]);
-  mem = { seen: ids.length ? seen : {}, off: false };
+  mem = { seen: ids.length ? seen : {}, off: false, rs: mem.rs };
   saveLocal();
   emit();
   await resetGuides(ids).catch(() => null);
@@ -319,12 +325,12 @@ export function useGuide(id: string, ready = true) {
     const tour = TOURS.find((t) => t.id === id);
     if (!tour || !role || !tour.roles.includes(role)) return;
     const forced = pendingForce === id;
-    if (!forced && (mem.off || isSeen(tour) || active || tour.auto === false)) return;
+    if (!forced && (mem.off || !globalOn || isSeen(tour) || active || tour.auto === false)) return;
     const timer = setTimeout(() => {
       if (current !== id) return;
       const full = pendingForce === id;
       if (full) pendingForce = null;
-      else if (active || mem.off || isSeen(tour)) return;
+      else if (active || mem.off || !globalOn || isSeen(tour)) return;
       startTour(id, full);
     }, 700);
     return () => clearTimeout(timer);
@@ -349,7 +355,7 @@ export function useGuideMem() {
 /** 안내 중이거나, 지금 화면의 안내가 곧 저절로 나올 참이면 true (떠 있는 웰디가 이때는 말하지 않음) */
 export function guideBusy() {
   if (active) return true;
-  if (!current || mem.off || !loaded) return !loaded;
+  if (!current || mem.off || !globalOn || !loaded) return !loaded;
   const t = TOURS.find((x) => x.id === current);
   return !!t && !!role && t.roles.includes(role) && !isSeen(t) && t.auto !== false;
 }

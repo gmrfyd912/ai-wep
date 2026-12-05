@@ -7,6 +7,7 @@ import { AppButton, Card, Chips, Field, Screen, SectionTitle } from "@/component
 import { authErrorKey, getAdminSettings, saveAdminSettings, type AdminSettings, type OutlineMode } from "@/lib/api";
 import { useSession } from "@/state/session";
 import { colors, space } from "@/theme";
+import { useRoleGuide } from "@/lib/guide";
 
 /** 입력칸은 글자로 들고 있다가 저장할 때 숫자로 바꾼다 */
 type Form = Record<string, string>;
@@ -74,6 +75,7 @@ function fromForm(f: Form, crack: boolean, outline: OutlineMode, aiMark: boolean
 
 /** 시스템관리자: 검사·운영 설정 (합격 점수, 검사기준, AI 리포트 한도, 비밀번호 규칙) */
 export default function CriteriaScreen() {
+  useRoleGuide("criteria");
   const { t, i18n } = useTranslation();
   const { user } = useSession();
   const [form, setForm] = useState<Form | null>(null);

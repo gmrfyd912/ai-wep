@@ -8,11 +8,13 @@ import { clearTutorReport, listTutorFaq, listTutorReports, type TutorFaq, type T
 import { textbookError } from "@/screens/TextbookParts";
 import { useSession } from "@/state/session";
 import { colors, space } from "@/theme";
+import { useRoleGuide } from "@/lib/guide";
 
 type Tab = "reports" | "faq";
 
 /** 시스템관리자: 웰디 대화 관리 — 신고된 대답 / 자주 묻는 질문 */
 export default function TutorReportsScreen() {
+  useRoleGuide("tutorReports");
   const { t } = useTranslation();
   const { user } = useSession();
   const [tab, setTab] = useState<Tab>("reports");

@@ -18,7 +18,7 @@ def main():
                                  "password_hash": accounts.hash_password("p")})
     tok = lambda lid: {"Authorization": "Bearer " + c.post("/auth/login", json={"login_id": lid, "password": "p"}).json()["token"]}
     S1, S2 = tok("s1"), tok("s2")
-    get = lambda h: c.get("/guide", headers=h).json()
+    get = lambda h: {k: v for k, v in c.get("/guide", headers=h).json().items() if k in ("ok", "seen", "off")}
 
     assert get(S1) == {"ok": True, "seen": {}, "off": False}
     assert c.post("/guide/seen", json={"id": "student.home", "ver": 1}, headers=S1).json()["ok"]
@@ -71,6 +71,26 @@ def main():
     assert len(db.TABLES.get("submissions", [])) == before
     assert c.get("/sample/photo.jpg").status_code == 200 and c.get("/sample/x.jpg").status_code == 404
     assert c.get("/submissions/sample").status_code == 401
+
+    # 관리자: 모든 사람 안내 켜기/끄기, 본 표시 지우기
+    db.insert_rows("users", {"login_id": "ad", "login_key": "ad", "name": "ad", "role": "admin", "status": "active",
+                             "password_hash": accounts.hash_password("p")})
+    AD = tok("ad")
+    assert c.get("/manage/guide", headers=S1).status_code == 403
+    assert c.get("/manage/guide", headers=AD).json() == {"on": True, "reset_at": None}
+    assert c.put("/manage/guide", json={"on": False}, headers=AD).json()["on"] is False
+    assert c.get("/guide", headers=S1).json()["global_on"] is False
+    c.put("/manage/guide", json={"on": True}, headers=AD)
+    c.post("/guide/seen", json={"id": "student.home", "ver": 1}, headers=S1)
+    assert get(S1)["seen"]
+    import time; time.sleep(0.01)
+    at = c.post("/manage/guide/reset", headers=AD).json()["reset_at"]
+    r = c.get("/guide", headers=S1).json()
+    assert r["seen"] == {} and r["reset_at"] == at and r["global_on"] is True, r
+    time.sleep(0.01)
+    c.post("/guide/seen", json={"id": "student.theory", "ver": 2}, headers=S1)
+    assert get(S1)["seen"] == {"student.theory": 2}, "지운 뒤 새로 본 것만 남아야 함"
+    guide._cache["v"] = None
 
     # 표가 없을 때 (SQL 실행 전): 오류 없이 빈 값, 저장은 ok False
     real = store.select

@@ -3082,7 +3082,12 @@ export const seenInboxSome = (ids: string[]) => request<{ ok: boolean }>("/inbox
 export const seenInboxAll = () => request<{ ok: boolean }>("/inbox/seen-all", { method: "POST" });
 
 // ---- 웰디 사용법 안내 (박사 승인 2026-12-05): 본 안내 기억 ----
-export type GuideState = { ok: boolean; seen: Record<string, number>; off: boolean };
+export type GuideState = { ok: boolean; seen: Record<string, number>; off: boolean; global_on?: boolean; reset_at?: string | null };
+/** 관리자: 모든 사람 안내 저절로 띄우기 켜기/끄기, 본 표시 지우기 */
+export type GuideGlobal = { on: boolean; reset_at: string | null };
+export const getGuideGlobal = () => request<GuideGlobal>("/manage/guide");
+export const setGuideGlobal = (on: boolean) => request<GuideGlobal>("/manage/guide", json("PUT", { on }));
+export const resetAllGuides = () => request<GuideGlobal>("/manage/guide/reset", json("POST", {}));
 export const getGuideState = () => request<GuideState>("/guide", {}, 20000);
 export const markGuideSeen = (id: string, ver: number, done = false) =>
   request<{ ok: boolean; reward?: Record<string, number> | null }>("/guide/seen", json("POST", { id, ver, done }));

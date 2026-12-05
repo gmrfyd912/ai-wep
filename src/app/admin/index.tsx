@@ -9,6 +9,8 @@ import { Tile, TINT, type Tint } from "@/components/tiles";
 import { Screen, SectionTitle, type IconName } from "@/components/ui";
 import { getAdminOverview, type AdminOverview } from "@/lib/api";
 import { colors, font, radius, space } from "@/theme";
+import { Spot } from "@/components/Guide";
+import { useGuide } from "@/lib/guide";
 
 type Item = { icon: IconName; title: string; desc: string; href: Href };
 
@@ -19,6 +21,7 @@ type Item = { icon: IconName; title: string; desc: string; href: Href };
 export default function AdminHome() {
   const { t } = useTranslation();
   const [ov, setOv] = useState<AdminOverview | null>(null);
+  useGuide("admin.home");
 
   useFocusEffect(
     useCallback(() => {
@@ -98,8 +101,10 @@ export default function AdminHome() {
   return (
     <Screen>
       {/* 현황 숫자 4개: 할 일이 있으면 주황 점, 누르면 그 화면 */}
-      <InboxCard />
-      <View style={styles.grid}>
+      <Spot id="home.inbox">
+        <InboxCard />
+      </Spot>
+      <Spot id="ad.stats" style={styles.grid}>
         {stats.map((s) => {
           const n = ov ? ov[s.key] : null;
           const hot = s.alert && !!n;
@@ -122,28 +127,28 @@ export default function AdminHome() {
             </Pressable>
           );
         })}
-      </View>
+      </Spot>
 
-      {groups.map((g) => (
-        <View key={g.title} style={{ gap: space.sm }}>
+      {groups.map((g, gi) => (
+        <Spot key={g.title} id={`ad.g${gi}`} style={{ gap: space.sm }}>
           <SectionTitle>{g.title}</SectionTitle>
           <View style={styles.grid}>
             {g.items.map((it) => (
               <MenuTile key={it.title + String(it.href)} it={it} tint={g.tint} />
             ))}
           </View>
-        </View>
+        </Spot>
       ))}
 
       {/* 시스템: 결과가 큰 메뉴는 맨 아래에 따로 */}
-      <View style={styles.system}>
+      <Spot id="ad.system" style={styles.system}>
         <Text style={styles.systemTitle}>{t("ad_gSystem")}</Text>
         <MenuTile
           it={{ icon: "cloud-download-outline", title: t("admin_training"), desc: t("admin_trainingDesc"), href: "/manage/training" }}
           tint={TINT.red}
           wide
         />
-      </View>
+      </Spot>
     </Screen>
   );
 }

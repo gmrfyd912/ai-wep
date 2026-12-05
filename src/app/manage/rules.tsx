@@ -11,6 +11,7 @@ import { AppButton, Card, Field, Screen, SectionTitle } from "@/components/ui";
 import { authErrorKey, createRule, extractRule, listRules, type PickedFile, type RuleSetSummary } from "@/lib/api";
 import { useSession } from "@/state/session";
 import { colors, space } from "@/theme";
+import { useRoleGuide } from "@/lib/guide";
 
 const LONG_SIDE = 2000; // 규정 사진은 글자가 읽힐 만큼만 줄인다 (AI도 이보다 크게는 안 봄)
 
@@ -23,6 +24,7 @@ async function shrink(a: { uri: string; width: number; height: number }, i: numb
 
 /** 시스템관리자: 선급규정 목록 + 규정 파일 올리기(AI 초안) */
 export default function RulesScreen() {
+  useRoleGuide("rules");
   const { t, i18n } = useTranslation();
   const { user } = useSession();
   const [rows, setRows] = useState<RuleSetSummary[] | null>(null);
