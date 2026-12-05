@@ -6,16 +6,25 @@ import { ListRow, Screen, SectionTitle } from "@/components/ui";
 import { canManage } from "@/lib/api";
 import { useSession } from "@/state/session";
 import { CourseCards } from "@/screens/CourseCards";
+import { Spot } from "@/components/Guide";
+import { useGuide } from "@/lib/guide";
 
 /** 행정 관리자 홈: 전체 요약 → 과정 카드 → 아래 "관리" 묶음 (시스템관리자가 준 권한이 있으면 과정·회원 관리) */
 export default function StaffHome() {
   const { t } = useTranslation();
   const { user } = useSession();
+  useGuide("staff.home");
   return (
     <Screen>
-      <InboxCard />
-      <CourseCards summary />
-      <SectionTitle>{t("st_manage")}</SectionTitle>
+      <Spot id="home.inbox">
+        <InboxCard />
+      </Spot>
+      <Spot id="st.courses">
+        <CourseCards summary />
+      </Spot>
+      <Spot id="st.manage">
+        <SectionTitle>{t("st_manage")}</SectionTitle>
+      </Spot>
       {canManage(user, "manage_courses") ? (
         <ListRow icon="library-outline" title={t("admin_courses")} desc={t("admin_coursesDesc")} onPress={() => router.push("/manage/courses")} />
       ) : null}

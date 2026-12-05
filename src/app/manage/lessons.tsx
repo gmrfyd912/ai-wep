@@ -6,11 +6,13 @@ import { AppButton, Body, Card, Field, Screen } from "@/components/ui";
 import { CAPTION_URL, getLessonSettings, NetworkError, saveLessonSettings, type LessonSettingsInfo, type QuizKind } from "@/lib/api";
 import { kindKey } from "@/screens/QuizBank";
 import { colors, radius, space } from "@/theme";
+import { useRoleGuide } from "@/lib/guide";
 
 const QUIZ_KINDS: QuizKind[] = ["ox", "mc", "word", "short"];
 
 /** 수업 듣기 웰디 설정 (시스템관리자만): 켜기/끄기, 보관 기간, 반마다 한 달 시간 한도, 용접 용어 추가 */
 export default function LessonSettingsScreen() {
+  useRoleGuide("lessons");
   const { t } = useTranslation();
   const [v, setV] = useState<LessonSettingsInfo | null>(null);
   const [days, setDays] = useState("");

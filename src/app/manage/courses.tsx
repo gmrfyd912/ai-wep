@@ -8,9 +8,11 @@ import { addCourse, authErrorKey, canManage, listManagedCourses, type ManagedCou
 import { useSession } from "@/state/session";
 import { TeacherLine } from "@/screens/TeacherBoard";
 import { colors, space } from "@/theme";
+import { useRoleGuide } from "@/lib/guide";
 
 /** 과정 관리: 과정 추가, 목록(운영 중·종료), 누르면 이름·담임·부담임·종료 설정 */
 export default function ManageCourses() {
+  useRoleGuide("courses");
   const { t } = useTranslation();
   const { user } = useSession();
   const [courses, setCourses] = useState<ManagedCourse[] | null>(null);

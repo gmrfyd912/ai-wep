@@ -5,9 +5,11 @@ import { useTranslation } from "react-i18next";
 import { Body, Card, Screen } from "@/components/ui";
 import { authErrorKey, getSignupRules, saveSignupRules, type SignupRules } from "@/lib/api";
 import { colors, space } from "@/theme";
+import { useRoleGuide } from "@/lib/guide";
 
 /** 가입 방식 설정: 켜면 그 역할은 가입 후 승인을 받아야 사용 (기본은 둘 다 꺼짐) */
 export default function SignupSettings() {
+  useRoleGuide("signupSettings");
   const { t } = useTranslation();
   const [rules, setRules] = useState<SignupRules | null>(null);
   const [error, setError] = useState("");

@@ -25,8 +25,35 @@ def _now():
 
 
 def _row(uid):
-    rows = store.select("user_guides", {"user_id": f"eq.{uid}", "select": "seen,off"})
-    return rows[0] if rows else {"seen": {}, "off": False}
+    rows = store.select("user_guides", {"user_id": f"eq.{uid}", "select": "seen,off,updated_at"})
+    r = rows[0] if rows else {"seen": {}, "off": False}
+    # 관리자가 "모든 사람 본 표시 지우기"를 한 뒤로 안 바뀐 기억이면 처음부터
+    at = _global().get("reset_at")
+    if at and (r.get("updated_at") or "") < at:
+        r = {"seen": {}, "off": False}
+    return r
+
+
+# 관리자 전체 설정 (app_settings 'guide'): on = 안내가 저절로 뜨는지 (끄면 ? 단추·설정에서만), reset_at = 본 표시 지운 때
+GLOBAL_DEFAULT = {"on": True, "reset_at": None}
+
+
+_cache = {"at": 0.0, "v": None}
+
+
+def _global(fresh=False):
+    """30초 동안은 기억한 값 (안내 기억을 읽을 때마다 표를 또 읽지 않게)"""
+    import time
+    if fresh or _cache["v"] is None or time.time() - _cache["at"] > 30:
+        _cache["v"] = accounts._setting("guide", GLOBAL_DEFAULT)
+        _cache["at"] = time.time()
+    return _cache["v"]
+
+
+def _put_global(v):
+    import admin_settings
+    admin_settings._save_setting("guide", v)
+    _cache["v"] = dict(v)
 
 
 def _save(uid, seen, off):
@@ -37,7 +64,9 @@ def _save(uid, seen, off):
 def my_guide(user=Depends(accounts.current_user)):
     try:
         r = _row(user["id"])
-        return {"ok": True, "seen": r.get("seen") or {}, "off": bool(r.get("off"))}
+        g = _global()
+        return {"ok": True, "seen": r.get("seen") or {}, "off": bool(r.get("off")),
+                "global_on": bool(g.get("on", True)), "reset_at": g.get("reset_at")}
     except Exception as e:  # noqa: BLE001
         print("[guide] 읽기 실패", str(e)[:150], flush=True)
         return {"ok": False, "seen": {}, "off": False}
@@ -131,3 +160,40 @@ def set_off(body: OffBody, user=Depends(accounts.current_user)):
     except Exception as e:  # noqa: BLE001
         print("[guide] 끄기 실패", str(e)[:150], flush=True)
         return {"ok": False}
+
+
+# ---- 관리자: 모든 사람 안내 켜기/끄기, 본 표시 지우기 (박사 승인 2026-12-05) ----
+
+def _need_admin(user):
+    if user.get("role") != "admin":
+        from fastapi import HTTPException
+        raise HTTPException(403, {"code": "forbidden"})
+
+
+@router.get("/manage/guide")
+def manage_get(user=Depends(accounts.current_user)):
+    _need_admin(user)
+    g = _global(True)
+    return {"on": bool(g.get("on", True)), "reset_at": g.get("reset_at")}
+
+
+class GlobalBody(BaseModel):
+    on: bool
+
+
+@router.put("/manage/guide")
+def manage_put(body: GlobalBody, user=Depends(accounts.current_user)):
+    _need_admin(user)
+    g = _global(True)
+    _put_global({**g, "on": bool(body.on)})
+    return {"on": bool(body.on), "reset_at": g.get("reset_at")}
+
+
+@router.post("/manage/guide/reset")
+def manage_reset(user=Depends(accounts.current_user)):
+    """모든 사람의 '본 안내' 표시를 지운다 → 다음에 들어갈 때 안내가 처음부터 다시 나온다 (보상은 다시 안 줌)"""
+    _need_admin(user)
+    g = _global(True)
+    at = _now()
+    _put_global({**g, "reset_at": at})
+    return {"on": bool(g.get("on", True)), "reset_at": at}

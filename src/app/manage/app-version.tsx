@@ -6,12 +6,14 @@ import { AppButton, Body, Card, Field, Screen } from "@/components/ui";
 import { getAppVersionAdmin, NetworkError, saveAppVersion, type AppVersionInfo } from "@/lib/api";
 import { verLabel } from "@/lib/appUpdate";
 import { colors, space } from "@/theme";
+import { useRoleGuide } from "@/lib/guide";
 
 /**
  * 앱 버전 관리 (시스템관리자만). 화면·기능 수정은 자동 업데이트로 들어가므로,
  * 여기 번호는 앱을 새로 깔아야 하는 설치본이 나왔을 때만 올린다.
  */
 export default function AppVersionScreen() {
+  useRoleGuide("appVersion");
   const { t } = useTranslation();
   const [v, setV] = useState<AppVersionInfo | null>(null);
   const [latest, setLatest] = useState("");

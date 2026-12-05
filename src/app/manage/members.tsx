@@ -8,11 +8,13 @@ import { authErrorKey, canManage, listMembers, type Member } from "@/lib/api";
 import { StatusBadge } from "@/screens/MemberActions";
 import { useSession } from "@/state/session";
 import { colors, space } from "@/theme";
+import { useRoleGuide } from "@/lib/guide";
 
 type Filter = "all" | "pending" | Member["role"];
 
 /** 회원 관리: 역할·승인 대기로 거르고 이름·아이디로 찾기. 누르면 회원 상세 */
 export default function ManageMembers() {
+  useRoleGuide("members");
   const { t } = useTranslation();
   const { user } = useSession();
   const [members, setMembers] = useState<Member[] | null>(null);

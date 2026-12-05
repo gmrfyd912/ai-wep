@@ -9,9 +9,11 @@ import { DailySettingsCard, QuizBankSection } from "@/screens/QuizBank";
 import { textbookError } from "@/screens/TextbookParts";
 import { useSession } from "@/state/session";
 import { colors } from "@/theme";
+import { useRoleGuide } from "@/lib/guide";
 
 /** 시스템관리자: 문제 은행 — 교재를 골라 AI 문제 만들기(범위·종류), 문제 보기·고치기, 매일 문제 개수 */
 export default function QuizScreen() {
+  useRoleGuide("quiz");
   const { t } = useTranslation();
   const { user } = useSession();
   const params = useLocalSearchParams<{ book?: string }>();

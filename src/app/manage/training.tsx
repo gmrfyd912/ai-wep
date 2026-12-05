@@ -18,6 +18,7 @@ import {
 import { PROCESSES, WORK_TYPES, positionsOf, type WorkType } from "@/lib/weld";
 import { useSession } from "@/state/session";
 import { colors, space } from "@/theme";
+import { useRoleGuide } from "@/lib/guide";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -28,6 +29,7 @@ function today(offsetDays = 0) {
 
 /** 시스템관리자: 학습용 사진 받기 (Roboflow 추가 학습용 ZIP) */
 export default function TrainingScreen() {
+  useRoleGuide("training");
   const { t, i18n } = useTranslation();
   const { user } = useSession();
   const [range, setRange] = useState<ExportRange>("new");

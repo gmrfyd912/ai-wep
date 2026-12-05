@@ -18,6 +18,7 @@ import {
 } from "@/lib/api";
 import { RES_COLOR } from "@/screens/GameMap";
 import { colors, radius, space } from "@/theme";
+import { useRoleGuide } from "@/lib/guide";
 
 const RES: GameGrantRes[] = ["steel", "rods", "tech", "passes", "fame"];
 
@@ -27,6 +28,7 @@ const RES: GameGrantRes[] = ["steel", "rods", "tech", "passes", "fame"];
  * 창고 한도와 상관없이 그대로 들어가고, 지급 기록(누가·언제·메모)이 남음.
  */
 export default function GameGrantScreen() {
+  useRoleGuide("gameGrant");
   const { t } = useTranslation();
   const [q, setQ] = useState("");
   const [list, setList] = useState<GamePlayer[] | null>(null);

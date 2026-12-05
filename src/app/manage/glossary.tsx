@@ -7,6 +7,7 @@ import { AppButton, Body, Card, Field, Screen } from "@/components/ui";
 import { LANGUAGES } from "@/i18n";
 import { fillGlossary, getGlossary, NetworkError, saveGlossary, type GlossaryInfo, type GlossaryItem } from "@/lib/api";
 import { colors, space } from "@/theme";
+import { useRoleGuide } from "@/lib/guide";
 
 const langName = (c: string) => LANGUAGES.find((l) => l.code === c)?.nativeName ?? c;
 
@@ -16,6 +17,7 @@ const langName = (c: string) => LANGUAGES.find((l) => l.code === c)?.nativeName 
  * AI 가 채운 칸은 '확인 전' 표시가 붙고, 칸을 고치거나 [확인했어요]를 누르면 없어진다.
  */
 export default function GlossaryScreen() {
+  useRoleGuide("glossary");
   const { t } = useTranslation();
   const [info, setInfo] = useState<GlossaryInfo | null>(null);
   const [items, setItems] = useState<GlossaryItem[]>([]);

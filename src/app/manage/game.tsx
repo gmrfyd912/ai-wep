@@ -16,6 +16,7 @@ import {
   type GameSettings,
 } from "@/lib/api";
 import { colors, radius, space } from "@/theme";
+import { useRoleGuide } from "@/lib/guide";
 
 /** 숫자 칸 순서 (서버 game.DEFAULTS 와 같은 이름) */
 const NUMBER_KEYS = [
@@ -59,6 +60,7 @@ const DEFENSE = ["battery", "missile", "mine", "asw", "radar", "wall"] as const;
 
 /** 관리자: 웰디의 조선소 게임 설정 (켜기·공부 보상 숫자·장 완료 기준) */
 export default function GameSettingsScreen() {
+  useRoleGuide("gameSettings");
   const { t } = useTranslation();
   const [st, setSt] = useState<GameSettings | null>(null);
   const [defaults, setDefaults] = useState<GameSettings | null>(null);

@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { AppButton, Card, Chips, Screen } from "@/components/ui";
+import { AppButton, Card, Chips, DangerZone, Screen } from "@/components/ui";
+import { getGuideGlobal, resetAllGuides, setGuideGlobal, type GuideGlobal } from "@/lib/api";
 import { requestTour, resetSeen, setAllOff, setGuideVoice, toursFor, useGuideMem, useGuideVoice } from "@/lib/guide";
 import { getTipFreq, setTipFreq, type TipFreq } from "@/lib/weldyTips";
 import { useSession } from "@/state/session";
@@ -120,7 +121,73 @@ export default function GuideSettings() {
           setTipFreq(v);
         }}
       />
+      {user?.role === "admin" ? <AdminGuide /> : null}
     </Screen>
+  );
+}
+
+/** 관리자만: 모든 사람에게 안내가 저절로 뜰지, 모든 사람의 본 표시 지우기 (박사 승인 2026-12-05) */
+function AdminGuide() {
+  const { t, i18n } = useTranslation();
+  const [g, setG] = useState<GuideGlobal | null>(null);
+  const [ask, setAsk] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [note, setNote] = useState("");
+  useEffect(() => {
+    getGuideGlobal().then(setG).catch(() => setMsg(t("error_network")));
+  }, [t]);
+  if (!g) return msg ? <Text style={styles.meta}>{msg}</Text> : null;
+  const when = g.reset_at ? new Date(g.reset_at).toLocaleString(i18n.language, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+  return (
+    <>
+      <Text style={styles.section}>{t("gd_adTitle")}</Text>
+      <Card style={styles.row}>
+        <View style={styles.tile}>
+          <Ionicons name="people-outline" size={22} color={colors.primary} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.rowTitle}>{t("gd_adOn")}</Text>
+          <Text style={styles.meta}>{t("gd_adOnHint")}</Text>
+        </View>
+        <Switch
+          value={g.on}
+          onValueChange={(v) => {
+            setG({ ...g, on: v });
+            setGuideGlobal(v)
+              .then(setG)
+              .catch(() => (setG({ ...g, on: !v }), setMsg(t("error_network"))));
+          }}
+          trackColor={{ true: colors.primary, false: colors.border }}
+          thumbColor={colors.card}
+          accessibilityLabel={t("gd_adOn")}
+        />
+      </Card>
+      {msg ? <Text style={[styles.meta, { color: colors.danger }]}>{msg}</Text> : null}
+      <DangerZone>
+        <Text style={styles.meta}>{t("gd_adResetHint")}</Text>
+        {when ? <Text style={styles.meta}>{t("gd_adResetLast", { when })}</Text> : null}
+        {ask ? (
+          <>
+            <Text style={styles.rowTitle}>{t("gd_adResetAsk")}</Text>
+            <AppButton
+              label={t("gd_adResetYes")}
+              icon="refresh-outline"
+              variant="danger"
+              onPress={() => {
+                setAsk(false);
+                resetAllGuides()
+                  .then((r) => (setG(r), setNote(t("gd_adResetDone"))))
+                  .catch(() => setMsg(t("error_network")));
+              }}
+            />
+            <AppButton label={t("common_cancel")} variant="secondary" onPress={() => setAsk(false)} />
+          </>
+        ) : (
+          <AppButton label={t("gd_adReset")} icon="refresh-outline" variant="secondary" onPress={() => setAsk(true)} />
+        )}
+        {note ? <Text style={[styles.meta, { color: colors.success }]}>{note}</Text> : null}
+      </DangerZone>
+    </>
   );
 }
 

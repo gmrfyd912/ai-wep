@@ -11,9 +11,11 @@ import { useSession } from "@/state/session";
 import { colors, space } from "@/theme";
 
 import { BookStatus, ProgressBar, StatusLegend, textbookError } from "@/screens/TextbookParts";
+import { useRoleGuide } from "@/lib/guide";
 
 /** 시스템관리자: 교재 목록 + 교재 PDF 올리기 (서버가 쪽마다 그림·글자로 나눔) */
 export default function TextbooksScreen() {
+  useRoleGuide("textbooks");
   const { t } = useTranslation();
   const { user } = useSession();
   const [rows, setRows] = useState<AdminTextbook[] | null>(null);
