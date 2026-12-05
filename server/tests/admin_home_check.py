@@ -42,6 +42,20 @@ def main():
     assert j["pending"] == 1 and j["analyses_today"] == 1 and j["reported"] == 1, j
     assert j["tutor_today"] in (0, None), j
 
+    # ---- 자료 백업 상태 ----
+    from datetime import timedelta
+    assert j["backup"]["state"] == "none", j["backup"]
+    old = (datetime.now(timezone.utc) - timedelta(hours=40)).isoformat()
+    db.insert_rows("backup_log", {"kind": "backup", "ok": True, "rows": 10, "new_photos": 2, "drive_free": 5, "created_at": old}, returning=False)
+    assert c.get("/admin/overview", headers=A).json()["backup"]["state"] == "stale"
+    db.insert_rows("backup_log", {"kind": "backup", "ok": True, "rows": 12, "new_photos": 3, "drive_free": 5, "created_at": now}, returning=False)
+    bk = c.get("/admin/overview", headers=A).json()["backup"]
+    assert bk["state"] == "ok" and bk["rows"] == 12 and bk["new_photos"] == 3 and bk["verify_at"] is None, bk
+    db.insert_rows("backup_log", {"kind": "backup", "ok": False, "message": "x", "created_at": datetime.now(timezone.utc).isoformat()}, returning=False)
+    db.insert_rows("backup_log", {"kind": "verify", "ok": True, "created_at": now}, returning=False)
+    bk = c.get("/admin/overview", headers=A).json()["backup"]
+    assert bk["state"] == "failed" and bk["rows"] == 12 and bk["failed_at"] and bk["verify_ok"] is True, bk
+
     # ---- 오늘 할 일 보너스 ----
     assert c.get("/game/state", headers=S).status_code == 200   # 조선소 시작
     st = {"daily": False, "photo": False, "yard": False}

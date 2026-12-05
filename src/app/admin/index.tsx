@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { InboxCard } from "@/components/InboxCard";
 import { Tile, TINT, type Tint } from "@/components/tiles";
 import { Screen, SectionTitle, type IconName } from "@/components/ui";
-import { getAdminOverview, type AdminOverview } from "@/lib/api";
+import { getAdminOverview, type AdminOverview, type BackupStatus } from "@/lib/api";
 import { colors, font, radius, space } from "@/theme";
 import { Spot } from "@/components/Guide";
 import { useGuide } from "@/lib/guide";
@@ -91,7 +91,7 @@ export default function AdminHome() {
     },
   ];
 
-  const stats: { key: keyof AdminOverview; icon: IconName; label: string; href: Href; alert: boolean }[] = [
+  const stats: { key: "pending" | "analyses_today" | "tutor_today" | "reported"; icon: IconName; label: string; href: Href; alert: boolean }[] = [
     { key: "pending", icon: "person-add-outline", label: t("ad_sPending"), href: "/manage/members", alert: true },
     { key: "analyses_today", icon: "camera-outline", label: t("ad_sAnalyses"), href: "/community", alert: false },
     { key: "tutor_today", icon: "chatbubble-ellipses-outline", label: t("ad_sTutor"), href: "/manage/tutor-checks", alert: false },
@@ -143,6 +143,7 @@ export default function AdminHome() {
       {/* 시스템: 결과가 큰 메뉴는 맨 아래에 따로 */}
       <Spot id="ad.system" style={styles.system}>
         <Text style={styles.systemTitle}>{t("ad_gSystem")}</Text>
+        {ov?.backup ? <BackupLine b={ov.backup} /> : null}
         <MenuTile
           it={{ icon: "cloud-download-outline", title: t("admin_training"), desc: t("admin_trainingDesc"), href: "/manage/training" }}
           tint={TINT.red}
@@ -150,6 +151,41 @@ export default function AdminHome() {
         />
       </Spot>
     </Screen>
+  );
+}
+
+/** 자료 정기 백업(매일 03:00 구글 드라이브) 상태 한 칸: 정상이면 초록 구름, 실패·멈춤이면 빨간 글 */
+function BackupLine({ b }: { b: BackupStatus }) {
+  const { t, i18n } = useTranslation();
+  const when = (iso: string | null) =>
+    iso ? new Date(iso).toLocaleString(i18n.language, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+  const gb = (n: number | null) => (n == null ? "—" : `${(n / 1024 ** 3).toFixed(1)}GB`);
+  const bad = b.state !== "ok";
+  const head =
+    b.state === "ok"
+      ? t("bk_ok", { when: when(b.last_ok_at) })
+      : b.state === "failed"
+        ? t("bk_failed", { when: when(b.failed_at) })
+        : b.state === "stale"
+          ? t("bk_stale", { when: when(b.last_ok_at) })
+          : t("bk_none");
+  return (
+    <View style={[styles.menu, styles.backup, bad && { borderColor: colors.danger }]} accessibilityLabel={`${t("bk_title")} ${head}`}>
+      <Ionicons name={bad ? "cloud-offline-outline" : "cloud-done-outline"} size={26} color={bad ? colors.danger : colors.success} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={styles.menuText}>{t("bk_title")}</Text>
+        <Text style={[styles.statLabel, bad && { color: colors.danger, fontWeight: "700" }]}>{head}</Text>
+        {b.last_ok_at ? (
+          <Text style={styles.statLabel}>{t("bk_detail", { rows: (b.rows ?? 0).toLocaleString(), photos: b.new_photos ?? 0, free: gb(b.drive_free) })}</Text>
+        ) : null}
+        {b.verify_at ? (
+          <Text style={[styles.statLabel, !b.verify_ok && { color: colors.danger }]}>
+            {t(b.verify_ok ? "bk_verifyOk" : "bk_verifyBad", { when: when(b.verify_at) })}
+          </Text>
+        ) : null}
+        <Text style={styles.statLabel}>{t("bk_help")}</Text>
+      </View>
+    </View>
   );
 }
 
@@ -192,5 +228,6 @@ const styles = StyleSheet.create({
   menu: { ...card, width: "48.5%", minHeight: 64, flexDirection: "row", alignItems: "center", gap: space.sm, padding: space.md },
   menuText: { flex: 1, color: colors.text, fontSize: font.sub, fontWeight: "700" },
   system: { gap: space.sm, marginTop: space.lg, paddingTop: space.md, borderTopWidth: 1, borderTopColor: colors.border },
+  backup: { width: "100%", alignItems: "flex-start" },
   systemTitle: { color: colors.muted, fontSize: font.sub, fontWeight: "800" },
 });
