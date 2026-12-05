@@ -237,8 +237,8 @@ export function LessonQuizEditor({ sid, sent }: { sid: string; sent: boolean }) 
                 </>
               ) : (
                 <AppButton
-                  label={t("lq_remake")}
-                  icon="refresh-outline"
+                  label={t(info.questions.length ? "lq_remake" : "lq_make")}
+                  icon={info.questions.length ? "refresh-outline" : "create-outline"}
                   variant="secondary"
                   disabled={!total || !!busy}
                   onPress={() => (info.questions.length ? setAsk(true) : remake())}

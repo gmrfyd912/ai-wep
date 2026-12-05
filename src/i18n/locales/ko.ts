@@ -3147,6 +3147,7 @@ const ko = {
   lq_countsTitle: "종류별 개수를 정해 다시 만들기",
   lq_countsHint: "모두 합쳐 {{max}}개까지 만들 수 있어요.",
   lq_remake: "문제 다시 만들기",
+  lq_make: "문제 만들기",
   lq_remakeAsk: "지금 있는 문제는 모두 지워지고 새로 만들어요. 고친 내용도 사라져요.",
   lq_fQuestion: "문제",
   lq_fAnswer: "정답",

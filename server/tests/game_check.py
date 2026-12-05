@@ -85,11 +85,11 @@ def main():
     # 오늘 매일 문제 3개: 2개 맞힘(객관식 1·서술형 1), 1개 틀림
     day = "2026-12-01"
     db.insert_rows("daily_sets", {"user_id": s1, "day": day, "book_id": bid, "question_ids": qs})
-    db.insert_rows("daily_answers", {"user_id": s1, "day": day, "question_id": qs[0], "book_id": bid, "kind": "mc", "score": 10})
-    db.insert_rows("daily_answers", {"user_id": s1, "day": day, "question_id": qs[1], "book_id": bid, "kind": "mc", "score": 0})
+    db.insert_rows("daily_answers", {"user_id": s1, "day": day, "question_id": qs[0], "book_id": bid, "kind": "mc", "score": 10, "created_at": NOW[0].isoformat()})
+    db.insert_rows("daily_answers", {"user_id": s1, "day": day, "question_id": qs[1], "book_id": bid, "kind": "mc", "score": 0, "created_at": NOW[0].isoformat()})
     d = c.get("/game/state", headers=S1).json()
     assert d["run_today"] is False  # 아직 2/3
-    db.insert_rows("daily_answers", {"user_id": s1, "day": day, "question_id": qs[2], "book_id": bid, "kind": "short", "score": 8})
+    db.insert_rows("daily_answers", {"user_id": s1, "day": day, "question_id": qs[2], "book_id": bid, "kind": "short", "score": 8, "created_at": NOW[0].isoformat()})
     d = c.get("/game/state", headers=S1).json()
     r = d["rewards"]
     assert r["steel"] == 300 and r["rods"] == 200, r  # 객관식 100 은 앞에서 이미 받음

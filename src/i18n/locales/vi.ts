@@ -3134,6 +3134,7 @@ const vi: Translation = {
   lq_countsTitle: "Chọn số câu theo loại rồi tạo lại",
   lq_countsHint: "Tổng cộng tối đa {{max}} câu.",
   lq_remake: "Tạo lại câu hỏi",
+  lq_make: "Tạo câu hỏi",
   lq_remakeAsk: "Mọi câu hỏi hiện có sẽ bị xóa và tạo mới. Nội dung đã sửa cũng mất.",
   lq_fQuestion: "Câu hỏi",
   lq_fAnswer: "Đáp án đúng",
