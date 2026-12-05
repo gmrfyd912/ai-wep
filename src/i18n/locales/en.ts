@@ -3134,6 +3134,7 @@ const en: Translation = {
   lq_countsTitle: "Set numbers by type and make again",
   lq_countsHint: "Up to {{max}} questions in total.",
   lq_remake: "Make questions again",
+  lq_make: "Make questions",
   lq_remakeAsk: "All current questions are deleted and new ones are made. Your edits are lost too.",
   lq_fQuestion: "Question",
   lq_fAnswer: "Correct answer",

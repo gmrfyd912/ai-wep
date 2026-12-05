@@ -3134,6 +3134,7 @@ const fil: Translation = {
   lq_countsTitle: "Itakda ang bilang kada uri at gawin ulit",
   lq_countsHint: "Hanggang {{max}} tanong lahat.",
   lq_remake: "Gawin ulit ang mga tanong",
+  lq_make: "Gumawa ng mga tanong",
   lq_remakeAsk: "Mabubura ang lahat ng kasalukuyang tanong at gagawa ng bago. Mawawala rin ang mga edit.",
   lq_fQuestion: "Tanong",
   lq_fAnswer: "Tamang sagot",

@@ -3134,6 +3134,7 @@ const uz: Translation = {
   lq_countsTitle: "Tur boʻyicha sonini belgilab qayta tuzish",
   lq_countsHint: "Jami {{max}} tagacha.",
   lq_remake: "Savollarni qayta tuzish",
+  lq_make: "Savollar tuzish",
   lq_remakeAsk: "Hozirgi savollar oʻchirilib, yangisi tuziladi. Tuzatishlaringiz ham yoʻqoladi.",
   lq_fQuestion: "Savol",
   lq_fAnswer: "Toʻgʻri javob",

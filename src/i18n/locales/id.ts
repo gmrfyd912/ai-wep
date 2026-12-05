@@ -3134,6 +3134,7 @@ const id: Translation = {
   lq_countsTitle: "Atur jumlah per jenis lalu buat ulang",
   lq_countsHint: "Total paling banyak {{max}} soal.",
   lq_remake: "Buat ulang soal",
+  lq_make: "Buat soal",
   lq_remakeAsk: "Semua soal sekarang dihapus dan dibuat baru. Perubahan Anda juga hilang.",
   lq_fQuestion: "Soal",
   lq_fAnswer: "Jawaban benar",

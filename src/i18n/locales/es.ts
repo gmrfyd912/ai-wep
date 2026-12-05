@@ -3134,6 +3134,7 @@ const es: Translation = {
   lq_countsTitle: "Fijar cantidades por tipo y crear de nuevo",
   lq_countsHint: "Hasta {{max}} preguntas en total.",
   lq_remake: "Crear preguntas de nuevo",
+  lq_make: "Crear preguntas",
   lq_remakeAsk: "Se borran todas las preguntas actuales y se crean nuevas. También se pierden tus cambios.",
   lq_fQuestion: "Pregunta",
   lq_fAnswer: "Respuesta correcta",
