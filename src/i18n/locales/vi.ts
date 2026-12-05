@@ -1058,6 +1058,8 @@ const vi: Translation = {
   tutor_howTo: "Cách dùng",
   tutor_outside: "Ngoài giáo trình",
   tutor_openBtn: "Mở tr.{{page}}",
+  tutor_goScreen: "Đến màn hình đó",
+  tutor_goGuide: "Xem hướng dẫn",
   tutor_report: "Trả lời lạ",
   tutor_reported: "Đã báo",
   tutor_practice: "Luyện tập (không tính điểm)",

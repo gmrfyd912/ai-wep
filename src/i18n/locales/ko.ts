@@ -1072,6 +1072,8 @@ const ko = {
   tutor_howTo: "사용법",
   tutor_outside: "교재 밖 내용",
   tutor_openBtn: "p.{{page}} 열기",
+  tutor_goScreen: "그 화면으로 가기",
+  tutor_goGuide: "그 화면 안내 보기",
   tutor_report: "답이 이상해요",
   tutor_reported: "신고했어요",
   tutor_practice: "연습 (점수 없음)",

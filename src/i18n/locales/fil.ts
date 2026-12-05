@@ -1058,6 +1058,8 @@ const fil: Translation = {
   tutor_howTo: "Paano gamitin",
   tutor_outside: "Wala sa aklat",
   tutor_openBtn: "Buksan p.{{page}}",
+  tutor_goScreen: "Pumunta sa screen na iyon",
+  tutor_goGuide: "Ipakita ang gabay",
   tutor_report: "Kakaibang sagot",
   tutor_reported: "Na-report na",
   tutor_practice: "Praktis (walang puntos)",

@@ -35,6 +35,7 @@ import {
   type TutorTurn,
 } from "@/lib/api";
 import { WAKE_KEY } from "@/components/WakeListener";
+import { requestTour } from "@/lib/guide";
 import { canListenInline, LEAD_WAKE_RE, MIC_DIAG_KEY, micLog, note, onMicLog, startStream, WAKE_RE, type MicState, type Stream } from "@/lib/listen";
 import { textbookError } from "@/screens/TextbookParts";
 import { useSession } from "@/state/session";
@@ -787,6 +788,15 @@ export default function TutorScreen() {
     router.push(`/book?id=${bookId}&page=${page}`);
   };
 
+  /** 앱 사용법 대답 아래 단추: 그 화면으로 (안내를 고르면 도착해서 바로 안내 시작) */
+  const goScreen = (go: NonNullable<TutorReply["go"]>, tour: boolean) => {
+    hush();
+    stopTimers();
+    if (tour && go.tour) requestTour(go.tour);
+    if (router.canDismiss()) router.dismissAll();
+    router.navigate(go.route as never);
+  };
+
   latest.current = { send, voice };
   // 떠 있는 웰디의 말풍선을 눌러서 왔으면: 첫 인사가 끝나자마자 그 질문을 보낸다
   const askedOnce = useRef(false);
@@ -850,6 +860,18 @@ export default function TutorScreen() {
                   <Pressable style={styles.chip} onPress={() => openPage(m.res!.book_id, m.res!.open!.page)}>
                     <Ionicons name="open-outline" size={13} color={colors.primary} />
                     <Text style={styles.chipText}>{t("tutor_openBtn", { page: m.res.open.printed })}</Text>
+                  </Pressable>
+                ) : null}
+                {m.res?.go ? (
+                  <Pressable style={[styles.chip, styles.goChip]} onPress={() => goScreen(m.res!.go!, false)} accessibilityRole="button">
+                    <Ionicons name="arrow-forward-circle-outline" size={14} color="#fff" />
+                    <Text style={[styles.chipText, { color: "#fff" }]}>{t("tutor_goScreen")}</Text>
+                  </Pressable>
+                ) : null}
+                {m.res?.go?.tour ? (
+                  <Pressable style={styles.chip} onPress={() => goScreen(m.res!.go!, true)} accessibilityRole="button">
+                    <Ionicons name="sparkles-outline" size={13} color={colors.primary} />
+                    <Text style={styles.chipText}>{t("tutor_goGuide")}</Text>
                   </Pressable>
                 ) : null}
                 {m.res?.reply && m.res.id ? (
@@ -1170,6 +1192,7 @@ const styles = StyleSheet.create({
   chipRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm },
   chip: { flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderColor: colors.primary, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   chipText: { color: colors.primaryText, fontSize: 13, fontWeight: "600" },
+  goChip: { backgroundColor: colors.primary, borderColor: colors.primary },
   flag: { flexDirection: "row", alignItems: "center", gap: 3, marginLeft: "auto" },
   flagText: { color: colors.faint, fontSize: 13 },
   bottom: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, backgroundColor: colors.card, paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: space.sm, gap: 6 },

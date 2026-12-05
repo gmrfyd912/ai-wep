@@ -30,6 +30,7 @@ import accounts
 import daily
 import scoring
 import store
+import app_map
 import textbook
 from admin_settings import need_admin
 
@@ -615,7 +616,12 @@ Rules:
 - Never guess. If the excerpts and your sure knowledge do not answer it, say you could not confirm it.
 - If the trainee says you are wrong or that a page does not have it, do not simply agree. Re-read the excerpts and the
   TEXTBOOK SEARCH, then say plainly what the textbook says and on which printed page, or that you could not confirm it.
-- If it is not about welding, safety or studying, politely decline in one sentence, steer back to studying, and set "offtopic": true.
+- If the user asks how to use this app (where something is, what a tab or button does, how to do something, what you can do):
+  answer from the APP MAP below, step by step in 2 to 5 short sentences, using the on-screen names in quotes. Never invent
+  screens, buttons or features; if the APP MAP does not have it, say it is not in the app yet. Ignore the textbook excerpts,
+  set "pages": [], "offtopic": false, and set "screen" to the ONE APP MAP id where they should go.
+- For a welding question set "screen" to null (or to an APP MAP id only if the user also asks where to do it in the app).
+- If it is not about welding, safety, studying or this app, politely decline in one sentence, steer back to studying, and set "offtopic": true.
 - Use the RECENT CONVERSATION for follow-up questions (it, that, why...).
 - If the trainee did not understand or asks again or asks for an easier explanation: explain it again more simply than before,
   with shorter words and one everyday comparison (kitchen, cars, the body...), not the same sentences as before,
@@ -625,7 +631,11 @@ Rules:
 - Keep technical terms (GTAW, SMAW, HAZ...) as they are. Be warm and encouraging. Call yourself Weldy (웰디) only if asked.
 Output format: first the spoken reply as plain text. Then a new line with exactly @@@ and then ONE JSON object:
 @@@
-{{"pages":[],"outside":false,"offtopic":false,"open_page":null,"quiz":false}}"""
+{{"pages":[],"outside":false,"offtopic":false,"open_page":null,"quiz":false,"screen":null}}
+
+{weldy}
+
+{appmap}"""
 
 KEYWORDS_SYSTEM = """Turn a welding trainee's question (any language) into Korean search words for a Korean welding textbook.
 Give 3-8 Korean technical words (and English abbreviations like GTAW if useful), separated by spaces.
@@ -780,7 +790,7 @@ def search_query(text, history, follow):
     return text
 
 
-def ask_ai(book, text, lang, history, near, focus=None, prev_pages=(), follow=False, seen=None):
+def ask_ai(book, text, lang, history, near, focus=None, prev_pages=(), follow=False, seen=None, role="student"):
     """→ ("delta", 글자 조각) … 그리고 마지막에 ("done", 대답 dict).
     seen: 교육생이 방금 본 교재 쪽 (그 쪽 글도 같이 준다)."""
     offset = book.get("page_offset") or 0
@@ -822,7 +832,8 @@ def ask_ai(book, text, lang, history, near, focus=None, prev_pages=(), follow=Fa
     raw = ""
     sent = 0
     jsonish = None
-    for piece in stream_ai(TUTOR_SYSTEM.format(lang=daily.LANG_NAMES.get(lang, "Korean")), prompt, 1200):
+    system = TUTOR_SYSTEM.format(lang=daily.LANG_NAMES.get(lang, "Korean"), weldy=app_map.WELDY_CAN, appmap=app_map.map_text(role))
+    for piece in stream_ai(system, prompt, 1200):
         raw += piece
         if jsonish is None and raw.strip():
             jsonish = raw.lstrip().startswith(("{", "`"))  # 형식을 안 지키고 JSON 으로 오면 다 받은 뒤에 읽는다
@@ -857,7 +868,8 @@ def ask_ai(book, text, lang, history, near, focus=None, prev_pages=(), follow=Fa
     if op not in used:  # 확인된 근거 쪽만 연다
         op = used[0] if op and used else None
     yield "done", {"reply": reply, "pages": used[:4], "outside": bool(out.get("outside")) and not used and not found,
-                   "offtopic": bool(out.get("offtopic")), "open": op, "quiz": bool(out.get("quiz")), "found": found}
+                   "offtopic": bool(out.get("offtopic")), "open": op, "quiz": bool(out.get("quiz")), "found": found,
+                   "screen": out.get("screen")}
 
 
 # ---- API ----
@@ -928,12 +940,14 @@ def run(body: AskBody, user):
     text = body.text.strip()[:500]
     book = textbook.current_book()
     base = {"id": None, "reply": "", "key": None, "params": {}, "pages": [], "outside": False, "open": None,
-            "quiz": None, "book_id": book["id"] if book else None, "left": None, "cached": False, "made": False}
-    if not book:
-        yield {"t": "done", **base, "key": "tutor_noBook"}
-        return
-    if not textbook.can_view(user, book):
-        yield {"t": "done", **base, "key": "tutor_hidden"}
+            "quiz": None, "book_id": book["id"] if book else None, "left": None, "cached": False, "made": False,
+            "go": None}
+    if not book or not textbook.can_view(user, book):
+        # 교재가 없어도 앱 사용법 질문은 대답한다 (교사·행정·관리자도)
+        if app_map.looks_app(text):
+            yield from run_app(text, lang, body.history, user, base)
+            return
+        yield {"t": "done", **base, "key": "tutor_noBook" if not book else "tutor_hidden"}
         return
     pages = book.get("pages") or 0
     offset = book.get("page_offset") or 0
@@ -1062,7 +1076,7 @@ def run(body: AskBody, user):
     ai = None
     try:
         seen = body.seen_page if body.seen_page and 1 <= body.seen_page <= pages else None
-        for kind, v in ask_ai(book, text, lang, body.history, near, intent["focus"], prev, follow, seen):
+        for kind, v in ask_ai(book, text, lang, body.history, near, intent["focus"], prev, follow, seen, user["role"]):
             if kind == "delta":
                 yield {"t": "delta", "text": v}
             else:
@@ -1079,11 +1093,60 @@ def run(body: AskBody, user):
         if q:
             daily.ensure_translations([q], lang)
             out["quiz"] = daily._public(q, None, lang, offset)
-    kind = "offtopic" if ai["offtopic"] else "outside" if ai["outside"] else "explain"
+    go = app_map.go_for(user["role"], ai.get("screen"))
+    if go:  # 앱 사용법 대답: 대답 아래 [그 화면으로 가기]·[그 화면 안내 보기]
+        out["go"] = go
+    kind = ("app" if go and not ai["pages"] else "offtopic" if ai["offtopic"] else "outside" if ai["outside"] else "explain")
     ev = done(out, kind, (ai["pages"] or [None])[0] or ctx_page)
-    if kind != "offtopic" and not follow and not meta and not intent["focus"]:
+    # 앱 대답은 역할마다 달라서 같은 질문 저장(캐시)에 넣지 않는다
+    if kind not in ("offtopic", "app") and not go and not follow and not meta and not intent["focus"]:
         cache_add(book, lang, ev["id"], text, ai["reply"], ai["pages"], ai["outside"])
     yield ev
+
+
+def run_app(text, lang, history, user, base):
+    """교재 없이 앱 사용법만 대답 (교재가 없거나 그 사람이 못 볼 때)."""
+    import report
+    if not report.configured():
+        yield {"t": "done", **base, "key": "tutor_fail_config"}
+        return
+    left = None
+    if user["role"] == "student":
+        limit = daily_limit()
+        used = _used_today(user)
+        if used >= limit:
+            yield {"t": "done", **base, "key": "tutor_limit", "params": {"n": limit}, "left": 0}
+            return
+        left = limit - used - 1
+    hist = "\n".join(f"User: {h.q}\nWeldy: {h.a}" for h in history[-HISTORY:] if h.q or h.a)
+    prompt = (f"RECENT CONVERSATION:\n{hist}\n\n" if hist else "") + f"USER NOW SAYS:\n{text}"
+    system = app_map.APP_SYSTEM.format(lang=daily.LANG_NAMES.get(lang, "Korean"), weldy=app_map.WELDY_CAN,
+                                       map=app_map.map_text(user["role"]))
+    raw, sent = "", 0
+    row = {"id": str(uuid.uuid4()), "user_id": user["id"], "book_id": base["book_id"], "lang": lang, "question": text,
+           "answer": "", "pages": [], "unit_key": None, "ai": True, "kind": "app", "created_at": _now()}
+    try:
+        for piece in stream_ai(system, prompt, 600):
+            raw += piece
+            cut = raw.find(MARK)
+            visible = raw[:cut] if cut >= 0 else raw[:max(sent, len(raw) - len(MARK) + 1)]
+            if len(visible) > sent:
+                chunk = clean_speech(visible[sent:])
+                sent = len(visible)
+                if chunk:
+                    yield {"t": "delta", "text": chunk}
+        out = read_reply(raw)
+        reply = clean_speech(str(out.get("reply") or "")).strip()[:800]
+        if not reply:
+            raise TutorError("other", "empty reply")
+    except Exception as e:  # noqa: BLE001
+        code, detail = _fail(e)
+        print("[tutor] 앱 대답 실패", code, detail, flush=True)
+        yield {"t": "done", **base, "key": f"tutor_fail_{code}", "params": {"code": (detail or code)[:80]}}
+        return
+    row["answer"] = reply
+    rid = _save(row) if base["book_id"] else None  # tutor_messages.book_id 가 비면 안 될 수 있어 교재 있을 때만 기록
+    yield {"t": "done", **base, "id": rid, "reply": reply, "left": left, "go": app_map.go_for(user["role"], out.get("screen"))}
 
 
 @router.post("/tutor/ask")

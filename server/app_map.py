@@ -1,0 +1,148 @@
+"""웰디가 앱 사용법 질문에 답할 때 쓰는 '앱 화면 지도' (역할마다 보이는 화면만).
+
+화면마다: id, 보는 역할, 앱 주소(route), 사용법 안내 이름(tour, 없으면 None), 짧은 설명(한국어).
+AI 는 이 지도에 있는 것만 말하고, 대답과 가장 관계있는 화면 id 하나를 "screen" 으로 돌려준다.
+서버는 그 id 가 그 사람 역할 지도에 있을 때만 [그 화면으로 가기]·[그 화면 안내 보기] 단추를 붙인다.
+앱 화면이 바뀌면 여기도 같이 고친다.
+"""
+import re
+
+S, T, F, A = "student", "teacher", "staff", "admin"
+ALL = (S, T, F, A)
+
+# (id, 역할들, route, tour, 설명)
+SCREENS = [
+    # ---- 교육생 아래 탭 5개 ----
+    ("home", (S,), "/student", "student.home",
+     "아래 탭 맨 왼쪽 '홈'. 맨 위 '확인할 일'(새 소식·할 일 모음), 평가 안내 카드, '오늘 할 일'(매일 문제·사진 분석·'웰디의 조선소' 할 일, "
+     "끝나면 체크), 최근 실습 점수, 공부하던 교재 이어 보기, 수업 중이면 [수업 자막 보기] 단추."),
+    ("theory", (S, T), "/student/theory", "student.theory",
+     "아래 탭 두 번째 '이론'. 웰디에게 묻기, 오늘의 문제(매일 문제), 교재 보기(장·쪽 고르기), 돌발 OX·학습 보드·'웰디의 조선소' 카드, "
+     "수업 요약, 지난 수업 자막."),
+    ("upload", (S, T), "/student/upload", "student.upload",
+     "아래 탭 가운데 큰 카메라 단추 '사진 분석'. (평가 기간이면 맨 위에서 평가를 고름) ① 사진 찍기: 평판·배관·필렛 촬영 그림 안내를 보고 "
+     "[카메라로 촬영] 또는 [앨범에서 선택]으로 사진 1장 ② 용접 정보: 재료 형상(평판·배관)·공정(SMAW·GTAW·GMAW·FCAW)·자세 고르기 "
+     "③ 맨 아래 [분석 시작]. 몇 초 뒤 비드 폭·직진도·결함과 AI 예비판정 점수가 나와요."),
+    ("community", ALL, "/student/community", "student.community",
+     "아래 탭 네 번째 '모두의 작품'. 위에서 [갤러리|랭킹]을 바꿔요. 갤러리는 다른 사람 용접 사진·점수에 반응·댓글, 위 칸으로 재료·자세 등 거르기. "
+     "랭킹은 점수 순위(시상대, 내 순위는 맨 아래)."),
+    ("records", (S, T), "/student/records", "student.records",
+     "아래 탭 맨 오른쪽 '내 기록'. 지금까지 사진 분석 결과 목록과 점수 추세 그래프. 줄을 누르면 그 결과 화면."),
+    # ---- 교육생·공통 화면 ----
+    ("daily", (S, T, A), "/daily", None, "매일 문제(오늘의 문제). 홈 '오늘 할 일'이나 이론 탭 카드에서 들어가요. 매일 몇 문제 풀고 바로 채점."),
+    ("book", (S, T, A), "/student/theory", "student.theory", "교재 보기. 이론 탭 '교재'에서 장을 고르면 쪽을 넘겨 보며 읽어요. 쪽을 확대할 수 있어요."),
+    ("tutor", ALL, "/tutor", None,
+     "웰디와 대화. 떠 있는 웰디 단추를 누르거나 '헤이 웰디'·'웰디야'라고 부르면 열려요. 말이나 글로 묻고, 교재 쪽 열기·문제 내 달라고 할 수 있어요."),
+    ("game", (S, T, A), "/game", None,
+     "'웰디의 조선소' 게임. 홈 '오늘 할 일'이나 이론 탭 카드에서 들어가요. 공부·실습을 하면 자원을 받아 조선소를 키워요."),
+    ("inbox", ALL, "/inbox", None, "확인할 일 목록. 홈 맨 위 '확인할 일' 카드를 누르면 전체 목록, 체크해서 확인 처리하거나 [모두 확인]."),
+    ("notifications", ALL, "/notifications", None, "알림 목록. 화면 위 종 모양 단추. 오늘 알림과 지난 알림."),
+    ("captions", (S,), "/class-caption", None,
+     "수업 자막. 선생님이 수업 듣기를 켜면 홈에 [수업 자막 보기]가 나와요. 내 언어로 크게, 한국어는 작게. 모르는 문장을 누르면 '이 부분 모르겠어요' 표시."),
+    ("captions_past", (S, T, A), "/class-captions", None, "지난 수업 자막 다시 보기. 이론 탭 아래쪽 '지난 수업 자막'."),
+    ("summaries", (S, T, A), "/lesson-summaries", None, "수업 요약 목록. 이론 탭 아래쪽 '수업 요약'. 요약을 열면 복습 문제도 풀 수 있어요."),
+    ("my_assess", (S,), "/my-assess", None, "내 평가 결과. 홈의 평가 카드에서 들어가요."),
+    ("live_ox", ALL, "/live-ox", None,
+     "돌발 OX. 교육생은 선생님이 문제를 내면 화면에 자동으로 떠요. 교사·관리자는 이론 탭(또는 반 보드) '돌발 OX'에서 문제를 내고 결과를 봐요."),
+    ("study_board", ALL, "/study-board", None, "학습 보드. 매일 문제·돌발 OX 참여율과 정답률, 순위."),
+    ("settings", ALL, "/settings", None,
+     "설정. 화면 위 오른쪽 톱니 단추. 프로필 사진·비밀번호 바꾸기, 언어, 글자 크게 보기, 헤이 웰디 듣기 켜기, 웰디 사용법 안내, 업데이트 확인, ver 번호."),
+    ("guide_settings", ALL, "/settings/guide", None,
+     "설정 › 웰디 사용법 안내. 안내 켜기/끄기, 소리로 읽어 주기, 화면별 안내 다시 보기, 웰디 말풍선 횟수. 화면 위 ? 단추는 지금 화면 안내를 처음부터."),
+    ("language", ALL, "/language", None, "언어 바꾸기(한국어·영어·베트남어·태국어·필리핀어·우즈베크어·인도네시아어·스페인어). 설정 안에 있어요."),
+    ("profile", ALL, "/settings/profile", None, "내 정보·프로필 사진 바꾸기. 설정 안에 있어요."),
+    ("password", ALL, "/change-password", None, "비밀번호 바꾸기. 설정 안에 있어요."),
+    # ---- 교사 ----
+    ("teacher_home", (T,), "/teacher", None,
+     "교사 아래 탭 맨 왼쪽 '반 보드'. 맡은 반 고르기, 수업 듣기 웰디 카드, 도움이 필요한 교육생, 돌발 OX·학습 보드, 평가 관리, 교육생 눌러 자세히 보기."),
+    ("lesson", (T, A), "/lesson", None,
+     "수업 듣기 웰디. 반 보드 '수업 듣기 웰디' 카드에서 시작. 휴대폰이 수업을 받아쓰고, 교실 화면 자막 코드·번역 자막을 띄우고, 끝나면 요약을 만들어 확인 후 보내요. "
+     "듣는 중 '웰디야 돌발 OX 3문제 내줘'·'잠깐 멈춰'·'수업 끝' 음성 명령."),
+    ("assess", (T, A), "/assess", None, "평가 관리. 반 보드의 평가 관리 카드. 실습 평가·이론 시험 만들기, 점수, 최종 평가."),
+    ("lesson_report", (T, A), "/lesson-report", None, "교사용 헷갈린 것 보고. 수업 뒤 교육생이 '모르겠어요' 표시한 곳과 웰디 질문을 주제별로 묶어 보여요. [복습 OX 내기]·[보충 설명 보내기]."),
+    # ---- 행정 ----
+    ("staff_home", (F,), "/staff", None, "행정 아래 탭 맨 왼쪽 '과정 보드'. 과정별 현황, 과정 관리·회원 관리·학습 보드로 가기."),
+    # ---- 관리자 ----
+    ("admin_home", (A,), "/admin", None,
+     "관리자 첫 화면. 맨 위 현황 숫자 4개(가입 대기·오늘 분석·오늘 웰디 대화·신고된 문제), 아래에 묶음별 메뉴(오늘·보드·사람과 운영·이론·실습·게임·시스템)."),
+    ("boards", (A,), "/boards", None, "과정 보드(모든 과정 현황)."),
+    ("courses", (F, A), "/manage/courses", None, "과정 관리. 과정 만들기·기간·담임 정하기, 과정 끝내기."),
+    ("members", (F, A), "/manage/members", None, "회원 관리. 가입 승인, 역할·과정 바꾸기, 비밀번호 초기화."),
+    ("signup_settings", (A,), "/manage/signup-settings", None, "가입 방식 설정(승인 필요 여부 등)."),
+    ("app_version", (A,), "/manage/app-version", None, "앱 버전 관리. 최소 설치본 번호, 새 앱 설치 안내."),
+    ("push", (A,), "/manage/push", None, "휴대폰 알림 설정(돌발 OX·매일 문제 알림 켜기/끄기)."),
+    ("lessons_settings", (A,), "/manage/lessons", None, "수업 듣기 웰디 설정(한도, 자막·번역 언어 수, 복습 문제 등 켜기/끄기)."),
+    ("glossary", (A,), "/manage/glossary", None, "용접 용어집. 용어를 언어별로 정해 두면 받아쓰기·번역에 쓰여요. AI로 채우기."),
+    ("textbooks", (A,), "/manage/textbooks", None, "교재 관리. PDF 교재 올리기, 목차·쪽 번호 맞추기, 보여 줄 과정 고르기."),
+    ("quiz_bank", (A,), "/manage/quiz", None, "문제 은행. 매일 문제·돌발 OX 문제 보기·고치기, 신고된 문제."),
+    ("tutor_reports", (A,), "/manage/tutor-reports", None, "웰디 대화 관리. 교육생이 신고한 웰디 대답 확인."),
+    ("tutor_checks", (A,), "/manage/tutor-checks", None, "웰디 점검. 웰디 대답 품질 점검."),
+    ("criteria", (A,), "/manage/criteria", None, "검사·운영 설정(합격 점수, 하루 웰디 질문 수 등)."),
+    ("rules", (A,), "/manage/rules", None, "선급규정 관리."),
+    ("game_settings", (A,), "/manage/game", None, "'웰디의 조선소' 게임 설정."),
+    ("game_grant", (A,), "/manage/game-grant", None, "'웰디의 조선소' 관리(자원 지급·레벨 맞추기)."),
+    ("training", (A,), "/manage/training", None, "학습용 사진 받기(시스템)."),
+]
+
+WELDY_CAN = (
+    "WELDY (you) can: answer welding/safety/textbook questions with textbook pages, open a textbook page, give a quiz, "
+    "explain things again more simply, and explain how to use this app. People call you by tapping the floating Weldy button "
+    "or saying '헤이 웰디' or '웰디야' (voice wake-up must be turned on in 설정). During a conversation they can say "
+    "'다시 말해줘', '천천히', or '끝' to finish."
+)
+
+ROLE_KO = {S: "교육생 (trainee)", T: "교사 (teacher)", F: "행정 (office staff)", A: "관리자 (admin)"}
+
+_BY_ID = {s[0]: s for s in SCREENS}
+
+
+def screens_for(role):
+    return [s for s in SCREENS if role in s[1]]
+
+
+def map_text(role):
+    """AI 에게 줄 그 역할의 화면 지도 (한 줄에 화면 하나)."""
+    lines = [f"- {sid}: {desc}" for sid, _, _, _, desc in screens_for(role)]
+    return f"USER ROLE: {ROLE_KO.get(role, role)}\nAPP MAP (screens this user can open; id: how to get there and what it does):\n" + "\n".join(lines)
+
+
+def go_for(role, sid):
+    """AI 가 고른 화면 id → {"route", "tour", "id"} (그 역할에 없는 화면이면 None)."""
+    s = _BY_ID.get(str(sid or "").strip())
+    if not s or role not in s[1]:
+        return None
+    _, _, route, tour, _ = s
+    if role == T and route.startswith("/student/"):  # 교사는 같은 탭이 /teacher/ 아래에 있다 (안내는 아직 교육생 것만)
+        return {"id": s[0], "route": route.replace("/student/", "/teacher/", 1), "tour": None}
+    if role in (F, A) and s[0] == "community":
+        return {"id": s[0], "route": "/staff/community" if role == F else "/community", "tour": None}
+    return {"id": s[0], "route": route, "tour": tour if role == S else None}
+
+
+# 교재가 없거나 못 볼 때도 앱 사용법 질문이면 대답한다 (그 밖에는 예전처럼 '교재 없음')
+APP_RE = re.compile(
+    r"앱|어플|화면|탭|버튼|단추|메뉴|설정|어디|어떻게|사용법|쓰는\s*법|기능|할\s*수\s*있|뭐\s*(해|하|할)|알림|업로드|사진\s*분석|"
+    r"갤러리|랭킹|기록|비밀번호|언어|자막|조선소|"
+    r"\bapp\b|screen|button|setting|where|how (do|can|to)|menu|password|language",
+    re.I,
+)
+
+
+def looks_app(text):
+    return bool(APP_RE.search(text or ""))
+
+
+APP_SYSTEM = """You are Weldy (웰디), a friendly helper inside a welding training app at a Korean vocational training institute.
+Your reply is read aloud by a phone voice and shown as a subtitle.
+Rules:
+- Reply in {lang}. 2 to 5 short spoken sentences. No markdown, no lists, no emoji, no URLs.
+- The user is asking how to use the app. Answer ONLY from the APP MAP below, step by step (where to tap, in order).
+  Use the on-screen names in quotes as they appear (Korean names; you may add a short translation).
+- Never invent screens, buttons or features. If the APP MAP does not have it, say it is not in the app yet.
+- If the question is about welding itself, say the textbook is not open for them right now, so ask the teacher.
+- Set "screen" to the ONE id from the APP MAP that best answers the question (the place they should go), or null.
+{weldy}
+{map}
+Output format: first the spoken reply as plain text. Then a new line with exactly @@@ and then ONE JSON object:
+@@@
+{{"screen":null}}"""
