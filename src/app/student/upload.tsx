@@ -10,6 +10,8 @@ import { useTranslation } from "react-i18next";
 import { PipeOdTable } from "@/components/PipeOdTable";
 import { ShotGuide, type ShotKind } from "@/components/ShotGuide";
 import { AppButton, Body, Card, Chips, Label, Screen } from "@/components/ui";
+import { Spot } from "@/components/Guide";
+import { useGuide } from "@/lib/guide";
 import { analyzePhoto, getOpenEvals, getProgress, NetworkError, newJobId, STAGES, STAGES_WITH_BACK, wakeServer, type PracticeEval, type Stage } from "@/lib/api";
 import { assessErrorKey, evalCondition, untilTime } from "@/lib/assess";
 import { useSession } from "@/state/session";
@@ -263,11 +265,13 @@ export default function UploadScreen() {
   }
 
   const ready = !!photo && odOk;
+  useGuide(`${user?.role ?? "x"}.upload`);
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Screen scrollRef={scrollRef}>
         {/* 평가로 올리기: 지금 열린 실습 평가가 있을 때만 */}
         {evals.length ? (
+          <Spot id="upload.eval">
           <Card style={{ ...styles.step, ...styles.evalCard }}>
             <View style={styles.stepHead}>
               <Ionicons name="ribbon-outline" size={22} color={colors.primary} />
@@ -319,12 +323,15 @@ export default function UploadScreen() {
               <Text style={styles.hint}>{t("as_up_offHint")}</Text>
             )}
           </Card>
+          </Spot>
         ) : null}
 
         {/* ① 사진 */}
         <Card style={styles.step}>
           <StepHead n={1} title={t("upload_step1")} done={!!photo} />
-          <ShotGuide current={shot} onPick={pickShot} />
+          <Spot id="upload.shot">
+            <ShotGuide current={shot} onPick={pickShot} />
+          </Spot>
 
           {photo && back ? (
             <View style={styles.pairRow}>
@@ -353,7 +360,7 @@ export default function UploadScreen() {
           ) : null}
 
           {photo && back ? <Text style={styles.hint}>{t("upload_frontChange")}</Text> : null}
-          <View style={{ flexDirection: "row", gap: space.sm }}>
+          <Spot id="upload.photo" style={{ flexDirection: "row", gap: space.sm }}>
             <View style={{ flex: 1 }}>
               <AppButton label={t("upload_takePhoto")} icon="camera-outline" variant="secondary" disabled={busy} onPress={() => choose(true)} />
             </View>
@@ -362,7 +369,7 @@ export default function UploadScreen() {
                 <AppButton label={t("upload_pickPhoto")} icon="images-outline" variant="secondary" disabled={busy} onPress={() => choose(false)} />
               </View>
             ) : null}
-          </View>
+          </Spot>
 
           {/* 이면 사진 (선택): 정면 사진을 고른 뒤 + 버튼으로 추가 */}
           {photo && canBack && !back ? (
@@ -392,6 +399,7 @@ export default function UploadScreen() {
         </Card>
 
         {/* ② 용접 정보 */}
+        <Spot id="upload.info">
         <Card style={styles.step}>
           <StepHead n={2} title={t("upload_infoTitle")} done={odOk} />
           <Label>{t("work_label")}</Label>
@@ -443,6 +451,7 @@ export default function UploadScreen() {
           ) : null}
           <Text style={styles.hint}>{t("upload_remember")}</Text>
         </Card>
+        </Spot>
         <PipeOdTable
           visible={odTable}
           stainless={mat === "SS"}
@@ -491,7 +500,7 @@ export default function UploadScreen() {
       </Screen>
 
       {/* 분석 시작: 화면 아래 고정 (스크롤하지 않아도 보임) */}
-      <View style={styles.footer}>
+      <Spot id="upload.go" style={styles.footer}>
         {confirming && ev && !busy ? (
           <View style={{ gap: space.sm }}>
             <Text style={styles.confirmText}>{t("as_up_confirm", { name: ev.item_name ?? "", n: ev.tries_left ?? 0 })}</Text>
@@ -513,7 +522,7 @@ export default function UploadScreen() {
             onPress={analyze}
           />
         )}
-      </View>
+      </Spot>
     </View>
   );
 }

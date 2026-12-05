@@ -1,6 +1,7 @@
 import { Tabs } from "expo-router/js-tabs";
 import { useTranslation } from "react-i18next";
 
+import { GuideTabBar } from "@/components/Guide";
 import { useRoleRedirect } from "@/components/guard";
 
 import { tabIcon, tabScreenOptions } from "@/components/tabs";
@@ -10,7 +11,7 @@ export default function StaffLayout() {
   const redirect = useRoleRedirect("staff");
   if (redirect) return redirect;
   return (
-    <Tabs screenOptions={tabScreenOptions}>
+    <Tabs screenOptions={tabScreenOptions} tabBar={(p) => <GuideTabBar {...p} />}>
       <Tabs.Screen name="index" options={{ title: t("tab_courseBoard"), tabBarIcon: tabIcon("apps-outline") }} />
       <Tabs.Screen name="community" options={{ title: t("tab_community"), tabBarIcon: tabIcon("images-outline") }} />
       {/* 예전 주소는 남겨 두되 탭에는 안 보임 */}

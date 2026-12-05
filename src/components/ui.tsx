@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 import {
   ActivityIndicator,
   Keyboard,
@@ -22,6 +22,8 @@ import { BottomTabBarHeightContext } from "expo-router/js-tabs";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { NotificationBell } from "@/components/NotificationBell";
+import { GuideHelpButton, Spot } from "@/components/Guide";
+import { GuideScrollContext } from "@/lib/guide";
 import { colors as lightColors, radius, space, usePalette, scoreColor, type Palette } from "@/theme";
 
 export type IconName = ComponentProps<typeof Ionicons>["name"];
@@ -64,6 +66,8 @@ export function Screen({
   const contentRef = useRef<ViewInstance | null>(null);
   const inputs = useRef(new Set<RefObject<TextInputInstance | null>>());
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+  // 웰디 사용법 안내가 짚을 칸이 화면 밖이면 여기까지 스크롤
+  const guideScroll = useMemo(() => ({ scroll: ref, content: contentRef }), [ref]);
   // 안드로이드 아래 버튼 줄(홈·뒤로가기)·아이폰 홈 막대에 가리지 않게. 탭 화면은 탭 띠가 이미 비켜 주므로 0
   const insets = useSafeAreaInsets();
   const inTabs = useContext(BottomTabBarHeightContext) !== undefined;
@@ -143,6 +147,7 @@ export function Screen({
     <SafeAreaView style={styles.screen} edges={edges}>
       {scroll ? (
         <FormNavContext.Provider value={{ reveal, register, focusNext }}>
+        <GuideScrollContext.Provider value={guideScroll}>
           <ScrollView
             ref={ref}
             contentContainerStyle={keyboardHeight ? { paddingBottom: keyboardHeight + space.xl * 2 } : footer || !bottomGap ? null : { paddingBottom: bottomGap }}
@@ -162,6 +167,7 @@ export function Screen({
               {children}
             </View>
           </ScrollView>
+        </GuideScrollContext.Provider>
         </FormNavContext.Provider>
       ) : (
         <View style={[styles.scrollContent, { flex: 1 }, !footer && bottomGap ? { paddingBottom: space.xl * 2 + bottomGap } : null]}>{children}</View>
@@ -445,12 +451,13 @@ export function ErrorRetry({ text, onRetry }: { text?: string; onRetry?: () => v
 export function SettingsButton() {
   const { s: styles, c: colors } = useStyles();
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", paddingRight: space.sm }}>
+    <Spot id="header.tools" style={{ flexDirection: "row", alignItems: "center", paddingRight: space.sm }}>
+      <GuideHelpButton color={colors.headerText} />
       <NotificationBell />
       <Pressable onPress={() => router.push("/settings")} hitSlop={12} style={{ paddingHorizontal: space.sm }}>
         <Ionicons name="settings-outline" size={22} color={colors.headerText} />
       </Pressable>
-    </View>
+    </Spot>
   );
 }
 

@@ -4,6 +4,7 @@ import type { TFunction } from "i18next";
 import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { MaybeSpot } from "@/components/Guide";
 
 import { lessonDate } from "@/app/lesson";
 import { Card, type IconName } from "@/components/ui";
@@ -51,7 +52,7 @@ export function goInbox(it: InboxItem, role?: string): boolean {
 }
 
 /** 홈 맨 위 "확인할 일": 하나면 누르면 바로 그 화면으로, 둘 이상이면 누르면 목록 화면(골라서·모두 확인)이 열린다 */
-export function InboxCard() {
+export function InboxCard({ spot }: { spot?: string } = {}) {
   const { t, i18n } = useTranslation();
   const { user } = useSession();
   const [items, setItems] = useState<InboxItem[]>([]);
@@ -87,6 +88,7 @@ export function InboxCard() {
   };
 
   return (
+    <MaybeSpot id={spot}>
     <Pressable onPress={press} accessibilityRole="button" style={({ pressed }) => pressed && { opacity: 0.7 }}>
       <Card style={styles.card}>
         <View style={styles.head}>
@@ -112,6 +114,7 @@ export function InboxCard() {
         {one ? null : <Text style={styles.link}>{t("ib_openAll", { n: count })}</Text>}
       </Card>
     </Pressable>
+    </MaybeSpot>
   );
 }
 

@@ -87,7 +87,7 @@ export default function TutorScreen() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const { user } = useSession();
-  const params = useLocalSearchParams<{ page?: string }>();
+  const params = useLocalSearchParams<{ page?: string; ask?: string }>();
   const ctxPage = params.page ? Number(params.page) || undefined : undefined;
 
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -788,6 +788,14 @@ export default function TutorScreen() {
   };
 
   latest.current = { send, voice };
+  // 떠 있는 웰디의 말풍선을 눌러서 왔으면: 첫 인사가 끝나자마자 그 질문을 보낸다
+  const askedOnce = useRef(false);
+  useEffect(() => {
+    const ask = typeof params.ask === "string" ? params.ask.trim() : "";
+    if (!ask || askedOnce.current) return;
+    askedOnce.current = true;
+    afterSpeak.current = () => latest.current.send(ask.slice(0, 200));
+  }, [params.ask]);
 
   const status =
     phase === "thinking"

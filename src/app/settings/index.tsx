@@ -159,6 +159,7 @@ export default function SettingsScreen() {
           />
         </Card>
       ) : null}
+      <ListRow icon="school-outline" title={t("gd_setTitle")} desc={t("gd_setDesc")} onPress={() => router.push("/settings/guide")} />
       <ListRow icon="globe-outline" title={t("settings_language")} desc={langName} onPress={() => router.push("/language")} />
       <Text style={styles.section}>{t("settings_account")}</Text>
       <ListRow icon="key-outline" title={t("pw_title")} onPress={() => router.push("/change-password")} />

@@ -3,6 +3,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { MaybeSpot } from "@/components/Guide";
 
 import { Tile, TINT } from "@/components/tiles";
 import { Card } from "@/components/ui";
@@ -11,7 +12,7 @@ import { evalCondition, untilTime } from "@/lib/assess";
 import { colors, font, radius, space } from "@/theme";
 
 /** 교육생 홈: 지금 열린 실습 평가(누르면 평가로 올리기) + 내 평가 점수 (평가 E1). 평가 항목이 없으면 안 보임 */
-export function EvalHomeCard() {
+export function EvalHomeCard({ spot }: { spot?: string } = {}) {
   const { t } = useTranslation();
   const [d, setD] = useState<MyAssess | null>(null);
   const [exams, setExams] = useState<MyExam[]>([]);
@@ -37,6 +38,7 @@ export function EvalHomeCard() {
   if (!exams.length && !results.length && (!d || (!d.open.length && !d.courses.length))) return null;
   const c = d?.courses[0];
   return (
+    <MaybeSpot id={spot}>
     <Card style={styles.card}>
       <Text style={styles.title}>{t("as_home_title")}</Text>
       {exams.map((e) => (
@@ -95,6 +97,7 @@ export function EvalHomeCard() {
         </Pressable>
       ) : null}
     </Card>
+    </MaybeSpot>
   );
 }
 

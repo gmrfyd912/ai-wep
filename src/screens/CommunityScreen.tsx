@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { Spot } from "@/components/Guide";
+import { useGuide } from "@/lib/guide";
+import { useSession } from "@/state/session";
 
 import { GalleryScreen } from "@/screens/GalleryScreen";
 import { RankingScreen } from "@/screens/RankingScreen";
@@ -12,6 +15,8 @@ let lastPart: Part = "gallery"; // 다른 탭에 갔다 와도 보던 쪽 그대
 /** 모두의 작품: 갤러리와 랭킹을 한 탭에 (위쪽 두 칸 단추로 바꿈) */
 export function CommunityScreen() {
   const { t } = useTranslation();
+  const { user } = useSession();
+  useGuide(`${user?.role ?? "x"}.community`);
   const [part, setPart] = useState<Part>(lastPart);
   const pick = (p: Part) => {
     lastPart = p;
@@ -19,7 +24,7 @@ export function CommunityScreen() {
   };
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <View style={styles.segWrap}>
+      <Spot id="community.seg" style={styles.segWrap}>
         <View style={styles.seg} accessibilityRole="tablist">
           {(["gallery", "ranking"] as const).map((p) => {
             const on = part === p;
@@ -31,7 +36,7 @@ export function CommunityScreen() {
             );
           })}
         </View>
-      </View>
+      </Spot>
       <View style={{ flex: 1 }}>{part === "gallery" ? <GalleryScreen /> : <RankingScreen />}</View>
     </View>
   );

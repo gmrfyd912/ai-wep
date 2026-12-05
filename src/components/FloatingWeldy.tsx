@@ -1,11 +1,14 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, usePathname } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Image, PanResponder, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Animated, Image, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 
-import { onWakeHearing } from "@/components/WakeListener";
+import { Spot } from "@/components/Guide";
+import { CAN_WAKE, onWakeHearing, WAKE_KEY } from "@/components/WakeListener";
+import { guideBusy, replayCurrent, subscribeGuide } from "@/lib/guide";
+import { pickTip, type Tip } from "@/lib/weldyTips";
 import { useSession } from "@/state/session";
 import { colors } from "@/theme";
 
@@ -38,12 +41,49 @@ export function FloatingWeldy() {
   const pos = useRef(new Animated.ValueXY({ x: width - SIZE - 12, y: height * 0.62 })).current;
   const at = useRef({ x: width - SIZE - 12, y: height * 0.62 });
   const moved = useRef(false);
+  const [tip, setTip] = useState<Tip | null>(null);
+  const [atLeft, setAtLeft] = useState(false); // 말풍선을 단추의 어느 쪽에 띄울지
+
+  // 가끔 하는 말: 화면이 바뀌고 2.5초 뒤, 안내 중이 아니면 (하루 최대 3번 등은 weldyTips.ts)
+  const hidden = !user || !on || HIDE.some((h) => path === h || path.startsWith(h + "/"));
+  useEffect(() => {
+    setTip(null);
+    if (hidden) return;
+    let alive = true;
+    const timer = setTimeout(async () => {
+      if (!alive || guideBusy()) return;
+      const wakeOn = (await AsyncStorage.getItem(WAKE_KEY).catch(() => null)) === "on";
+      const tp = await pickTip(path, user?.role ?? null, wakeOn, CAN_WAKE);
+      if (alive && tp && !guideBusy()) setTip(tp);
+    }, 2500);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [path, hidden]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!tip) return;
+    const id = setTimeout(() => setTip(null), 6000);
+    return () => clearTimeout(id);
+  }, [tip]);
+  // 안내가 시작되면 말풍선은 치운다
+  useEffect(() => subscribeGuide(() => guideBusy() && setTip(null)), []);
+  const openTip = () => {
+    const tp = tip;
+    setTip(null);
+    if (!tp) return;
+    if (tp.id === "guide") replayCurrent();
+    else if (tp.go) router.push(tp.go as never);
+    else if (tp.ask) router.push({ pathname: "/tutor", params: { ask: t(tp.ask) } });
+    else router.push("/tutor");
+  };
 
   const clampY = (y: number) => Math.min(Math.max(y, insets.top + 60), height - insets.bottom - SIZE - 80);
   const snap = (x: number, y: number) => {
     const side = x + SIZE / 2 < width / 2 ? 12 : width - SIZE - 12;
     const ny = clampY(y);
     at.current = { x: side, y: ny };
+    setAtLeft(side === 12);
     Animated.spring(pos, { toValue: at.current, useNativeDriver: false, friction: 7 }).start();
     AsyncStorage.setItem(POS_KEY, JSON.stringify({ left: side === 12, y: ny / height })).catch(() => null);
   };
@@ -56,6 +96,7 @@ export function FloatingWeldy() {
           const v = JSON.parse(p) as { left: boolean; y: number };
           const x = v.left ? 12 : width - SIZE - 12;
           at.current = { x, y: clampY(v.y * height) };
+          setAtLeft(v.left);
           pos.setValue(at.current);
         }
       })
@@ -89,19 +130,40 @@ export function FloatingWeldy() {
     }),
   ).current;
 
-  if (!user || !on || HIDE.some((h) => path === h || path.startsWith(h + "/"))) return null;
+  if (hidden) return null;
 
   return (
+    <>
+    {tip ? (
+      <Animated.View
+        style={[
+          styles.tipWrap,
+          atLeft ? { left: SIZE + 20 } : { left: Math.max(8, width - SIZE - 20 - Math.min(260, width - SIZE - 40)) },
+          { width: Math.min(260, width - SIZE - 40), transform: [{ translateY: pos.y }] },
+        ]}
+      >
+        <Pressable onPress={openTip} style={styles.tip} accessibilityRole="button">
+          <Text style={styles.tipText}>{t(tip.key)}</Text>
+          <Text style={styles.tipGo}>{t(tip.id === "guide" ? "fwt_showMe" : tip.go ? "fwt_go" : "fwt_askNow")}</Text>
+        </Pressable>
+        <Pressable onPress={() => setTip(null)} hitSlop={10} style={styles.tipX} accessibilityRole="button" accessibilityLabel={t("gd_close")}>
+          <Text style={styles.tipXText}>×</Text>
+        </Pressable>
+      </Animated.View>
+    ) : null}
     <Animated.View
       style={[styles.wrap, { transform: pos.getTranslateTransform() }]}
       accessibilityRole="button"
       accessibilityLabel={t("fw_label")}
       {...pan.panHandlers}
     >
-      <View style={[styles.face, hearing && styles.hearing]}>
-        <Image source={require("../../assets/buddy/m0.png")} style={styles.img} />
-      </View>
+      <Spot id="weldy">
+        <View style={[styles.face, hearing && styles.hearing]}>
+          <Image source={require("../../assets/buddy/m0.png")} style={styles.img} />
+        </View>
+      </Spot>
     </Animated.View>
+    </>
   );
 }
 
@@ -129,6 +191,26 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     alignItems: "center",
   },
+  tipWrap: { position: "absolute", top: 0, zIndex: 801, elevation: 9 },
+  tip: {
+    backgroundColor: colors.card,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: "#3BA7FF",
+    paddingVertical: 10,
+    paddingLeft: 12,
+    paddingRight: 26,
+    gap: 4,
+    shadowColor: "#000",
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 6,
+  },
+  tipText: { color: colors.text, fontSize: 14, lineHeight: 20 },
+  tipGo: { color: colors.primaryText, fontSize: 13, fontWeight: "800" },
+  tipX: { position: "absolute", right: 6, top: 4, width: 24, height: 24, alignItems: "center", justifyContent: "center" },
+  tipXText: { color: colors.muted, fontSize: 18, lineHeight: 20 },
   hearing: { borderColor: colors.success, borderWidth: 3 },
   // 그림(240×364)에서 안전모 꼭대기부터 턱까지 동그라미 안에 다 보이게
   img: { width: SIZE * 1.06, height: SIZE * 1.06 * (364 / 240), marginTop: -2 },

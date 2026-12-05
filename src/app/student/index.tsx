@@ -7,6 +7,8 @@ import { useTranslation } from "react-i18next";
 
 import { Avatar } from "@/components/Avatar";
 import { EvalHomeCard } from "@/components/EvalHomeCard";
+import { Spot } from "@/components/Guide";
+import { useGuide } from "@/lib/guide";
 import { ScoreSpark } from "@/components/ScoreSpark";
 import { AppButton, Card, ErrorRetry, LoadingView, Screen, type IconName } from "@/components/ui";
 import { useClassCaption } from "@/lib/classCaption";
@@ -41,6 +43,8 @@ export default function StudentHome() {
   }, []);
   // 탭에 돌아올 때마다 새로 (방금 푼 문제·올린 사진이 바로 반영되게)
   useFocusEffect(load);
+  // 웰디 사용법 안내 (처음 로그인하면 저절로): 홈 칸들을 다 받은 뒤 시작
+  useGuide("student.home", !!data || failed);
 
   const course = user?.courses.map((c) => c.name).join(", ") ?? "";
   return (
@@ -53,7 +57,7 @@ export default function StudentHome() {
         </View>
       </View>
 
-      <InboxCard />
+      <InboxCard spot="home.inbox" />
       {failed ? <ErrorRetry onRetry={load} /> : !data ? <LoadingView /> : <HomeBody d={data} onChange={setData} />}
     </Screen>
   );
@@ -78,8 +82,9 @@ function HomeBody({ d, onChange }: { d: StudentHome; onChange: (d: StudentHome) 
   return (
     <>
       <LessonLive />
-      <EvalHomeCard />
+      <EvalHomeCard spot="home.eval" />
       {rows.length ? (
+        <Spot id="home.today">
         <Card style={styles.card}>
           <Text style={styles.cardTitle}>{t("hm_today")}</Text>
           {rows.map((r) => (
@@ -104,10 +109,15 @@ function HomeBody({ d, onChange }: { d: StudentHome; onChange: (d: StudentHome) 
           ) : null}
           {d.today.bonus ? <Bonus b={d.today.bonus} onChange={onChange} /> : null}
         </Card>
+        </Spot>
       ) : null}
 
       <Practice p={d.practice} />
-      <Study s={d.study} />
+      {d.study?.can_view ? (
+        <Spot id="home.study">
+          <Study s={d.study} />
+        </Spot>
+      ) : null}
       <Yard y={d.yard} />
       <News n={d.news} />
     </>
@@ -213,6 +223,7 @@ function Practice({ p }: { p: StudentHome["practice"] }) {
   const latest = p?.latest;
   const c = scoreColor(latest?.score);
   return (
+    <Spot id="home.practice">
     <Card style={styles.card}>
       <Text style={styles.cardTitle}>{t("hm_practice")}</Text>
       {latest ? (
@@ -246,6 +257,7 @@ function Practice({ p }: { p: StudentHome["practice"] }) {
       ) : null}
       <AppButton label={t("home_uploadCta")} icon="camera" onPress={() => router.push("/student/upload")} />
     </Card>
+    </Spot>
   );
 }
 

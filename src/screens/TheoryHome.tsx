@@ -5,7 +5,9 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 
+import { Spot } from "@/components/Guide";
 import { StudyBuddy } from "@/components/StudyBuddy";
+import { useGuide } from "@/lib/guide";
 import { MiniCard, Tile, TINT } from "@/components/tiles";
 import { AppButton, Body, Card, ListRow, Screen, SectionTitle } from "@/components/ui";
 import { getLastWeek, getMyDaily, getMyTextbookAfterSave, type LastWeek, type MyDaily, type MyTextbook, type TocPart } from "@/lib/api";
@@ -64,13 +66,17 @@ export function TheoryHome() {
   };
 
   const isStaff = user ? user.role === "teacher" || user.role === "admin" : false;
+  // 웰디 사용법 안내: 교재·매일 문제를 받은 뒤 시작
+  useGuide(`${user?.role ?? "x"}.theory`, !!line || !!error);
   const dailyDone = todayQ ? todayQ.done >= todayQ.total : false;
 
   return (
     <Screen>
       {/* 웰디: 작은 얼굴 + 말풍선 (말은 끝까지), 누르면 대화 */}
       {line ? (
-        <StudyBuddy text={line} compact size={64} onPress={() => router.push("/tutor")} />
+        <Spot id="theory.buddy">
+          <StudyBuddy text={line} compact size={64} onPress={() => router.push("/tutor")} />
+        </Spot>
       ) : (
         <ActivityIndicator color={colors.primary} />
       )}
@@ -85,6 +91,7 @@ export function TheoryHome() {
 
       {/* ① 오늘의 문제 */}
       {todayQ ? (
+        <Spot id="theory.daily">
         <Card onPress={() => router.push("/daily")} style={styles.card}>
           <View style={styles.headRow}>
             <Tile icon="help-circle-outline" tint={TINT.blue} />
@@ -111,6 +118,7 @@ export function TheoryHome() {
             onPress={() => router.push("/daily")}
           />
         </Card>
+        </Spot>
       ) : null}
 
       {data && !data.book ? <Body muted>{t("theory_noBook")}</Body> : null}
@@ -118,6 +126,7 @@ export function TheoryHome() {
 
       {/* ② 이어서 보기 */}
       {book && book.can_view ? (
+        <Spot id="theory.book">
         <Card style={styles.card}>
           <View style={styles.headRow}>
             <Tile icon="book-outline" tint={TINT.orange} />
@@ -142,11 +151,12 @@ export function TheoryHome() {
             </Pressable>
           ) : null}
         </Card>
+        </Spot>
       ) : null}
 
       {/* ③ 작은 카드 두 개: 교육생 = 학습 보드·조선소, 교사 = 돌발 OX·학습 보드 */}
       {data?.book || isStaff || user?.role === "student" ? (
-        <View style={styles.pair}>
+        <Spot id="theory.cards" style={styles.pair}>
           {isStaff ? (
             <MiniCard icon="flash-outline" tint={TINT.orange} title={t("lo_teacherTitle").replace("⚡", "").trim()} desc={t("theory_oxDesc")} onPress={() => router.push("/live-ox")} />
           ) : null}
@@ -156,18 +166,24 @@ export function TheoryHome() {
           {user?.role === "student" ? (
             <MiniCard icon="boat-outline" tint={TINT.navy} title={t("gm_title")} desc={t("theory_yardDesc")} onPress={() => router.push("/game")} />
           ) : null}
-        </View>
+        </Spot>
       ) : null}
 
-      <ListRow icon="reader-outline" title={t("lsum_title")} desc={t("lsum_listDesc")} onPress={() => router.push("/lesson-summaries")} />
+      <Spot id="theory.summary">
+        <ListRow icon="reader-outline" title={t("lsum_title")} desc={t("lsum_listDesc")} onPress={() => router.push("/lesson-summaries")} />
+      </Spot>
       {user?.role === "student" ? (
-        <ListRow icon="chatbox-ellipses-outline" title={t("cc_pastTitle")} desc={t("cc_pastDesc")} onPress={() => router.push("/class-captions")} />
+        <Spot id="theory.captions">
+          <ListRow icon="chatbox-ellipses-outline" title={t("cc_pastTitle")} desc={t("cc_pastDesc")} onPress={() => router.push("/class-captions")} />
+        </Spot>
       ) : null}
 
       {/* ④ 단원 목록 */}
       {book && book.can_view ? (
         <>
-          <SectionTitle>{t("theory_units")}</SectionTitle>
+          <Spot id="theory.units">
+            <SectionTitle>{t("theory_units")}</SectionTitle>
+          </Spot>
           <Legend />
           {book.toc.length === 0 ? <Body muted>{t("theory_noToc")}</Body> : null}
           {book.toc.length > 0 ? (
