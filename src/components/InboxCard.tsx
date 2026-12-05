@@ -1,16 +1,17 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect } from "expo-router";
+import type { TFunction } from "i18next";
 import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { lessonDate } from "@/app/lesson";
 import { Card, type IconName } from "@/components/ui";
-import { getInbox, seenInbox, seenInboxAll, type InboxItem, type InboxKind } from "@/lib/api";
+import { getInbox, seenInbox, type InboxItem, type InboxKind } from "@/lib/api";
 import { useSession } from "@/state/session";
 import { colors, font, radius, space } from "@/theme";
 
-const ICON: Record<InboxKind, IconName> = {
+export const INBOX_ICON: Record<InboxKind, IconName> = {
   lesson_summary: "reader-outline",
   lesson_note: "chatbubble-ellipses-outline",
   quiz_scored: "checkmark-done-outline",
@@ -18,15 +19,43 @@ const ICON: Record<InboxKind, IconName> = {
   quiz_report: "flag-outline",
   signup: "person-add-outline",
   tutor_report: "flag-outline",
+  practice_photo: "camera-outline",
+  ox_result: "flash-outline",
+  late_mark: "help-circle-outline",
 };
+const PREVIEW = 3; // 홈 카드에 미리 보여 줄 줄 수
 
-/** 홈 맨 위 "확인할 일": 누가 무엇을 보냈거나 내가 확인해야 할 일이 생기면 한 줄씩 보인다. 누르면 그 화면으로 가고 목록에서 없어진다 */
+/** 확인할 일 한 줄의 글 */
+export function inboxText(t: TFunction, it: InboxItem, lang = "ko"): string {
+  if (it.kind === "late_mark") return t("ib_late_mark", { name: [it.name, it.data.at ? lessonDate(it.data.at, lang) : ""].filter(Boolean).join(" · ") });
+  if (it.kind === "lesson_summary") return it.data.quiz ? t("ib_lesson_summaryQuiz", { name: it.name, n: it.data.quiz }) : t("ib_lesson_summary", { name: it.name });
+  if (it.kind === "ox_result") {
+    const n = it.data.n ?? 1;
+    return it.data.answered ? t("ib_ox_result", { n, ok: it.data.correct ?? 0 }) : t("ib_ox_missed", { n });
+  }
+  return t(`ib_${it.kind}`, { name: it.name });
+}
+
+/** 그 일을 볼 화면으로 간다. 갈 화면이 따로 없으면(돌발 OX 결과, 교사의 가입 신청) false */
+export function goInbox(it: InboxItem, role?: string): boolean {
+  if (it.kind === "lesson_summary") router.push({ pathname: "/lesson-summary", params: { id: it.ref_id } });
+  else if (it.kind === "lesson_note") router.push({ pathname: "/lesson-note", params: { id: it.ref_id } });
+  else if (it.kind === "quiz_scored") router.push({ pathname: "/lesson-quiz", params: { id: it.ref_id } });
+  else if (it.kind === "quiz_pending" || it.kind === "quiz_report") router.push({ pathname: "/lesson-summary-edit", params: { sid: it.ref_id } });
+  else if (it.kind === "tutor_report") router.push("/manage/tutor-reports");
+  else if (it.kind === "late_mark") router.push({ pathname: "/lesson-report", params: { lesson: it.ref_id } });
+  else if (it.kind === "practice_photo") router.push({ pathname: "/result/[id]", params: { id: it.ref_id } });
+  else if (it.kind === "signup" && role === "admin") router.push("/manage/members");
+  else return false;
+  return true;
+}
+
+/** 홈 맨 위 "확인할 일": 하나면 누르면 바로 그 화면으로, 둘 이상이면 누르면 목록 화면(골라서·모두 확인)이 열린다 */
 export function InboxCard() {
   const { t, i18n } = useTranslation();
   const { user } = useSession();
   const [items, setItems] = useState<InboxItem[]>([]);
   const [count, setCount] = useState(0);
-  const [ask, setAsk] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -45,67 +74,44 @@ export function InboxCard() {
   );
   if (!items.length) return null;
 
-  const text = (it: InboxItem) => {
-    if (it.kind === "lesson_summary") return it.data.quiz ? t("ib_lesson_summaryQuiz", { name: it.name, n: it.data.quiz }) : t("ib_lesson_summary", { name: it.name });
-    return t(`ib_${it.kind}`, { name: it.name });
-  };
-  const open = (it: InboxItem) => {
-    setItems((v) => v.filter((x) => x.id !== it.id));
-    setCount((n) => Math.max(0, n - 1));
-    seenInbox(it.id).catch(() => null);
-    if (it.kind === "lesson_summary") router.push({ pathname: "/lesson-summary", params: { id: it.ref_id } });
-    else if (it.kind === "lesson_note") router.push({ pathname: "/lesson-note", params: { id: it.ref_id } });
-    else if (it.kind === "quiz_scored") router.push({ pathname: "/lesson-quiz", params: { id: it.ref_id } });
-    else if (it.kind === "quiz_pending" || it.kind === "quiz_report") router.push({ pathname: "/lesson-summary-edit", params: { sid: it.ref_id } });
-    else if (it.kind === "tutor_report") router.push("/manage/tutor-reports");
-    else if (it.kind === "signup" && user?.role === "admin") router.push("/manage/members");
-    // 교사의 가입 신청: 바로 아래 "오늘 우리 반"의 가입 승인 대기에서 승인한다
-  };
-  const clear = () => {
-    setAsk(false);
-    setItems([]);
-    setCount(0);
-    seenInboxAll().catch(() => null);
+  const one = items.length === 1;
+  const press = () => {
+    const it = items[0];
+    // 하나뿐이고 갈 화면이 있으면 바로 간다. 아니면 목록 화면에서 본다
+    if (one && it.kind !== "ox_result" && !(it.kind === "signup" && user?.role !== "admin")) {
+      setItems([]);
+      setCount(0);
+      seenInbox(it.id).catch(() => null);
+      goInbox(it, user?.role);
+    } else router.push("/inbox");
   };
 
   return (
-    <Card style={styles.card}>
-      <View style={styles.head}>
-        <Text style={styles.title}>{t("ib_title")}</Text>
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>{count}</Text>
-        </View>
-      </View>
-      <Text style={styles.meta}>{t("ib_desc")}</Text>
-      {items.map((it) => (
-        <Pressable key={it.id} onPress={() => open(it)} style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]} accessibilityRole="button">
-          <View style={styles.tile}>
-            <Ionicons name={ICON[it.kind] ?? "notifications-outline"} size={20} color={colors.primary} />
+    <Pressable onPress={press} accessibilityRole="button" style={({ pressed }) => pressed && { opacity: 0.7 }}>
+      <Card style={styles.card}>
+        <View style={styles.head}>
+          <Text style={styles.title}>{t("ib_title")}</Text>
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>{count}</Text>
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.text}>{text(it)}</Text>
-            {it.created_at ? <Text style={styles.time}>{lessonDate(it.created_at, i18n.language)}</Text> : null}
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.faint} />
-        </Pressable>
-      ))}
-      {count > items.length ? <Text style={styles.meta}>{t("ib_more", { n: count - items.length })}</Text> : null}
-      {ask ? (
-        <View style={styles.askRow}>
-          <Text style={[styles.meta, { flex: 1 }]}>{t("ib_clearAsk")}</Text>
-          <Pressable onPress={clear} hitSlop={8} accessibilityRole="button">
-            <Text style={styles.link}>{t("ib_clearYes")}</Text>
-          </Pressable>
-          <Pressable onPress={() => setAsk(false)} hitSlop={8} accessibilityRole="button">
-            <Text style={[styles.link, { color: colors.muted }]}>{t("common_cancel")}</Text>
-          </Pressable>
+          <View style={{ flex: 1 }} />
+          <Ionicons name="chevron-forward" size={20} color={colors.muted} />
         </View>
-      ) : items.length > 1 ? (
-        <Pressable onPress={() => setAsk(true)} hitSlop={8} style={{ alignSelf: "flex-end" }} accessibilityRole="button">
-          <Text style={[styles.link, { color: colors.muted }]}>{t("ib_clear")}</Text>
-        </Pressable>
-      ) : null}
-    </Card>
+        <Text style={styles.meta}>{one ? t("ib_desc") : t("ib_descMany")}</Text>
+        {items.slice(0, PREVIEW).map((it) => (
+          <View key={it.id} style={styles.row}>
+            <View style={styles.tile}>
+              <Ionicons name={INBOX_ICON[it.kind] ?? "notifications-outline"} size={20} color={colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.text}>{inboxText(t, it, i18n.language)}</Text>
+              {it.created_at ? <Text style={styles.time}>{lessonDate(it.created_at, i18n.language)}</Text> : null}
+            </View>
+          </View>
+        ))}
+        {one ? null : <Text style={styles.link}>{t("ib_openAll", { n: count })}</Text>}
+      </Card>
+    </Pressable>
   );
 }
 
@@ -120,6 +126,5 @@ const styles = StyleSheet.create({
   tile: { width: 38, height: 38, borderRadius: radius.md, backgroundColor: colors.primaryDim, alignItems: "center", justifyContent: "center" },
   text: { color: colors.text, fontSize: 15, lineHeight: 21, fontWeight: "600" },
   time: { color: colors.faint, fontSize: 12, marginTop: 2 },
-  askRow: { flexDirection: "row", alignItems: "center", gap: space.md },
-  link: { color: colors.primaryText, fontSize: 14, fontWeight: "700" },
+  link: { color: colors.primaryText, fontSize: 15, fontWeight: "700", textAlign: "center", paddingTop: space.xs },
 });
