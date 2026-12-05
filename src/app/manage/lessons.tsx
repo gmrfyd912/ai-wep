@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, Switch, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { AppButton, Body, Card, Field, Screen } from "@/components/ui";
-import { CAPTION_URL, getLessonSettings, NetworkError, saveLessonSettings, type LessonSettingsInfo } from "@/lib/api";
-import { colors, space } from "@/theme";
+import { CAPTION_URL, getLessonSettings, NetworkError, saveLessonSettings, type LessonSettingsInfo, type QuizKind } from "@/lib/api";
+import { kindKey } from "@/screens/QuizBank";
+import { colors, radius, space } from "@/theme";
+
+const QUIZ_KINDS: QuizKind[] = ["ox", "mc", "word", "short"];
 
 /** 수업 듣기 웰디 설정 (시스템관리자만): 켜기/끄기, 보관 기간, 반마다 한 달 시간 한도, 용접 용어 추가 */
 export default function LessonSettingsScreen() {
@@ -38,7 +41,7 @@ export default function LessonSettingsScreen() {
     setBusy(true);
     setMsg(null);
     try {
-      const r = await saveLessonSettings({ on: v.on, summary: v.summary, keep_days: d, month_hours: h, terms: v.terms, caption: v.caption, caption_rt: n, caption_phone: v.caption_phone });
+      const r = await saveLessonSettings({ on: v.on, summary: v.summary, keep_days: d, month_hours: h, terms: v.terms, caption: v.caption, caption_rt: n, caption_phone: v.caption_phone, quiz: v.quiz, quiz_ox: v.quiz_ox, quiz_mc: v.quiz_mc, quiz_word: v.quiz_word, quiz_short: v.quiz_short });
       setV({ ...v, ...r });
       setMsg({ ok: true, text: t("av_saved") });
     } catch (e) {
@@ -78,6 +81,38 @@ export default function LessonSettingsScreen() {
               />
             </View>
             <Text style={styles.hint}>{t("lset_summaryHint")}</Text>
+          </Card>
+          <Card style={styles.card}>
+            <View style={styles.row}>
+              <Text style={styles.label}>{t("lset_quiz")}</Text>
+              <Switch
+                value={v.quiz}
+                onValueChange={(b) => setV({ ...v, quiz: b })}
+                trackColor={{ true: colors.primary, false: colors.border }}
+                thumbColor={colors.card}
+                accessibilityLabel={t("lset_quiz")}
+              />
+            </View>
+            <Text style={styles.hint}>{t("lset_quizHint", { max: v.quiz_total_max })}</Text>
+            {v.quiz
+              ? QUIZ_KINDS.map((k) => {
+                  const key = `quiz_${k}` as const;
+                  const total = QUIZ_KINDS.reduce((a, x) => a + v[`quiz_${x}` as const], 0);
+                  const full = v[key] >= v.quiz_max[k] || total >= v.quiz_total_max;
+                  return (
+                    <View key={k} style={styles.row}>
+                      <Text style={styles.label}>{t(kindKey[k])}</Text>
+                      <Pressable onPress={() => setV({ ...v, [key]: Math.max(0, v[key] - 1) })} disabled={v[key] <= 0} style={styles.stepBtn} hitSlop={6} accessibilityLabel={`${t(kindKey[k])} −`}>
+                        <Text style={[styles.stepSign, v[key] <= 0 && { color: colors.faint }]}>−</Text>
+                      </Pressable>
+                      <Text style={styles.stepValue}>{v[key]}</Text>
+                      <Pressable onPress={() => setV({ ...v, [key]: v[key] + 1 })} disabled={full} style={styles.stepBtn} hitSlop={6} accessibilityLabel={`${t(kindKey[k])} +`}>
+                        <Text style={[styles.stepSign, full && { color: colors.faint }]}>+</Text>
+                      </Pressable>
+                    </View>
+                  );
+                })
+              : null}
           </Card>
           <Card style={styles.card}>
             <Field label={t("lset_days")} value={days} onChangeText={setDays} keyboardType="number-pad" maxLength={3} />
@@ -131,4 +166,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md, minHeight: 44 },
   label: { flex: 1, color: colors.text, fontSize: 15 },
   hint: { color: colors.muted, fontSize: 13, lineHeight: 18 },
+  stepBtn: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.cardAlt, alignItems: "center", justifyContent: "center" },
+  stepSign: { color: colors.text, fontSize: 22, fontWeight: "700" },
+  stepValue: { color: colors.text, fontSize: 17, fontWeight: "800", width: 28, textAlign: "center" },
 });

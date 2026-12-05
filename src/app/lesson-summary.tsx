@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { lessonDate } from "@/app/lesson";
 import { SummaryBody } from "@/components/SummaryBody";
 import { AppButton, Card, ErrorRetry, LoadingView, Screen } from "@/components/ui";
-import { getLessonSummary, type LessonSummary } from "@/lib/api";
+import { getLessonSummary, getMyLessonQuiz, type LessonSummary, type MyLessonQuiz } from "@/lib/api";
 import { useSession } from "@/state/session";
 import { colors, font } from "@/theme";
 
@@ -29,6 +29,20 @@ export default function LessonSummaryView() {
       .catch(() => setFailed(true));
   }, [id, lang]);
   useEffect(load, [load]);
+  // 복습 문제 (교육생): 풀고 돌아오면 결과가 바로 보이게 화면에 들어올 때마다 다시 읽는다
+  const [quiz, setQuiz] = useState<MyLessonQuiz | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (teach) return;
+      let alive = true;
+      getMyLessonQuiz(id, i18n.language)
+        .then((r) => alive && setQuiz(r))
+        .catch(() => null);
+      return () => {
+        alive = false;
+      };
+    }, [id, teach, i18n.language]),
+  );
 
   if (failed) return <Screen><ErrorRetry onRetry={load} /></Screen>;
   if (!s) return <Screen><LoadingView label={i18n.language !== "ko" && !orig ? t("lsum_translating") : undefined} /></Screen>;
@@ -40,6 +54,20 @@ export default function LessonSummaryView() {
         {s.translated ? <Text style={styles.meta}>{t("lsum_translated")}</Text> : null}
       </Card>
       <SummaryBody s={s} />
+      {quiz && quiz.total > 0 ? (
+        <Card style={{ gap: 8 }}>
+          <Text style={styles.quizHead}>{t("lq_studentTitle", { n: quiz.total })}</Text>
+          <Text style={styles.meta}>
+            {quiz.done ? t("lq_studentDone", { ok: quiz.correct, n: quiz.total }) : quiz.answered ? t("lq_studentSome", { done: quiz.answered, n: quiz.total }) : t("lq_studentDesc", { n: quiz.total })}
+          </Text>
+          <AppButton
+            label={quiz.done ? t("lq_studentReview") : quiz.answered ? t("lq_studentContinue") : t("lq_studentGo")}
+            icon={quiz.done ? "eye-outline" : "pencil-outline"}
+            variant={quiz.done ? "secondary" : "primary"}
+            onPress={() => router.push({ pathname: "/lesson-quiz", params: { id: s.id } })}
+          />
+        </Card>
+      ) : null}
       {i18n.language !== "ko" ? (
         <AppButton label={orig ? t("lsum_showMine") : t("lsum_showKo")} icon="language-outline" variant="secondary" onPress={() => setOrig(!orig)} />
       ) : null}
@@ -53,4 +81,5 @@ export default function LessonSummaryView() {
 const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: font.title, fontWeight: "800" },
   meta: { color: colors.muted, fontSize: 13, lineHeight: 18 },
+  quizHead: { color: colors.text, fontSize: font.body, fontWeight: "800" },
 });

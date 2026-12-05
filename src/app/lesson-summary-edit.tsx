@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { LessonQuizEditor } from "@/components/LessonQuizEditor";
 import { AppButton, Body, Card, DangerZone, ErrorRetry, Field, LoadingView, Screen } from "@/components/ui";
 import {
   deleteLessonSummary,
@@ -28,6 +29,7 @@ export default function LessonSummaryEditScreen() {
   const [v, setV] = useState<LessonSummaryEdit | null>(null);
   const [state, setState] = useState<"loading" | "none" | "ready" | "failed">("loading");
   const [making, setMaking] = useState(false);
+  const [made, setMade] = useState(0); // 요약을 다시 만들면 복습 문제도 새로 읽는다
   const [dirty, setDirty] = useState(false);
   const [ask, setAsk] = useState<"send" | "delete" | "remake" | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -60,6 +62,7 @@ export default function LessonSummaryEditScreen() {
     setMaking(true);
     try {
       take(await makeLessonSummary(lid));
+      setMade((n) => n + 1);
     } catch (e) {
       say(e);
     } finally {
@@ -178,6 +181,8 @@ export default function LessonSummaryEditScreen() {
         ))}
         {v.terms.length < 12 ? <AppButton label={t("lsum_add")} icon="add" variant="secondary" onPress={() => edit({ terms: [...v.terms, { term: "", meaning: "" }] })} /> : null}
       </Card>
+
+      <LessonQuizEditor key={`${s.id}:${s.status}:${made}`} sid={s.id} sent={sent} />
 
       {msg ? <Text style={{ color: msg.ok ? colors.success : colors.danger }}>{msg.text}</Text> : null}
       {ask === "send" ? (

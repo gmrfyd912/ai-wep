@@ -107,6 +107,7 @@ function RootStack() {
       <Stack.Screen name="lesson-summary-edit" options={{ title: t("lsum_title") }} />
       <Stack.Screen name="lesson-summaries" options={{ title: t("lsum_title") }} />
       <Stack.Screen name="lesson-summary" options={{ title: t("lsum_title") }} />
+      <Stack.Screen name="lesson-quiz" options={{ title: t("lq_screenTitle") }} />
       <Stack.Screen name="my-assess" options={{ title: t("as_my_title") }} />
       <Stack.Screen name="assess/index" options={{ title: t("as_manage_title") }} />
       <Stack.Screen name="assess/eval/[id]" options={{ title: t("as_eval_title") }} />

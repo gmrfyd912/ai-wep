@@ -31,6 +31,8 @@ const NUMBER_KEYS = [
   "practice_steel",
   "home_bonus_steel",
   "home_bonus_tech",
+  "lesson_quiz_steel",
+  "lesson_quiz_tech",
   "pass_day_max",
   "pass_high_score",
   "pass_jump",
@@ -153,6 +155,18 @@ export default function GameSettingsScreen() {
           />
         </View>
         <Text style={styles.hint}>{t("gm_setHomeBonusHint")}</Text>
+      </Card>
+      <Card>
+        <View style={styles.row}>
+          <Text style={[styles.label, { flex: 1 }]}>{t("gm_set_lesson_quiz_on")}</Text>
+          <Switch
+            value={st.lesson_quiz_on !== false}
+            disabled={saving}
+            onValueChange={(v) => save({ ...st, lesson_quiz_on: v })}
+            trackColor={{ true: colors.primary, false: colors.border }}
+          />
+        </View>
+        <Text style={styles.hint}>{t("gm_setLessonQuizHint")}</Text>
       </Card>
       <Body muted>{t("gm_setIntro")}</Body>
       <Card style={{ gap: space.sm }}>

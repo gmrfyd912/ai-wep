@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 import accounts
 import app as server
+import lesson_quiz
 import lessons
 from tests import fake_db as db
 
@@ -24,6 +25,7 @@ def main():
     db.SETTINGS["signup"] = {"avatar_required": False}
     calls = []
     lessons._http.post = lambda url, **kw: (calls.append(kw), FakeResp())[1]
+    lesson_quiz._bg = lambda fn, *a: fn(*a)
     c = TestClient(server.app)
     for lid, role in (("admin", "admin"), ("t1", "teacher"), ("t2", "teacher"), ("s1", "student"), ("s2", "student")):
         db.insert_rows("users", {"login_id": lid, "login_key": lid, "name": lid, "role": role, "status": "active",
@@ -185,7 +187,7 @@ def main():
     assert r.status_code == 200, r.text
     sm = r.json()
     assert sm["title"] == "아크와 극성" and len(sm["points"]) == 2 and len(sm["qa"]) == 1 and sm["status"] == "draft", sm
-    assert "[말하는 사람 1] 오늘은 아크와 극성을 배워요." in asked[-1][1]
+    assert "[말하는 사람 1] 오늘은 아크와 극성을 배워요." in [t for s, t in asked if s.startswith("You summarize")][-1]
     sid = sm["id"]
     # 아직 안 보낸 요약: 교육생은 못 봄
     assert c.get("/lesson-summaries", headers=S2).json()["summaries"] == []
