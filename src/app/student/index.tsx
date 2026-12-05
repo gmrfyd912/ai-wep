@@ -1,4 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { InboxCard } from "@/components/InboxCard";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -52,6 +53,7 @@ export default function StudentHome() {
         </View>
       </View>
 
+      <InboxCard />
       {failed ? <ErrorRetry onRetry={load} /> : !data ? <LoadingView /> : <HomeBody d={data} onChange={setData} />}
     </Screen>
   );

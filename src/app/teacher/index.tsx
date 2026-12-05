@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { InboxCard } from "@/components/InboxCard";
 import { Chips, EmptyView, Screen } from "@/components/ui";
 import { useSession } from "@/state/session";
 import { TeacherBoard } from "@/screens/TeacherBoard";
@@ -15,12 +16,14 @@ export default function TeacherHome() {
   if (!courses.length) {
     return (
       <Screen>
+        <InboxCard />
         <EmptyView icon="people-outline" text={t("board_noCourses")} />
       </Screen>
     );
   }
   return (
     <Screen>
+      <InboxCard />
       {courses.length > 1 ? (
         <Chips options={courses.map((c) => ({ value: c.id, label: c.name }))} value={courseId} onChange={setCourseId} />
       ) : null}

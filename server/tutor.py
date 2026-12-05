@@ -1200,6 +1200,11 @@ def report_answer(body: ReportBody, user=Depends(accounts.current_user)):
     store.patch("tutor_messages", {"id": f"eq.{body.message_id}"},
                 {"reported": True, "report_note": body.note.strip()[:300], "reported_at": _now()})
     cache_clear()
+    try:
+        import inbox
+        inbox.add(inbox.admins(), "tutor_report", body.message_id, user.get("name") or "")
+    except Exception as e:  # noqa: BLE001
+        print("[tutor] 확인할 일 쌓기 실패", str(e)[:150], flush=True)
     return {"ok": True}
 
 

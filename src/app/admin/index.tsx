@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { InboxCard } from "@/components/InboxCard";
 import { Tile, TINT, type Tint } from "@/components/tiles";
 import { Screen, SectionTitle, type IconName } from "@/components/ui";
 import { getAdminOverview, type AdminOverview } from "@/lib/api";
@@ -97,6 +98,7 @@ export default function AdminHome() {
   return (
     <Screen>
       {/* 현황 숫자 4개: 할 일이 있으면 주황 점, 누르면 그 화면 */}
+      <InboxCard />
       <View style={styles.grid}>
         {stats.map((s) => {
           const n = ov ? ov[s.key] : null;
