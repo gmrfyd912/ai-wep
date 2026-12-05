@@ -2874,6 +2874,8 @@ export const getPastCaption = (id: string, lang: string) => request<PastCaptionT
 /** 교사: 수업에서 교육생들이 모르겠다고 표시한 부분 (count = 누른 교육생 수) */
 export type LessonMark = { at_s: number; ko: string; count: number };
 export const getLessonMarks = (id: string) => request<{ marks: LessonMark[]; students: number }>(`/lessons/${id}/marks`, {}, 15000);
+// 앱 설치 페이지 (안드로이드 설치 파일 + 아이폰 웹 버전 안내)
+export const INSTALL_URL = "https://gmrfyd912.github.io/ai-wep/";
 // PC용 투명 자막 프로그램(윈도우) 받는 곳
 export const CAPTION_PC_URL = "gmrfyd912.github.io/ai-wep/caption/pc";
 export const sendLessonLines = (id: string, lines: LessonLine[], seconds: number) =>

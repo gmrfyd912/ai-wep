@@ -3719,6 +3719,26 @@ const fil: Translation = {
   fwt_askNow: "Pindutin para magtanong ›",
   fwt_showMe: "Ipakita ngayon ›",
   gm_rotate: "Paki-ikot nang pahiga ang telepono\nAng '{{name}}' ay nilalaro nang landscape",
+  // 링크 공유 (2026-12-05)
+  sl_title: "Ibahagi ang mga link",
+  sl_rowDesc: "Ipadala ang link sa pag-install ng app o ipakita bilang QR",
+  sl_intro: "Ipadala ang link sa iba, o pindutin ang [Malaking QR] para i-scan nila gamit ang camera ng phone.",
+  sl_install: "Pahina sa pag-install ng app",
+  sl_installDesc: "Android: i-download ang install file. iPhone: idagdag ang web version sa home screen.",
+  sl_pc: "Transparent caption program para sa Windows",
+  sl_pcDesc: "Dito dina-download ang program na nagpapakita ng isinaling caption sa screen ng PC sa silid-aralan.",
+  sl_web: "Caption sa screen ng silid-aralan (web)",
+  sl_webDesc: "Walang install: buksan sa browser ng PC sa silid-aralan at ilagay ang 6-digit na caption code.",
+  sl_copy: "Kopyahin ang link",
+  sl_send: "Ipadala o kopyahin",
+  sl_copied: "Nakopya na",
+  sl_qr: "Malaking QR",
+  sl_qrHint: "I-scan ang QR na ito gamit ang camera ng phone para buksan agad",
+  sl_close: "Isara",
+  gd_sst_share: "Dito mo maipapadala sa iba ang link sa pag-install ng app o maipapakita bilang QR.",
+  gd_sl_hello: "Dito mo maipapadala sa mga kaibigan ang link ng pahina sa pag-install ng app.",
+  gd_sl_helloStaff: "Narito lahat: pahina sa pag-install ng app, Windows caption program, at link ng caption sa silid-aralan.",
+  gd_sl_btns: "[Ipadala o kopyahin] para ipadala sa KakaoTalk at iba pa. [Malaking QR] para ma-scan agad ng iba gamit ang camera ng phone.",
 };
 
 export default fil;

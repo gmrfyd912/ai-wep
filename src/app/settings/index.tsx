@@ -86,6 +86,9 @@ export default function SettingsScreen() {
         </Card>
         </Spot>
       ) : null}
+      <Spot id="set.share">
+        <ListRow icon="share-social-outline" title={t("sl_title")} desc={t("sl_rowDesc")} onPress={() => router.push("/share-links")} />
+      </Spot>
       <Text style={styles.section}>{t("settings_display")}</Text>
       <Spot id="set.big">
       <Card style={styles.row}>

@@ -3719,6 +3719,26 @@ const uz: Translation = {
   fwt_askNow: "Bosib so‘rash ›",
   fwt_showMe: "Hozir ko‘rsat ›",
   gm_rotate: "Telefonni yon tomonga burang\n'{{name}}' gorizontal ekranda o'ynaladi",
+  // 링크 공유 (2026-12-05)
+  sl_title: "Havolalarni ulashish",
+  sl_rowDesc: "Ilovani o'rnatish havolasini yuboring yoki QR qilib ko'rsating",
+  sl_intro: "Havolani boshqalarga yuboring yoki [Katta QR] ni bosing — ular telefon kamerasi bilan skanerlaydi.",
+  sl_install: "Ilovani o'rnatish sahifasi",
+  sl_installDesc: "Android: o'rnatish faylini yuklab oling. iPhone: veb versiyani bosh ekranga qo'shing.",
+  sl_pc: "Windows uchun shaffof subtitr dasturi",
+  sl_pcDesc: "Sinf kompyuteri ekranida tarjima subtitrlarini ko'rsatadigan dasturni yuklab olish joyi.",
+  sl_web: "Sinf ekrani subtitrlari (veb)",
+  sl_webDesc: "O'rnatish shart emas: sinf kompyuteri brauzerida oching va 6 xonali subtitr kodini kiriting.",
+  sl_copy: "Havolani nusxalash",
+  sl_send: "Yuborish yoki nusxalash",
+  sl_copied: "Nusxalandi",
+  sl_qr: "Katta QR",
+  sl_qrHint: "Ochish uchun bu QR ni telefon kamerasi bilan skanerlang",
+  sl_close: "Yopish",
+  gd_sst_share: "Bu yerda ilovani o'rnatish havolasini boshqalarga yuborishingiz yoki QR qilib ko'rsatishingiz mumkin.",
+  gd_sl_hello: "Bu yerda ilovani o'rnatish sahifasi havolasini do'stlaringizga yuborishingiz mumkin.",
+  gd_sl_helloStaff: "Ilovani o'rnatish sahifasi, Windows subtitr dasturi va sinf subtitrlari havolasi shu yerda.",
+  gd_sl_btns: "[Yuborish yoki nusxalash] bilan KakaoTalk va boshqalarga yuboring. [Katta QR] ni boshqalar telefon kamerasi bilan darhol skanerlaydi.",
 };
 
 export default uz;

@@ -3719,6 +3719,26 @@ const id: Translation = {
   fwt_askNow: "Tekan untuk bertanya ›",
   fwt_showMe: "Tunjukkan sekarang ›",
   gm_rotate: "Silakan putar ponsel ke posisi mendatar\n'{{name}}' dimainkan dalam mode lanskap",
+  // 링크 공유 (2026-12-05)
+  sl_title: "Bagikan tautan",
+  sl_rowDesc: "Kirim tautan pasang aplikasi atau tampilkan sebagai QR",
+  sl_intro: "Kirim tautan ke orang lain, atau tekan [Lihat QR besar] agar mereka memindainya dengan kamera ponsel.",
+  sl_install: "Halaman pasang aplikasi",
+  sl_installDesc: "Android: unduh file pemasangan. iPhone: tambahkan versi web ke layar utama.",
+  sl_pc: "Program teks transparan untuk Windows",
+  sl_pcDesc: "Tempat mengunduh program yang menampilkan teks terjemahan di atas layar PC kelas.",
+  sl_web: "Teks layar kelas (web)",
+  sl_webDesc: "Tanpa pemasangan: buka di browser PC kelas lalu masukkan kode teks 6 digit.",
+  sl_copy: "Salin tautan",
+  sl_send: "Kirim atau salin",
+  sl_copied: "Tersalin",
+  sl_qr: "Lihat QR besar",
+  sl_qrHint: "Pindai QR ini dengan kamera ponsel untuk langsung membuka",
+  sl_close: "Tutup",
+  gd_sst_share: "Di sini Anda bisa mengirim tautan pasang aplikasi ke orang lain atau menampilkannya sebagai QR.",
+  gd_sl_hello: "Di sini Anda bisa mengirim tautan halaman pasang aplikasi ke teman.",
+  gd_sl_helloStaff: "Halaman pasang aplikasi, program teks Windows, dan tautan teks kelas ada di sini.",
+  gd_sl_btns: "[Kirim atau salin] untuk mengirim lewat KakaoTalk dan lainnya. [Lihat QR besar] agar orang lain langsung memindai dengan kamera ponsel.",
 };
 
 export default id;

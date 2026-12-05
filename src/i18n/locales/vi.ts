@@ -3719,6 +3719,26 @@ const vi: Translation = {
   fwt_askNow: "Bấm để hỏi ›",
   fwt_showMe: "Chỉ cho tôi ngay ›",
   gm_rotate: "Hãy xoay ngang điện thoại\n'{{name}}' chơi ở màn hình ngang",
+  // 링크 공유 (2026-12-05)
+  sl_title: "Chia sẻ liên kết",
+  sl_rowDesc: "Gửi liên kết cài ứng dụng hoặc hiện mã QR",
+  sl_intro: "Gửi liên kết cho người khác, hoặc nhấn [Xem QR lớn] để họ quét bằng camera điện thoại.",
+  sl_install: "Trang cài đặt ứng dụng",
+  sl_installDesc: "Android: tải tệp cài đặt. iPhone: thêm bản web vào màn hình chính.",
+  sl_pc: "Chương trình phụ đề trong suốt cho Windows",
+  sl_pcDesc: "Nơi tải chương trình hiện phụ đề dịch trên màn hình máy tính lớp học.",
+  sl_web: "Phụ đề màn hình lớp học (web)",
+  sl_webDesc: "Không cần cài: mở bằng trình duyệt máy tính lớp học và nhập mã phụ đề 6 số.",
+  sl_copy: "Sao chép liên kết",
+  sl_send: "Gửi hoặc sao chép",
+  sl_copied: "Đã sao chép",
+  sl_qr: "Xem QR lớn",
+  sl_qrHint: "Quét mã QR này bằng camera điện thoại để mở ngay",
+  sl_close: "Đóng",
+  gd_sst_share: "Tại đây bạn có thể gửi liên kết cài ứng dụng cho người khác hoặc hiện mã QR.",
+  gd_sl_hello: "Tại đây bạn có thể gửi liên kết trang cài ứng dụng cho bạn bè.",
+  gd_sl_helloStaff: "Trang cài ứng dụng, chương trình phụ đề Windows và liên kết phụ đề lớp học đều ở đây.",
+  gd_sl_btns: "[Gửi hoặc sao chép] để gửi qua KakaoTalk. [Xem QR lớn] để người khác quét ngay bằng camera điện thoại.",
 };
 
 export default vi;
