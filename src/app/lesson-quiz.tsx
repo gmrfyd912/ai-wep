@@ -16,6 +16,7 @@ import {
 } from "@/lib/api";
 import { kindKey } from "@/screens/QuizBank";
 import { colors, radius, space } from "@/theme";
+import { useRoleGuide } from "@/lib/guide";
 
 const MARK = ["①", "②", "③", "④"];
 const OX = ["O", "X"];
@@ -56,6 +57,7 @@ export default function LessonQuizScreen() {
   }, [again, id, lang]);
   useEffect(load, [load]);
 
+  useRoleGuide("lessonQuiz", !!qs?.length);
   if (failed) return <Screen><ErrorRetry onRetry={load} /></Screen>;
   if (!qs) return <Screen><LoadingView label={lang !== "ko" ? t("lq_loading") : undefined} /></Screen>;
   if (!qs.length) return <Screen><EmptyView icon="help-circle-outline" text={again ? t("lq_retryNone") : t("lq_noneStudent")} /></Screen>;

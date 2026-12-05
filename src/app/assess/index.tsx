@@ -21,6 +21,8 @@ import { KindPill, WeightSum } from "@/components/AssessParts";
 import { ExamSection } from "@/components/ExamSection";
 import { useSession } from "@/state/session";
 import { colors, font, radius, space } from "@/theme";
+import { Spot } from "@/components/Guide";
+import { useRoleGuide } from "@/lib/guide";
 
 const MATERIALS = ["CS", "SS", "AL"] as const;
 const ANY = "any";
@@ -46,6 +48,7 @@ export default function AssessManage() {
   }, [courseId]);
   useFocusEffect(load);
 
+  useRoleGuide("assess", !!d && d.course.id === courseId);
   if (!courseId) return <Screen><ErrorRetry text={t("board_noCourses")} /></Screen>;
   if (failed && !d) return <Screen><ErrorRetry onRetry={load} /></Screen>;
   if (!d || d.course.id !== courseId) return <Screen><LoadingView /></Screen>;
@@ -59,6 +62,7 @@ export default function AssessManage() {
       ) : null}
 
       {/* 평가 항목과 가중치 */}
+      <Spot id="as.items">
       <View style={styles.rowBetween}>
         <SectionTitle>{t("as_items_title")}</SectionTitle>
         {d.can_edit && !editing ? (
@@ -67,6 +71,7 @@ export default function AssessManage() {
           </Pressable>
         ) : null}
       </View>
+      </Spot>
       {editing ? (
         <ItemsEditor d={d} onDone={(nd) => (nd && setD(nd), setEditing(false))} />
       ) : (
@@ -83,14 +88,20 @@ export default function AssessManage() {
         </Card>
       )}
 
+      <Spot id="as.sheet" style={{ gap: space.md }}>
       <AppButton label={t("as_sheet_open")} icon="grid-outline" variant="secondary" onPress={() => router.push({ pathname: "/assess/sheet", params: { course: d.course.id } })} />
       <AppButton label={t("fin_open")} icon="ribbon-outline" variant="secondary" onPress={() => router.push({ pathname: "/assess/final", params: { course: d.course.id } })} />
+      </Spot>
 
       {/* 이론 시험 */}
-      <ExamSection courseId={d.course.id} />
+      <Spot id="as.exam">
+        <ExamSection courseId={d.course.id} />
+      </Spot>
 
       {/* 실습 평가 회차 */}
-      <SectionTitle>{t("as_evals_title")}</SectionTitle>
+      <Spot id="as.evals">
+        <SectionTitle>{t("as_evals_title")}</SectionTitle>
+      </Spot>
       {practice.length === 0 ? <Text style={styles.small}>{t("as_evals_needItem")}</Text> : null}
       {practice.map((i) => (
         <Card key={i.id} style={{ gap: space.sm }}>

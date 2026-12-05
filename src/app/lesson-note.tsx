@@ -7,6 +7,7 @@ import { lessonDate } from "@/app/lesson";
 import { AppButton, Card, ErrorRetry, LoadingView, Screen } from "@/components/ui";
 import { getLessonNote, type LessonNote } from "@/lib/api";
 import { colors, font } from "@/theme";
+import { useRoleGuide } from "@/lib/guide";
 
 /** 선생님이 보낸 보충 설명 보기 (교육생, 내 언어로) */
 export default function LessonNoteScreen() {
@@ -26,6 +27,7 @@ export default function LessonNoteScreen() {
   }, [id, lang]);
   useEffect(load, [load]);
 
+  useRoleGuide("note", !!n);
   if (failed) return <Screen><ErrorRetry onRetry={load} /></Screen>;
   if (!n) return <Screen><LoadingView label={i18n.language !== "ko" && !orig ? t("lsum_translating") : undefined} /></Screen>;
   return (

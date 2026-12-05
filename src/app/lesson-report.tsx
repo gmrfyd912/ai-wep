@@ -26,6 +26,8 @@ import {
 } from "@/lib/api";
 import { kindKey } from "@/screens/QuizBank";
 import { colors, font, radius, space } from "@/theme";
+import { Spot } from "@/components/Guide";
+import { useRoleGuide } from "@/lib/guide";
 
 const ERR = ["lesson_ai_failed", "live_no_students", "lr_off", "lr_kept", "lesson_busy", "lr_note_sent", "lr_note_empty", "lr_week_few"] as const;
 const langName = (code: string) => LANGUAGES.find((l) => l.code === code)?.nativeName ?? code;
@@ -73,12 +75,14 @@ export default function LessonReportScreen() {
   }, [lesson, make]);
   useEffect(load, [load]);
 
+  useRoleGuide("report", !!r);
   if (failed) return <Screen><ErrorRetry onRetry={load} /></Screen>;
   if (!r) return <Screen><LoadingView /></Screen>;
   const s = r.sources;
   const empty = s.marks + s.quiz_students + s.ox === 0;
   return (
     <Screen>
+      <Spot id="lr.head">
       <Card style={{ gap: 4 }}>
         <Text style={styles.head}>{r.title || t("lr_screenTitle")}</Text>
         <Text style={styles.meta}>{`${r.lesson_at ? lessonDate(r.lesson_at, i18n.language) : ""} · ${r.course_name}`}</Text>
@@ -87,6 +91,7 @@ export default function LessonReportScreen() {
         </Text>
         {r.made && r.made_at ? <Text style={styles.meta}>{t("lr_madeAt", { at: lessonDate(r.made_at, i18n.language) })}</Text> : null}
       </Card>
+      </Spot>
       {!r.on ? <Body muted>{t("lr_err_lr_off")}</Body> : null}
       {r.kept ? <Body muted>{t("lr_kept")}</Body> : <Body muted>{t("lr_intro")}</Body>}
       {making ? (
@@ -101,14 +106,20 @@ export default function LessonReportScreen() {
       {r.on && !r.kept && !making && r.evidence > 0 && (!r.made || r.stale) ? (
         <Card style={styles.card}>
           {r.stale ? <Text style={styles.body}>{t("lr_stale")}</Text> : null}
-          <AppButton label={r.made ? t("lr_remake") : t("lr_make")} icon="sparkles-outline" onPress={make} />
+          <Spot id="lr.make">
+            <AppButton label={r.made ? t("lr_remake") : t("lr_make")} icon="sparkles-outline" onPress={make} />
+          </Spot>
           {r.made && r.topics.some((x) => x.note?.status === "draft") ? <Text style={styles.meta}>{t("lr_remakeNote")}</Text> : null}
         </Card>
       ) : null}
 
-      {r.topics.map((tp, i) => (
-        <TopicCard key={`${tp.index}-${i}`} no={i + 1} tp={tp} lesson={lesson} can={r.on && !r.kept && tp.index >= 0} say={say} onChange={load} />
-      ))}
+      {r.topics.length ? (
+        <Spot id="lr.topics" style={{ gap: space.md }}>
+          {r.topics.map((tp, i) => (
+            <TopicCard key={`${tp.index}-${i}`} no={i + 1} tp={tp} lesson={lesson} can={r.on && !r.kept && tp.index >= 0} say={say} onChange={load} />
+          ))}
+        </Spot>
+      ) : null}
 
       {r.help.length ? (
         <Card style={styles.card}>
@@ -120,7 +131,11 @@ export default function LessonReportScreen() {
         </Card>
       ) : null}
 
-      {r.on ? <WeekCard courseId={r.course_id} stamp={r.made_at} say={say} /> : null}
+      {r.on ? (
+        <Spot id="lr.week">
+          <WeekCard courseId={r.course_id} stamp={r.made_at} say={say} />
+        </Spot>
+      ) : null}
     </Screen>
   );
 }

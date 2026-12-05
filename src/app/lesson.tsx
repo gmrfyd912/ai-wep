@@ -12,6 +12,8 @@ import { LANGUAGES } from "@/i18n";
 import { CAPTION_PC_URL, CAPTION_URL, endLesson, getLessonConfig, getLessons, getPastLessonOx, NetworkError, sendPastLessonOx, type Lesson, type LessonConfig } from "@/lib/api";
 import { cancelLessonCmd, lessonOxNow, LESSON_SUPPORTED, pauseLesson, resumeLesson, startLessonListen, stopLesson, useLesson } from "@/lib/lesson";
 import { colors, font, radius, space } from "@/theme";
+import { Spot } from "@/components/Guide";
+import { useRoleGuide } from "@/lib/guide";
 
 const NOTICE_KEY = "aiwep.lessonNotice";
 const ERR = ["lesson_no_key", "lesson_stt_down", "lesson_stt_balance", "lesson_off", "lesson_month_limit", "lesson_busy", "lesson_ended", "mic", "lesson_ox_short", "live_no_students", "lesson_ai_failed"] as const;
@@ -132,6 +134,7 @@ export default function LessonScreen() {
     }
   };
 
+  useRoleGuide("lesson", !!cfg && st.status === "idle");
   if (failed) return <Screen><ErrorRetry onRetry={load} /></Screen>;
   if (!cfg) return <Screen><LoadingView /></Screen>;
 
@@ -288,7 +291,9 @@ export default function LessonScreen() {
               {pick && pick.left_s != null ? (
                 <Text style={styles.meta}>{t("ls_left", { name: pick.name, h: Math.floor(pick.left_s / 3600), m: Math.floor((pick.left_s % 3600) / 60) })}</Text>
               ) : null}
-              <AppButton label={t("ls_start")} icon="mic-outline" onPress={() => begin()} disabled={!pick} />
+              <Spot id="ls.start">
+                <AppButton label={t("ls_start")} icon="mic-outline" onPress={() => begin()} disabled={!pick} />
+              </Spot>
             </>
           )}
         </>
@@ -297,8 +302,14 @@ export default function LessonScreen() {
 
       {!busy && cfg.can ? (
         <>
-          {cfg.report !== false && course ? <LessonReportCard courseId={course} /> : null}
-          <SectionTitle>{t("ls_past")}</SectionTitle>
+          {cfg.report !== false && course ? (
+            <Spot id="ls.report">
+              <LessonReportCard courseId={course} />
+            </Spot>
+          ) : null}
+          <Spot id="ls.past">
+            <SectionTitle>{t("ls_past")}</SectionTitle>
+          </Spot>
           {past.filter((l) => !l.live && l.id !== old?.id).length === 0 ? (
             <Text style={styles.meta}>{t("ls_pastNone")}</Text>
           ) : (
