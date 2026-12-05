@@ -1,0 +1,172 @@
+{
+  "privacyTitle": "Chính sách quyền riêng tư",
+  "termsTitle": "Điều khoản sử dụng",
+  "note": "Đây là bản dịch. Nếu có khác biệt với bản tiếng Hàn, bản tiếng Hàn được áp dụng.",
+  "effective": "Ngày hiệu lực: 6/12/2026",
+  "privacy": [
+    {
+      "p": [
+        "Trung tâm Đào tạo Kỹ thuật HD Hyundai Heavy Industries (gọi là 'Trung tâm') vận hành ứng dụng đào tạo hàn 'AI W.E.P' (kể cả bản web, gọi là 'Ứng dụng'). Theo Luật Bảo vệ Thông tin Cá nhân của Hàn Quốc, chúng tôi có chính sách này để bảo vệ thông tin cá nhân của bạn và giải quyết vấn đề nhanh chóng."
+      ]
+    },
+    {
+      "h": "1. Thông tin chúng tôi xử lý và mục đích",
+      "rows": [
+        ["Loại", "Mục", "Mục đích", "Căn cứ"],
+        ["Đăng ký (bắt buộc)", "Họ tên, ID, mật khẩu (lưu đã mã hóa), vai trò, khóa học", "Xác nhận bạn, đăng nhập, chia lớp, quản lý đào tạo", "Cung cấp dịch vụ đào tạo (hợp đồng)"],
+        ["Đăng ký (bắt buộc)", "Ảnh đại diện (có thể là tùy chọn theo cài đặt của quản trị viên)", "Hiển thị bạn trong thư viện ảnh, bảng xếp hạng, bình luận", "Cung cấp dịch vụ đào tạo"],
+        ["Đăng ký (tùy chọn)", "Email", "Email tìm ID hoặc đặt lại mật khẩu", "Đồng ý (chỉ khi nhập)"],
+        ["Tạo ra khi sử dụng", "Ảnh mối hàn, kết quả phân tích đường hàn, điểm, báo cáo AI, câu trả lời bài kiểm tra lý thuyết và câu hỏi, dữ liệu trò chơi 'Xưởng đóng tàu của Weldy'", "Đánh giá thực hành và lý thuyết, hồ sơ học tập, thư viện ảnh và xếp hạng", "Cung cấp dịch vụ đào tạo"],
+        ["Tạo ra khi sử dụng", "Trò chuyện với Weldy (trợ lý AI), đánh dấu 'Tôi không hiểu', chữ phụ đề và tóm tắt bài học (giọng giáo viên chuyển thành chữ)", "Trả lời câu hỏi, phụ đề bài học, dịch, ôn tập", "Cung cấp dịch vụ đào tạo"],
+        ["Thu thập tự động", "Thời gian truy cập, mã thiết bị, mã thông báo, ngôn ngữ ứng dụng", "Duy trì đăng nhập, thông báo, ngăn lạm dụng", "Cung cấp dịch vụ đào tạo"],
+        ["Đồng ý tùy chọn", "Dùng ảnh mối hàn của tôi để huấn luyện AI", "Nâng độ chính xác nhận diện đường hàn (không kèm tên)", "Đồng ý"]
+      ],
+      "p": [
+        "Chúng tôi không thu thập số đăng ký cư trú hay thông tin nhạy cảm như sức khỏe.",
+        "Người dưới 14 tuổi không thể đăng ký."
+      ]
+    },
+    {
+      "h": "2. Thông tin người khác có thể thấy",
+      "p": [
+        "Ảnh mối hàn đã phân tích và kết quả (điểm, báo cáo AI) tự động được đăng lên thư viện ảnh, người dùng ứng dụng (học viên, giáo viên, nhân viên) có thể xem cùng tên và ảnh đại diện của bạn. Điểm của học viên hiện trên bảng xếp hạng bằng tên thật.",
+        "Giáo viên và quản trị viên có thể gỡ bài hoặc ảnh không phù hợp. Không có gì được công khai trên internet bên ngoài ứng dụng."
+      ]
+    },
+    {
+      "h": "3. Thời gian lưu và cách xóa",
+      "p": [
+        "Nếu bạn xóa tài khoản, chúng tôi xóa ngay (Cài đặt > Thông tin của tôi > Xóa tài khoản).",
+        "Với học viên đã hoàn thành khóa: nếu không dùng ứng dụng trong 1 năm sau khi khóa học kết thúc, tài khoản và mọi dữ liệu sẽ tự động bị xóa. Chúng tôi báo cho bạn và quản trị viên trước 7 ngày.",
+        "Phiên đăng nhập kết thúc nếu không dùng trong 90 ngày.",
+        "Để phòng sự cố, mỗi ngày chúng tôi tạo bản sao lưu đã mã hóa và giữ tối đa 12 tháng. Vì vậy thông tin đã xóa sẽ hoàn toàn biến mất khỏi bản sao lưu sau tối đa 12 tháng. Bản sao lưu chỉ dùng để khôi phục.",
+        "Thông tin phải lưu theo luật được giữ riêng trong thời gian đó.",
+        "Tệp điện tử được xóa để không thể khôi phục."
+      ]
+    },
+    {
+      "h": "4. Công ty xử lý dữ liệu thay chúng tôi và chuyển ra nước ngoài",
+      "rows": [
+        ["Công ty (nước đặt máy chủ)", "Thông tin gửi đi", "Mục đích", "Thời gian lưu"],
+        ["Supabase Inc. (Seoul, Hàn Quốc)", "Mọi thông tin thành viên và dữ liệu", "Lưu trữ dữ liệu", "Đến khi bạn rời đi hoặc dữ liệu bị xóa"],
+        ["Render Services, Inc. (Singapore)", "Thông tin ứng dụng gửi tới máy chủ", "Vận hành máy chủ (chỉ xử lý)", "Ngay sau khi xử lý"],
+        ["Anthropic, PBC (Mỹ)", "Trò chuyện với Weldy, chữ phụ đề bài học, câu trả lời tự luận", "Trả lời AI, tóm tắt, dịch, chấm điểm", "Xóa sau thời gian ngắn theo chính sách của họ; không dùng để huấn luyện AI"],
+        ["Soniox, Inc. (Mỹ)", "Giọng giáo viên trong giờ học", "Chuyển giọng nói thành chữ trực tiếp", "Theo chính sách của họ"],
+        ["Roboflow, Inc. (Mỹ)", "Ảnh mối hàn (không kèm tên)", "Tìm đường viền mối hàn", "Theo chính sách của họ"],
+        ["Brevo (Pháp)", "Địa chỉ email, ID", "Email tìm ID hoặc mật khẩu", "Theo chính sách của họ"],
+        ["650 Industries, Inc. (Expo, Mỹ)", "Mã thông báo, nội dung thông báo", "Thông báo trên điện thoại", "Theo chính sách của họ"],
+        ["Google LLC (Mỹ)", "Tệp sao lưu đã mã hóa", "Lưu bản sao lưu", "Tối đa 12 tháng"]
+      ],
+      "p": [
+        "Khi nào và bằng cách nào: mỗi lần bạn dùng chức năng, qua kết nối internet được mã hóa (HTTPS).",
+        "Căn cứ: ủy thác xử lý và lưu trữ cần thiết để cung cấp dịch vụ, đã công khai trong chính sách này (Luật Bảo vệ Thông tin Cá nhân, Điều 28-8 khoản 1 mục 3).",
+        "Cách từ chối: nếu không muốn chuyển ra nước ngoài, bạn có thể không dùng các chức năng đó (Weldy, phụ đề bài học, email, thông báo) hoặc xóa tài khoản. Phân tích ảnh và máy chủ là phần cơ bản của ứng dụng nên không thể dùng ứng dụng nếu từ chối."
+      ]
+    },
+    {
+      "h": "5. Cách sử dụng AI",
+      "p": [
+        "Đánh giá sơ bộ của AI: điểm và dấu đạt/không đạt là giá trị tham khảo do AI tính. Quyết định cuối cùng như điểm số và hoàn thành khóa học do giáo viên đưa ra. Bạn có thể yêu cầu giải thích hoặc phản đối (với giáo viên hoặc người phụ trách bên dưới).",
+        "Weldy: những gì bạn gõ hoặc nói (chuyển thành chữ) được lưu làm lịch sử trò chuyện và gửi tới Anthropic để tạo câu trả lời. Anthropic không dùng nội dung này để huấn luyện AI. Hãy báo câu trả lời lạ bằng nút báo cáo trên màn hình Weldy.",
+        "Việc nghe 'Hey Weldy' dùng chức năng nhận dạng giọng nói của điện thoại, và chúng tôi không lưu âm thanh trên máy chủ. Bản ghi âm tạm trên điện thoại giáo viên trong giờ học bị xóa ngay khi buổi học kết thúc.",
+        "Huấn luyện AI: ảnh mối hàn của bạn chỉ được đưa vào dữ liệu huấn luyện nếu bạn đồng ý. Bạn có thể tắt bất cứ lúc nào tại Cài đặt > Chính sách quyền riêng tư."
+      ]
+    },
+    {
+      "h": "6. Quyền của bạn",
+      "p": [
+        "Bạn có thể yêu cầu xem, sửa, xóa hoặc ngừng xử lý thông tin của mình bất cứ lúc nào, và có thể rút lại sự đồng ý.",
+        "Cách làm: tự làm trong Cài đặt của ứng dụng (Thông tin của tôi, Tải thông tin của tôi, Xóa tài khoản, tắt huấn luyện AI), hoặc liên hệ người phụ trách bên dưới, chúng tôi sẽ xử lý trong 10 ngày. Bạn cũng có thể yêu cầu qua người đại diện."
+      ]
+    },
+    {
+      "h": "7. Cách chúng tôi bảo vệ",
+      "p": [
+        "Mật khẩu được lưu bằng mã hóa một chiều, và mọi kết nối đều được mã hóa.",
+        "Thông tin bạn xem được tùy theo vai trò (học viên, giáo viên, nhân viên, quản trị viên), quyền quản trị chỉ cấp cho người cần.",
+        "Khóa máy chủ được giữ riêng, tệp sao lưu được mã hóa."
+      ]
+    },
+    {
+      "h": "8. Cookie",
+      "p": [
+        "Chúng tôi không dùng cookie. Bản web dùng bộ nhớ trình duyệt để duy trì đăng nhập (bị xóa khi đăng xuất)."
+      ]
+    },
+    {
+      "h": "9. Người phụ trách bảo vệ thông tin cá nhân",
+      "p": [
+        "Tên: Lee Jae-mun (Trung tâm Đào tạo Kỹ thuật HD Hyundai Heavy Industries)",
+        "Điện thoại: 010-5858-6829",
+        "Hãy liên hệ người phụ trách khi có câu hỏi, khiếu nại hoặc cần giúp đỡ về thông tin cá nhân."
+      ]
+    },
+    {
+      "h": "10. Nơi khác có thể giúp bạn (Hàn Quốc)",
+      "p": [
+        "Trung tâm tiếp nhận báo cáo xâm phạm thông tin cá nhân: 118, privacy.kisa.or.kr",
+        "Ủy ban hòa giải tranh chấp thông tin cá nhân: 1833-6972, www.kopico.go.kr",
+        "Viện Kiểm sát Tối cao: 1301 / Cảnh sát Quốc gia: 182"
+      ]
+    },
+    {
+      "h": "11. Thay đổi chính sách",
+      "p": [
+        "Nếu chính sách này thay đổi, chúng tôi sẽ báo trong mục 'Việc cần kiểm tra' của ứng dụng và trên trang này. Nếu phần quan trọng thay đổi, chúng tôi sẽ xin bạn đồng ý lại."
+      ]
+    }
+  ],
+  "terms": [
+    {
+      "h": "1. Mục đích",
+      "p": ["Điều khoản này quy định điều kiện sử dụng ứng dụng đào tạo hàn 'AI W.E.P' mà Trung tâm Đào tạo Kỹ thuật HD Hyundai Heavy Industries ('Trung tâm') cung cấp cho học viên, giáo viên và nhân viên."]
+    },
+    {
+      "h": "2. Đăng ký và tài khoản",
+      "p": [
+        "Chỉ học viên, giáo viên và nhân viên của Trung tâm được đăng ký, bằng tên thật.",
+        "Không cho mượn hoặc dùng chung tài khoản. Bạn tự chịu trách nhiệm về mật khẩu."
+      ]
+    },
+    {
+      "h": "3. Dịch vụ",
+      "p": [
+        "Chúng tôi cung cấp miễn phí phân tích ảnh thực hành, học và kiểm tra lý thuyết, Weldy (trợ lý AI), phụ đề bài học, thư viện ảnh và xếp hạng, trò chơi 'Xưởng đóng tàu của Weldy' và nhiều hơn nữa.",
+        "Chức năng có thể thay đổi hoặc tạm dừng tùy theo việc đào tạo."
+      ]
+    },
+    {
+      "h": "4. Kết quả AI",
+      "p": ["Điểm, đánh giá và câu trả lời của AI chỉ để tham khảo và có thể sai. Giáo viên đưa ra quyết định cuối cùng."]
+    },
+    {
+      "h": "5. Quy tắc",
+      "p": [
+        "Không xúc phạm người khác hoặc đăng thông tin cá nhân của người khác.",
+        "Không tải lên ảnh không liên quan đến hàn hoặc đào tạo.",
+        "Không tấn công ứng dụng hoặc dùng chương trình tự động.",
+        "Không chia sẻ tài liệu đào tạo hoặc thông tin mật của Trung tâm (như quy định đăng kiểm) ra ngoài ứng dụng."
+      ]
+    },
+    {
+      "h": "6. Bài đăng và ảnh của bạn",
+      "p": ["Ảnh và bình luận bạn đăng được người dùng khác xem với mục đích đào tạo. Giáo viên và quản trị viên có thể gỡ bài không phù hợp."]
+    },
+    {
+      "h": "7. Hạn chế sử dụng",
+      "p": ["Nếu vi phạm điều khoản này, việc sử dụng có thể bị hạn chế hoặc tài khoản bị tạm khóa."]
+    },
+    {
+      "h": "8. Rời đi",
+      "p": ["Bạn có thể rời đi bất cứ lúc nào tại Cài đặt > Thông tin của tôi > Xóa tài khoản."]
+    },
+    {
+      "h": "9. Trách nhiệm",
+      "p": ["Trung tâm không chịu trách nhiệm về gián đoạn dịch vụ, sự cố mạng hoặc lỗi AI không do cố ý hoặc sơ suất nghiêm trọng."]
+    },
+    {
+      "h": "10. Hiệu lực",
+      "p": ["Điều khoản này áp dụng từ ngày 6/12/2026."]
+    }
+  ]
+}

@@ -23,5 +23,7 @@ sed -i "s|</head>|$HEAD</head>|" _site/app/index.html
 sed -i 's|<html lang="en">|<html lang="ko">|' _site/app/index.html
 # GitHub Pages 는 없는 주소를 404.html 로 보내므로, 화면 주소로 바로 열어도 앱이 뜨게 같은 파일을 둔다
 cp _site/app/index.html _site/404.html
+# 공개 개인정보처리방침·이용약관 (스토어 등록 주소: /ai-wep/privacy/)
+node tools/web/build-privacy.mjs _site/privacy
 touch _site/.nojekyll
 echo "pages ready: $(du -sh _site | cut -f1)"

@@ -113,6 +113,9 @@ export default function LoginScreen() {
           <Text style={styles.link}>{t("login_signup")}</Text>
         </Pressable>
       </View>
+      <Pressable onPress={() => router.push("/settings/privacy")} style={{ alignSelf: "center" }} accessibilityRole="link">
+        <Text style={styles.privacy}>{t("settings_privacy")}</Text>
+      </Pressable>
       <Text style={styles.ver}>{verLabel(t)}</Text>
     </Screen>
   );
@@ -122,6 +125,7 @@ const styles = StyleSheet.create({
   remember: { flexDirection: "row", alignItems: "center", gap: space.sm, alignSelf: "flex-start" },
   rememberText: { color: colors.text, fontSize: 15 },
   ver: { alignSelf: "center", color: colors.faint, fontSize: 13, marginTop: 8 },
+  privacy: { color: colors.muted, fontSize: 13, fontWeight: "700", textDecorationLine: "underline", paddingVertical: 6 },
   lang: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-end", minHeight: 40, paddingHorizontal: space.sm },
   langText: { color: colors.muted, fontSize: 15 },
   brand: { alignItems: "center", marginBottom: space.md, gap: 4 },

@@ -4,10 +4,11 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { ConsentChecks } from "@/components/Legal";
 import { ProfilePhotoPicker, type PickedPhoto } from "@/components/ProfilePhoto";
 import { AppButton, Body, Card, Chips, Field, Label, Screen } from "@/components/ui";
 import { goAfterLogin } from "@/lib/afterLogin";
-import { authErrorKey, getSignupPhotoRule, listCourses, signup, type Course } from "@/lib/api";
+import { authErrorKey, getSignupPhotoRule, listCourses, signup, type ConsentForm, type Course } from "@/lib/api";
 import { useSession } from "@/state/session";
 import { colors, radius, space } from "@/theme";
 
@@ -31,6 +32,8 @@ export default function SignupScreen() {
   const [coursesFailed, setCoursesFailed] = useState(false);
   const [photo, setPhoto] = useState<PickedPhoto | null>(null);
   const [photoRequired, setPhotoRequired] = useState(true); // 기본은 필수 (시스템관리자가 바꿀 수 있음)
+  const [consent, setConsent] = useState<ConsentForm | null>(null);
+  const onConsent = useCallback((f: ConsentForm | null) => setConsent(f), []);
 
   // 과정 목록은 서버에서 (시스템관리자가 만든 운영 중인 과정)
   const loadCourses = useCallback(() => {
@@ -56,6 +59,7 @@ export default function SignupScreen() {
     if (role === "student" && !course) return setError(t("signup_errorCourse"));
     if (role === "teacher" && teacherCourses.length === 0) return setError(t("signup_errorTeacherCourse"));
     if (photoRequired && !photo) return setError(t("auth_err_avatar_required"));
+    if (!consent) return setError(t("cs_needRequired"));
     setError("");
     setBusy(true);
     try {
@@ -63,6 +67,7 @@ export default function SignupScreen() {
       const r = await signup({ login_id: id, password: pw, name, role, email: email.trim() || null,
         course_ids,
         avatar_b64: photo?.base64 || null,
+        consent,
       });
       if ("pending" in r) {
         router.replace("/pending");
@@ -80,7 +85,7 @@ export default function SignupScreen() {
 
   return (
     <Screen>
-      {/* 가입은 3묶음: ① 역할·과정 ② 프로필 사진 ③ 계정 정보 */}
+      {/* 가입은 4묶음: ① 역할·과정 ② 프로필 사진 ③ 계정 정보 ④ 이용 동의 */}
       <Step n={1} title={t("signup_stepWho")}>
           <Label>{t("signup_roleLabel")}</Label>
           <Chips<SignupRole>
@@ -159,8 +164,11 @@ export default function SignupScreen() {
           <Text style={styles.hint}>{t("signup_emailHint")}</Text>
       </Step>
 
+      <Step n={4} title={t("cs_title")}>
+          <ConsentChecks onChange={onConsent} />
+      </Step>
+
       <Text style={styles.hint}>{t("signup_publicNote")}</Text>
-      <Text style={styles.hint}>{t("privacy_aiTraining")}</Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <AppButton label={busy ? t("auth_working") : t("signup_submit")} onPress={submit} disabled={busy} />
     </Screen>

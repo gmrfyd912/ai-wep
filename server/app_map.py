@@ -59,6 +59,9 @@ SCREENS = [
      "카카오톡 등으로 보내기·복사하거나 [QR 크게 보기]로 다른 사람이 휴대폰 카메라로 찍게 해요. 교사·행정·관리자는 윈도우 투명 자막 프로그램 "
      "내려받기 주소와 교실 화면 자막 웹 주소도 있어요."),
     ("password", ALL, "/change-password", None, "비밀번호 바꾸기. 설정 안에 있어요."),
+    ("privacy", ALL, "/settings/privacy", None,
+     "개인정보처리방침·이용약관. 설정 › 개인정보처리방침(로그인 화면 맨 아래에도 있음). 내 동의 내역, 내 용접 사진 AI 학습 사용 켜기/끄기, "
+     "[내 정보 내려받기](내 계정·사진·점수·기록을 파일 하나로), 방침·약관 전문, 웹에서 보기. 계정 삭제는 설정 › 내 정보 맨 아래."),
     # ---- 교사 ----
     ("teacher_home", (T,), "/teacher", None,
      "교사 아래 탭 맨 왼쪽 '반 보드'. 맡은 반 고르기, 수업 듣기 웰디 카드, 도움이 필요한 교육생, 돌발 OX·학습 보드, 평가 관리, 교육생 눌러 자세히 보기."),
@@ -76,6 +79,7 @@ SCREENS = [
     ("courses", (F, A), "/manage/courses", None, "과정 관리. 과정 만들기·기간·담임 정하기, 과정 끝내기."),
     ("members", (F, A), "/manage/members", None, "회원 관리. 가입 승인, 역할·과정 바꾸기, 비밀번호 초기화."),
     ("signup_settings", (A,), "/manage/signup-settings", None, "가입 방식 설정(승인 필요 여부 등)."),
+    ("privacy_admin", (A,), "/manage/privacy", None, "개인정보 동의 현황. 아직 동의 안 한 사람, AI 학습 켬/끔 수, 수료 1년 지나 곧 자동 삭제될 수료생."),
     ("app_version", (A,), "/manage/app-version", None, "앱 버전 관리. 최소 설치본 번호, 새 앱 설치 안내."),
     ("push", (A,), "/manage/push", None, "휴대폰 알림 설정(돌발 OX·매일 문제 알림 켜기/끄기)."),
     ("lessons_settings", (A,), "/manage/lessons", None, "수업 듣기 웰디 설정(한도, 자막·번역 언어 수, 복습 문제 등 켜기/끄기)."),

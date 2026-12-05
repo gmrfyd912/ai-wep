@@ -24,11 +24,13 @@ export const INBOX_ICON: Record<InboxKind, IconName> = {
   ox_result: "flash-outline",
   late_mark: "help-circle-outline",
   backup_failed: "cloud-offline-outline",
+  purge_soon: "time-outline",
 };
 const PREVIEW = 3; // 홈 카드에 미리 보여 줄 줄 수
 
 /** 확인할 일 한 줄의 글 */
 export function inboxText(t: TFunction, it: InboxItem, lang = "ko"): string {
+  if (it.kind === "purge_soon") return t("ib_purge_soon", { name: it.name, date: it.data.delete_on ?? "" });
   if (it.kind === "late_mark") return t("ib_late_mark", { name: [it.name, it.data.at ? lessonDate(it.data.at, lang) : ""].filter(Boolean).join(" · ") });
   if (it.kind === "lesson_summary") return it.data.quiz ? t("ib_lesson_summaryQuiz", { name: it.name, n: it.data.quiz }) : t("ib_lesson_summary", { name: it.name });
   if (it.kind === "ox_result") {
@@ -49,6 +51,7 @@ export function goInbox(it: InboxItem, role?: string): boolean {
   else if (it.kind === "practice_photo") router.push({ pathname: "/result/[id]", params: { id: it.ref_id } });
   else if (it.kind === "signup" && role === "admin") router.push("/manage/members");
   else if (it.kind === "backup_failed") router.push("/admin");
+  else if (it.kind === "purge_soon") router.push({ pathname: "/manage/member/[id]", params: { id: it.ref_id } });
   else return false;
   return true;
 }

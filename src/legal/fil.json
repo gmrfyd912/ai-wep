@@ -1,0 +1,172 @@
+{
+  "privacyTitle": "Patakaran sa privacy",
+  "termsTitle": "Mga tuntunin ng paggamit",
+  "note": "Ito ay salin. Kung may pagkakaiba sa bersyong Korean, ang bersyong Korean ang susundin.",
+  "effective": "Simula ng bisa: Disyembre 6, 2026",
+  "privacy": [
+    {
+      "p": [
+        "Pinapatakbo ng HD Hyundai Heavy Industries Technical Training Center (ang 'Center') ang welding training app na 'AI W.E.P' (kasama ang web version, ang 'App'). Ayon sa Personal Information Protection Act ng Korea, mayroon kaming patakarang ito para protektahan ang iyong personal na impormasyon at mabilis na maayos ang mga problema."
+      ]
+    },
+    {
+      "h": "1. Impormasyong hinahawakan namin at bakit",
+      "rows": [
+        ["Uri", "Mga item", "Layunin", "Batayan"],
+        ["Pag-sign up (kailangan)", "Pangalan, user ID, password (naka-encrypt), tungkulin, kurso", "Kilalanin ka, mag-log in, hatiin ang mga klase, pamahalaan ang training", "Pagbibigay ng training service (kontrata)"],
+        ["Pag-sign up (kailangan)", "Profile photo (maaaring opsyonal ayon sa setting ng admin)", "Ipakita ka sa gallery, ranking at mga komento", "Pagbibigay ng training service"],
+        ["Pag-sign up (opsyonal)", "Email", "Email para hanapin ang ID o i-reset ang password", "Pahintulot (kung inilagay lang)"],
+        ["Nalilikha habang ginagamit", "Mga larawan ng weld, resulta ng bead analysis, iskor, AI report, sagot sa theory test at quiz, record ng larong 'Shipyard ni Weldy'", "Pagtatasa ng praktikal at teorya, learning record, gallery at ranking", "Pagbibigay ng training service"],
+        ["Nalilikha habang ginagamit", "Mga usapan kay Weldy (AI helper), markang 'Hindi ko maintindihan', text at buod ng caption sa klase (boses ng guro na ginawang text)", "Pagsagot sa tanong, caption sa klase, pagsasalin, review", "Pagbibigay ng training service"],
+        ["Awtomatikong kinokolekta", "Oras ng pag-access, device ID, notification token, wika ng app", "Panatilihing naka-log in, notification, pag-iwas sa maling paggamit", "Pagbibigay ng training service"],
+        ["Opsyonal na pahintulot", "Paggamit ng aking mga larawan ng weld sa AI training", "Pagpapahusay ng pagkilala sa bead (walang pangalan)", "Pahintulot"]
+      ],
+      "p": [
+        "Hindi kami kumukuha ng resident registration number o sensitibong impormasyon gaya ng kalusugan.",
+        "Hindi maaaring mag-sign up ang wala pang 14 na taong gulang."
+      ]
+    },
+    {
+      "h": "2. Ano ang nakikita ng ibang user",
+      "p": [
+        "Ang mga na-analyze na larawan ng weld at resulta (iskor, AI report) ay awtomatikong napupunta sa gallery, at makikita ito ng mga user ng app (trainee, guro, staff) kasama ang iyong pangalan at profile photo. Lumalabas ang iskor ng trainee sa ranking gamit ang tunay na pangalan.",
+        "Maaaring alisin ng guro at admin ang hindi angkop na post o larawan. Walang inilalathala sa internet sa labas ng app."
+      ]
+    },
+    {
+      "h": "3. Gaano katagal namin itinatago at paano binubura",
+      "p": [
+        "Kapag binura mo ang account, agad namin itong binubura (Settings > Aking impormasyon > Burahin ang account).",
+        "Para sa mga nagtapos: kung hindi mo gagamitin ang app sa loob ng 1 taon matapos ang kurso, awtomatikong buburahin ang account at lahat ng record. Aabisuhan ka namin at ang admin 7 araw bago.",
+        "Natatapos ang log-in kung hindi ginamit sa loob ng 90 araw.",
+        "Para sa aksidente, gumagawa kami ng naka-encrypt na backup araw-araw at itinatago ito nang hanggang 12 buwan. Kaya ang binurang impormasyon ay ganap na mawawala sa backup sa loob ng hanggang 12 buwan. Ginagamit lang ang backup sa pag-restore.",
+        "Ang impormasyong kailangang itago ayon sa batas ay itinatago nang hiwalay sa panahong iyon.",
+        "Binubura ang mga electronic file nang hindi na maibabalik."
+      ]
+    },
+    {
+      "h": "4. Mga kumpanyang nagpoproseso para sa amin at paglilipat sa ibang bansa",
+      "rows": [
+        ["Kumpanya (bansa ng server)", "Ipinapadalang impormasyon", "Layunin", "Tagal ng pagtatago"],
+        ["Supabase Inc. (Seoul, Korea)", "Lahat ng impormasyon at record ng miyembro", "Pag-iimbak ng data", "Hanggang umalis ka o mabura"],
+        ["Render Services, Inc. (Singapore)", "Impormasyong ipinapadala ng app sa server", "Pagpapatakbo ng server (pagproseso lang)", "Pagkatapos maproseso"],
+        ["Anthropic, PBC (USA)", "Usapan kay Weldy, text ng caption sa klase, nakasulat na sagot", "Sagot ng AI, buod, pagsasalin, pagmamarka", "Binubura pagkalipas ng maikling panahon ayon sa patakaran nila; hindi ginagamit sa AI training"],
+        ["Soniox, Inc. (USA)", "Boses ng guro sa klase", "Live na transcription", "Ayon sa patakaran nila"],
+        ["Roboflow, Inc. (USA)", "Mga larawan ng weld (walang pangalan)", "Paghahanap ng balangkas ng bead", "Ayon sa patakaran nila"],
+        ["Brevo (France)", "Email address, user ID", "Email para hanapin ang ID o password", "Ayon sa patakaran nila"],
+        ["650 Industries, Inc. (Expo, USA)", "Notification token at nilalaman", "Notification sa telepono", "Ayon sa patakaran nila"],
+        ["Google LLC (USA)", "Naka-encrypt na backup file", "Pag-iimbak ng backup", "Hanggang 12 buwan"]
+      ],
+      "p": [
+        "Kailan at paano: tuwing gagamit ka ng feature, sa pamamagitan ng naka-encrypt na koneksyon (HTTPS).",
+        "Batayan: pagpapaubaya at pag-iimbak na kailangan sa serbisyo, na isiniwalat sa patakarang ito (Personal Information Protection Act, Artikulo 28-8(1)(3)).",
+        "Paano tumanggi: kung ayaw mo ng paglilipat sa ibang bansa, maaari mong hindi gamitin ang mga feature na iyon (Weldy, caption sa klase, email, notification) o burahin ang account. Pangunahing bahagi ng app ang photo analysis at server, kaya hindi magagamit ang app kung tatanggi."
+      ]
+    },
+    {
+      "h": "5. Paano ginagamit ang AI",
+      "p": [
+        "Paunang paghatol ng AI: ang iskor at markang pasado/bagsak ay sangguniang halaga mula sa AI. Ang guro ang gumagawa ng huling desisyon gaya ng grado at pagtatapos. Maaari kang humingi ng paliwanag o tumutol (sa guro o sa opisyal sa ibaba).",
+        "Weldy: ang tinype o sinabi mo (ginawang text) ay itinatago bilang chat history at ipinapadala sa Anthropic para makagawa ng sagot. Hindi ito ginagamit ng Anthropic sa AI training. I-report ang kakaibang sagot gamit ang report button sa screen ni Weldy.",
+        "Ang pakikinig sa 'Hey Weldy' ay gumagamit ng speech recognition ng telepono, at hindi kami nag-iimbak ng tunog sa aming server. Ang pansamantalang recording sa telepono ng guro sa klase ay agad binubura pagkatapos ng klase.",
+        "AI training: isasama lang ang iyong mga larawan ng weld sa training data kung pumayag ka. Maaari mo itong i-off anumang oras sa Settings > Patakaran sa privacy."
+      ]
+    },
+    {
+      "h": "6. Iyong mga karapatan",
+      "p": [
+        "Maaari mong hilingin anumang oras na makita, itama, burahin, o itigil ang pagproseso ng iyong impormasyon, at bawiin ang pahintulot.",
+        "Paano: gawin mismo sa Settings ng app (Aking impormasyon, I-download ang aking data, Burahin ang account, i-off ang AI training), o kontakin ang opisyal sa ibaba at aasikasuhin namin sa loob ng 10 araw. Maaari ka ring humiling sa pamamagitan ng kinatawan."
+      ]
+    },
+    {
+      "h": "7. Paano namin ito pinangangalagaan",
+      "p": [
+        "Ang password ay itinatago gamit ang one-way encryption, at naka-encrypt ang lahat ng koneksyon.",
+        "Ang nakikita mo ay depende sa tungkulin (trainee, guro, staff, admin), at ibinibigay lang ang admin rights sa nangangailangan.",
+        "Hiwalay na itinatago ang server key, at naka-encrypt ang backup file."
+      ]
+    },
+    {
+      "h": "8. Cookies",
+      "p": [
+        "Hindi kami gumagamit ng cookies. Ang web version ay gumagamit ng browser storage para manatiling naka-log in (nabubura kapag nag-log out)."
+      ]
+    },
+    {
+      "h": "9. Opisyal sa privacy",
+      "p": [
+        "Pangalan: Lee Jae-mun (HD Hyundai Heavy Industries Technical Training Center)",
+        "Telepono: 010-5858-6829",
+        "Kontakin ang opisyal para sa tanong, reklamo, o tulong tungkol sa privacy."
+      ]
+    },
+    {
+      "h": "10. Iba pang matatakbuhan (Korea)",
+      "p": [
+        "Personal Information Infringement Report Center: 118, privacy.kisa.or.kr",
+        "Personal Information Dispute Mediation Committee: 1833-6972, www.kopico.go.kr",
+        "Supreme Prosecutors' Office: 1301 / Korean National Police Agency: 182"
+      ]
+    },
+    {
+      "h": "11. Pagbabago sa patakaran",
+      "p": [
+        "Kapag nagbago ang patakarang ito, sasabihin namin sa listahang 'Dapat suriin' ng app at sa pahinang ito. Kung magbago ang mahalagang bahagi, hihingi ulit kami ng pahintulot."
+      ]
+    }
+  ],
+  "terms": [
+    {
+      "h": "1. Layunin",
+      "p": ["Itinatakda ng mga tuntuning ito ang kondisyon sa paggamit ng welding training app na 'AI W.E.P' na ibinibigay ng HD Hyundai Heavy Industries Technical Training Center (ang 'Center') sa mga trainee, guro at staff nito."]
+    },
+    {
+      "h": "2. Pag-sign up at account",
+      "p": [
+        "Ang mga trainee, guro at staff lang ng Center ang maaaring mag-sign up, gamit ang tunay na pangalan.",
+        "Huwag ipahiram o ibahagi ang account. Ikaw ang responsable sa iyong password."
+      ]
+    },
+    {
+      "h": "3. Ang serbisyo",
+      "p": [
+        "Libre naming ibinibigay ang photo analysis ng praktis, pag-aaral at test sa teorya, si Weldy (AI helper), caption sa klase, gallery at ranking, ang larong 'Shipyard ni Weldy' at iba pa.",
+        "Maaaring magbago o pansamantalang tumigil ang mga feature ayon sa pangangailangan ng training."
+      ]
+    },
+    {
+      "h": "4. Resulta ng AI",
+      "p": ["Ang iskor, paghatol at sagot ng AI ay pang-sanggunian lang at maaaring mali. Ang guro ang gumagawa ng huling desisyon."]
+    },
+    {
+      "h": "5. Mga patakaran",
+      "p": [
+        "Huwag insultuhin ang iba o i-post ang personal na impormasyon ng iba.",
+        "Huwag mag-upload ng larawang walang kinalaman sa welding o training.",
+        "Huwag i-hack ang app o gamitin ito sa awtomatikong programa.",
+        "Huwag ikalat sa labas ng app ang training material o kumpidensyal na impormasyon ng Center (gaya ng classification society rules)."
+      ]
+    },
+    {
+      "h": "6. Iyong mga post at larawan",
+      "p": ["Nakikita ng ibang user ang mga larawan at komento mo para sa layunin ng training. Maaaring alisin ng guro at admin ang hindi angkop na post."]
+    },
+    {
+      "h": "7. Paghihigpit",
+      "p": ["Kapag nilabag mo ang mga tuntuning ito, maaaring limitahan ang paggamit mo o suspindihin ang account."]
+    },
+    {
+      "h": "8. Pag-alis",
+      "p": ["Maaari kang umalis anumang oras sa Settings > Aking impormasyon > Burahin ang account."]
+    },
+    {
+      "h": "9. Pananagutan",
+      "p": ["Hindi mananagot ang Center sa pagtigil ng serbisyo, problema sa network, o mali ng AI na hindi dulot ng sinasadya o malubhang kapabayaan."]
+    },
+    {
+      "h": "10. Petsa ng bisa",
+      "p": ["Ang mga tuntuning ito ay ipinatutupad mula Disyembre 6, 2026."]
+    }
+  ]
+}

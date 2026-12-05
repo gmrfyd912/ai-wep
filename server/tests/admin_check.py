@@ -99,6 +99,8 @@ def main():
     db.FILES[f"photos/{s1}/a.jpg"] = b"JPEG-A"
     db.FILES[f"photos/{s2}/b.jpg"] = b"JPEG-B"
 
+    for u in db.TABLES["users"]:   # AI 학습에 동의한 사람 사진만 들어간다 (step43, privacy_check 에서 따로 시험)
+        u["ai_training"] = True
     assert c.post("/admin/training-export", headers=ST, json={}).status_code == 403
     s = c.post("/admin/training-export", headers=A, json={"range": "all"}).json()
     assert s["total"] == 2 and s["labeled"] == 1 and len(s["parts"]) == 1 and s["last_export_at"] is None

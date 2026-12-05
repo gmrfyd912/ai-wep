@@ -179,7 +179,7 @@ export default function SettingsScreen() {
       </Spot>
       <Text style={styles.section}>{t("settings_account")}</Text>
       <ListRow icon="key-outline" title={t("pw_title")} onPress={() => router.push("/change-password")} />
-      <ListRow icon="shield-outline" title={t("settings_privacy")} onPress={() => router.push("/settings/privacy")} />
+      <ListRow icon="shield-outline" title={t("settings_privacy")} desc={t("pv_rowDesc")} onPress={() => router.push("/settings/privacy")} />
       <ListRow icon="log-out-outline" title={t("settings_logout")} onPress={logout} danger />
       <Text style={styles.section}>{t("settings_app")}</Text>
       <Spot id="set.update">

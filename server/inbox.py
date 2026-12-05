@@ -20,7 +20,7 @@ import store
 router = APIRouter()
 ID_RE = re.compile(r"^[0-9a-fA-F-]{36}$")
 KINDS = ("lesson_summary", "lesson_note", "quiz_scored", "quiz_pending", "quiz_report", "signup", "tutor_report",
-         "practice_photo", "ox_result", "late_mark", "backup_failed")
+         "practice_photo", "ox_result", "late_mark", "backup_failed", "purge_soon")
 SHOW_MAX = 100     # 한 번에 보여 줄 줄 수 (예시 값)
 KEEP_DAYS = 30     # 이보다 오래된 줄은 안 보여 준다 (예시 값)
 

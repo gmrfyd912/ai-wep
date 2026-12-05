@@ -245,7 +245,12 @@ def _rows(q: ExportQuery, select="id,created_at"):
         if not members:
             return []
         params["user_id"] = f"in.({','.join(members)})"
-    return store.select("submissions", params)
+    if "user_id" not in params["select"].split(","):
+        params["select"] += ",user_id"
+    rows = store.select("submissions", params)
+    import privacy  # AI 학습에 동의한 사람 사진만 (step43 전이면 예전처럼 모두)
+    ok = privacy.training_user_ids()
+    return rows if ok is None else [r for r in rows if r.get("user_id") in ok]
 
 
 @router.post("/admin/training-export")

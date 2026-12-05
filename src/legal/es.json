@@ -1,0 +1,172 @@
+{
+  "privacyTitle": "Política de privacidad",
+  "termsTitle": "Términos de uso",
+  "note": "Esta es una traducción. Si difiere de la versión en coreano, se aplica la versión en coreano.",
+  "effective": "Vigente desde: 6 de diciembre de 2026",
+  "privacy": [
+    {
+      "p": [
+        "El Centro de Formación Técnica de HD Hyundai Heavy Industries (el 'Centro') opera la app de formación en soldadura 'AI W.E.P' (incluida la versión web, la 'App'). Conforme a la Ley de Protección de Información Personal de Corea, mantenemos esta política para proteger su información personal y resolver los problemas con rapidez."
+      ]
+    },
+    {
+      "h": "1. Qué información tratamos y para qué",
+      "rows": [
+        ["Tipo", "Datos", "Finalidad", "Base legal"],
+        ["Registro (obligatorio)", "Nombre, ID, contraseña (guardada cifrada), rol, curso", "Identificarle, iniciar sesión, separar grupos, gestionar la formación", "Prestación del servicio de formación (contrato)"],
+        ["Registro (obligatorio)", "Foto de perfil (puede ser opcional según el ajuste del administrador)", "Mostrarle en la galería, el ranking y los comentarios", "Prestación del servicio de formación"],
+        ["Registro (opcional)", "Correo electrónico", "Correos para recuperar el ID o la contraseña", "Consentimiento (solo si lo escribe)"],
+        ["Generado durante el uso", "Fotos de soldadura, resultados del análisis del cordón, puntuaciones, informes de IA, respuestas de exámenes teóricos y preguntas, registros del juego 'El astillero de Weldy'", "Evaluación práctica y teórica, historial de aprendizaje, galería y ranking", "Prestación del servicio de formación"],
+        ["Generado durante el uso", "Conversaciones con Weldy (asistente de IA), marcas de 'No entiendo', texto y resúmenes de subtítulos de clase (la voz del profesor convertida en texto)", "Responder preguntas, subtítulos de clase, traducción, repaso", "Prestación del servicio de formación"],
+        ["Recogido automáticamente", "Hora de acceso, ID del dispositivo, token de notificaciones, idioma de la app", "Mantener la sesión, notificaciones, evitar abusos", "Prestación del servicio de formación"],
+        ["Consentimiento opcional", "Usar mis fotos de soldadura para entrenar la IA", "Mejorar la detección del cordón (sin nombres)", "Consentimiento"]
+      ],
+      "p": [
+        "No recogemos números de registro de residente ni información sensible como datos de salud.",
+        "Los menores de 14 años no pueden registrarse."
+      ]
+    },
+    {
+      "h": "2. Lo que ven otros usuarios",
+      "p": [
+        "Las fotos de soldadura analizadas y sus resultados (puntuaciones, informes de IA) se publican automáticamente en la galería, donde los usuarios de la app (alumnos, profesores, personal) pueden verlos con su nombre y foto de perfil. Las puntuaciones de los alumnos aparecen en el ranking con su nombre real.",
+        "Los profesores y administradores pueden retirar publicaciones o fotos inadecuadas. Nada se publica en internet fuera de la app."
+      ]
+    },
+    {
+      "h": "3. Cuánto tiempo la guardamos y cómo la borramos",
+      "p": [
+        "Si borra su cuenta, la eliminamos de inmediato (Ajustes > Mis datos > Eliminar cuenta).",
+        "Egresados: si no usa la app durante 1 año después de terminar el curso, la cuenta y todos los registros se borran automáticamente. Le avisamos a usted y al administrador 7 días antes.",
+        "La sesión se cierra si no se usa durante 90 días.",
+        "Para prevenir accidentes, hacemos una copia de seguridad cifrada cada día y la guardamos hasta 12 meses. Por eso la información borrada desaparece por completo de las copias en un máximo de 12 meses. Las copias solo se usan para recuperar datos.",
+        "La información que la ley obliga a conservar se guarda aparte durante ese plazo.",
+        "Los archivos electrónicos se borran de forma que no puedan recuperarse."
+      ]
+    },
+    {
+      "h": "4. Empresas que tratan datos por nosotros y transferencias al extranjero",
+      "rows": [
+        ["Empresa (país del servidor)", "Información enviada", "Finalidad", "Conservación"],
+        ["Supabase Inc. (Seúl, Corea)", "Toda la información y registros de los miembros", "Almacenamiento de datos", "Hasta que se dé de baja o se borren"],
+        ["Render Services, Inc. (Singapur)", "Información que la app envía al servidor", "Funcionamiento del servidor (solo procesa)", "Justo después de procesar"],
+        ["Anthropic, PBC (EE. UU.)", "Conversaciones con Weldy, texto de subtítulos de clase, respuestas escritas", "Respuestas de IA, resúmenes, traducción, corrección", "Se borra tras un breve periodo según su política; no se usa para entrenar IA"],
+        ["Soniox, Inc. (EE. UU.)", "La voz del profesor en clase", "Transcripción en directo", "Según su política"],
+        ["Roboflow, Inc. (EE. UU.)", "Fotos de soldadura (sin nombres)", "Encontrar el contorno del cordón", "Según su política"],
+        ["Brevo (Francia)", "Correo electrónico, ID", "Correos para recuperar el ID o la contraseña", "Según su política"],
+        ["650 Industries, Inc. (Expo, EE. UU.)", "Token y contenido de notificaciones", "Notificaciones en el teléfono", "Según su política"],
+        ["Google LLC (EE. UU.)", "Archivos de copia de seguridad cifrados", "Guardar copias de seguridad", "Hasta 12 meses"]
+      ],
+      "p": [
+        "Cuándo y cómo: cada vez que usa una función, mediante conexiones cifradas (HTTPS).",
+        "Base legal: encargo de tratamiento y almacenamiento necesarios para prestar el servicio, informados en esta política (Ley de Protección de Información Personal, artículo 28-8(1)(3)).",
+        "Cómo negarse: si no desea transferencias al extranjero, puede dejar de usar esas funciones (Weldy, subtítulos de clase, correo, notificaciones) o borrar su cuenta. El análisis de fotos y el servidor son partes básicas de la app, por lo que sin ellos no se puede usar."
+      ]
+    },
+    {
+      "h": "5. Cómo se usa la IA",
+      "p": [
+        "Evaluación preliminar de la IA: las puntuaciones y las marcas de aprobado/suspenso son valores de referencia calculados por la IA. Las decisiones finales, como notas y finalización del curso, las toma el profesor. Puede pedir una explicación u oponerse (al profesor o al responsable indicado abajo).",
+        "Weldy: lo que escribe o dice (convertido en texto) se guarda como historial y se envía a Anthropic para crear respuestas. Anthropic no lo usa para entrenar IA. Informe de respuestas extrañas con el botón de reporte en la pantalla de Weldy.",
+        "La escucha de 'Hey Weldy' usa el reconocimiento de voz de su teléfono y no guardamos ningún sonido en nuestro servidor. Las grabaciones temporales en el teléfono del profesor durante la clase se borran en cuanto termina la clase.",
+        "Entrenamiento de IA: sus fotos de soldadura solo se añaden a los datos de entrenamiento si usted acepta. Puede desactivarlo en cualquier momento en Ajustes > Política de privacidad."
+      ]
+    },
+    {
+      "h": "6. Sus derechos",
+      "p": [
+        "Puede pedir en cualquier momento ver, corregir, borrar o detener el tratamiento de su información, y retirar su consentimiento.",
+        "Cómo: hágalo usted mismo en los Ajustes de la app (Mis datos, Descargar mis datos, Eliminar cuenta, desactivar entrenamiento de IA) o contacte con el responsable indicado abajo; lo atenderemos en 10 días. También puede solicitarlo mediante un representante."
+      ]
+    },
+    {
+      "h": "7. Cómo la protegemos",
+      "p": [
+        "Las contraseñas se guardan con cifrado de un solo sentido y todas las conexiones van cifradas.",
+        "Lo que puede ver depende de su rol (alumno, profesor, personal, administrador) y los permisos de administrador solo se dan a quien los necesita.",
+        "Las claves del servidor se guardan por separado y las copias de seguridad van cifradas."
+      ]
+    },
+    {
+      "h": "8. Cookies",
+      "p": [
+        "No usamos cookies. La versión web usa el almacenamiento del navegador para mantener la sesión (se borra al cerrar sesión)."
+      ]
+    },
+    {
+      "h": "9. Responsable de privacidad",
+      "p": [
+        "Nombre: Lee Jae-mun (Centro de Formación Técnica de HD Hyundai Heavy Industries)",
+        "Teléfono: 010-5858-6829",
+        "Contacte con el responsable para preguntas, quejas o ayuda sobre privacidad."
+      ]
+    },
+    {
+      "h": "10. Otros lugares donde pedir ayuda (Corea)",
+      "p": [
+        "Centro de Denuncias de Violaciones de Información Personal: 118, privacy.kisa.or.kr",
+        "Comité de Mediación de Disputas sobre Información Personal: 1833-6972, www.kopico.go.kr",
+        "Fiscalía Suprema: 1301 / Policía Nacional: 182"
+      ]
+    },
+    {
+      "h": "11. Cambios en esta política",
+      "p": [
+        "Si esta política cambia, lo avisaremos en la lista 'Por revisar' de la app y en esta página. Si cambian partes importantes, le pediremos de nuevo su consentimiento."
+      ]
+    }
+  ],
+  "terms": [
+    {
+      "h": "1. Objeto",
+      "p": ["Estos términos fijan las condiciones de uso de la app de formación en soldadura 'AI W.E.P' que el Centro de Formación Técnica de HD Hyundai Heavy Industries (el 'Centro') ofrece a sus alumnos, profesores y personal."]
+    },
+    {
+      "h": "2. Registro y cuentas",
+      "p": [
+        "Solo pueden registrarse alumnos, profesores y personal del Centro, con su nombre real.",
+        "No preste ni comparta su cuenta. Usted es responsable de su contraseña."
+      ]
+    },
+    {
+      "h": "3. El servicio",
+      "p": [
+        "Ofrecemos gratis el análisis de fotos de prácticas, estudio y exámenes teóricos, Weldy (asistente de IA), subtítulos de clase, galería y ranking, el juego 'El astillero de Weldy' y más.",
+        "Las funciones pueden cambiar o detenerse temporalmente según las necesidades de la formación."
+      ]
+    },
+    {
+      "h": "4. Resultados de la IA",
+      "p": ["Las puntuaciones, evaluaciones y respuestas de la IA son orientativas y pueden equivocarse. El profesor toma la decisión final."]
+    },
+    {
+      "h": "5. Normas",
+      "p": [
+        "No insulte a otros ni publique información personal de otras personas.",
+        "No suba fotos que no tengan relación con la soldadura o la formación.",
+        "No intente vulnerar la app ni la use con programas automáticos.",
+        "No difunda fuera de la app materiales de formación ni información confidencial del Centro (como reglas de sociedades de clasificación)."
+      ]
+    },
+    {
+      "h": "6. Sus publicaciones y fotos",
+      "p": ["Las fotos y comentarios que publique son visibles para otros usuarios con fines de formación. Profesores y administradores pueden retirar publicaciones inadecuadas."]
+    },
+    {
+      "h": "7. Restricciones",
+      "p": ["Si incumple estos términos, su uso puede limitarse o su cuenta suspenderse."]
+    },
+    {
+      "h": "8. Baja",
+      "p": ["Puede darse de baja en cualquier momento en Ajustes > Mis datos > Eliminar cuenta."]
+    },
+    {
+      "h": "9. Responsabilidad",
+      "p": ["El Centro no responde por interrupciones del servicio, problemas de red o errores de la IA que no se deban a dolo o negligencia grave."]
+    },
+    {
+      "h": "10. Entrada en vigor",
+      "p": ["Estos términos se aplican desde el 6 de diciembre de 2026."]
+    }
+  ]
+}

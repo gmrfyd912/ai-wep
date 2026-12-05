@@ -19,7 +19,7 @@ import store
 router = APIRouter()
 KST = timezone(timedelta(hours=9))
 EXPO_URL = "https://exp.host/--/api/v2/push/send"
-KINDS = ("live_ox", "daily", "launch", "lesson_summary", "lesson_note")
+KINDS = ("live_ox", "daily", "launch", "lesson_summary", "lesson_note", "purge_soon")
 SAME_SETTING = {"lesson_note": "lesson_summary"}   # 보충 설명 알림은 수업 요약 알림 설정을 따른다
 DEFAULT = {"live_ox": True, "daily": False, "launch": True, "lesson_summary": True, "daily_time": "08:50"}  # 시각은 예시. 매일 문제 알림은 기본 꺼짐(박사 확인 전)
 LANGS = ("ko", "en", "vi", "th", "fil", "uz", "id", "es")
@@ -66,6 +66,17 @@ TEXT = {
         "uz": ("Dars xulosasi keldi", "\"{name}\" darsining xulosasi keldi. O'qish uchun bosing."),
         "id": ("Ringkasan kelas tiba", "Ringkasan kelas \"{name}\" sudah ada. Ketuk untuk membaca."),
         "es": ("Llegó el resumen de la clase", "Ya está el resumen de \"{name}\". Toca para leerlo."),
+    },
+    # 수료 1년 뒤 자동 삭제 7일 전 (설정과 상관없이 보냄: 개인정보 안내)
+    "purge_soon": {
+        "ko": ("AI W.E.P 기록 삭제 안내", "수료 후 1년 동안 쓰지 않아 7일 뒤 계정과 기록이 지워져요. 남기려면 담당 선생님께 알려 주세요."),
+        "en": ("AI W.E.P records will be deleted", "Your account and records will be deleted in 7 days because they were unused for 1 year after graduation. Tell your teacher to keep them."),
+        "vi": ("Thông báo xóa dữ liệu AI W.E.P", "Tài khoản và dữ liệu sẽ bị xóa sau 7 ngày vì không dùng 1 năm sau khi hoàn thành khóa. Muốn giữ lại hãy báo giáo viên."),
+        "th": ("แจ้งลบข้อมูล AI W.E.P", "บัญชีและข้อมูลจะถูกลบใน 7 วัน เพราะไม่ได้ใช้ 1 ปีหลังจบหลักสูตร ถ้าต้องการเก็บไว้ โปรดแจ้งครู"),
+        "fil": ("Buburahin ang record sa AI W.E.P", "Buburahin ang account at mga record sa loob ng 7 araw dahil hindi ginamit nang 1 taon matapos ang kurso. Sabihan ang guro kung gusto mong itago."),
+        "uz": ("AI W.E.P yozuvlari o'chiriladi", "Kurs tugagach 1 yil ishlatilmagani uchun hisob va yozuvlar 7 kundan keyin o'chiriladi. Saqlab qolish uchun o'qituvchiga ayting."),
+        "id": ("Data AI W.E.P akan dihapus", "Akun dan catatan akan dihapus dalam 7 hari karena tidak dipakai 1 tahun setelah lulus. Beri tahu guru jika ingin menyimpannya."),
+        "es": ("Se borrarán tus datos de AI W.E.P", "Tu cuenta y registros se borrarán en 7 días porque no se usaron durante 1 año tras terminar el curso. Avisa a tu profesor si quieres conservarlos."),
     },
     # {name} = 헷갈린 내용 (한국어 주제 이름)
     "lesson_note": {
