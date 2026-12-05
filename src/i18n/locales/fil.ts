@@ -182,7 +182,7 @@ const fil: Translation = {
   teacher_lastScore: "Pinakabagong iskor",
   teacher_submissions: "{{count}} pagsusuri",
   teacher_frequentDefect: "Madalas na depekto",
-  teacher_avgScore: "Average na iskor",
+  teacher_avgScore: "Kabuuang avg",
   teacher_studentCount: "{{count}} trainee",
 
   staff_title: "Board ng kurso",
@@ -226,6 +226,7 @@ const fil: Translation = {
 
   admin_approveStudents: "Kailangan ng pag-apruba sa sign-up ng trainee",
   admin_approveStaff: "Kailangan ng pag-apruba sa sign-up ng instruktor at staff",
+  admin_approveStaffHint: "Laging kailangan ng pag-apruba ang pag-sign up ng instructor at staff para sa seguridad (hindi maaaring patayin).",
   admin_approveHint: "Kapag naka-off, magagamit agad ang bagong account (default).",
 
   settings_title: "Settings",
@@ -393,6 +394,7 @@ const fil: Translation = {
   auth_err_mail_not_configured: "Hindi pa handa ang pagpapadala ng email. Makipag-ugnayan sa administrator.",
   auth_err_mail_failed: "Hindi naipadala ang email. Subukang muli mamaya.",
   auth_err_too_soon: "Subukang muli pagkalipas ng 1 minuto.",
+  auth_err_too_many_tries: "Masyadong maraming maling subok. Subukan ulit pagkalipas ng {{minutes}} minuto.",
   auth_err_bad_code: "Mali ang code.",
   auth_err_code_expired: "Nag-expire na ang code. Kumuha ng bago.",
   auth_err_wrong_password: "Mali ang password.",
@@ -553,9 +555,7 @@ const fil: Translation = {
   crit_password: "Password",
   crit_pwMin: "Pinakamaikling haba",
   crit_unitChars: "character",
-  crit_pwMinHint: "0 = walang patakaran (gumagana pa ang kasalukuyang password; ilalapat sa bagong password).",
-  crit_resetPw: "Reset na password",
-  crit_resetPwHint: "Ito ang magiging password kapag ni-reset; kailangang magpalit sa susunod na login.",
+  crit_pwMinHint: "4–32 karakter. Gagana pa rin ang kasalukuyang password; ilalapat kapag nagtakda ng bago. Bawat reset ay random na 4 na numero, at magtatakda ang miyembro ng bagong password sa susunod na login.",
   crit_confirmTitle: "I-save ang setting",
   crit_confirm: "Kapag na-save, muling kukuwentahin agad ang lumang marka, hatol at ranggo.",
   crit_saved: "Na-save. Ilalapat na ang bagong patakaran.",
@@ -2957,6 +2957,7 @@ const fil: Translation = {
   ex_err_ex_app_closed: "Hindi bukas ang app exam.",
   ex_err_ex_bad_minutes: "Gamitin ang 1–300 minuto (dagdag 1–60).",
   ex_err_ex_bad_code: "Mali ang entry code.",
+  ex_err_too_many_tries: "Masyadong maraming maling entry code. Maghintay ng 10 minuto at itanong ulit sa instructor.",
   ex_err_ex_has_paper: "May papel na resulta na ang exam na ito. Sabihin sa guro.",
   ex_err_ex_submitted: "Naipasa na.",
   ex_err_ex_time_over: "Ubos na ang oras.",

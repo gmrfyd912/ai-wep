@@ -12,11 +12,12 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
-from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, UploadFile
 from pydantic import BaseModel
 
 import mail
 import media
+import ratelimit
 import store
 
 router = APIRouter()
@@ -64,10 +65,15 @@ def _setting(key, default):
     return {**default, **v} if isinstance(v, dict) else dict(default)
 
 
+MIN_PASSWORD = 4
+SESSION_IDLE_DAYS = 90
+
+
 def _check_new_password(pw):
-    min_len = int(_setting("auth", {"password_min_length": 0}).get("password_min_length") or 0)
-    if not pw or len(pw) < max(1, min_len):
-        _err(400, "password_short", min=max(1, min_len))
+    # 새 비밀번호는 적어도 4자 (점검 고3). 관리자가 더 길게 정할 수 있어요.
+    min_len = max(MIN_PASSWORD, int(_setting("auth", {"password_min_length": MIN_PASSWORD}).get("password_min_length") or 0))
+    if not pw or len(pw) < min_len:
+        _err(400, "password_short", min=min_len)
 
 
 def login_key(login_id):
@@ -92,7 +98,7 @@ def _courses_of(user_id):
     return [{"id": c["id"], "name": c["name"]} for c in cs]
 
 
-SIGNUP_DEFAULT = {"student_approval": False, "staff_approval": False, "avatar_required": True}
+SIGNUP_DEFAULT = {"student_approval": False, "staff_approval": True, "avatar_required": True}
 AVATAR_MAX = 8 * 1024 * 1024
 
 
@@ -180,6 +186,11 @@ def current_user(authorization: str | None = Header(None)):
     if u.get("status") != "active":
         _err(403, u.get("status") or "disabled")
     _grad_lock(u, _when(rows[0].get("last_seen_at")), kick=True)
+    # 90일 넘게 안 쓴 로그인은 끝냄 (점검 고11). 매일 쓰는 휴대폰은 계속 로그인돼 있어요.
+    seen0 = _when(rows[0].get("last_seen_at"))
+    if seen0 and _now() - seen0 > timedelta(days=SESSION_IDLE_DAYS):
+        store.delete("sessions", {"token_hash": f"eq.{th}"})
+        _err(401, "login_required")
     try:  # 하루에 한 번쯤만 마지막 사용 시각을 고친다
         seen = datetime.fromisoformat(rows[0]["last_seen_at"].replace("Z", "+00:00"))
         if _now() - seen > timedelta(hours=12):
@@ -265,7 +276,8 @@ def signup(body: SignupBody):
     if _find_by_login(login_id):
         _err(409, "id_taken")
 
-    need = rules["student_approval"] if body.role == "student" else rules["staff_approval"]
+    # 교사·행정 관리자는 설정과 상관없이 늘 승인 대기 (아무나 교사로 가입해 교육생 비밀번호를 초기화하지 못하게, 점검 고1)
+    need = bool(rules.get("student_approval")) if body.role == "student" else True
     try:
         user = store.insert_rows("users", {
             "login_id": login_id, "login_key": login_key(login_id), "password_hash": hash_password(body.password),
@@ -306,14 +318,28 @@ class LoginBody(BaseModel):
 
 
 @router.post("/auth/login")
-def login(body: LoginBody):
+def login(body: LoginBody, request: Request = None):
+    ip = "login-ip:" + ratelimit.client_ip(request)
+    who = "login-id:" + login_key(body.login_id)
+    ratelimit.check(ip, 100)   # 교실 와이파이는 여러 명이 같은 IP
+    ratelimit.check(who, 5)
     u = _find_by_login(body.login_id)
     if not u or not check_password(body.password, u["password_hash"]):
+        ratelimit.add(ip)
+        ratelimit.add(who)
         _err(401, "bad_login")
+    ratelimit.clear(who)
     if u.get("status") != "active":
         _err(403, u.get("status") or "disabled")
     _grad_lock(u, _when(u.get("last_login_at") or u.get("created_at")))
     return _new_session(u, body.device_id)
+
+
+def _recover_limit(request):
+    """아이디·비밀번호 찾기: 같은 IP에서 10분에 30번까지 (교실 와이파이는 여러 명이 같은 IP)."""
+    key = "recover-ip:" + ratelimit.client_ip(request)
+    ratelimit.check(key, 30)
+    ratelimit.add(key)
 
 
 class FindIdBody(BaseModel):
@@ -322,8 +348,9 @@ class FindIdBody(BaseModel):
 
 
 @router.post("/auth/find-id")
-def find_id(body: FindIdBody):
+def find_id(body: FindIdBody, request: Request = None):
     """이메일로 아이디 보내기. 가입된 이메일인지 알려 주지 않으려고 결과는 항상 같다."""
+    _recover_limit(request)
     email = _clean_email(body.email)
     if not email:
         _err(400, "bad_email")
@@ -350,11 +377,13 @@ def _mask(email):
 
 
 @router.post("/auth/forgot")
-def forgot_password(body: ForgotBody):
-    """비밀번호 재설정 번호(6자리)를 등록된 이메일로 보낸다."""
+def forgot_password(body: ForgotBody, request: Request = None):
+    """비밀번호 재설정 번호(6자리)를 등록된 이메일로 보낸다.
+    없는 아이디도 같은 대답(보냈어요)을 해서 아이디가 있는지 알 수 없게 한다 (점검 고3)."""
+    _recover_limit(request)
     u = _find_by_login(body.login_id)
     if not u:
-        _err(404, "no_account")
+        return {"sent": True, "email": ""}
     if not u.get("email"):
         _err(400, "no_email")
     if not mail.configured():
@@ -386,10 +415,11 @@ class ResetBody(BaseModel):
 
 
 @router.post("/auth/reset")
-def reset_password(body: ResetBody):
+def reset_password(body: ResetBody, request: Request = None):
+    _recover_limit(request)
     u = _find_by_login(body.login_id)
     if not u:
-        _err(404, "no_account")
+        _err(400, "code_expired")
     rows = store.select("email_codes", {"user_id": f"eq.{u['id']}", "used": "eq.false",
                                         "expires_at": f"gt.{_now().isoformat()}", "select": "*",
                                         "order": "created_at.desc", "limit": "1"})

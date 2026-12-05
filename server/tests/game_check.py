@@ -35,6 +35,9 @@ def _big_caps(buildings):
 def main():
     db.install()
     game.caps = _big_caps
+    # 폐자재는 무작위 자리라 정해진 칸에 짓는 시험과 가끔 겹침 → 폐자재 시험 전까지는 없앰
+    scrap_conf = (game.SCRAP_START, game.SCRAP_DAYS)
+    game.SCRAP_START, game.SCRAP_DAYS = 0, 0
     db.SETTINGS["signup"] = {"avatar_required": False}
     game._now = lambda: NOW[0]
     daily.today = lambda now=None: (now or NOW[0]).astimezone(KST).date()
@@ -487,6 +490,7 @@ def main():
     # 큰 땅 가장자리에도 지을 수 있음
     assert c.post("/game/build", headers=S8, json={"type": "yard", "x": 0, "y": 30}).status_code == 200
     tick(61)
+    game.SCRAP_START, game.SCRAP_DAYS = scrap_conf
     # 폐자재: 처음 10개쯤, 그 자리엔 못 짓고, 치우면 자원 + 목록에서 빠짐, 두 번은 안 됨
     d = c.get("/game/state", headers=S8).json()
     sc = d["scraps"]

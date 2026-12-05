@@ -32,7 +32,7 @@ def main():
     db.SETTINGS["signup"] = {"avatar_required": False}
     c = TestClient(server.app)
     cid = db.insert_rows("courses", {"name": "뉴딜2기"})[0]["id"]
-    me = c.post("/auth/signup", json={"login_id": "o1", "password": "p", "name": "갑", "role": "student",
+    me = c.post("/auth/signup", json={"login_id": "o1", "password": "pass", "name": "갑", "role": "student",
                                       "course_ids": [cid]}).json()
     H = {"Authorization": f"Bearer {me['token']}"}
 

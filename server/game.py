@@ -482,12 +482,12 @@ def _prep(uid, now):
     return base, buildings
 
 
-# ---- 장부 ----
+# ---- 장부 ---- (1000행이 넘는 기록은 모두 select_all 로 끝까지 읽는다, 점검 고10)
 
 def ledger(uid):
     # 1000행이 넘어도 끝까지 (Supabase 는 한 번에 1000행까지만 줌: 넘으면 새 기록이 빠져 자원·낸 문제 장부가 틀어짐)
     return store.select_all("game_ledger", {"user_id": f"eq.{uid}", "select": "key,steel,rods,tech,passes,fame,note,created_at",
-                                            "order": "created_at.asc"})
+                                            "order": "created_at.asc,key.asc"})   # 같은 시각 행도 쪽마다 겹치지 않게
 
 
 def balance(rows):
@@ -588,7 +588,8 @@ def _afford(bal, price):
 def daily_done_days(uid):
     """매일 문제를 다 푼 한국 날짜 모음."""
     got = _par(sets=lambda: store.select("daily_sets", {"user_id": f"eq.{uid}", "select": "day,question_ids"}),
-               ans=lambda: store.select("daily_answers", {"user_id": f"eq.{uid}", "select": "day", "limit": "20000"}))
+               ans=lambda: store.select_all("daily_answers", {"user_id": f"eq.{uid}", "select": "day",
+                                                             "order": "day.asc,question_id.asc"}))
     sets = got["sets"]
     cnt = {}
     for r in got["ans"]:
@@ -606,12 +607,13 @@ def unit_progress(uid, st):
 
     def _answers(table):
         try:
-            return store.select(table, {**flt, "select": "question_id,correct", "limit": "20000"})
+            return store.select_all(table, {**flt, "select": "question_id,correct", "order": "question_id.asc"})
         except Exception as e:  # noqa: BLE001  (step9·13·17 SQL 전)
             print("[game] 기록 못 읽음", table, str(e)[:120], flush=True)
             return []
-    got = _par(seen=lambda: store.select("textbook_progress", {**flt, "select": "page", "limit": "5000"}),
-               daily=lambda: store.select("daily_answers", {**flt, "select": "question_id,score", "limit": "20000"}),
+    got = _par(seen=lambda: store.select_all("textbook_progress", {**flt, "select": "page", "order": "page.asc"}),
+               daily=lambda: store.select_all("daily_answers", {**flt, "select": "question_id,score",
+                                                                 "order": "day.asc,question_id.asc"}),
                tutor_answers=lambda: _answers("tutor_answers"),
                live_ox_answers=lambda: _answers("live_ox_answers"),
                game_answers=lambda: _answers("game_answers"))
@@ -665,8 +667,8 @@ def unit_progress(uid, st):
 
 def _practice_rewards(uid, st):
     """실습 기록 → 강판 보너스(80점↑ 하루 1번)와 즉시 완료권 (하루 최대 pass_day_max)."""
-    rows = store.select("submissions", {"user_id": f"eq.{uid}", "select": store.LIST_SELECT, "order": "created_at.asc",
-                                        "limit": "5000"})
+    rows = store.select_all("submissions", {"user_id": f"eq.{uid}", "select": store.LIST_SELECT,
+                                            "order": "created_at.asc,id.asc"})
     out = []
     seen_meas = set()
     hist = {}        # (평판/배관, 공정, 자세) → 지난 점수들
@@ -721,14 +723,14 @@ def study_rewards(uid, st, have):
 
     def _opt(table, sel, label):
         try:
-            return store.select(table, {"user_id": f"eq.{uid}", "select": sel, "limit": "20000"})
+            return store.select_all(table, {"user_id": f"eq.{uid}", "select": sel, "order": sel.split(",")[0] + ".asc"})
         except Exception as e:  # noqa: BLE001
             print(f"[game] {label} 못 읽음", str(e)[:120], flush=True)
             return []
     got = _par(prog=lambda: unit_progress(uid, st),
                done=lambda: daily_done_days(uid),
-               rows=lambda: store.select("daily_answers", {"user_id": f"eq.{uid}", "select": "day,question_id,kind,score,created_at",
-                                                           "order": "created_at.asc", "limit": "20000"}),
+               rows=lambda: store.select_all("daily_answers", {"user_id": f"eq.{uid}", "select": "day,question_id,kind,score,created_at",
+                                                               "order": "created_at.asc,question_id.asc"}),
                live=lambda: _opt("live_ox_answers", "quiz_id,correct", "돌발 OX"),
                tutor=lambda: _opt("tutor_answers", "question_id,correct", "웰디 문제"),
                practice=lambda: _practice_rewards(uid, st))

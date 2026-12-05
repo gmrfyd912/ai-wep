@@ -70,6 +70,13 @@ def can_view_student(viewer, student_id):
     return False
 
 
+def can_grade_student(viewer, student_id):
+    """교육생 점수 고치기: 시스템관리자, 같은 과정 교사만 (행정 관리자는 보기만, 점검 고2)."""
+    if viewer["role"] == "admin":
+        return True
+    return viewer["role"] == "teacher" and bool(course_ids_of(viewer["id"]) & course_ids_of(student_id))
+
+
 def kick(user_ids):
     """회원 정보(역할·반·권한·상태)가 바뀐 회원의 로그인을 끊는다. 앱이 알아채고 다시 로그인하게 한다."""
     ids = [u for u in dict.fromkeys(user_ids) if u]
@@ -277,11 +284,13 @@ def manage_approve(uid: str, user=Depends(accounts.current_user)):
 
 @router.post("/manage/members/{uid}/reset-password")
 def manage_reset_password(uid: str, user=Depends(accounts.current_user)):
-    """기본 비밀번호(설정값, 기본 0000)로 초기화 → 다음 로그인 때 새 비밀번호를 정하게 한다."""
+    """무작위 4자리 숫자로 초기화 → 다음 로그인 때 새 비밀번호를 정하게 한다.
+    늘 같은 0000이면 남이 먼저 로그인할 수 있어서 매번 새로 만든다 (점검 고3)."""
     target = _get_user(uid)
     if not _can_care(user, target):
         _err(403, "forbidden")
-    pw = str(accounts._setting("auth", {"reset_password": "0000"}).get("reset_password") or "0000")
+    import secrets
+    pw = f"{secrets.randbelow(10000):04d}"
     store.patch("users", {"id": f"eq.{target['id']}"},
                 {"password_hash": accounts.hash_password(pw), "must_change_password": True})
     store.delete("sessions", {"user_id": f"eq.{target['id']}"})  # 쓰던 휴대폰은 로그아웃
@@ -355,18 +364,20 @@ def manage_update_member(uid: str, body: MemberPatch, user=Depends(need_members)
 
 class SignupSettings(BaseModel):
     student_approval: bool
-    staff_approval: bool
+    staff_approval: bool = True   # 예전 앱 호환 (이제 늘 True)
     avatar_required: bool = True
 
 
 @router.get("/manage/settings/signup")
 def get_signup_settings(user=Depends(need_members)):
-    return accounts._setting("signup", accounts.SIGNUP_DEFAULT)
+    v = dict(accounts._setting("signup", accounts.SIGNUP_DEFAULT))
+    v["staff_approval"] = True   # 교사·행정 관리자 가입은 늘 승인 필요 (점검 고1, 끌 수 없음)
+    return v
 
 
 @router.put("/manage/settings/signup")
 def put_signup_settings(body: SignupSettings, user=Depends(need_members)):
-    value = {"student_approval": body.student_approval, "staff_approval": body.staff_approval,
+    value = {"student_approval": body.student_approval, "staff_approval": True,
              "avatar_required": body.avatar_required}
     if store.select("app_settings", {"key": "eq.signup", "select": "key"}):
         store.patch("app_settings", {"key": "eq.signup"}, {"value": value, "updated_at": datetime.now(timezone.utc).isoformat()})
@@ -384,11 +395,28 @@ def week_start_iso(now=None):
     return monday.isoformat()
 
 
-def _subs_of(user_ids, limit=5000):
+def _subs_of(user_ids):
+    """교육생들의 분석 전부 (최근 → 오래된). 1000장씩 나눠 끝까지 읽는다 (점검 고4)."""
     if not user_ids:
         return []
-    return store.select("submissions", {"user_id": f"in.({','.join(user_ids)})", "select": store.LIST_SELECT,
-                                        "order": "created_at.desc", "limit": str(limit)})
+    return store.select_all("submissions", {"user_id": f"in.({','.join(user_ids)})", "select": store.LIST_SELECT,
+                                            "order": "created_at.desc,id.desc"})
+
+
+def since(ts, start_iso):
+    """ts(저장된 시각 글자)가 start_iso 이후인지. 글자로 비교하면 UTC(+00:00)와 한국 시간(+09:00)이 섞여
+    월요일 0시~9시 사진이 '이번 주'에서 빠졌다 (점검 고7). 날짜로 바꿔 비교한다."""
+    if not ts:
+        return False
+    try:
+        return datetime.fromisoformat(str(ts).replace("Z", "+00:00")) >= datetime.fromisoformat(start_iso)
+    except ValueError:
+        return False
+
+
+def pooled_avg(scored):
+    """평균 점수 한 가지 계산: 성공한 분석 점수를 모두 더해 개수로 나눔 (전체 기간, 점검 고6)."""
+    return round(sum(sc for _, sc in scored) / len(scored)) if scored else None
 
 
 def _scored(rows, crit):
@@ -449,12 +477,14 @@ def board_courses(user=Depends(accounts.current_user)):
         students, teachers = _students_of(c["id"])
         rows = _subs_of([s["id"] for s in students if s["status"] == "active"])
         scored = _scored(rows, crit)
+        # avg_score 는 교사 보드 요약과 같은 계산(pooled_avg), scored_count 는 여러 과정을 합칠 때 가중치
         out.append({
             "id": c["id"], "name": c["name"], "teachers": teachers,
             "student_count": sum(1 for s in students if s["status"] == "active"),
             "pending_count": sum(1 for s in students if s["status"] == "pending"),
-            "weekly_submissions": sum(1 for r in rows if (r.get("created_at") or "") >= week),
-            "avg_score": round(sum(s for _, s in scored) / len(scored)) if scored else None,
+            "weekly_submissions": sum(1 for r in rows if since(r.get("created_at"), week)),
+            "avg_score": pooled_avg(scored),
+            "scored_count": len(scored),
         })
     return out
 
@@ -484,7 +514,7 @@ def board_course(cid: str, user=Depends(accounts.current_user)):
         cards.append({
             "id": s["id"], "name": s["name"], "login_id": s["login_id"], "status": s["status"],
             "total": len(mine),
-            "week_count": sum(1 for r in mine if (r.get("created_at") or "") >= week),
+            "week_count": sum(1 for r in mine if since(r.get("created_at"), week)),
             "last_score": scores[0] if scores else None,
             "avg_score": round(sum(scores) / len(scores)) if scores else None,
             "trend": _trend(scores),
@@ -495,13 +525,14 @@ def board_course(cid: str, user=Depends(accounts.current_user)):
     # 승인 대기 먼저, 그다음 이름순
     cards.sort(key=lambda c: (c["status"] != "pending", c["name"]))
     active = [c for c in cards if c["status"] == "active"]
-    all_scores = [c["avg_score"] for c in active if c["avg_score"] is not None]
+    active_ids = {c["id"] for c in active}
+    pooled = _scored([r for r in rows if r["user_id"] in active_ids], crit)
     return {
         "course": course[0], "teachers": teachers, "students": cards,
         "summary": {
             "student_count": len(active),
             "weekly_submissions": sum(c["week_count"] for c in active),
-            "avg_score": round(sum(all_scores) / len(all_scores)) if all_scores else None,
+            "avg_score": pooled_avg(pooled),   # 과정 카드와 같은 계산 (점검 고6)
         },
         "can_care": can_manage_members(user) or user["role"] == "teacher",
     }

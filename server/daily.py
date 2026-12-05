@@ -1028,7 +1028,7 @@ class ScoreBody(BaseModel):
 def set_score(uid: str, day: str, qid: str, body: ScoreBody, user=Depends(accounts.current_user)):
     """교사가 단답형·서술형 점수 고치기 (0~10)."""
     manage._uuid(uid)
-    if user["role"] == "student" or not manage.can_view_student(user, uid):
+    if not manage.can_grade_student(user, uid):
         _err(404, "not_found")
     if not 0 <= body.score <= 10:
         _err(400, "dq_bad_score")

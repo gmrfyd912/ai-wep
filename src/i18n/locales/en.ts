@@ -182,7 +182,7 @@ const en: Translation = {
   teacher_lastScore: "Latest score",
   teacher_submissions: "{{count}} analyses",
   teacher_frequentDefect: "Frequent defect",
-  teacher_avgScore: "Average score",
+  teacher_avgScore: "Overall avg",
   teacher_studentCount: "{{count}} trainees",
 
   staff_title: "Course board",
@@ -226,6 +226,7 @@ const en: Translation = {
 
   admin_approveStudents: "Require approval for trainee sign-ups",
   admin_approveStaff: "Require approval for instructor and staff sign-ups",
+  admin_approveStaffHint: "Instructor and staff sign-ups always need approval for security (cannot be turned off).",
   admin_approveHint: "When off, new accounts can be used right away (default).",
 
   settings_title: "Settings",
@@ -393,6 +394,7 @@ const en: Translation = {
   auth_err_mail_not_configured: "Email sending is not set up yet. Contact the administrator.",
   auth_err_mail_failed: "Could not send the email. Try again later.",
   auth_err_too_soon: "Try again in 1 minute.",
+  auth_err_too_many_tries: "Too many wrong tries. Please try again in {{minutes}} min.",
   auth_err_bad_code: "Wrong code.",
   auth_err_code_expired: "The code has expired. Get a new one.",
   auth_err_wrong_password: "Wrong password.",
@@ -553,9 +555,7 @@ const en: Translation = {
   crit_password: "Password",
   crit_pwMin: "Minimum length",
   crit_unitChars: "chars",
-  crit_pwMinHint: "0 = no rule (current passwords keep working; applies when a new one is set).",
-  crit_resetPw: "Reset password",
-  crit_resetPwHint: "Resetting a member's password sets it to this; they must choose a new one at next login.",
+  crit_pwMinHint: "4–32 characters. Current passwords keep working; applies when a new one is set. A password reset gives a new random 4-digit number each time, and the member sets a new password at next login.",
   crit_confirmTitle: "Save settings",
   crit_confirm: "Saving recalculates past scores, verdicts and rankings with the new rules right away.",
   crit_saved: "Saved. The new rules apply now.",
@@ -2957,6 +2957,7 @@ const en: Translation = {
   ex_err_ex_app_closed: "The app exam isn't open.",
   ex_err_ex_bad_minutes: "Use 1–300 minutes (extension 1–60).",
   ex_err_ex_bad_code: "Wrong entry code.",
+  ex_err_too_many_tries: "Too many wrong entry codes. Wait 10 minutes and check the code with your instructor.",
   ex_err_ex_has_paper: "This exam already has a paper result. Tell your teacher.",
   ex_err_ex_submitted: "Already submitted.",
   ex_err_ex_time_over: "Exam time is over.",

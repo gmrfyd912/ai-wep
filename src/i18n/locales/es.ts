@@ -182,7 +182,7 @@ const es: Translation = {
   teacher_lastScore: "Última puntuación",
   teacher_submissions: "{{count}} análisis",
   teacher_frequentDefect: "Defecto frecuente",
-  teacher_avgScore: "Puntuación media",
+  teacher_avgScore: "Promedio total",
   teacher_studentCount: "{{count}} alumnos",
 
   staff_title: "Panel de cursos",
@@ -226,6 +226,7 @@ const es: Translation = {
 
   admin_approveStudents: "Requerir aprobación para registros de alumnos",
   admin_approveStaff: "Requerir aprobación para registros de instructores y personal",
+  admin_approveStaffHint: "Los registros de instructores y personal siempre necesitan aprobación por seguridad (no se puede desactivar).",
   admin_approveHint: "Si está desactivado, las cuentas nuevas se pueden usar de inmediato (predeterminado).",
 
   settings_title: "Ajustes",
@@ -393,6 +394,7 @@ const es: Translation = {
   auth_err_mail_not_configured: "El envío de correos aún no está configurado. Contacta al administrador.",
   auth_err_mail_failed: "No se pudo enviar el correo. Inténtalo más tarde.",
   auth_err_too_soon: "Inténtalo de nuevo en 1 minuto.",
+  auth_err_too_many_tries: "Demasiados intentos fallidos. Inténtalo de nuevo en {{minutes}} min.",
   auth_err_bad_code: "Código incorrecto.",
   auth_err_code_expired: "El código caducó. Pide uno nuevo.",
   auth_err_wrong_password: "Contraseña incorrecta.",
@@ -553,9 +555,7 @@ const es: Translation = {
   crit_password: "Contraseña",
   crit_pwMin: "Longitud mínima",
   crit_unitChars: "caracteres",
-  crit_pwMinHint: "0 = sin regla (las contraseñas actuales siguen valiendo; se aplica al crear una nueva).",
-  crit_resetPw: "Contraseña de restablecimiento",
-  crit_resetPwHint: "Al restablecer la contraseña de un miembro queda esta; deberá crear una nueva al iniciar sesión.",
+  crit_pwMinHint: "4–32 caracteres. Las contraseñas actuales siguen funcionando; se aplica al crear una nueva. Cada restablecimiento da 4 dígitos al azar y el miembro elige una nueva al iniciar sesión.",
   crit_confirmTitle: "Guardar ajustes",
   crit_confirm: "Al guardar se recalculan al momento las notas, veredictos y rankings anteriores.",
   crit_saved: "Guardado. Las nuevas reglas ya se aplican.",
@@ -2957,6 +2957,7 @@ const es: Translation = {
   ex_err_ex_app_closed: "El examen en la app no está abierto.",
   ex_err_ex_bad_minutes: "Use 1–300 minutos (extensión 1–60).",
   ex_err_ex_bad_code: "Código de entrada incorrecto.",
+  ex_err_too_many_tries: "Demasiados códigos incorrectos. Espera 10 minutos y confirma el código con tu instructor.",
   ex_err_ex_has_paper: "Este examen ya tiene resultado en papel. Avise al docente.",
   ex_err_ex_submitted: "Ya enviado.",
   ex_err_ex_time_over: "Se acabó el tiempo.",

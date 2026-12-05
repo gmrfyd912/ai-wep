@@ -76,7 +76,7 @@ def main():
     db.SETTINGS["signup"] = {"avatar_required": False}
     c = TestClient(server.app)
     cid = db.insert_rows("courses", {"name": "뉴딜2기"})[0]["id"]
-    me = c.post("/auth/signup", json={"login_id": "b1", "password": "p", "name": "갑", "role": "student",
+    me = c.post("/auth/signup", json={"login_id": "b1", "password": "pass", "name": "갑", "role": "student",
                                       "course_ids": [cid]}).json()
     H = {"Authorization": f"Bearer {me['token']}"}
     files = {"photo": ("a.jpg", front, "image/jpeg"), "back_photo": ("b.jpg", back, "image/jpeg")}
@@ -140,7 +140,7 @@ def main():
     # 계정 삭제 때 이면 사진·확인 그림도 지운다
     removed = []
     store.remove_files = lambda bucket, paths: removed.extend(p for p in paths if p)
-    assert c.post("/me/delete", json={"password": "p"}, headers=H).json()["ok"] is True
+    assert c.post("/me/delete", json={"password": "pass"}, headers=H).json()["ok"] is True
     assert row["result"]["back"]["photo_path"] in removed and row["result"]["back"]["check_path"] in removed
     print("이면 사진 시험 통과")
 

@@ -26,7 +26,7 @@ import { FilterPills, mk } from "@/screens/RankingScreen";
 import { useSession } from "@/state/session";
 import { colors, radius, scoreColor as scoreColorOf, space } from "@/theme";
 
-type List = { items: GalleryItem[]; more: boolean };
+type List = { items: GalleryItem[]; more: boolean; next?: string | null };
 /** 필터별로 마지막에 받은 목록: 다시 들어오면 바로 보여 주고 뒤에서 새로 받는다 */
 const lastLists = new Map<string, List>();
 let lastCourses: Course[] = [];
@@ -82,14 +82,15 @@ export function GalleryScreen() {
   useFocusEffect(load);
 
   const loadMore = () => {
-    if (!list?.more || !list.items.length || loadingMore) return;
+    const before = list?.next || list?.items[list.items.length - 1]?.created_at;
+    if (!list?.more || !before || loadingMore) return;
     const n = req.current;
     setLoadingMore(true);
-    getGallery({ course, process: proc, position: pos, work_type: work ?? "", before: list.items[list.items.length - 1].created_at })
+    getGallery({ course, process: proc, position: pos, work_type: work ?? "", before })
       .then((r) => {
         if (n !== req.current) return;
         const seen = new Set(list.items.map((g) => g.id));
-        keep({ items: [...list.items, ...r.items.filter((g) => !seen.has(g.id))], more: r.more });
+        keep({ items: [...list.items, ...r.items.filter((g) => !seen.has(g.id))], more: r.more, next: r.next });
       })
       .catch(() => null)
       .finally(() => setLoadingMore(false));

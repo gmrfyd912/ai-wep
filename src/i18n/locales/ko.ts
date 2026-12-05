@@ -192,7 +192,7 @@ const ko = {
   teacher_lastScore: "최근 점수",
   teacher_submissions: "분석 {{count}}회",
   teacher_frequentDefect: "자주 나오는 결함",
-  teacher_avgScore: "평균 점수",
+  teacher_avgScore: "전체 평균",
   teacher_studentCount: "교육생 {{count}}명",
 
   // 과정 보드 (행정 관리자)
@@ -239,6 +239,7 @@ const ko = {
 
   admin_approveStudents: "교육생 가입 시 승인 필요",
   admin_approveStaff: "교사·행정 관리자 가입 시 승인 필요",
+  admin_approveStaffHint: "교사·행정 관리자 가입은 보안을 위해 늘 승인이 필요해요(끌 수 없음).",
   admin_approveHint: "끄면 가입 즉시 사용할 수 있습니다(기본값).",
 
   // 설정
@@ -407,6 +408,7 @@ const ko = {
   auth_err_mail_not_configured: "메일 보내기 기능이 아직 준비되지 않았습니다. 관리자에게 문의하세요.",
   auth_err_mail_failed: "메일을 보내지 못했습니다. 잠시 후 다시 시도하세요.",
   auth_err_too_soon: "1분 뒤에 다시 시도하세요.",
+  auth_err_too_many_tries: "여러 번 틀려서 잠깐 멈췄어요. {{minutes}}분 뒤에 다시 해 보세요.",
   auth_err_bad_code: "번호가 맞지 않습니다.",
   auth_err_code_expired: "번호가 만료되었습니다. 다시 받으세요.",
   auth_err_wrong_password: "비밀번호가 맞지 않습니다.",
@@ -567,9 +569,7 @@ const ko = {
   crit_password: "비밀번호",
   crit_pwMin: "최소 길이",
   crit_unitChars: "자",
-  crit_pwMinHint: "0이면 규칙 없음 (지금 쓰는 비밀번호는 그대로 쓸 수 있고, 새로 정할 때부터 적용돼요).",
-  crit_resetPw: "초기화 비밀번호",
-  crit_resetPwHint: "회원 관리에서 비밀번호를 초기화하면 이 값이 되고, 그 회원은 다음 로그인 때 새 비밀번호를 정해야 해요.",
+  crit_pwMinHint: "4~32자. 지금 쓰는 비밀번호는 그대로 쓸 수 있고, 새로 정할 때부터 적용돼요. 비밀번호 초기화를 누르면 매번 무작위 숫자 4자리로 바뀌고, 그 회원은 다음 로그인 때 새 비밀번호를 정해요.",
   crit_confirmTitle: "기준 저장",
   crit_confirm: "저장하면 지난 분석의 점수·판정과 랭킹도 새 기준으로 바로 다시 계산돼요.",
   crit_saved: "저장했어요. 지금부터 새 기준이 적용돼요.",
@@ -2970,6 +2970,7 @@ const ko = {
   ex_err_ex_app_closed: "앱 시험이 열려 있지 않아요.",
   ex_err_ex_bad_minutes: "시간은 1~300분(연장은 1~60분)으로 넣어 주세요.",
   ex_err_ex_bad_code: "입장 코드가 맞지 않아요.",
+  ex_err_too_many_tries: "입장 코드를 여러 번 틀려서 10분 동안 멈췄어요. 선생님께 코드를 다시 확인해 주세요.",
   ex_err_ex_has_paper: "이 시험은 종이 시험 결과가 이미 있어요. 선생님께 알려 주세요.",
   ex_err_ex_submitted: "이미 제출했어요.",
   ex_err_ex_time_over: "시험 시간이 끝났어요.",

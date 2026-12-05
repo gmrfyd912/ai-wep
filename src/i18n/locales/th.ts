@@ -182,7 +182,7 @@ const th: Translation = {
   teacher_lastScore: "คะแนนล่าสุด",
   teacher_submissions: "วิเคราะห์ {{count}} ครั้ง",
   teacher_frequentDefect: "จุดบกพร่องที่พบบ่อย",
-  teacher_avgScore: "คะแนนเฉลี่ย",
+  teacher_avgScore: "เฉลี่ยทั้งหมด",
   teacher_studentCount: "ผู้ฝึกอบรม {{count}} คน",
 
   staff_title: "บอร์ดหลักสูตร",
@@ -226,6 +226,7 @@ const th: Translation = {
 
   admin_approveStudents: "ต้องอนุมัติเมื่อผู้ฝึกอบรมสมัคร",
   admin_approveStaff: "ต้องอนุมัติเมื่อครูและเจ้าหน้าที่สมัคร",
+  admin_approveStaffHint: "การสมัครของครูและเจ้าหน้าที่ต้องได้รับอนุมัติเสมอเพื่อความปลอดภัย (ปิดไม่ได้)",
   admin_approveHint: "เมื่อปิด บัญชีใหม่ใช้งานได้ทันที (ค่าเริ่มต้น)",
 
   settings_title: "ตั้งค่า",
@@ -393,6 +394,7 @@ const th: Translation = {
   auth_err_mail_not_configured: "ระบบส่งอีเมลยังไม่พร้อม กรุณาติดต่อผู้ดูแล",
   auth_err_mail_failed: "ส่งอีเมลไม่สำเร็จ กรุณาลองใหม่ภายหลัง",
   auth_err_too_soon: "กรุณาลองใหม่ใน 1 นาที",
+  auth_err_too_many_tries: "ลองผิดหลายครั้งเกินไป กรุณาลองใหม่อีกครั้งใน {{minutes}} นาที",
   auth_err_bad_code: "รหัสไม่ถูกต้อง",
   auth_err_code_expired: "รหัสหมดอายุแล้ว กรุณารับรหัสใหม่",
   auth_err_wrong_password: "รหัสผ่านไม่ถูกต้อง",
@@ -553,9 +555,7 @@ const th: Translation = {
   crit_password: "รหัสผ่าน",
   crit_pwMin: "ความยาวขั้นต่ำ",
   crit_unitChars: "ตัว",
-  crit_pwMinHint: "0 = ไม่มีกฎ (รหัสเดิมยังใช้ได้ มีผลเมื่อตั้งรหัสใหม่)",
-  crit_resetPw: "รหัสผ่านเมื่อรีเซ็ต",
-  crit_resetPwHint: "เมื่อรีเซ็ตรหัสสมาชิกจะเป็นค่านี้ และต้องตั้งรหัสใหม่ตอนเข้าสู่ระบบครั้งถัดไป",
+  crit_pwMinHint: "4–32 ตัวอักษร รหัสผ่านปัจจุบันยังใช้ได้ มีผลเมื่อตั้งรหัสใหม่ การรีเซ็ตจะได้ตัวเลขสุ่ม 4 หลักทุกครั้ง และสมาชิกต้องตั้งรหัสใหม่ในการเข้าสู่ระบบครั้งถัดไป",
   crit_confirmTitle: "บันทึกการตั้งค่า",
   crit_confirm: "เมื่อบันทึก คะแนน ผลตัดสิน และอันดับเดิมจะคำนวณใหม่ตามเกณฑ์ใหม่ทันที",
   crit_saved: "บันทึกแล้ว เกณฑ์ใหม่มีผลทันที",
@@ -2957,6 +2957,7 @@ const th: Translation = {
   ex_err_ex_app_closed: "การสอบในแอปยังไม่เปิด",
   ex_err_ex_bad_minutes: "ใส่ 1–300 นาที (ขยาย 1–60)",
   ex_err_ex_bad_code: "รหัสเข้าสอบไม่ถูกต้อง",
+  ex_err_too_many_tries: "ใส่รหัสเข้าสอบผิดหลายครั้ง กรุณารอ 10 นาทีและตรวจสอบรหัสกับครู",
   ex_err_ex_has_paper: "ข้อสอบนี้มีผลสอบกระดาษแล้ว แจ้งครู",
   ex_err_ex_submitted: "ส่งแล้ว",
   ex_err_ex_time_over: "หมดเวลาสอบ",

@@ -80,7 +80,8 @@ def _gather(book, period):
     bid = f"eq.{book['id']}"
     attempts = []
     for r in select_all("daily_answers", {"book_id": bid, **since,
-                                          "select": "user_id,question_id,kind,answer,score,correct,created_at"}):
+                                          "select": "user_id,question_id,kind,answer,score,correct,created_at",
+                                          "order": "user_id.asc,day.asc,question_id.asc"}):
         if r.get("score") is None:  # 채점 대기
             continue
         attempts.append({"user_id": r["user_id"], "qid": r["question_id"], "src": "daily", "kind": r.get("kind"),
@@ -88,7 +89,8 @@ def _gather(book, period):
                          "correct": int(r["score"]) >= daily.PASS_SCORE, "at": r.get("created_at") or ""})
     try:
         for r in select_all("tutor_answers", {"book_id": bid, **since,
-                                              "select": "user_id,question_id,kind,answer,correct,created_at"}):
+                                              "select": "user_id,question_id,kind,answer,correct,created_at",
+                                              "order": "id.asc"}):
             if r.get("correct") is None:  # 채점 대기 (대화 중 단답형)
                 continue
             ok = bool(r["correct"])
@@ -99,7 +101,8 @@ def _gather(book, period):
         print("[board] 웰디 문제 기록 못 읽음", str(e)[:160], flush=True)
     try:  # T5 수업 중 돌발 OX (맞으면 10점)
         for r in select_all("live_ox_answers", {"book_id": bid, **since,
-                                                "select": "user_id,question_id,answer,correct,created_at"}):
+                                                "select": "user_id,question_id,answer,correct,created_at",
+                                                "order": "quiz_id.asc,user_id.asc"}):
             if not r.get("question_id"):
                 continue
             ok = bool(r.get("correct"))
@@ -112,13 +115,14 @@ def _gather(book, period):
     # 🔥 연속 일수용: 최근 60일 매일 문제 푼 날 (교재 상관없이, daily.streak_of 와 같은 기준)
     day0 = (daily.today() - timedelta(days=STREAK_DAYS)).isoformat()
     days = {}
-    for r in select_all("daily_answers", {"day": f"gte.{day0}", "select": "user_id,day"}):
+    for r in select_all("daily_answers", {"day": f"gte.{day0}", "select": "user_id,day",
+                                         "order": "user_id.asc,day.asc,question_id.asc"}):
         d = days.setdefault(r["user_id"], {})
         d[r["day"]] = d.get(r["day"], 0) + 1
     try:
         msgs = select_all("tutor_messages", {"book_id": bid, "kind": f"in.({','.join(TOPIC_KINDS)})",
                                              **since, "select": "id,user_id,lang,question,answer,pages,topic,created_at",
-                                             "order": "created_at.desc"})
+                                             "order": "created_at.desc,id.desc"})
     except Exception as e:  # noqa: BLE001  (step12 SQL 전이면 topic 칸이 없다)
         print("[board] 웰디 질문 못 읽음", str(e)[:160], flush=True)
         msgs = []
@@ -177,7 +181,7 @@ def growth(attempts, who, students):
 def course_battle(firsts_all, students):
     """과정 대항전: 과정마다 교육생 수·참여율·1인 평균 푼 수·평균 정답률·1인 평균 점수."""
     courses = store.select("courses", {"active": "is.true", "select": "id,name,sort", "order": "sort.asc"})
-    links = select_all("user_courses", {"select": "user_id,course_id"})
+    links = select_all("user_courses", {"select": "user_id,course_id", "order": "user_id.asc,course_id.asc"})
     members = {}
     for r in links:
         if r["user_id"] in students:
@@ -213,7 +217,7 @@ def staff_view(firsts_all, who, students, days, qinfo, units, course, period="we
     courses = store.select("courses", {"active": "is.true", "select": "id,name,sort", "order": "sort.asc"})
     if course != "all":
         courses = [c for c in courses if c["id"] == course]
-    links = select_all("user_courses", {"select": "user_id,course_id"})
+    links = select_all("user_courses", {"select": "user_id,course_id", "order": "user_id.asc,course_id.asc"})
     weak = []
     for c in courses:
         m = {r["user_id"] for r in links if r["course_id"] == c["id"] and r["user_id"] in students}
@@ -245,7 +249,7 @@ def staff_view(firsts_all, who, students, days, qinfo, units, course, period="we
 
 def _students():
     return {u["id"]: u for u in select_all("users", {"role": "eq.student", "status": "eq.active",
-                                                      "select": "id,name,avatar_path"})}
+                                                      "select": "id,name,avatar_path", "order": "id.asc"})}
 
 
 def _scope(course):

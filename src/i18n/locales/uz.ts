@@ -182,7 +182,7 @@ const uz: Translation = {
   teacher_lastScore: "So'nggi ball",
   teacher_submissions: "{{count}} ta tahlil",
   teacher_frequentDefect: "Ko'p uchraydigan nuqson",
-  teacher_avgScore: "O'rtacha ball",
+  teacher_avgScore: "Umumiy o'rtacha",
   teacher_studentCount: "{{count}} tinglovchi",
 
   staff_title: "Kurslar paneli",
@@ -226,6 +226,7 @@ const uz: Translation = {
 
   admin_approveStudents: "Tinglovchi ro'yxatdan o'tganda tasdiqlash kerak",
   admin_approveStaff: "O'qituvchi va xodim ro'yxatdan o'tganda tasdiqlash kerak",
+  admin_approveStaffHint: "Xavfsizlik uchun o'qituvchi va xodim ro'yxatdan o'tishi doim tasdiqni talab qiladi (o'chirib bo'lmaydi).",
   admin_approveHint: "O'chirilgan bo'lsa, yangi hisob darhol ishlaydi (standart).",
 
   settings_title: "Sozlamalar",
@@ -393,6 +394,7 @@ const uz: Translation = {
   auth_err_mail_not_configured: "Email yuborish hali sozlanmagan. Administratorga murojaat qiling.",
   auth_err_mail_failed: "Email yuborib bo'lmadi. Keyinroq qayta urinib ko'ring.",
   auth_err_too_soon: "1 daqiqadan keyin qayta urinib ko'ring.",
+  auth_err_too_many_tries: "Juda ko'p noto'g'ri urinish. {{minutes}} daqiqadan keyin qayta urinib ko'ring.",
   auth_err_bad_code: "Kod noto'g'ri.",
   auth_err_code_expired: "Kod muddati tugagan. Yangisini oling.",
   auth_err_wrong_password: "Parol noto'g'ri.",
@@ -553,9 +555,7 @@ const uz: Translation = {
   crit_password: "Parol",
   crit_pwMin: "Eng kam uzunlik",
   crit_unitChars: "belgi",
-  crit_pwMinHint: "0 = qoida yo'q (joriy parollar ishlayveradi; yangisini qo'yganda qo'llanadi).",
-  crit_resetPw: "Tiklash paroli",
-  crit_resetPwHint: "A'zo paroli tiklanganda shu bo'ladi; keyingi kirishda yangisini qo'yishi kerak.",
+  crit_pwMinHint: "4–32 belgi. Hozirgi parollar ishlayveradi; yangisi qo'yilganda qo'llanadi. Har safar tiklashda tasodifiy 4 xonali raqam beriladi va a'zo keyingi kirishda yangi parol qo'yadi.",
   crit_confirmTitle: "Sozlamalarni saqlash",
   crit_confirm: "Saqlansa, eski ballar, xulosalar va reyting yangi mezon bilan darhol qayta hisoblanadi.",
   crit_saved: "Saqlandi. Yangi mezonlar hozirdan amal qiladi.",
@@ -2957,6 +2957,7 @@ const uz: Translation = {
   ex_err_ex_app_closed: "Ilova imtihoni ochiq emas.",
   ex_err_ex_bad_minutes: "1–300 daqiqa kiriting (uzaytirish 1–60).",
   ex_err_ex_bad_code: "Kirish kodi noto'g'ri.",
+  ex_err_too_many_tries: "Kirish kodi ko'p marta noto'g'ri kiritildi. 10 daqiqa kuting va kodni o'qituvchidan so'rang.",
   ex_err_ex_has_paper: "Bu imtihonda qog'oz natija bor. O'qituvchiga ayting.",
   ex_err_ex_submitted: "Allaqachon topshirilgan.",
   ex_err_ex_time_over: "Imtihon vaqti tugadi.",

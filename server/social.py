@@ -128,6 +128,8 @@ def gallery(bg: BackgroundTasks, course: str = "all", process: str = "", positio
         params["user_id"] = _in(members)
     rows = store.select("submissions", params)
     page_full = len(rows) >= int(params["limit"])
+    # 다음 쪽은 숨긴 사진까지 포함한 마지막 행 기준 (숨긴 사진만 있는 쪽에서 멈추지 않게)
+    next_before = rows[-1].get("created_at") if rows else None
     rows = [r for r in rows if not assessment.hidden_now(r)]  # 평가 기간 중인 평가 사진은 숨김
     ids = [r["id"] for r in rows]
     uids = [r["user_id"] for r in rows]
@@ -159,7 +161,7 @@ def gallery(bg: BackgroundTasks, course: str = "all", process: str = "", positio
             "reactions": _count(rs), "my_reaction": next((x["emoji"] for x in rs if x["user_id"] == user["id"]), None),
             "comment_count": sum(1 for c in comments if c["submission_id"] == r["id"]),
         })
-    return {"items": items, "more": page_full}
+    return {"items": items, "more": page_full, "next": next_before}
 
 
 def _count(rs):
@@ -346,7 +348,7 @@ def ranking(bg: BackgroundTasks, process: str = "", position: str = "", period: 
     if work_type not in ("", "plate", "pipe"):  # "" = 평판·배관 합쳐서 각자 최고 점수 (박사 2026-11-22)
         _err(400, "bad_work_type")
     params = {"status": "eq.ok", "user_id": "not.is.null", "select": store.LIST_SELECT,
-              "order": "created_at.asc", "limit": "20000", "or": assessment.not_hidden_filter()}
+              "order": "created_at.asc,id.asc", "or": assessment.not_hidden_filter()}
     if work_type:
         params["work_type"] = f"eq.{work_type}"
     if process:
@@ -362,7 +364,8 @@ def ranking(bg: BackgroundTasks, process: str = "", position: str = "", period: 
         if not members:
             return {"rows": [], "me": None, "total": 0}
         params["user_id"] = _in(members)
-    rows = [r for r in store.select("submissions", params) if not assessment.hidden_now(r)]
+    # 1000장씩 나눠 끝까지 읽는다 (한 번에는 1000장까지만 와서 최근 점수가 빠졌음, 점검 고4)
+    rows = [r for r in store.select_all("submissions", params) if not assessment.hidden_now(r)]
     users = {u["id"]: u for u in store.select("users", {"id": _in(list({r["user_id"] for r in rows})),
                                                          "select": "id,name,role,status,avatar_path"})} if rows else {}
     crit = scoring.criteria()

@@ -239,7 +239,7 @@ export class NetworkError extends Error {
   constructor(
     public code: string,
     public status = 0,
-    public detail: { code?: string; limit?: number; min?: number } | null = null,
+    public detail: { code?: string; limit?: number; min?: number; wait?: number } | null = null,
   ) {
     super(code);
   }
@@ -275,7 +275,7 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 3000
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     console.warn(`[api] ${path} 서버 오류 ${res.status}:`, body.slice(0, 300));
-    let detail: { code?: string; limit?: number; min?: number } | null = null;
+    let detail: { code?: string; limit?: number; min?: number; wait?: number } | null = null;
     try {
       const d = JSON.parse(body)?.detail;
       if (d && typeof d === "object") detail = d;
@@ -555,9 +555,10 @@ export async function deleteAccount(password: string): Promise<void> {
 }
 
 /** 서버 오류 → 화면 문구 키 (auth_err_...) 와 값 */
-export function authErrorKey(e: unknown): { key: string; values: { min?: number } } {
+export function authErrorKey(e: unknown): { key: string; values: { min?: number; minutes?: number } } {
   if (e instanceof NetworkError && e.detail?.code) {
-    return { key: `auth_err_${e.detail.code}`, values: { min: e.detail.min } };
+    const wait = Number(e.detail.wait) || 0;
+    return { key: `auth_err_${e.detail.code}`, values: { min: e.detail.min, minutes: Math.max(1, Math.ceil(wait / 60)) } };
   }
   return { key: "error_network", values: {} };
 }
@@ -596,6 +597,7 @@ export type CourseCard = {
   student_count: number;
   pending_count: number;
   weekly_submissions: number;
+  scored_count?: number;
   avg_score: number | null;
 };
 export type StudentCard = {
@@ -707,7 +709,7 @@ export type GalleryItem = {
 export function getGallery(q: { course?: string; process?: string; position?: string; before?: string; work_type?: string }) {
   const p = new URLSearchParams();
   Object.entries(q).forEach(([k, v]) => v && p.set(k, v));
-  return request<{ items: GalleryItem[]; more: boolean }>(`/gallery?${p.toString()}`, {}, BOARD_TIMEOUT);
+  return request<{ items: GalleryItem[]; more: boolean; next?: string | null }>(`/gallery?${p.toString()}`, {}, BOARD_TIMEOUT);
 }
 
 export type CommentItem = {
@@ -793,7 +795,7 @@ export type AdminSettings = {
   /** 이론 시험 서술형 AI 예비 채점 켜기 (비용 발생, 기본 끔) */
   exam_ai_mark?: boolean;
   password_min_length: number;
-  reset_password: string;
+  reset_password?: string; // 예전 서버 호환 (이제 안 씀)
   updated_at?: string | null;
   updated_by?: string | null;
   /** 과정 종합 평가표 AI 최종 의견 (비용, 기본 끔) */

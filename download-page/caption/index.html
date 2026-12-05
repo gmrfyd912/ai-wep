@@ -251,6 +251,7 @@ async function poll() {
   try {
     const r = await fetch(API + "/caption/" + code + "?langs=" + cfg.langs.join(","), {cache: "no-store"});
     if (r.status === 404) return leave("코드가 맞지 않거나 수업이 끝났어요. 휴대폰의 자막 코드를 다시 확인해 주세요.");
+    if (r.status === 429) return leave("코드를 여러 번 틀려서 잠깐 멈췄어요. 10분 뒤에 다시 넣어 주세요.");
     if (!r.ok) throw new Error(r.status);
     fails = 0;
     const d = await r.json();
@@ -347,6 +348,7 @@ const tryJoin = async () => {
   try {
     const r = await fetch(API + "/caption/" + c, {cache: "no-store"});
     if (r.status === 404) return ($("jmsg").textContent = "코드가 맞지 않아요. 휴대폰의 수업 듣기 화면에서 자막 코드를 확인해 주세요.");
+    if (r.status === 429) return ($("jmsg").textContent = "코드를 여러 번 틀려서 잠깐 멈췄어요. 10분 뒤에 다시 넣어 주세요.");
     if (!r.ok) throw new Error(r.status);
     $("jmsg").textContent = "";
     join(c);

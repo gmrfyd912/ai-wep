@@ -182,7 +182,7 @@ const vi: Translation = {
   teacher_lastScore: "Điểm gần nhất",
   teacher_submissions: "{{count}} lần phân tích",
   teacher_frequentDefect: "Khuyết tật thường gặp",
-  teacher_avgScore: "Điểm trung bình",
+  teacher_avgScore: "TB toàn bộ",
   teacher_studentCount: "{{count}} học viên",
 
   staff_title: "Bảng khóa học",
@@ -226,6 +226,7 @@ const vi: Translation = {
 
   admin_approveStudents: "Cần phê duyệt khi học viên đăng ký",
   admin_approveStaff: "Cần phê duyệt khi giáo viên và nhân viên đăng ký",
+  admin_approveStaffHint: "Đăng ký giảng viên và nhân viên hành chính luôn cần phê duyệt để bảo mật (không thể tắt).",
   admin_approveHint: "Khi tắt, tài khoản mới dùng được ngay (mặc định).",
 
   settings_title: "Cài đặt",
@@ -393,6 +394,7 @@ const vi: Translation = {
   auth_err_mail_not_configured: "Chức năng gửi email chưa sẵn sàng. Hãy liên hệ quản trị viên.",
   auth_err_mail_failed: "Không gửi được email. Hãy thử lại sau.",
   auth_err_too_soon: "Hãy thử lại sau 1 phút.",
+  auth_err_too_many_tries: "Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau {{minutes}} phút.",
   auth_err_bad_code: "Sai mã.",
   auth_err_code_expired: "Mã đã hết hạn. Hãy nhận mã mới.",
   auth_err_wrong_password: "Sai mật khẩu.",
@@ -553,9 +555,7 @@ const vi: Translation = {
   crit_password: "Mật khẩu",
   crit_pwMin: "Độ dài tối thiểu",
   crit_unitChars: "ký tự",
-  crit_pwMinHint: "0 = không quy tắc (mật khẩu hiện tại vẫn dùng được; áp dụng khi đặt mật khẩu mới).",
-  crit_resetPw: "Mật khẩu đặt lại",
-  crit_resetPwHint: "Khi đặt lại mật khẩu thành viên sẽ dùng giá trị này; họ phải đặt mật khẩu mới ở lần đăng nhập tới.",
+  crit_pwMinHint: "4–32 ký tự. Mật khẩu hiện tại vẫn dùng được; áp dụng khi đặt mật khẩu mới. Mỗi lần đặt lại sẽ tạo 4 chữ số ngẫu nhiên, và thành viên đặt mật khẩu mới ở lần đăng nhập sau.",
   crit_confirmTitle: "Lưu cài đặt",
   crit_confirm: "Khi lưu, điểm, phán định và xếp hạng cũ được tính lại ngay theo tiêu chí mới.",
   crit_saved: "Đã lưu. Tiêu chí mới áp dụng ngay.",
@@ -2957,6 +2957,7 @@ const vi: Translation = {
   ex_err_ex_app_closed: "Bài thi ứng dụng chưa mở.",
   ex_err_ex_bad_minutes: "Nhập 1–300 phút (gia hạn 1–60).",
   ex_err_ex_bad_code: "Mã vào thi không đúng.",
+  ex_err_too_many_tries: "Nhập sai mã vào thi quá nhiều lần. Hãy đợi 10 phút và hỏi lại giảng viên.",
   ex_err_ex_has_paper: "Bài thi này đã có kết quả thi giấy. Hãy báo giáo viên.",
   ex_err_ex_submitted: "Đã nộp rồi.",
   ex_err_ex_time_over: "Hết giờ thi.",

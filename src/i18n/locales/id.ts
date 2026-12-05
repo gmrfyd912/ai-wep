@@ -182,7 +182,7 @@ const id: Translation = {
   teacher_lastScore: "Skor terbaru",
   teacher_submissions: "{{count}} analisis",
   teacher_frequentDefect: "Cacat yang sering muncul",
-  teacher_avgScore: "Skor rata-rata",
+  teacher_avgScore: "Rata-rata total",
   teacher_studentCount: "{{count}} peserta",
 
   staff_title: "Papan kursus",
@@ -226,6 +226,7 @@ const id: Translation = {
 
   admin_approveStudents: "Wajib persetujuan untuk pendaftaran peserta",
   admin_approveStaff: "Wajib persetujuan untuk pendaftaran instruktur dan staf",
+  admin_approveStaffHint: "Pendaftaran instruktur dan staf selalu perlu persetujuan demi keamanan (tidak bisa dimatikan).",
   admin_approveHint: "Jika mati, akun baru langsung bisa digunakan (bawaan).",
 
   settings_title: "Pengaturan",
@@ -393,6 +394,7 @@ const id: Translation = {
   auth_err_mail_not_configured: "Pengiriman email belum disiapkan. Hubungi administrator.",
   auth_err_mail_failed: "Gagal mengirim email. Coba lagi nanti.",
   auth_err_too_soon: "Coba lagi dalam 1 menit.",
+  auth_err_too_many_tries: "Terlalu banyak percobaan salah. Coba lagi dalam {{minutes}} menit.",
   auth_err_bad_code: "Kode salah.",
   auth_err_code_expired: "Kode kedaluwarsa. Minta kode baru.",
   auth_err_wrong_password: "Kata sandi salah.",
@@ -553,9 +555,7 @@ const id: Translation = {
   crit_password: "Kata sandi",
   crit_pwMin: "Panjang minimum",
   crit_unitChars: "karakter",
-  crit_pwMinHint: "0 = tanpa aturan (kata sandi saat ini tetap berlaku; berlaku saat membuat yang baru).",
-  crit_resetPw: "Kata sandi reset",
-  crit_resetPwHint: "Saat direset, kata sandi anggota menjadi nilai ini; mereka harus membuat yang baru saat login berikutnya.",
+  crit_pwMinHint: "4–32 karakter. Kata sandi saat ini tetap bisa dipakai; berlaku saat membuat yang baru. Setiap reset memberi 4 angka acak, dan anggota membuat kata sandi baru saat login berikutnya.",
   crit_confirmTitle: "Simpan pengaturan",
   crit_confirm: "Menyimpan akan langsung menghitung ulang nilai, putusan, dan peringkat lama dengan aturan baru.",
   crit_saved: "Tersimpan. Aturan baru berlaku sekarang.",
@@ -2957,6 +2957,7 @@ const id: Translation = {
   ex_err_ex_app_closed: "Ujian aplikasi belum dibuka.",
   ex_err_ex_bad_minutes: "Isi 1–300 menit (perpanjang 1–60).",
   ex_err_ex_bad_code: "Kode masuk salah.",
+  ex_err_too_many_tries: "Terlalu sering salah kode masuk. Tunggu 10 menit dan tanyakan kode ke instruktur.",
   ex_err_ex_has_paper: "Ujian ini sudah ada hasil kertas. Beri tahu guru.",
   ex_err_ex_submitted: "Sudah dikirim.",
   ex_err_ex_time_over: "Waktu ujian habis.",
