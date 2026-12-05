@@ -1,89 +1,175 @@
 import { useEffect } from "react";
-import { View } from "react-native";
+import { Image, View } from "react-native";
 import Animated, {
   Easing,
   cancelAnimation,
   useAnimatedProps,
+  useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withRepeat,
   withTiming,
+  type SharedValue,
 } from "react-native-reanimated";
-import Svg, { Circle, G, Path, Rect } from "react-native-svg";
+import Svg, { Circle, Defs, G, Path, RadialGradient, Stop } from "react-native-svg";
 
-import { colors } from "@/theme";
-
-const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+const AnimatedG = Animated.createAnimatedComponent(G);
 
-/** W 모양 비드 선 (길이 약 188) */
-const W_PATH = "M18 38 L38 86 L60 50 L82 86 L102 38";
-const W_LEN = 190;
-const RAYS = "M102 24v-8M113 31l6-5M116 42h8M91 31l-6-5";
+/** 박사가 고른 로고 그림 (회로 두뇌 + 용접 마스크 + 토치 불꽃). 앱 아이콘·시작 화면도 같은 그림 */
+const ART = require("../../assets/logo/logo-art.jpg");
+/** 그림에서 회로 선만 뽑은 밝은 층 — 빛 띠가 지나갈 때만 보임 */
+const CIRCUIT = require("../../assets/logo/logo-circuit.png");
+/** 그림 바탕색 (그림 가장자리와 이어지게) */
+export const LOGO_BG = "#040E29";
 
-/** 한 바퀴 시간 (ms). 서버를 기다리는 동안은 더 빨리 돌아서 "준비 중"임을 보여 줌 */
-const CYCLE = 3200;
-const CYCLE_WAITING = 1800;
-/** 한 바퀴 안의 구간 (0~1): 비드 그리기 → 불꽃 튐 → 잠깐 머묾 → 흐려지며 처음으로 */
-const DRAW_END = 0.3;
-const FADE_START = 0.9;
+/** 그림 좌표(700×700)에서 아크 불꽃 한가운데 */
+const ARC_X = 430;
+const ARC_Y = 553;
+
+/** 회로 빛 흐름 한 번 (ms). 서버를 기다리는 동안은 더 빨리 흘러서 "준비 중"임을 보여 줌 */
+const FLOW = 3400;
+const FLOW_WAITING = 1700;
+/** 불꽃 반짝임 한 바퀴 (ms) */
+const FLICKER = 2400;
+const FLICKER_WAITING = 1200;
+
+/** 빛 띠를 몇 겹으로 나눠 가장자리를 부드럽게 (가운데 밝고 위아래로 흐려짐) */
+const BANDS = [0.2, 0.45, 0.75, 1, 0.75, 0.45, 0.2];
+const BAND_PART = 0.05; // 띠 한 겹 높이 = 로고 크기 × 0.05
+
+/** 튀는 불똥: 방향(도), 거리(그림 좌표), 시작 어긋남, 크기 */
+const SPARKS: [number, number, number, number][] = [
+  [-20, 150, 0.0, 5],
+  [10, 170, 0.35, 4],
+  [-45, 130, 0.6, 4],
+  [35, 120, 0.15, 3.5],
+  [-5, 190, 0.8, 3],
+  [-70, 100, 0.5, 3.5],
+  [60, 110, 0.7, 3],
+  [200, 90, 0.25, 3],
+];
 
 /**
- * 앱 로고 "아크 W": W.E.P 의 W 를 용접 비드로 그리고 끝에서 불꽃이 튄다.
- * 그림 파일 없이 코드로 그려서 로그인 화면이 느려지지 않는다.
- * 박사 결정 2026-11-29: 로고는 계속 움직인다 (그리기 → 불꽃 → 머묾 → 다시).
+ * 앱 로고: 박사가 고른 그림 위에 코드로 가벼운 움직임만 얹는다 (박사 결정 2026-12-05).
+ * - 회로 선을 따라 빛 띠가 위에서 아래(토치 쪽)로 흐른다.
+ * - 토치 끝 아크 불꽃이 반짝이고 불똥이 튄다.
  * 움직임은 휴대폰 화면 그리기 쪽(reanimated)에서 돌아서 입력·서버 연결을 막지 않는다.
- * - animate=false 또는 기기에서 "동작 줄이기"를 켜면 멈춘 그림만 보여 준다.
+ * animate=false 또는 기기에서 "동작 줄이기"를 켜면 멈춘 그림만 보여 준다.
  */
 export function Logo({ size = 112, animate = true, waiting = false }: { size?: number; animate?: boolean; waiting?: boolean }) {
   const reduced = useReducedMotion();
   const still = !animate || reduced;
-  // 한 바퀴 진행 (0 → 1, 끝없이 반복). 멈춘 그림은 불꽃까지 다 보이는 순간(0.5)
-  const t = useSharedValue(still ? 0.5 : 0);
+  const flow = useSharedValue(0);
+  const flick = useSharedValue(0);
 
   useEffect(() => {
     if (still) {
-      cancelAnimation(t);
-      t.value = 0.5;
+      cancelAnimation(flow);
+      cancelAnimation(flick);
       return;
     }
-    t.value = 0;
-    t.value = withRepeat(withTiming(1, { duration: waiting ? CYCLE_WAITING : CYCLE, easing: Easing.linear }), -1, false);
-    return () => cancelAnimation(t);
-  }, [still, waiting, t]);
+    flow.value = 0;
+    flick.value = 0;
+    flow.value = withRepeat(withTiming(1, { duration: waiting ? FLOW_WAITING : FLOW, easing: Easing.linear }), -1, false);
+    flick.value = withRepeat(withTiming(1, { duration: waiting ? FLICKER_WAITING : FLICKER, easing: Easing.linear }), -1, false);
+    return () => {
+      cancelAnimation(flow);
+      cancelAnimation(flick);
+    };
+  }, [still, waiting, flow, flick]);
 
-  const beadProps = useAnimatedProps(() => {
-    const x = Math.min(t.value / DRAW_END, 1);
-    const fade = t.value > FADE_START ? 1 - (t.value - FADE_START) / (1 - FADE_START) : 1;
-    return { strokeDashoffset: W_LEN * Math.pow(1 - x, 3), strokeOpacity: fade };
-  });
-
-  // 불꽃 크기: 비드를 다 그린 뒤 확 커졌다가 제자리, 머무는 동안 살짝 반짝, 끝에 사라짐
-  // (t 값을 넘겨받는 꼴이어야 웹에서도 t 가 바뀔 때마다 다시 그려짐)
-  const sparkScale = (v: number) => {
-    "worklet";
-    if (v < DRAW_END) return 0;
-    if (v < DRAW_END + 0.06) return ((v - DRAW_END) / 0.06) * 1.25;
-    if (v < DRAW_END + 0.14) return 1.25 - ((v - DRAW_END - 0.06) / 0.08) * 0.25;
-    if (v < FADE_START) return 1 + 0.12 * Math.sin((v - DRAW_END - 0.14) * 40);
-    return Math.max(0, 1 - (v - FADE_START) / (1 - FADE_START));
-  };
-  const coreProps = useAnimatedProps(() => ({ r: 9 * sparkScale(t.value) }));
-  const rayProps = useAnimatedProps(() => ({ strokeOpacity: Math.min(1, sparkScale(t.value)) }));
-
+  const radius = Math.round(size * 0.22);
   return (
-    <View style={{ width: size, height: size }} accessibilityRole="image" accessibilityLabel="AI W.E.P">
-      <Svg width={size} height={size} viewBox="0 0 120 120">
-        <Rect x={0} y={0} width={120} height={120} rx={26} fill={colors.header} />
-        <G transform="translate(3 9) scale(0.9)">
-          <AnimatedPath d={W_PATH} fill="none" stroke="#FF8A1F" strokeWidth={11} strokeLinecap="round" strokeLinejoin="round"
-            strokeDasharray={`${W_LEN} ${W_LEN}`} animatedProps={beadProps} />
-          <AnimatedPath d={W_PATH} fill="none" stroke="#FFD9A8" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"
-            strokeDasharray={`${W_LEN} ${W_LEN}`} opacity={0.9} animatedProps={beadProps} />
-          <AnimatedCircle cx={102} cy={38} fill="#FFF6D8" animatedProps={coreProps} />
-          <AnimatedPath d={RAYS} stroke="#FFE08A" strokeWidth={3} strokeLinecap="round" animatedProps={rayProps} />
-        </G>
-      </Svg>
+    <View
+      style={{ width: size, height: size, borderRadius: radius, overflow: "hidden", backgroundColor: LOGO_BG }}
+      accessibilityRole="image"
+      accessibilityLabel="AI W.E.P"
+    >
+      <Image source={ART} style={{ position: "absolute", width: size, height: size }} />
+      {still ? null : (
+        <>
+          {BANDS.map((o, i) => (
+            <FlowBand key={i} index={i} opacity={o} size={size} flow={flow} />
+          ))}
+          <ArcSpark size={size} t={flick} />
+        </>
+      )}
     </View>
   );
+}
+
+/** 빛 띠 한 겹: 움직이는 창(overflow 숨김) 안에서 회로 층을 거꾸로 움직여 제자리에 보이게 한다 */
+function FlowBand({ index, opacity, size, flow }: { index: number; opacity: number; size: number; flow: SharedValue<number> }) {
+  const h = size * BAND_PART;
+  const total = h * BANDS.length;
+  // 한 바퀴의 앞 70% 동안 위 → 아래로 지나가고, 나머지는 쉼 (화면 밖)
+  const top = (v: number) => {
+    "worklet";
+    const p = Math.min(v / 0.7, 1);
+    return -total + p * (size + total) + index * h;
+  };
+  const outer = useAnimatedStyle(() => ({ transform: [{ translateY: top(flow.value) }] }));
+  const inner = useAnimatedStyle(() => ({ transform: [{ translateY: -top(flow.value) }] }));
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[{ position: "absolute", left: 0, top: 0, width: size, height: h + 0.5, overflow: "hidden", opacity }, outer]}
+    >
+      <Animated.Image source={CIRCUIT} style={[{ position: "absolute", left: 0, top: 0, width: size, height: size }, inner]} />
+    </Animated.View>
+  );
+}
+
+/** 토치 끝 아크: 빛이 깜빡이듯 커졌다 작아지고, 불똥이 바깥으로 튀며 사라진다 */
+function ArcSpark({ size, t }: { size: number; t: SharedValue<number> }) {
+  // 한 바퀴에 딱 맞는 정수 배 사인을 섞어 끊김 없이 깜빡임
+  const flicker = (v: number) => {
+    "worklet";
+    const a = Math.sin(v * Math.PI * 2 * 3);
+    const b = Math.sin(v * Math.PI * 2 * 7 + 1.3);
+    return 0.72 + 0.18 * a + 0.1 * b;
+  };
+  const glowProps = useAnimatedProps(() => {
+    const f = flicker(t.value);
+    return { r: 70 + 50 * f, opacity: 0.35 + 0.5 * f };
+  });
+  const coreProps = useAnimatedProps(() => ({ r: 16 + 12 * flicker(t.value) }));
+  const starProps = useAnimatedProps(() => ({ opacity: 0.4 + 0.6 * flicker(t.value) }));
+  return (
+    <Svg pointerEvents="none" width={size} height={size} viewBox="0 0 700 700" style={{ position: "absolute", left: 0, top: 0 }}>
+      <Defs>
+        <RadialGradient id="arcGlow" cx="50%" cy="50%" r="50%">
+          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.95} />
+          <Stop offset="0.35" stopColor="#9ED8FF" stopOpacity={0.55} />
+          <Stop offset="1" stopColor="#3A8BFF" stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <AnimatedCircle cx={ARC_X} cy={ARC_Y} fill="url(#arcGlow)" animatedProps={glowProps} />
+      <AnimatedG animatedProps={starProps}>
+        <Path
+          d={`M${ARC_X - 120} ${ARC_Y}H${ARC_X + 120}M${ARC_X} ${ARC_Y - 95}V${ARC_Y + 95}`}
+          stroke="#E8F6FF"
+          strokeWidth={5}
+          strokeLinecap="round"
+        />
+      </AnimatedG>
+      <AnimatedCircle cx={ARC_X} cy={ARC_Y} fill="#FFFFFF" animatedProps={coreProps} />
+      {SPARKS.map((s, i) => (
+        <Spark key={i} spec={s} t={t} />
+      ))}
+    </Svg>
+  );
+}
+
+function Spark({ spec, t }: { spec: [number, number, number, number]; t: SharedValue<number> }) {
+  const [deg, dist, offset, r] = spec;
+  const dx = Math.cos((deg * Math.PI) / 180) * dist;
+  const dy = Math.sin((deg * Math.PI) / 180) * dist;
+  const props = useAnimatedProps(() => {
+    const p = (t.value * 2 + offset) % 1; // 한 바퀴에 두 번 튐
+    const e = 1 - (1 - p) * (1 - p);
+    return { cx: ARC_X + dx * e, cy: ARC_Y + dy * e + 60 * p * p, opacity: p < 0.1 ? p * 10 : 1 - p, r: r * (1 - 0.5 * p) };
+  });
+  return <AnimatedCircle fill="#FFC266" animatedProps={props} />;
 }

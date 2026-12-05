@@ -70,7 +70,7 @@ export default function LoginScreen() {
 
       <View style={styles.brand}>
         {/* 서버를 기다리는 동안 불꽃이 반짝임 */}
-        <Logo size={104} waiting={busy} />
+        <Logo size={128} waiting={busy} />
         <Text style={styles.logo}>AI W.E.P</Text>
         <Text style={styles.sub}>{t("common_appSubtitle")}</Text>
       </View>

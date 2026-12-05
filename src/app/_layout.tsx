@@ -159,7 +159,7 @@ function StartingView() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.header, justifyContent: "center", alignItems: "center", gap: 24 }}>
       <StatusBar style="light" />
-      <Logo size={120} />
+      <Logo size={180} />
       <ActivityIndicator color={colors.primary} />
     </View>
   );
