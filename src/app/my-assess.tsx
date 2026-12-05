@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { Card, EmptyView, ErrorRetry, LoadingView, Screen } from "@/components/ui";
 import { getMyAssess, getMyExamResults, type MyAssess, type MyExamResult } from "@/lib/api";
+import { useRoleGuide } from "@/lib/guide";
 import { colors, font, radius, scoreColor, space } from "@/theme";
 
 /** 교육생: 내 평가 점수 (교사가 확정한 점수만, 반영 점수 = 점수 × 가중치 ÷ 100) */
@@ -24,6 +25,7 @@ export default function MyAssessScreen() {
       .catch(() => undefined);
   }, []);
   useFocusEffect(load);
+  useRoleGuide("myAssess", !!d);
 
   if (failed && !d) return <Screen><ErrorRetry onRetry={load} /></Screen>;
   if (!d) return <Screen><LoadingView /></Screen>;

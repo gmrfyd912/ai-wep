@@ -21,11 +21,11 @@ def main():
     get = lambda h: c.get("/guide", headers=h).json()
 
     assert get(S1) == {"ok": True, "seen": {}, "off": False}
-    assert c.post("/guide/seen", json={"id": "student.home", "ver": 1}, headers=S1).json() == {"ok": True}
-    assert c.post("/guide/seen", json={"id": "student.upload", "ver": 2}, headers=S1).json() == {"ok": True}
+    assert c.post("/guide/seen", json={"id": "student.home", "ver": 1}, headers=S1).json()["ok"]
+    assert c.post("/guide/seen", json={"id": "student.upload", "ver": 2}, headers=S1).json()["ok"]
     assert get(S1)["seen"] == {"student.home": 1, "student.upload": 2}
     assert get(S2)["seen"] == {}, "다른 사람 기억과 섞이면 안 됨"
-    assert c.post("/guide/seen", json={"id": "Bad Name!", "ver": 1}, headers=S1).json() == {"ok": False}
+    assert c.post("/guide/seen", json={"id": "Bad Name!", "ver": 1}, headers=S1).json()["ok"] is False
 
     assert c.post("/guide/off", json={"off": True}, headers=S1).json() == {"ok": True}
     assert get(S1)["off"] is True and get(S1)["seen"]["student.home"] == 1
@@ -35,6 +35,42 @@ def main():
     c.post("/guide/reset", json={"ids": []}, headers=S1)
     assert get(S1)["seen"] == {}
     assert c.get("/guide").status_code == 401
+
+    # 홈·탭 5개 안내를 끝까지 다 보면 '웰디의 조선소' 보상 (한 번만, 조선소를 시작한 교육생만)
+    import game
+    s1 = next(u for u in db.TABLES["users"] if u["login_id"] == "s1")["id"]
+    added = []
+    game._buildings = lambda u: [{"kind": "hq", "level": 1}] if u == s1 else []
+    game.clip_for = lambda u, reward, bal, cap: dict(reward)
+    game.balance = lambda rows: {}
+    game.ledger = lambda u: []
+    game.caps = lambda b: {}
+    game._add = lambda u, rows, **k: (added.append((u, rows)), db.upsert("game_ledger", [{**r, "user_id": u} for r in rows], "user_id,key", ignore=True))[0]
+    tabs = ["student.home", "student.theory", "student.upload", "student.community", "student.records"]
+    for i, tid in enumerate(tabs):
+        r = c.post("/guide/seen", json={"id": tid, "ver": 1, "done": True}, headers=S1).json()
+        assert r["ok"] and (r["reward"] is None) == (i < 4), (tid, r)
+    assert r["reward"] == {"steel": 200}, r
+    c.post("/guide/reset", json={"ids": []}, headers=S1)
+    for tid in tabs:
+        r = c.post("/guide/seen", json={"id": tid, "ver": 1, "done": True}, headers=S1).json()
+    assert r["reward"] is None and len(added) == 1, "처음부터 다시 봐도 한 번만"
+    for tid in tabs:   # 조선소를 시작 안 한 사람은 없음
+        r = c.post("/guide/seen", json={"id": tid, "ver": 1, "done": True}, headers=S2).json()
+    assert r["reward"] is None
+    c.post("/guide/reset", json={"ids": []}, headers=S1)
+    db.TABLES["game_ledger"] = []
+    for tid in tabs:   # 그만 보기(done 없음)는 보상 없음
+        r = c.post("/guide/seen", json={"id": tid, "ver": 1}, headers=S1).json()
+    assert r["reward"] is None
+
+    # 예시 사진으로 연습 분석: 예시 결과 (기록에 안 남음)
+    before = len(db.TABLES.get("submissions", []))
+    r = c.get("/submissions/sample", headers=S1).json()
+    assert r["sample"] and r["status"] == "ok" and r["score"]["score"] > 0 and r["photo_url"].endswith("/sample/photo.jpg"), r
+    assert len(db.TABLES.get("submissions", [])) == before
+    assert c.get("/sample/photo.jpg").status_code == 200 and c.get("/sample/x.jpg").status_code == 404
+    assert c.get("/submissions/sample").status_code == 401
 
     # 표가 없을 때 (SQL 실행 전): 오류 없이 빈 값, 저장은 ok False
     real = store.select
@@ -46,7 +82,7 @@ def main():
     store.select = broken
     guide.store.select = broken
     assert get(S1) == {"ok": False, "seen": {}, "off": False}
-    assert c.post("/guide/seen", json={"id": "student.home", "ver": 1}, headers=S1).json() == {"ok": False}
+    assert c.post("/guide/seen", json={"id": "student.home", "ver": 1}, headers=S1).json()["ok"] is False
     store.select = real
     guide.store.select = real
     print("guide_check OK")

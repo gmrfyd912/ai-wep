@@ -5,8 +5,10 @@ import { useTranslation } from "react-i18next";
 
 import { lessonDate } from "@/app/lesson";
 import { SummaryBody } from "@/components/SummaryBody";
+import { Spot } from "@/components/Guide";
 import { AppButton, Card, ErrorRetry, LoadingView, Screen } from "@/components/ui";
 import { getLessonSummary, getMyLessonQuiz, type LessonSummary, type MyLessonQuiz } from "@/lib/api";
+import { useRoleGuide } from "@/lib/guide";
 import { useSession } from "@/state/session";
 import { colors, font } from "@/theme";
 
@@ -31,6 +33,7 @@ export default function LessonSummaryView() {
   useEffect(load, [load]);
   // 복습 문제 (교육생): 풀고 돌아오면 결과가 바로 보이게 화면에 들어올 때마다 다시 읽는다
   const [quiz, setQuiz] = useState<MyLessonQuiz | null>(null);
+  useRoleGuide("summary", !!s);
   useFocusEffect(
     useCallback(() => {
       if (teach) return;
@@ -53,8 +56,11 @@ export default function LessonSummaryView() {
         <Text style={styles.meta}>{`${lessonDate(s.lesson_at, i18n.language)} · ${s.course_name}`}</Text>
         {s.translated ? <Text style={styles.meta}>{t("lsum_translated")}</Text> : null}
       </Card>
-      <SummaryBody s={s} />
+      <Spot id="lsum.body">
+        <SummaryBody s={s} />
+      </Spot>
       {quiz && quiz.total > 0 ? (
+        <Spot id="lsum.quiz">
         <Card style={{ gap: 8 }}>
           <Text style={styles.quizHead}>{t("lq_studentTitle", { n: quiz.total })}</Text>
           <Text style={styles.meta}>
@@ -67,6 +73,7 @@ export default function LessonSummaryView() {
             onPress={() => router.push({ pathname: "/lesson-quiz", params: { id: s.id } })}
           />
         </Card>
+        </Spot>
       ) : null}
       {i18n.language !== "ko" ? (
         <AppButton label={orig ? t("lsum_showMine") : t("lsum_showKo")} icon="language-outline" variant="secondary" onPress={() => setOrig(!orig)} />

@@ -7,8 +7,10 @@ import { useTranslation } from "react-i18next";
 
 import { voiceLang } from "@/components/StudyBuddy";
 import { MarkableText, SentenceMarkBar, useSentenceMark } from "@/components/MarkableText";
+import { Spot } from "@/components/Guide";
 import { AppButton, Card, Screen } from "@/components/ui";
 import { markClassCaption, readClassCaption } from "@/lib/api";
+import { useRoleGuide } from "@/lib/guide";
 import { useClassCaption } from "@/lib/classCaption";
 import { fontScale } from "@/lib/fontScale";
 import { colors, radius, space } from "@/theme";
@@ -56,6 +58,7 @@ export default function ClassCaptionScreen() {
   const [voice, setVoice] = useState(false);
   const [noVoice, setNoVoice] = useState(false);
   const [marked, setMarked] = useState(false);
+  useRoleGuide("caption", !!cap && !!text.ko);
 
   const hist = useRef({ ko: "", tr: "" });
   const since = useRef<Record<string, number>>({});
@@ -247,13 +250,13 @@ export default function ClassCaptionScreen() {
   return (
     <Screen scroll={false}>
       <View style={styles.wrap}>
-        <View style={styles.bar}>
+        <Spot id="cc.bar" style={styles.bar}>
           <Text style={styles.course} numberOfLines={1}>{cap.course}{label ? ` · ${label}` : ""}</Text>
           <View style={styles.fsBtn}><AppButton label="A−" variant="secondary" disabled={pref.fs <= 0} onPress={() => save({ ...pref, fs: pref.fs - 1 })} /></View>
           <View style={styles.fsBtn}><AppButton label="A＋" variant="secondary" disabled={pref.fs >= FS.length - 1} onPress={() => save({ ...pref, fs: pref.fs + 1 })} /></View>
-        </View>
+        </Spot>
         {mine ? (
-          <View style={styles.opts}>
+          <Spot id="cc.opts" style={styles.opts}>
             <View style={styles.opt}>
               <Text style={styles.optLabel}>{t("cc_showKo")}</Text>
               <Switch value={pref.ko} onValueChange={(b) => save({ ...pref, ko: b })} trackColor={{ true: colors.primary, false: colors.border }} thumbColor={colors.card} accessibilityLabel={t("cc_showKo")} />
@@ -268,7 +271,7 @@ export default function ClassCaptionScreen() {
                 <Switch value={pref.fast} onValueChange={(b) => save({ ...pref, fast: b })} trackColor={{ true: colors.primary, false: colors.border }} thumbColor={colors.card} accessibilityLabel={t("cc_fast")} />
               </View>
             ) : null}
-          </View>
+          </Spot>
         ) : null}
         {voice ? <Text style={styles.hint}>{t("cc_voiceHint")}</Text> : null}
         {noVoice ? <Text style={[styles.hint, { color: colors.warning }]}>{t("cc_noVoice")}</Text> : null}
@@ -283,6 +286,7 @@ export default function ClassCaptionScreen() {
             </View>
           </View>
         ) : null}
+        <Spot id="cc.box" style={{ flex: 1 }}>
         <ScrollView
           ref={box}
           style={[styles.box, past && styles.boxPast]}
@@ -296,11 +300,14 @@ export default function ClassCaptionScreen() {
             <Text style={styles.part}>{mainPart}</Text>
           </MarkableText>
         </ScrollView>
+        </Spot>
         {text.base !== null && !sm.pick && !sm.note && main ? <Text style={styles.hint}>{t("cc_markHint")}</Text> : null}
         <SentenceMarkBar m={sm} />
         {past ? <AppButton label={t("cc_toLive")} icon="arrow-down-outline" onPress={toLive} /> : null}
         {status === "live" || status === "paused" ? (
-          <AppButton label={marked ? t("cc_marked") : t("cc_mark")} icon={marked ? "checkmark-outline" : "help-circle-outline"} variant="secondary" disabled={marked} onPress={mark} />
+          <Spot id="cc.mark">
+            <AppButton label={marked ? t("cc_marked") : t("cc_mark")} icon={marked ? "checkmark-outline" : "help-circle-outline"} variant="secondary" disabled={marked} onPress={mark} />
+          </Spot>
         ) : null}
       </View>
     </Screen>

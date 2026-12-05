@@ -36,7 +36,8 @@ import {
   type TutorTurn,
 } from "@/lib/api";
 import { WAKE_KEY } from "@/components/WakeListener";
-import { requestTour } from "@/lib/guide";
+import { Spot } from "@/components/Guide";
+import { requestTour, useRoleGuide } from "@/lib/guide";
 import { canListenInline, LEAD_WAKE_RE, MIC_DIAG_KEY, micLog, note, onMicLog, startStream, WAKE_RE, type MicState, type Stream } from "@/lib/listen";
 import { textbookError } from "@/screens/TextbookParts";
 import { useSession } from "@/state/session";
@@ -171,6 +172,7 @@ export default function TutorScreen() {
     }, []), // eslint-disable-line react-hooks/exhaustive-deps
   );
 
+  useRoleGuide("tutor"); // 저절로는 안 나옴 (웰디가 먼저 말하므로), 화면 위 ? 단추로
   const [popular, setPopular] = useState<string[]>([]);
   useEffect(() => {
     getPopularQuestions(lang)
@@ -852,14 +854,22 @@ export default function TutorScreen() {
 
   return (
     <SafeAreaView edges={["left", "right", "bottom"]} style={[styles.root, kb ? { paddingBottom: kb } : null]}>
-      <View style={styles.top}>
+      <Spot id="tutor.buddy" style={styles.top}>
         <StudyBuddy text={line} nonce={nonce} rate={rate} onPress={tapBuddy} onDone={onSpoken} hint={t("tutor_tapHint")} size={kb ? 56 : 72} />
-      </View>
+      </Spot>
 
       <ScrollView ref={list} style={{ flex: 1 }} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
         {msgs.length === 0 && reviewUnits.length ? <ReviewChips units={reviewUnits} onPick={(q) => send(q)} /> : null}
-        {msgs.length === 0 ? <Examples text={t("tutor_examples")} onPick={(q) => send(q)} /> : null}
-        {msgs.length === 0 ? <FaqBox role={user?.role ?? "student"} popular={popular} onPick={(q) => send(q)} /> : null}
+        {msgs.length === 0 ? (
+          <Spot id="tutor.examples">
+            <Examples text={t("tutor_examples")} onPick={(q) => send(q)} />
+          </Spot>
+        ) : null}
+        {msgs.length === 0 ? (
+          <Spot id="tutor.faq">
+            <FaqBox role={user?.role ?? "student"} popular={popular} onPick={(q) => send(q)} />
+          </Spot>
+        ) : null}
         {msgs.map((m) =>
           m.who === "me" ? (
             <View key={m.n} style={styles.meRow}>
@@ -928,7 +938,7 @@ export default function TutorScreen() {
           </Text>
           {left !== null && left <= 10 ? <Text style={styles.small}>{t("tutor_left", { n: left })}</Text> : null}
         </View>
-        <View style={styles.inputRow}>
+        <Spot id="tutor.input" style={styles.inputRow}>
           <TextInput
             ref={input}
             value={text}
@@ -978,13 +988,13 @@ export default function TutorScreen() {
               <Ionicons name="arrow-up" size={20} color={colors.onPrimary} />
             </Pressable>
           )}
-        </View>
-        <View style={styles.toggles}>
+        </Spot>
+        <Spot id="tutor.toggles" style={styles.toggles}>
           {ANDROID && !noVoice ? null : (
             <Toggle label={t("tutor_autoSend")} on={auto} onPress={() => toggle(AUTO_KEY, !auto, setAuto)} />
           )}
           <Toggle label={t("tutor_followOn")} on={follow} onPress={() => toggle(FOLLOW_KEY, !follow, setFollow)} />
-        </View>
+        </Spot>
         {kb ? null : (
           <Pressable onPress={() => setHowTo(!howTo)} hitSlop={8} style={styles.howTo}>
             <Ionicons name="information-circle-outline" size={15} color={colors.muted} />

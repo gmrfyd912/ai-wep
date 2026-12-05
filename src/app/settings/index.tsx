@@ -6,9 +6,11 @@ import { Platform, StyleSheet, Switch, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { Avatar } from "@/components/Avatar";
+import { Spot } from "@/components/Guide";
 import { Card, ListRow, Screen } from "@/components/ui";
 import { LANGUAGES } from "@/i18n";
 import { logout as serverLogout } from "@/lib/api";
+import { useRoleGuide } from "@/lib/guide";
 import { applyNow, checkAndFetch, IS_INSTALLED, isPreview, setPreview, updateDebugLine, verLabel, type CheckResult } from "@/lib/appUpdate";
 import { useSession } from "@/state/session";
 import { FLOAT_KEY, setFloatWeldy } from "@/components/FloatingWeldy";
@@ -20,6 +22,7 @@ import { colors, font, radius, space } from "@/theme";
 export default function SettingsScreen() {
   const { t, i18n } = useTranslation();
   const { user, signOut } = useSession();
+  useRoleGuide("settings", true);
   const langName = LANGUAGES.find((l) => l.code === i18n.language)?.nativeName;
   const [big, setBig] = useState(isBigText());
   const [floatOn, setFloatOn] = useState(true);
@@ -69,6 +72,7 @@ export default function SettingsScreen() {
   return (
     <Screen>
       {user ? (
+        <Spot id="set.profile">
         <Card onPress={() => router.push("/settings/profile")} style={styles.profile}>
           <Avatar url={user.avatar_url} cacheKey={user.avatar_key} name={user.name} size={56} />
           <View style={{ flex: 1 }}>
@@ -80,8 +84,10 @@ export default function SettingsScreen() {
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.faint} />
         </Card>
+        </Spot>
       ) : null}
       <Text style={styles.section}>{t("settings_display")}</Text>
+      <Spot id="set.big">
       <Card style={styles.row}>
         <View style={styles.tile}>
           <Ionicons name="text-outline" size={22} color={colors.primary} />
@@ -98,6 +104,7 @@ export default function SettingsScreen() {
           accessibilityLabel={t("settings_bigText")}
         />
       </Card>
+      </Spot>
       <Card style={styles.row}>
         <View style={styles.tile}>
           <Ionicons name="happy-outline" size={22} color={colors.primary} />
@@ -118,6 +125,7 @@ export default function SettingsScreen() {
         />
       </Card>
       {CAN_WAKE ? (
+        <Spot id="set.wake">
         <Card style={styles.row}>
           <View style={styles.tile}>
             <Ionicons name="mic-outline" size={22} color={colors.primary} />
@@ -137,6 +145,7 @@ export default function SettingsScreen() {
             accessibilityLabel={t("settings_heyWeldy")}
           />
         </Card>
+        </Spot>
       ) : null}
       {CAN_WAKE ? (
         <Card style={styles.row}>
@@ -159,19 +168,25 @@ export default function SettingsScreen() {
           />
         </Card>
       ) : null}
-      <ListRow icon="school-outline" title={t("gd_setTitle")} desc={t("gd_setDesc")} onPress={() => router.push("/settings/guide")} />
-      <ListRow icon="globe-outline" title={t("settings_language")} desc={langName} onPress={() => router.push("/language")} />
+      <Spot id="set.guide">
+        <ListRow icon="school-outline" title={t("gd_setTitle")} desc={t("gd_setDesc")} onPress={() => router.push("/settings/guide")} />
+      </Spot>
+      <Spot id="set.lang">
+        <ListRow icon="globe-outline" title={t("settings_language")} desc={langName} onPress={() => router.push("/language")} />
+      </Spot>
       <Text style={styles.section}>{t("settings_account")}</Text>
       <ListRow icon="key-outline" title={t("pw_title")} onPress={() => router.push("/change-password")} />
       <ListRow icon="shield-outline" title={t("settings_privacy")} onPress={() => router.push("/settings/privacy")} />
       <ListRow icon="log-out-outline" title={t("settings_logout")} onPress={logout} danger />
       <Text style={styles.section}>{t("settings_app")}</Text>
-      <ListRow
-        icon="refresh-outline"
-        title={t("settings_checkUpdate")}
-        desc={updText}
-        onPress={upd === "downloaded" ? applyNow : upd === "checking" ? undefined : checkUpdate}
-      />
+      <Spot id="set.update">
+        <ListRow
+          icon="refresh-outline"
+          title={t("settings_checkUpdate")}
+          desc={updText}
+          onPress={upd === "downloaded" ? applyNow : upd === "checking" ? undefined : checkUpdate}
+        />
+      </Spot>
       {user?.role === "admin" && IS_INSTALLED ? (
         <Card style={styles.row}>
           <View style={styles.tile}>

@@ -4,8 +4,10 @@ import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { Spot } from "@/components/Guide";
 import { Chips, EmptyView, ErrorRetry, LoadingView, Screen } from "@/components/ui";
 import { getPopularQuestions, type PopularCat, type PopularItem } from "@/lib/api";
+import { useRoleGuide } from "@/lib/guide";
 import { colors, font, radius, space } from "@/theme";
 
 const CATS: PopularCat[] = ["all", "theory", "practice", "app"];
@@ -24,6 +26,7 @@ export default function PopularQuestions() {
       .catch(() => setErr(true));
   }, [i18n.language]);
   useFocusEffect(load);
+  useRoleGuide("popular", !!tabs);
 
   const label = (c: PopularCat) => t(`pq_cat_${c}`);
   const list = tabs?.[cat] ?? [];
@@ -31,11 +34,13 @@ export default function PopularQuestions() {
   return (
     <Screen>
       <Text style={styles.lead}>{t("pq_lead")}</Text>
+      <Spot id="pq.tabs">
       <Chips
         options={CATS.map((c) => ({ value: c, label: tabs ? `${label(c)} ${tabs[c]?.length ?? 0}` : label(c) }))}
         value={cat}
         onChange={setCat}
       />
+      </Spot>
       {err ? (
         <ErrorRetry onRetry={load} />
       ) : !tabs ? (
@@ -43,7 +48,7 @@ export default function PopularQuestions() {
       ) : !list.length ? (
         <EmptyView icon="chatbubbles-outline" text={t("pq_empty")} />
       ) : (
-        <View style={styles.card}>
+        <Spot id="pq.list" style={styles.card}>
           {list.map((x, i) => (
             <Pressable
               key={x.q}
@@ -63,7 +68,7 @@ export default function PopularQuestions() {
               <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.primary} />
             </Pressable>
           ))}
-        </View>
+        </Spot>
       )}
       <Text style={styles.note}>{t("pq_note")}</Text>
     </Screen>

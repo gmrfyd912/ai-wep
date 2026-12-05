@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 
 import { AppUpdateGate } from "@/components/AppUpdateGate";
 import { FloatingWeldy } from "@/components/FloatingWeldy";
-import { GuideOverlay } from "@/components/Guide";
+import { GuideHelpButton, GuideOverlay } from "@/components/Guide";
 import { loadGuides } from "@/lib/guide";
 import { WakeListener } from "@/components/WakeListener";
 import { LiveOxPopup } from "@/components/LiveOxPopup";
@@ -74,7 +74,14 @@ function RootStack() {
   if (!ready) return <StartingView />;
   return (
     <>
-    <Stack screenOptions={{ ...headerOptions, headerBackButtonDisplayMode: "minimal" }}>
+    <Stack
+      screenOptions={{
+        ...headerOptions,
+        headerBackButtonDisplayMode: "minimal",
+        // 화면 안내가 있는 화면이면 오른쪽 위 ? 단추 (누르면 그 화면 안내를 처음부터)
+        headerRight: () => <GuideHelpButton color={headerOptions.headerTintColor} />,
+      }}
+    >
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="language" options={{ title: t("language_title") }} />
       <Stack.Screen name="login" options={{ headerShown: false }} />

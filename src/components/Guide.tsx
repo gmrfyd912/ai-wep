@@ -5,7 +5,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Speech from "expo-speech";
-import { usePathname } from "expo-router";
+import { router, usePathname } from "expo-router";
 import { BottomTabBar, type BottomTabBarProps } from "expo-router/js-tabs";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, Image, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
@@ -15,6 +15,8 @@ import { voiceLang } from "@/components/StudyBuddy";
 import { CAN_WAKE, setWake, WAKE_KEY } from "@/components/WakeListener";
 import {
   activeGuide,
+  clearGuideReward,
+  useGuideReward,
   goStep,
   finishTour,
   locateSpot,
@@ -89,7 +91,7 @@ export function GuideOverlay() {
     AsyncStorage.getItem(WAKE_KEY).then((v) => setWakeOn(v === "on")).catch(() => null);
   }, [a?.tour.id]);
 
-  const step = a ? a.tour.steps[a.step] : null;
+  const step = a ? a.steps[a.step] : null;
   const words = step ? t(!CAN_WAKE && step.keyNoWake ? step.keyNoWake : step.key, { take: t("upload_takePhoto"), pick: t("upload_pickPhoto") }) : "";
 
   // 소리로 읽어 주기: 말풍선이 뜨면 자기 언어로 읽고, 다음 단계·그만 보기·끄기면 멈춘다
@@ -141,11 +143,11 @@ export function GuideOverlay() {
     if (step.until && (path === step.until || path.startsWith(step.until + "/"))) finishTour();
   }, [path, a, step]);
 
-  if (!a || !step) return null;
+  if (!a || !step) return <GuideReward />;
 
   const hole = rect ? { x: rect.x - PAD, y: rect.y - PAD, w: rect.w + PAD * 2, h: rect.h + PAD * 2 } : null;
-  const last = a.step === a.tour.steps.length - 1;
-  const total = a.tour.steps.length;
+  const last = a.step === a.steps.length - 1;
+  const total = a.steps.length;
   const BW = Math.min(W - 24, 440);
   const left = (W - BW) / 2;
   // 말풍선: 칸 아래에 자리가 있으면 아래, 없으면 위, 칸이 없으면 가운데
@@ -180,7 +182,15 @@ export function GuideOverlay() {
             <View style={styles.face}>
               <Image source={require("../../assets/buddy/m0.png")} style={styles.faceImg} />
             </View>
-            <Text style={styles.text}>{words}</Text>
+            <View style={{ flex: 1, gap: 4 }}>
+              {a.fresh ? (
+                <View style={styles.newTag}>
+                  <Ionicons name="sparkles" size={12} color="#fff" />
+                  <Text style={styles.newText}>{t("gd_newTag")}</Text>
+                </View>
+              ) : null}
+              <Text style={styles.text}>{words}</Text>
+            </View>
             <Pressable
               onPress={() => setGuideVoice(!voice)}
               hitSlop={8}
@@ -213,6 +223,21 @@ export function GuideOverlay() {
             )
           ) : null}
 
+          {step.sample ? (
+            <Pressable
+              style={styles.sampleBtn}
+              onPress={() => {
+                // 예시 사진으로 연습 분석: 기록·랭킹에는 안 남는 예시 결과 화면 (그 화면 안내가 이어서 나옴)
+                finishTour();
+                router.push("/result/sample");
+              }}
+              accessibilityRole="button"
+            >
+              <Ionicons name="flask-outline" size={18} color={colors.onPrimary} />
+              <Text style={styles.wakeText}>{t("gd_sampleBtn")}</Text>
+            </Pressable>
+          ) : null}
+
           {asking ? (
             <View style={{ gap: space.xs }}>
               <Text style={styles.ask}>{t("gd_stopAsk")}</Text>
@@ -227,7 +252,7 @@ export function GuideOverlay() {
             <View style={{ gap: space.xs }}>
               <View style={styles.progress}>
                 <View style={styles.dots}>
-                  {a.tour.steps.map((_, i) => (
+                  {a.steps.map((_, i) => (
                     <View key={i} style={[styles.dot, i <= a.step && styles.dotOn]} />
                   ))}
                 </View>
@@ -255,6 +280,27 @@ export function GuideOverlay() {
           )}
         </Animated.View>
       ) : null}
+    </View>
+  );
+}
+
+/** 안내 다 보기 보상: '웰디의 조선소' 자원을 받았다고 알려 준다 */
+function GuideReward() {
+  const { t } = useTranslation();
+  const r = useGuideReward();
+  if (!r) return null;
+  const parts = Object.entries(r)
+    .filter(([, n]) => n > 0)
+    .map(([k, n]) => `${t(k === "tech" ? "gm_tech" : k === "rods" ? "gm_rods" : "gm_steel")} ${n}`)
+    .join(", ");
+  return (
+    <View style={[StyleSheet.absoluteFill, { zIndex: 950, elevation: 30, alignItems: "center", justifyContent: "center" }]} pointerEvents="box-none">
+      <View style={[styles.bubble, { position: "relative", width: 320, alignItems: "center" }]}>
+        <Text style={{ fontSize: 40 }}>🎉</Text>
+        <Text style={[styles.text, { flex: 0, textAlign: "center", fontWeight: "700" }]}>{t("gd_rewardTitle")}</Text>
+        <Text style={[styles.small, { textAlign: "center" }]}>{t("gd_rewardBody", { name: t("gm_title"), what: parts })}</Text>
+        <Btn label={t("gd_rewardOk")} onPress={clearGuideReward} kind="main" />
+      </View>
     </View>
   );
 }
@@ -311,5 +357,8 @@ const styles = StyleSheet.create({
   small: { color: "#5b6478", fontSize: font.min },
   wakeBtn: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", backgroundColor: colors.primary, borderRadius: radius.md, paddingHorizontal: 14, minHeight: 42 },
   wakeText: { color: colors.onPrimary, fontWeight: "800", fontSize: font.sub },
+  newTag: { flexDirection: "row", alignItems: "center", gap: 3, alignSelf: "flex-start", backgroundColor: "#FF5A5F", borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  newText: { color: "#fff", fontSize: 12, fontWeight: "800" },
+  sampleBtn: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", backgroundColor: "#2F9E6B", borderRadius: radius.md, paddingHorizontal: 14, minHeight: 42 },
   wakeDone: { color: colors.success, fontWeight: "700", fontSize: font.sub },
 });

@@ -46,6 +46,32 @@ def my_guide(user=Depends(accounts.current_user)):
 class SeenBody(BaseModel):
     id: str
     ver: int = 1
+    done: bool = False   # 끝까지 봤다 (그만 보기가 아니라)
+
+
+# 이 안내를 다 보면 '웰디의 조선소' 보상 (교육생, 한 번만, 관리자 켜기/끄기)
+REWARD_TOURS = ("student.home", "student.theory", "student.upload", "student.community", "student.records")
+REWARD_KEY = "guide:student.tabs"
+
+
+def _reward(user, seen_map):
+    if user.get("role") != "student" or not all(seen_map.get(t) for t in REWARD_TOURS):
+        return None
+    import game
+    st = game.settings()
+    reward = {k: int(st.get(f"guide_reward_{k}") or 0) for k in ("steel", "tech")}
+    reward = {k: v for k, v in reward.items() if v > 0}
+    if not st.get("guide_reward_on") or not reward:
+        return None
+    uid = user["id"]
+    if not game._buildings(uid):  # 조선소를 아직 시작 안 했으면 (시작 때 기본 자원을 받음)
+        return None
+    if store.select("game_ledger", {"user_id": f"eq.{uid}", "key": f"eq.{REWARD_KEY}", "select": "key", "limit": "1"}):
+        return None   # 처음부터 다시 봐도 한 번만
+    with game._lock(uid):
+        got = game.clip_for(uid, reward, game.balance(game.ledger(uid)), game.caps(game._buildings(uid)))
+        game._add(uid, [{"key": REWARD_KEY, **got, "note": "guide"}])
+    return {k: v for k, v in got.items() if isinstance(v, int) and v > 0} or None
 
 
 @router.post("/guide/seen")
@@ -59,10 +85,16 @@ def seen(body: SeenBody, user=Depends(accounts.current_user)):
         if len(s) > MAX_KEYS:
             return {"ok": False}
         _save(user["id"], s, r.get("off"))
-        return {"ok": True}
     except Exception as e:  # noqa: BLE001
         print("[guide] 저장 실패", str(e)[:150], flush=True)
         return {"ok": False}
+    reward = None
+    if body.done:
+        try:
+            reward = _reward(user, s)
+        except Exception as e:  # noqa: BLE001  (보상이 안 돼도 안내 기억은 된다)
+            print("[guide] 보상 실패", str(e)[:150], flush=True)
+    return {"ok": True, "reward": reward}
 
 
 class ResetBody(BaseModel):
