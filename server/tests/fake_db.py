@@ -156,7 +156,9 @@ def upsert(table, rows, on_conflict, ignore=False):
     for row in rows:
         old = next((r for r in table_rows if all(str(r.get(k)) == str(row.get(k)) for k in keys)), None)
         if old is None:
-            table_rows.append(dict(row))
+            new = dict(row)
+            new.setdefault("id", str(uuid.uuid4()))   # 진짜 표의 기본값처럼
+            table_rows.append(new)
         elif not ignore:
             old.update(row)
 

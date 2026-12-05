@@ -309,7 +309,12 @@ export default function LessonScreen() {
                   key={l.id}
                   icon="document-text-outline"
                   title={`${lessonDate(l.started_at, i18n.language)} · ${l.course_name}`}
-                  desc={t("ls_pastDesc", { time: clock(l.seconds), n: l.lines })}
+                  desc={[
+                    t("ls_pastDesc", { time: clock(l.seconds), n: l.lines }),
+                    [l.summary === "sent" ? t("ls_tagSummarySent") : l.summary === "draft" ? t("ls_tagSummaryDraft") : "", l.report ? t("ls_tagReport") : ""].filter(Boolean).join(" · "),
+                  ]
+                    .filter(Boolean)
+                    .join("\n")}
                   onPress={() => router.push({ pathname: "/lesson-view", params: { id: l.id } })}
                 />
               ))

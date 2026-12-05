@@ -2771,6 +2771,10 @@ export type Lesson = {
   lines: number;
   /** 지금 듣는 중 */
   live: boolean;
+  /** 지난 수업 목록에서만: 요약을 만들었는지("draft" = 아직 안 보냄, "sent" = 보냄) */
+  summary?: "draft" | "sent" | null;
+  /** 지난 수업 목록에서만: 헷갈린 것 보고를 만들었는지 */
+  report?: boolean;
 };
 export type LessonLine = { seq: number; at_s: number; speaker: string; text: string };
 /** 받아쓰기 서비스 연결 정보: 주소와 맨 처음 보낼 설정 (임시 열쇠가 들어 있다) */
@@ -3052,3 +3056,10 @@ export type LessonWeekReport = {
 };
 export const getLessonWeekReport = (courseId: string) => request<LessonWeekReport>(`/lesson-reports/week?course_id=${courseId}`);
 export const makeLessonWeekReport = (courseId: string) => request<LessonWeekReport>("/lesson-reports/week", jsonInit("POST", { course_id: courseId }), 120000);
+
+// ---- 홈 맨 위 "확인할 일" ----
+export type InboxKind = "lesson_summary" | "lesson_note" | "quiz_scored" | "quiz_pending" | "quiz_report" | "signup" | "tutor_report";
+export type InboxItem = { id: string; kind: InboxKind; ref_id: string; name: string; data: { quiz?: number; role?: string }; created_at: string | null };
+export const getInbox = () => request<{ count: number; items: InboxItem[] }>("/inbox", {}, 20000);
+export const seenInbox = (id: string) => request<{ ok: boolean }>(`/inbox/${id}/seen`, { method: "POST" });
+export const seenInboxAll = () => request<{ ok: boolean }>("/inbox/seen-all", { method: "POST" });

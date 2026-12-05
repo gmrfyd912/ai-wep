@@ -351,6 +351,23 @@ def end(lesson_id: str, body: EndBody, user=Depends(accounts.current_user)):
     return _out(row, _course_names([row["course_id"]]))
 
 
+def _marks_of(rows):
+    """지난 수업 목록에 붙일 표시: 요약을 만들었는지·보냈는지, 헷갈린 것 보고를 만들었는지."""
+    ids = [r["id"] for r in rows]
+    out = {i: {"summary": None, "report": False} for i in ids}
+    if not ids:
+        return out
+    flt = f"in.({','.join(ids)})"
+    try:
+        for s in store.select("lesson_summaries", {"lesson_id": flt, "select": "lesson_id,status"}):
+            out[s["lesson_id"]]["summary"] = "sent" if s.get("status") == "sent" else "draft"
+        for s in store.select("lesson_reports", {"lesson_id": flt, "select": "lesson_id"}):
+            out[s["lesson_id"]]["report"] = True
+    except Exception as e:  # noqa: BLE001
+        print("[lesson] 표시 못 읽음", str(e)[:150], flush=True)
+    return out
+
+
 @router.get("/lessons")
 def list_lessons(course_id: str = "", user=Depends(accounts.current_user)):
     """지난 수업 (맡은 반만, 새 것부터 50개)."""
@@ -368,7 +385,8 @@ def list_lessons(course_id: str = "", user=Depends(accounts.current_user)):
         params["course_id"] = f"in.({','.join(ids)})"
     rows = store.select("lessons", params)
     names = _course_names([r["course_id"] for r in rows])
-    return {"lessons": [_out(r, names) for r in rows], "keep_days": int(settings()["keep_days"])}
+    marks = _marks_of(rows)
+    return {"lessons": [{**_out(r, names), **marks[r["id"]]} for r in rows], "keep_days": int(settings()["keep_days"])}
 
 
 @router.get("/lessons/live-now")
@@ -634,12 +652,16 @@ def send_summary(sid: str, user=Depends(accounts.current_user)):
             import push
             students, _ = manage._students_of(row["course_id"])
             name = row.get("title") or ""
+            n = 0
             try:
                 n = len(store.select("lesson_quiz_questions", {"summary_id": f"eq.{sid}", "select": "id", "limit": "50"}))
                 name += f" (+ Quiz {n})" if n else ""
             except Exception:  # noqa: BLE001
                 pass
-            push.send([s["id"] for s in students if s.get("status") == "active"], "lesson_summary", name=name, data={"id": sid})
+            ids = [s["id"] for s in students if s.get("status") == "active"]
+            push.send(ids, "lesson_summary", name=name, data={"id": sid})
+            import inbox
+            inbox.add(ids, "lesson_summary", sid, row.get("title") or "", {"quiz": n})
         except Exception as e:  # noqa: BLE001
             print("[lesson] 알림 실패", str(e)[:150], flush=True)
     return _sum_out(row, _course_names([row["course_id"]]))

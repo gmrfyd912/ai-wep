@@ -286,6 +286,15 @@ def signup(body: SignupBody):
         except Exception as e:  # noqa: BLE001 - 사진 저장이 안 돼도 가입은 된다 (다음 로그인 때 다시 올림)
             print("[signup] 프로필 사진 저장 실패", str(e)[:200], flush=True)
     if need:
+        try:
+            import inbox
+            to = set(inbox.admins())
+            if body.role == "student":
+                for c in course_ids or []:
+                    to |= set(inbox.teachers_of(c))
+            inbox.add(to, "signup", user["id"], name, {"role": body.role})
+        except Exception as e:  # noqa: BLE001
+            print("[signup] 확인할 일 쌓기 실패", str(e)[:150], flush=True)
         return {"pending": True}
     return _new_session(user, body.device_id)
 

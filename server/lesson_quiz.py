@@ -480,6 +480,9 @@ def answer_question(qid: str, body: AnswerBody, user=Depends(accounts.current_us
     g = _grade(q, body, lang)
     a = {**g, "question_id": qid, "user_id": uid, "summary_id": row["id"], "kind": q["kind"], "created_at": _now().isoformat()}
     store.upsert("lesson_quiz_answers", [a], on_conflict="question_id,user_id", ignore=True)
+    if g["graded_by"] == "pending":   # AI 가 채점하지 못한 답: 교사가 점수를 넣어야 한다
+        import inbox
+        inbox.add(inbox.teachers_of(row["course_id"]), "quiz_pending", row["id"], row.get("title") or "")
     out = _mine_out(row, user, lang)
     return {"question": next(x for x in out["questions"] if x["id"] == qid), "total": out["total"], "answered": out["answered"],
             "correct": out["correct"], "done": out["done"], "reward": out["reward"]}
@@ -491,13 +494,15 @@ def report_question(qid: str, user=Depends(accounts.current_user)):
     rows = store.select("lesson_quiz_questions", {"id": f"eq.{qid}", "select": "id,summary_id,report_count", "limit": "1"})
     if not rows:
         _err(404, "not_found")
-    _student_summary(rows[0]["summary_id"], user)
+    summary = _student_summary(rows[0]["summary_id"], user)
     mine = store.select("lesson_quiz_answers", {"question_id": f"eq.{qid}", "user_id": f"eq.{user['id']}", "select": "reported", "limit": "1"})
     if not mine:
         _err(400, "lq_not_answered")
     if not mine[0].get("reported"):
         store.patch("lesson_quiz_answers", {"question_id": f"eq.{qid}", "user_id": f"eq.{user['id']}"}, {"reported": True})
         store.patch("lesson_quiz_questions", {"id": f"eq.{qid}"}, {"report_count": int(rows[0].get("report_count") or 0) + 1})
+        import inbox
+        inbox.add(inbox.teachers_of(summary["course_id"]), "quiz_report", summary["id"], summary.get("title") or "")
     return {"ok": True}
 
 
@@ -577,7 +582,7 @@ class ScoreBody(BaseModel):
 @router.put("/lesson-quiz/{qid}/score/{uid}")
 def set_score(qid: str, uid: str, body: ScoreBody, user=Depends(accounts.current_user)):
     """교사: 단답형·서술형 점수 넣기·고치기 (0~10)."""
-    q, _ = _my_question(qid, user, draft=False)
+    q, summary = _my_question(qid, user, draft=False)
     if q["kind"] not in daily.TEXT_KINDS:
         _err(400, "dq_bad_answer")
     if not 0 <= body.score <= 10:
@@ -586,6 +591,8 @@ def set_score(qid: str, uid: str, body: ScoreBody, user=Depends(accounts.current
         _err(404, "not_found")
     store.patch("lesson_quiz_answers", {"question_id": f"eq.{qid}", "user_id": f"eq.{uid}"},
                 {"score": body.score, "correct": body.score >= daily.PASS_SCORE, "graded_by": "teacher"})
+    import inbox
+    inbox.add([uid], "quiz_scored", summary["id"], summary.get("title") or "")
     return {"ok": True}
 
 

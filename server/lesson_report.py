@@ -579,7 +579,10 @@ def send_note(nid: str, user=Depends(accounts.current_user)):
         n = {**n, "status": "sent", "sent_at": now}
         try:
             import push
-            push.send(list(_students(n["course_id"])), "lesson_note", name=n.get("title") or "", data={"id": nid})
+            ids = list(_students(n["course_id"]))
+            push.send(ids, "lesson_note", name=n.get("title") or "", data={"id": nid})
+            import inbox
+            inbox.add(ids, "lesson_note", nid, n.get("title") or "")
         except Exception as e:  # noqa: BLE001
             print("[lesson-report] 알림 실패", str(e)[:150], flush=True)
     return {"note": _note_out(n)}

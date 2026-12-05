@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 
+import { InboxCard } from "@/components/InboxCard";
 import { ListRow, Screen, SectionTitle } from "@/components/ui";
 import { canManage } from "@/lib/api";
 import { useSession } from "@/state/session";
@@ -12,6 +13,7 @@ export default function StaffHome() {
   const { user } = useSession();
   return (
     <Screen>
+      <InboxCard />
       <CourseCards summary />
       <SectionTitle>{t("st_manage")}</SectionTitle>
       {canManage(user, "manage_courses") ? (
