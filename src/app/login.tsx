@@ -6,8 +6,9 @@ import { verLabel } from "@/lib/appUpdate";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Logo } from "@/components/Logo";
+import { LOGO_BG, Logo } from "@/components/Logo";
 import { WeldTip } from "@/components/WeldTip";
 import { AppButton, Card, Field, Screen } from "@/components/ui";
 import { LANGUAGES } from "@/i18n";
@@ -39,6 +40,7 @@ export default function LoginScreen() {
   }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const insets = useSafeAreaInsets();
   const langName = LANGUAGES.find((l) => l.code === i18n.language)?.nativeName ?? "";
 
   const submit = async () => {
@@ -60,19 +62,20 @@ export default function LoginScreen() {
   };
 
   return (
-    <Screen safeTop>
-      {/* 맨 위 남색 띠가 없는 화면: 상태 표시줄 글자를 어둡게 */}
-      <StatusBar style="dark" />
-      <Pressable style={styles.lang} onPress={() => router.push("/language")}>
-        <Ionicons name="globe-outline" size={20} color={colors.muted} />
-        <Text style={styles.langText}>{langName}</Text>
-      </Pressable>
-
-      <View style={styles.brand}>
-        {/* 서버를 기다리는 동안 불꽃이 반짝임 */}
-        <Logo size={128} waiting={busy} />
-        <Text style={styles.logo}>AI W.E.P</Text>
-        <Text style={styles.sub}>{t("common_appSubtitle")}</Text>
+    <Screen>
+      {/* 맨 위 남색 칸: 로고 그림 바탕과 같은 색이라 로고가 테두리 없이 이어져 보임 (박사 요청 2026-12-05) */}
+      <StatusBar style="light" />
+      <View style={[styles.hero, { paddingTop: insets.top + space.xs }]}>
+        <Pressable style={styles.lang} onPress={() => router.push("/language")}>
+          <Ionicons name="globe-outline" size={20} color="#C9D3EA" />
+          <Text style={styles.langText}>{langName}</Text>
+        </Pressable>
+        <View style={styles.brand}>
+          {/* 서버를 기다리는 동안 빛·불꽃이 더 빨리 움직임 */}
+          <Logo size={168} frame={false} waiting={busy} />
+          <Text style={styles.logo}>AI W.E.P</Text>
+          <Text style={styles.sub}>{t("common_appSubtitle")}</Text>
+        </View>
       </View>
 
       {notice ? (
@@ -81,7 +84,7 @@ export default function LoginScreen() {
           <Text style={styles.noticeText}>{t(notice === "updated" ? "login_reloginUpdated" : "login_reloginChanged")}</Text>
         </View>
       ) : null}
-      <Card style={styles.form}>
+      <Card style={notice ? styles.form : { ...styles.form, ...styles.formUp }}>
         <Field label={t("login_id")} value={id} onChangeText={setId} autoCorrect={false} />
         <Field label={t("login_password")} value={pw} onChangeText={setPw} secureTextEntry onSubmitEditing={submit} />
         <Pressable
@@ -120,11 +123,22 @@ const styles = StyleSheet.create({
   rememberText: { color: colors.text, fontSize: 15 },
   ver: { alignSelf: "center", color: colors.faint, fontSize: 13, marginTop: 8 },
   lang: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-end", minHeight: 40, paddingHorizontal: space.sm },
-  langText: { color: colors.muted, fontSize: 15 },
-  brand: { alignItems: "center", marginTop: space.md, marginBottom: space.lg, gap: 6 },
-  logo: { color: colors.header, fontSize: 34, fontWeight: "900", letterSpacing: 1.5, marginTop: space.sm },
-  sub: { color: colors.muted, fontSize: 15 },
+  langText: { color: "#C9D3EA", fontSize: 15 },
+  hero: {
+    backgroundColor: LOGO_BG,
+    marginHorizontal: -space.lg,
+    marginTop: -space.lg,
+    paddingHorizontal: space.lg,
+    paddingBottom: space.xl + space.lg,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+  },
+  brand: { alignItems: "center", gap: 4 },
+  logo: { color: "#FFFFFF", fontSize: 34, fontWeight: "900", letterSpacing: 1.5 },
+  sub: { color: "#AEBBD6", fontSize: 15 },
   form: { gap: space.md, padding: space.lg },
+  // 카드가 남색 칸에 살짝 걸쳐 올라가 하나로 이어져 보이게 (위에 안내 글이 없을 때)
+  formUp: { marginTop: -space.xl - space.md },
   signupRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: space.sm, minHeight: 44 },
   muted: { color: colors.muted, textAlign: "center", fontSize: 14, lineHeight: 20 },
   link: { color: colors.primaryText, fontWeight: "800", fontSize: 15, paddingVertical: space.sm },

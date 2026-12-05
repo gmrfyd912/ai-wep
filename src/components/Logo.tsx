@@ -57,7 +57,18 @@ const SPARKS: [number, number, number, number][] = [
  * 움직임은 휴대폰 화면 그리기 쪽(reanimated)에서 돌아서 입력·서버 연결을 막지 않는다.
  * animate=false 또는 기기에서 "동작 줄이기"를 켜면 멈춘 그림만 보여 준다.
  */
-export function Logo({ size = 112, animate = true, waiting = false }: { size?: number; animate?: boolean; waiting?: boolean }) {
+export function Logo({
+  size = 112,
+  animate = true,
+  waiting = false,
+  frame = true,
+}: {
+  size?: number;
+  animate?: boolean;
+  waiting?: boolean;
+  /** false = 둥근 네모 테두리 없이. 바탕이 LOGO_BG 인 곳(로그인 화면 위 남색 칸)에 놓으면 그림 가장자리가 바탕과 이어진다 */
+  frame?: boolean;
+}) {
   const reduced = useReducedMotion();
   const still = !animate || reduced;
   const flow = useSharedValue(0);
@@ -79,7 +90,7 @@ export function Logo({ size = 112, animate = true, waiting = false }: { size?: n
     };
   }, [still, waiting, flow, flick]);
 
-  const radius = Math.round(size * 0.22);
+  const radius = frame ? Math.round(size * 0.22) : 0;
   return (
     <View
       style={{ width: size, height: size, borderRadius: radius, overflow: "hidden", backgroundColor: LOGO_BG }}
