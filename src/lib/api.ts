@@ -3072,3 +3072,10 @@ export const getInbox = () => request<{ count: number; items: InboxItem[] }>("/i
 export const seenInbox = (id: string) => request<{ ok: boolean }>(`/inbox/${id}/seen`, { method: "POST" });
 export const seenInboxSome = (ids: string[]) => request<{ ok: boolean }>("/inbox/seen", json("POST", { ids }));
 export const seenInboxAll = () => request<{ ok: boolean }>("/inbox/seen-all", { method: "POST" });
+
+// ---- 웰디 사용법 안내 (박사 승인 2026-12-05): 본 안내 기억 ----
+export type GuideState = { ok: boolean; seen: Record<string, number>; off: boolean };
+export const getGuideState = () => request<GuideState>("/guide", {}, 20000);
+export const markGuideSeen = (id: string, ver: number) => request<{ ok: boolean }>("/guide/seen", json("POST", { id, ver }));
+export const resetGuides = (ids: string[] = []) => request<{ ok: boolean }>("/guide/reset", json("POST", { ids }));
+export const setGuidesOff = (off: boolean) => request<{ ok: boolean }>("/guide/off", json("POST", { off }));

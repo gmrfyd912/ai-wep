@@ -3,6 +3,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { Spot } from "@/components/Guide";
 
 import { Avatar } from "@/components/Avatar";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -127,6 +128,7 @@ export function GalleryScreen() {
 
   return (
     <Screen onEndReached={loadMore}>
+      <Spot id="gallery.filter">
       <FilterPills
         groups={[
           mk("course", t("ranking_fCourse"), course, mine[0] ?? "all", courseOptions, setCourse),
@@ -146,6 +148,7 @@ export function GalleryScreen() {
           mk("pos", t("upload_position"), pos, "", [{ value: "", label: t("common_all") }, ...positionsOf(work ?? "").map((v) => ({ value: v, label: v }))], setPos),
         ]}
       />
+      </Spot>
       <Pressable onPress={() => setInfo((v) => !v)} style={styles.infoBtn} accessibilityRole="button" accessibilityState={{ expanded: info }}>
         <Ionicons name="information-circle-outline" size={18} color={colors.primaryText} />
         <Text style={styles.infoText}>{t("gallery_howTo")}</Text>
@@ -157,9 +160,10 @@ export function GalleryScreen() {
       {!items && !failed ? <LoadingView /> : null}
       {items && items.length === 0 ? <EmptyView icon="images-outline" text={t("gallery_empty")} /> : null}
       <View style={styles.grid}>
-        {(items ?? []).map((g) => (
+        {(items ?? []).map((g, gi) => (
           <GalleryCard
             key={g.id}
+            spot={gi === 0 ? "gallery.card" : undefined}
             g={g}
             picking={picker === g.id}
             onPick={() => setPicker(picker === g.id ? null : g.id)}
@@ -184,12 +188,14 @@ export function GalleryScreen() {
 }
 
 function GalleryCard({
+  spot,
   g,
   picking,
   onPick,
   onReact,
   onComments,
 }: {
+  spot?: string;
   g: GalleryItem;
   picking: boolean;
   onPick: () => void;
@@ -200,8 +206,9 @@ function GalleryCard({
   const date = new Date(g.created_at).toLocaleDateString(i18n.language, { month: "numeric", day: "numeric" });
   const tops = EMOJIS.filter((e) => (g.reactions[e] ?? 0) > 0);
   const sc = scoreColorOf(g.score);
-  return (
-    <Card style={styles.item}>
+  // 웰디 사용법 안내가 짚는 첫 카드: 바깥 칸이 47% 를 차지하고 카드는 그 안을 꽉 채움
+  const body = (
+    <Card style={spot ? { ...styles.item, width: "100%" } : styles.item}>
       <Pressable onPress={() => router.push(`/result/${g.id}`)} style={({ pressed }) => pressed && { opacity: 0.7 }}>
         <View>
           {g.photo_url ? (
@@ -269,6 +276,13 @@ function GalleryCard({
         </Pressable>
       </View>
     </Card>
+  );
+  return spot ? (
+    <Spot id={spot} style={{ width: "47%" }}>
+      {body}
+    </Spot>
+  ) : (
+    body
   );
 }
 

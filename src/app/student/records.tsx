@@ -4,7 +4,9 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { Spot } from "@/components/Guide";
 import { ScoreSpark } from "@/components/ScoreSpark";
+import { useGuide } from "@/lib/guide";
 import { AppButton, Card, EmptyView, ErrorRetry, LoadingView, Screen } from "@/components/ui";
 import { listSubmissions, type SubmissionListItem } from "@/lib/api";
 import { DatedRecords, RecordLegend } from "@/screens/Cumulative";
@@ -20,6 +22,7 @@ export default function RecordsScreen() {
   const [reload, setReload] = useState(0);
   const { user } = useSession();
   const upload = user?.role === "teacher" ? "/teacher/upload" : "/student/upload";
+  useGuide(`${user?.role ?? "x"}.records`, rows != null || failed);
 
   // 탭에 들어올 때마다 새로 불러온다 (방금 올린 분석이 바로 보이게)
   useFocusEffect(
@@ -40,7 +43,9 @@ export default function RecordsScreen() {
   if (rows.length === 0) {
     return (
       <Screen>
-        <EmptyView icon="camera-outline" text={t("records_empty")} action={t("home_uploadCta")} onAction={() => router.push(upload)} />
+        <Spot id="records.empty">
+          <EmptyView icon="camera-outline" text={t("records_empty")} action={t("home_uploadCta")} onAction={() => router.push(upload)} />
+        </Spot>
       </Screen>
     );
   }
@@ -53,6 +58,7 @@ export default function RecordsScreen() {
   const best = scored.length ? Math.max(...scored.map((r) => r.score)) : null;
   return (
     <Screen>
+      <Spot id="records.trend">
       <Card style={{ gap: space.md }}>
         <Text style={styles.cardTitle}>{t("records_scoreTrend")}</Text>
         <View style={styles.stats}>
@@ -70,19 +76,24 @@ export default function RecordsScreen() {
           <AppButton label={t("records_openLatest")} icon="analytics-outline" variant="secondary" onPress={() => router.push(`/result/${latestOk.id}`)} />
         ) : null}
       </Card>
+      </Spot>
 
+      <Spot id="records.legend" style={{ alignSelf: "flex-start" }}>
       <Pressable onPress={() => setLegend((v) => !v)} style={styles.legendBtn} accessibilityRole="button" accessibilityState={{ expanded: legend }}>
         <Ionicons name="information-circle-outline" size={20} color={colors.primaryText} />
         <Text style={styles.legendBtnText}>{t("records_legendToggle")}</Text>
         <Ionicons name={legend ? "chevron-up" : "chevron-down"} size={18} color={colors.primaryText} />
       </Pressable>
+      </Spot>
       {legend ? (
         <Card>
           <RecordLegend />
           <Text style={styles.hint}>{t("records_listHint")}</Text>
         </Card>
       ) : null}
-      <DatedRecords rows={rows} />
+      <Spot id="records.list">
+        <DatedRecords rows={rows} />
+      </Spot>
     </Screen>
   );
 }

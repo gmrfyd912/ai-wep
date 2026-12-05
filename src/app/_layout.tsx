@@ -10,6 +10,8 @@ import { useTranslation } from "react-i18next";
 
 import { AppUpdateGate } from "@/components/AppUpdateGate";
 import { FloatingWeldy } from "@/components/FloatingWeldy";
+import { GuideOverlay } from "@/components/Guide";
+import { loadGuides } from "@/lib/guide";
 import { WakeListener } from "@/components/WakeListener";
 import { LiveOxPopup } from "@/components/LiveOxPopup";
 import { Logo } from "@/components/Logo";
@@ -56,6 +58,11 @@ function RootStack() {
     if (uid) registerPush(i18n.language);
   }, [uid, i18n.language]);
   useEffect(() => listenPushTaps(), []);
+  // 웰디 사용법 안내: 이 사람이 어떤 안내를 봤는지 읽어 둠
+  const role = user?.role ?? null;
+  useEffect(() => {
+    loadGuides(uid ?? null, role).catch(() => null);
+  }, [uid, role]);
   // 로그인한 뒤 뒤에서 조선소 그림을 미리 불러 둠 (조선소에 들어갈 때 기다리지 않게). 첫 화면이 뜬 다음에 시작
   const signedIn = !!user;
   useEffect(() => {
@@ -96,6 +103,7 @@ function RootStack() {
       <Stack.Screen name="student-view/[id]" options={{ title: t("student_records") }} />
       <Stack.Screen name="settings/index" options={{ title: t("settings_title") }} />
       <Stack.Screen name="settings/profile" options={{ title: t("profile_title") }} />
+      <Stack.Screen name="settings/guide" options={{ title: t("gd_setTitle") }} />
       <Stack.Screen name="settings/privacy" options={{ title: t("privacy_title") }} />
       <Stack.Screen name="settings/delete-account" options={{ title: t("delete_title") }} />
       <Stack.Screen name="live-ox" options={{ title: t("lo_teacherTitle") }} />
@@ -128,6 +136,8 @@ function RootStack() {
     <LiveOxPopup />
     {/* 앱 어디서나 웰디: 누르면 대화, 끌어서 옮기기 (게임·시험·교재 화면에서는 숨김) */}
     <FloatingWeldy />
+    {/* 웰디 사용법 안내: 화면을 어둡게 하고 칸을 짚으며 말풍선 (처음 보는 화면에서 저절로) */}
+    <GuideOverlay />
     {/* 설정에서 켠 사람만: 앱 화면이 켜진 동안 "헤이 웰디" 듣기 */}
     <WakeListener />
     {/* 설치용 앱: 새 버전 안내 · 새 앱 설치 화면 (Expo Go·웹에서는 아무것도 안 함) */}

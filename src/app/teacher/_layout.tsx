@@ -1,6 +1,7 @@
 import { Tabs } from "expo-router/js-tabs";
 import { useTranslation } from "react-i18next";
 
+import { GuideTabBar } from "@/components/Guide";
 import { useRoleRedirect } from "@/components/guard";
 
 import { CenterTabButton, tabIcon, tabScreenOptions } from "@/components/tabs";
@@ -11,7 +12,7 @@ export default function TeacherLayout() {
   const redirect = useRoleRedirect("teacher");
   if (redirect) return redirect;
   return (
-    <Tabs screenOptions={tabScreenOptions}>
+    <Tabs screenOptions={tabScreenOptions} tabBar={(p) => <GuideTabBar {...p} />}>
       <Tabs.Screen name="index" options={{ title: t("tab_teacherBoard"), tabBarIcon: tabIcon("grid-outline") }} />
       <Tabs.Screen name="theory" options={{ title: t("tab_theory"), tabBarIcon: tabIcon("book-outline") }} />
       <Tabs.Screen
