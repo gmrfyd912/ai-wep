@@ -17,6 +17,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { lastApiError } from "@/lib/api";
+import { noteScroll } from "@/lib/scrollBus";
 import { useTranslation } from "react-i18next";
 import { BottomTabBarHeightContext } from "expo-router/js-tabs";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -42,6 +43,9 @@ const LABEL_SPACE = 40; // 칸 위의 이름표까지 보이도록 남기는 높
  * 입력칸을 누르면 그 칸(이름표 포함)을 화면 맨 위쪽으로 올려서, 그 아래 칸들도 자판 위에 이어서 보이게 한다.
  * 자판 높이만큼 아래 여백을 두어 마지막 칸·버튼까지 올라올 수 있게 한다.
  * 자판 위치 값에 기대지 않고 스크롤 안에서의 칸 위치만 써서 안드로이드(화면 끝까지 그리기)·아이폰 모두 같게 동작한다. */
+/** 탭 화면 맨 아래 여백: 가운데 사진 분석 단추가 탭 띠 위로 솟은 만큼 (점검 디4) */
+const TAB_GAP = 28;
+
 export function Screen({
   children,
   scroll = true,
@@ -150,17 +154,23 @@ export function Screen({
         <GuideScrollContext.Provider value={guideScroll}>
           <ScrollView
             ref={ref}
-            contentContainerStyle={keyboardHeight ? { paddingBottom: keyboardHeight + space.xl * 2 } : footer || !bottomGap ? null : { paddingBottom: bottomGap }}
+            contentContainerStyle={
+              keyboardHeight
+                ? { paddingBottom: keyboardHeight + space.xl * 2 }
+                : inTabs
+                  ? { paddingBottom: TAB_GAP }
+                  : footer || !bottomGap
+                    ? null
+                    : { paddingBottom: bottomGap }
+            }
             keyboardShouldPersistTaps="handled"
             scrollEventThrottle={200}
-            onScroll={
-              onEndReached
-                ? (e) => {
-                    const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
-                    if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 600) onEndReached();
-                  }
-                : undefined
-            }
+            onScroll={(e) => {
+              noteScroll();
+              if (!onEndReached) return;
+              const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
+              if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 600) onEndReached();
+            }}
           >
             {/* 칸 위치를 잴 기준 (스크롤 내용의 맨 위) */}
             <View ref={contentRef} style={styles.scrollContent}>

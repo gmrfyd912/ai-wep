@@ -113,7 +113,7 @@ def public_user(u):
         # 프로필 사진이 필수인데 없으면 앱이 사진 올리기 화면을 먼저 보여 준다 (시스템관리자 제외)
         "needs_avatar": u["role"] != "admin" and not u.get("avatar_path") and avatar_required(),
         "id": u["id"], "login_id": u["login_id"], "name": u["name"], "role": u["role"],
-        "email": u.get("email"), "status": u.get("status"),
+        "email": u.get("email"), "status": u.get("status"), "lang": u.get("lang"),
         "must_change_password": bool(u.get("must_change_password")),
         "permissions": {k: bool((u.get("permissions") or {}).get(k)) for k in ("manage_courses", "manage_members")},
         "courses": _courses_of(u["id"]),
@@ -478,6 +478,26 @@ class ProfileBody(BaseModel):
 def update_me(body: ProfileBody, user=Depends(current_user)):
     rows = store.patch("users", {"id": f"eq.{user['id']}"}, {"email": _clean_email(body.email)})
     return public_user(rows[0] if rows else user)
+
+
+APP_LANGS = ("ko", "en", "vi", "th", "fil", "uz", "id", "es")
+
+
+class LangBody(BaseModel):
+    lang: str
+
+
+@router.put("/me/lang")
+def set_my_lang(body: LangBody, user=Depends(current_user)):
+    """계정별 앱 언어 (점검 방2). step40 SQL 전이면 저장 못 해도 오류 없이 넘어감 (기기에만 기억)."""
+    if body.lang not in APP_LANGS:
+        _err(400, "bad_lang")
+    try:
+        store.patch("users", {"id": f"eq.{user['id']}"}, {"lang": body.lang})
+    except Exception as e:  # noqa: BLE001
+        print("[accounts] 언어 저장 못 함 (step40 SQL 전?)", str(e)[:160], flush=True)
+        return {"ok": False}
+    return {"ok": True}
 
 
 def _check_device(device_id):

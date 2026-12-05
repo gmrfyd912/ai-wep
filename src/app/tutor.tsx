@@ -28,6 +28,7 @@ import {
   askTutorStream,
   getPopularQuestions,
   getTutorReview,
+  getMyTextbook,
   reportQuestion,
   reportTutor,
   type DailyItem,
@@ -179,6 +180,18 @@ export default function TutorScreen() {
       .then((r) => setPopular((r.tabs.all ?? []).slice(0, 3).map((x) => x.q)))
       .catch(() => setPopular([]));
   }, [lang]);
+
+  // 예시 말의 쪽 번호: 지금 교재 쪽수 안의 숫자로 (점검 방6). 교재를 못 받으면 12·25쪽
+  const [examplePages, setExamplePages] = useState({ p1: 12, p2: 25 });
+  useEffect(() => {
+    getMyTextbook()
+      .then((r) => {
+        if (!r.book) return;
+        const n = Math.max(1, r.book.pages - r.book.page_offset);
+        setExamplePages({ p1: Math.max(1, Math.round(n * 0.3)), p2: Math.max(1, Math.round(n * 0.7)) });
+      })
+      .catch(() => null);
+  }, []);
 
   const [reviewUnits, setReviewUnits] = useState<ReviewUnit[]>([]);
   useEffect(() => {
@@ -570,7 +583,7 @@ export default function TutorScreen() {
     return null;
   };
 
-  const replyText = (r: TutorReply) => r.reply || t(r.key ?? "tutor_aiFailed", r.params);
+  const replyText = (r: TutorReply) => r.reply || t(r.key ?? "tutor_aiFailed", { ...examplePages, ...r.params });
 
   const send = async (raw: string) => {
     stopTimers();
@@ -862,7 +875,7 @@ export default function TutorScreen() {
         {msgs.length === 0 && reviewUnits.length ? <ReviewChips units={reviewUnits} onPick={(q) => send(q)} /> : null}
         {msgs.length === 0 ? (
           <Spot id="tutor.examples">
-            <Examples text={t("tutor_examples")} onPick={(q) => send(q)} />
+            <Examples text={t("tutor_examples", examplePages)} onPick={(q) => send(q)} />
           </Spot>
         ) : null}
         {msgs.length === 0 ? (

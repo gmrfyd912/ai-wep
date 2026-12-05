@@ -75,7 +75,11 @@ export type Me = {
   avatar_key?: string | null;
   /** 사진 필수인데 아직 없음 → 로그인 뒤 사진 올리기 화면 */
   needs_avatar?: boolean;
+  /** 계정에 기억한 앱 언어 (없으면 아직 안 정함) */
+  lang?: string | null;
 };
+/** 계정별 앱 언어 저장 (점검 방2) */
+export const saveMyLang = (lang: string) => request<{ ok: boolean }>("/me/lang", json("PUT", { lang }), 8000);
 
 /** 이름 옆 둥근 사진 */
 export type AvatarFields = { avatar_url?: string | null; avatar_key?: string | null };
@@ -1773,6 +1777,8 @@ export type GameState = {
   now: string;
   resources: GameRes;
   caps: { steel: number; rods: number };
+  /** 용접봉 → 강판 바꾸기: 강판 1 = 용접봉 rate, 하루 day_max(0 = 끔), 오늘 바꾼 강판 used */
+  swap?: { rate: number; day_max: number; used: number };
   pending: { steel: number; rods: number };
   /** 창고 자리가 없어 아직 못 들어온 공부 보상 (자리가 나면 들어옴) */
   waiting?: { steel: number; rods: number };
@@ -1853,6 +1859,7 @@ export const gameBuild = (type: GameBuildingType, x: number, y: number) => post<
 /** 방파 장벽 여러 칸 한 번에 (놓을 수 없는 칸은 건너뜀) */
 export const gameWallsBuild = (spots: number[][]) =>
   post<GameState & { placed: number; skipped: number }>("/game/walls/build", { spots }, GAME_TIMEOUT);
+export const gameSwap = (steel: number) => post<GameState>("/game/swap", { steel }, GAME_TIMEOUT);
 export const gameUpgrade = (id: string) => post<GameState>("/game/upgrade", { id }, GAME_TIMEOUT);
 export const gameMove = (id: string, x: number, y: number) => post<GameState>("/game/move", { id, x, y }, GAME_TIMEOUT);
 export const gameScrapClear = (id: string) => post<GameState>("/game/scrap/clear", { id }, GAME_TIMEOUT);

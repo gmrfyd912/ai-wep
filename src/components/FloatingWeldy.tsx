@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Spot } from "@/components/Guide";
 import { CAN_WAKE, onWakeHearing, WAKE_KEY } from "@/components/WakeListener";
 import { guideBusy, replayCurrent, subscribeGuide } from "@/lib/guide";
+import { onScrolling } from "@/lib/scrollBus";
 import { pickTip, type Tip } from "@/lib/weldyTips";
 import { useSession } from "@/state/session";
 import { colors } from "@/theme";
@@ -66,6 +67,19 @@ export function FloatingWeldy() {
     const id = setTimeout(() => setTip(null), 6000);
     return () => clearTimeout(id);
   }, [tip]);
+  // 스크롤하는 동안은 화면 옆으로 거의 다 비켜서 오른쪽 끝 내용을 가리지 않게 (점검 디1), 멈추면 다시 나옴
+  const tuck = useRef(new Animated.Value(0)).current;
+  const atLeftRef = useRef(atLeft);
+  atLeftRef.current = atLeft;
+  useEffect(
+    () =>
+      onScrolling((moving) => {
+        if (moving) setTip(null);
+        const away = (SIZE - 14) * (atLeftRef.current ? -1 : 1);
+        Animated.timing(tuck, { toValue: moving ? away : 0, duration: 180, useNativeDriver: false }).start();
+      }),
+    [tuck],
+  );
   // 안내가 시작되면 말풍선은 치운다
   useEffect(() => subscribeGuide(() => guideBusy() && setTip(null)), []);
   const openTip = () => {
@@ -152,7 +166,7 @@ export function FloatingWeldy() {
       </Animated.View>
     ) : null}
     <Animated.View
-      style={[styles.wrap, { transform: pos.getTranslateTransform() }]}
+      style={[styles.wrap, { opacity: tuck.interpolate({ inputRange: [-SIZE, 0, SIZE], outputRange: [0.55, 1, 0.55] }), transform: [{ translateX: Animated.add(pos.x, tuck) }, { translateY: pos.y }] }]}
       accessibilityRole="button"
       accessibilityLabel={t("fw_label")}
       {...pan.panHandlers}

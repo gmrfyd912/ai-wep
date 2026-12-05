@@ -31,11 +31,15 @@ def roof_kit(x, y, z, t):
         ball(x - 0.1, y + 0.4, z + 0.62, 0.035, "red")
 
 
-def hq(t=1):
-    """본관 3×3: 유리창 사무동 (단계마다 한 층씩 높아짐) + 옥상 + 깃발"""
+def hq(lv=1):
+    """본관 3×3, 레벨 1~8마다 다른 모습 (점검 디2: 레벨이 올라도 그림이 거의 같았음).
+    층: 2·2·3·3·4·4·5·5 / 2+ 옥상 설비 / 3+ 뒤쪽 별관 / 4+ 깃발 2개 / 5+ 주황 간판 띠
+    6+ 헬기장 / 7+ 옥상 크레인 / 8 금색 왕관 띠·깃발 3개"""
     cx, cy = 1.5, -1.5
-    floors = 1 + t
+    floors = [2, 2, 3, 3, 4, 4, 5, 5][lv - 1]
     box(cx, cy, 0, 2.8, 2.8, 0.1, "conc2", 0.03)
+    if lv >= 3:                                  # 뒤쪽 낮은 별관
+        box(cx - 0.55, cy + 0.6, 0.1, 1.3, 1.3, 0.56 * 2, "navy", 0.03)
     for f in range(floors):
         z = 0.1 + f * 0.56
         box(cx, cy, z, 2.5, 2.5, 0.56, "navy" if f == 0 else "blue", 0.03)
@@ -45,21 +49,34 @@ def hq(t=1):
             box(cx + k * 0.45, cy - 1.29, z + 0.13, 0.05, 0.03, 0.34, "white", 0)
             box(cx + 1.29, cy + k * 0.45, z + 0.13, 0.03, 0.05, 0.34, "white", 0)
     top = 0.1 + floors * 0.56
-    box(cx, cy, top, 2.7, 2.7, 0.1, "white", 0.03)
+    if lv >= 5:                                  # 맨 위층 간판 띠
+        box(cx, cy - 1.28, top - 0.14, 2.3, 0.05, 0.12, "orange", 0)
+        box(cx + 1.28, cy, top - 0.14, 0.05, 2.3, 0.12, "orange", 0)
+    box(cx, cy, top, 2.7, 2.7, 0.1, "yel" if lv >= 8 else "white", 0.03)
     box(cx - 0.5, cy + 0.5, top + 0.1, 0.9, 0.9, 0.35, "white", 0.03)
-    roof_kit(cx + 0.55, cy - 0.5, top + 0.1, t)
-    if t >= 3:                                   # 헬기 내리는 곳
+    roof_kit(cx + 0.55, cy - 0.5, top + 0.1, 1 if lv == 1 else 2 if lv < 4 else 3)
+    if lv >= 6:                                  # 헬기 내리는 곳
         cyl(cx + 0.55, cy + 0.55, top + 0.1, 0.42, 0.03, "dark", 24)
         cyl(cx + 0.55, cy + 0.55, top + 0.13, 0.3, 0.005, "yel", 24)
         cyl(cx + 0.55, cy + 0.55, top + 0.135, 0.24, 0.005, "dark", 24)
-    cyl(cx - 0.5, cy + 0.5, top + 0.45, 0.025, 0.75, "steel", 8)
-    box(cx - 0.3, cy + 0.5, top + 0.96, 0.4, 0.02, 0.24, "orange", 0)
-    # 현관 (앞 왼쪽 면)
-    box(cx + 0.2, cy - 1.5, 0.52, 0.9, 0.5, 0.06, "orange", 0.02)
-    box(cx + 0.2, cy - 1.28, 0.1, 0.6, 0.05, 0.42, "glass", 0)
-    for dx in (-0.35, 0.35):
+    if lv >= 7:                                  # 옥상 크레인 (노란 탑 + 팔)
+        bx, by = cx - 1.0, cy - 0.95
+        box(bx, by, top + 0.1, 0.14, 0.14, 1.1, "yel", 0.01)
+        box(bx + 0.55, by, top + 1.2, 1.3, 0.1, 0.08, "yel", 0.01)
+        box(bx - 0.25, by, top + 1.12, 0.3, 0.2, 0.16, "dark", 0.01)
+        cyl(bx + 1.0, by, top + 0.75, 0.01, 0.45, "dark", 6)
+    flags = 3 if lv >= 8 else 2 if lv >= 4 else 1
+    for i in range(flags):
+        fx = cx - 0.5 - i * 0.32
+        cyl(fx, cy + 0.5 + i * 0.05, top + 0.45, 0.025, 0.75 + 0.1 * (i == 0), "steel", 8)
+        box(fx + 0.2, cy + 0.5 + i * 0.05, top + 0.96 + 0.1 * (i == 0), 0.4, 0.02, 0.24, ["orange", "navy", "yel"][i], 0)
+    # 현관 (앞 왼쪽 면), 4레벨부터 넓게
+    wide = 1.3 if lv >= 4 else 0.9
+    box(cx + 0.2, cy - 1.5, 0.52, wide, 0.5, 0.06, "orange", 0.02)
+    box(cx + 0.2, cy - 1.28, 0.1, wide - 0.3, 0.05, 0.42, "glass", 0)
+    for dx in (-(wide / 2 - 0.1), wide / 2 - 0.1):
         cyl(cx + 0.2 + dx, cy - 1.7, 0.1, 0.03, 0.42, "white", 8)
-    return 3, 3, top + 1.3
+    return 3, 3, top + (1.45 if lv >= 7 else 1.3)
 
 
 def shop(wall="orange", t=1):
@@ -443,7 +460,7 @@ def T3(fn):
 
 
 SPRITES = {
-    **T3(hq), **T3(welding), **T3(cutting), **T3(yard), **T3(rodstore), **T3(academy), **T3(trainhall),
+    **{f"hq_{lv}": (lambda lv=lv: hq(lv)) for lv in range(1, 9)}, **T3(welding), **T3(cutting), **T3(yard), **T3(rodstore), **T3(academy), **T3(trainhall),
     **T3(battery), **T3(missile), **T3(asw), **T3(radar), **T3(wall),
     "pier_1": lambda: pier(1), "pier_2": lambda: pier(2), "mine_1": mine, "rally_1": rally,
     "site_1x1": site(1, 1), "site_2x2": site(2, 2), "site_3x3": site(3, 3), "site_1x2": site(1, 2), "site_2x3": site(2, 3),

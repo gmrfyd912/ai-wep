@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { Avatar } from "@/components/Avatar";
-import { AppButton, Field, Screen } from "@/components/ui";
+import { AppButton, Card, Field, Screen } from "@/components/ui";
 import { authErrorKey, updateEmail } from "@/lib/api";
 import { useSession } from "@/state/session";
 import { colors, space } from "@/theme";
@@ -42,12 +42,20 @@ export default function ProfileScreen() {
         <Avatar url={user.avatar_url} cacheKey={user.avatar_key} name={user.name} size={88} />
         <Text style={styles.photoText}>{t("avatar_change")}</Text>
       </Pressable>
-      <Field label={t("signup_name")} editable={false} value={user.name} />
-      <Field label={t("login_id")} editable={false} value={user.login_id} />
-      <Field label={t("profile_role")} editable={false} value={t(`role_${user.role}`)} />
-      {user.courses.length ? (
-        <Field label={t("signup_course")} editable={false} value={user.courses.map((c) => c.name).join(", ")} />
-      ) : null}
+      {/* 바꿀 수 없는 것은 입력칸이 아니라 글자로 (점검 디7) */}
+      <Card>
+        {[
+          [t("signup_name"), user.name],
+          [t("login_id"), user.login_id],
+          [t("profile_role"), t(`role_${user.role}`)],
+          ...(user.courses.length ? [[t("signup_course"), user.courses.map((c) => c.name).join(", ")]] : []),
+        ].map(([k, v], i) => (
+          <View key={k} style={[styles.infoRow, i > 0 && styles.infoLine]}>
+            <Text style={styles.infoKey}>{k}</Text>
+            <Text style={styles.infoVal}>{v}</Text>
+          </View>
+        ))}
+      </Card>
       <Field label={t("signup_email")} value={email} onChangeText={setEmail} keyboardType="email-address" autoCorrect={false} />
       <Text style={styles.hint}>{t("signup_emailHint")}</Text>
       {msg ? <Text style={{ color: msg.ok ? colors.success : colors.danger }}>{msg.text}</Text> : null}
@@ -66,6 +74,10 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   hint: { color: colors.muted, fontSize: 13 },
+  infoRow: { flexDirection: "row", gap: space.md, paddingVertical: space.sm },
+  infoLine: { borderTopWidth: 1, borderTopColor: colors.border },
+  infoKey: { width: 84, color: colors.muted, fontSize: 14 },
+  infoVal: { flex: 1, color: colors.text, fontSize: 15, fontWeight: "600" },
   photo: { alignItems: "center", gap: space.xs, paddingVertical: space.sm },
   photoText: { color: colors.primaryText, fontSize: 13, fontWeight: "700" },
   deleteBox: { marginTop: space.xl * 2, paddingTop: space.lg, borderTopWidth: 1, borderTopColor: colors.border, alignItems: "center" },

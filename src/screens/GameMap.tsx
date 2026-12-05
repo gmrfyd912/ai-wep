@@ -74,6 +74,7 @@ export const svgKit: MapKit = { G: SvgG, Polygon: SvgPolygon, Line: SvgLine, Cir
 export function artName(b: { type: string; level: number; w: number; h: number }) {
   if (b.type === "dock") return null;
   if (b.level <= 0) return `site_${b.w}x${b.h}`;
+  if (b.type === "hq") return `hq_${Math.min(8, b.level)}`;   // 본관은 레벨마다 다른 그림 (점검 디2)
   const t = b.type === "pier" ? (b.level >= 3 ? 2 : 1) : b.type === "mine" || b.type === "rally" ? 1 : b.level <= 3 ? 1 : b.level <= 6 ? 2 : 3;
   return `${b.type}_${t}`;
 }

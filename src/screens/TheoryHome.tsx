@@ -55,6 +55,7 @@ export function TheoryHome() {
     else if (!data.book) line = t("buddy_helloNoBook", { name });
     else if (!book?.can_view) line = t("buddy_helloHidden", { name });
     else if (book.last_page) line = t("buddy_helloContinue", { name, page: printed(book.last_page, book.book.page_offset) });
+    else if (user?.role === "teacher" || user?.role === "admin") line = t("buddy_helloTeacher", { name, board: t("sb_title"), ox: t("lo_teacherTitle").replace("⚡", "").trim() });   // 교사에게는 교사용 인사 (점검 방7)
     else line = t("buddy_helloFirst", { name });
     if (todayQ && todayQ.done < todayQ.total) line += " " + t("buddy_dailyWaiting", { n: todayQ.total - todayQ.done });
     setGreeted(line);

@@ -43,6 +43,7 @@ import {
   gameShipStart,
   gameSpeedup,
   gameTutorial,
+  gameSwap,
   gameUpgrade,
   gameWallsUpgrade,
   gameWarshipFit,
@@ -1068,6 +1069,8 @@ function GameScreenInner() {
 
   // 자원 칩을 누르면: 무엇인지·어떻게 얻는지·어디에 쓰는지 (+ 쓸 곳으로 가기)
   const busyB = data.buildings.find((b) => b.busy_until) ?? null;
+  // 본관 다음 레벨까지 모자란 강판 (점검 방1: 무엇이 모자란지 바로 보이게)
+  const hqNext = hqB?.next ? { lv: hqB.next.level, more: Math.max(0, (hqB.next.cost.steel ?? 0) - data.resources.steel) } : null;
   const shipBusy = data.ship && !data.ship.ready ? data.ship : data.war_build && !data.war_build.ready ? data.war_build : null;
   const infoAction = (k: ResKey): { label: string; onPress: () => void } | null => {
     if (k === "tech" || k === "passes") {
@@ -1361,6 +1364,28 @@ function GameScreenInner() {
                 <Text style={styles.infoSmall}>{t("gm_infoWaiting", { n: data.waiting![info] })}</Text>
               ) : null}
               {(info === "tech" || info === "passes") && !busyB && !shipBusy ? <Text style={styles.infoSmall}>{t("gm_infoNothingBusy")}</Text> : null}
+              {info === "steel" && hqNext ? (
+                <Text style={[styles.infoSmall, { color: hqNext.more > 0 ? "#FFD166" : "#7FD18F" }]}>
+                  {hqNext.more > 0 ? t("gm_hqSteelMore", { lv: hqNext.lv, n: hqNext.more.toLocaleString() }) : t("gm_hqSteelOk", { lv: hqNext.lv })}
+                </Text>
+              ) : null}
+              {(info === "steel" || info === "rods") && data.swap && data.swap.day_max > 0 ? (
+                <View style={styles.swapBox}>
+                  <Text style={styles.infoText}>{t("gm_swapLine", { rate: data.swap.rate, used: data.swap.used, max: data.swap.day_max })}</Text>
+                  <View style={styles.rowStart}>
+                    {[100, 500, 0].map((n) => {
+                      const left = Math.min(data.swap!.day_max - data.swap!.used, Math.floor(res.rods / data.swap!.rate), data.caps.steel - res.steel);
+                      const ok = left > 0 && (n === 0 || left >= n);
+                      return (
+                        <Pressable key={n} disabled={!ok || busy} onPress={() => run(() => gameSwap(n || left))}
+                          style={[styles.infoBtn, !ok && { opacity: 0.4 }]} accessibilityRole="button">
+                          <Text style={styles.actText}>{n ? t("gm_swapN", { n }) : t("gm_swapMax", { n: Math.max(0, left) })}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : null}
               {infoAction(info) ? (
                 <Pressable onPress={infoAction(info)!.onPress} style={styles.infoBtn}>
                   <Text style={styles.actText}>{infoAction(info)!.label}</Text>
@@ -1931,6 +1956,16 @@ function GameScreenInner() {
           </Pressable>
         </Pressable>
       ) : null}
+      {/* 웹(아이폰 사파리 등)은 가로 고정이 안 되므로 세로로 들면 돌려 달라고 안내 (점검 고8) */}
+      {Platform.OS === "web" && box && box.h > box.w * 1.05 ? (
+        <View style={styles.rotate}>
+          <Ionicons name="phone-landscape-outline" size={64} color="#FFD166" />
+          <Text style={styles.rotateText}>{t("gm_rotate", { name: t("gm_title") })}</Text>
+          <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={styles.rotateBack} accessibilityRole="button">
+            <Text style={styles.rotateBackText}>{t("common_back")}</Text>
+          </Pressable>
+        </View>
+      ) : null}
     </View>
     </WhyCtx.Provider>
   );
@@ -2266,13 +2301,13 @@ function ResBar({ color, label, value, cap, on, onPress }: { color: string; labe
     return () => loop.stop();
   }, [full, glow, shake]);
   // 게이지 폭은 숫자로 (안쪽 폭 = 칸 폭 − 테두리 2). '100%' 는 안쪽 여백만큼 덜 차 보여서 가득이어도 조금 남은 것처럼 보였음
-  const inner = (cap ? 100 : 82) - 2;
+  const inner = (cap ? RES_W : RES_W_NOCAP) - 2;
   return (
     <Animated.View style={{ transform: [{ translateX: shake }] }}>
-      <Pressable onPress={onPress} style={[styles.resBar, on && styles.resOn, !cap && { width: 82 }, near && { borderColor: NEAR_FULL, borderWidth: 1 }, full && { borderColor: "#FFD166" }]} accessibilityLabel={label}>
+      <Pressable onPress={onPress} style={[styles.resBar, on && styles.resOn, !cap && { width: RES_W_NOCAP }, near && { borderColor: NEAR_FULL, borderWidth: 1 }, full && { borderColor: "#FFD166" }]} accessibilityLabel={label}>
         {cap ? <View style={[styles.resFill, full ? { right: 0, opacity: 0.75 } : { width: Math.round(pct * inner) }, { backgroundColor: near ? NEAR_FULL + "CC" : color + (full ? "" : "AA") }]} /> : null}
         {full ? <Animated.View pointerEvents="none" style={[styles.resGlow, { opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0, 0.45] }) }]} /> : null}
-        {resOfColor(color) ? <ResIcon kind={resOfColor(color)!} size={13} /> : <View style={[styles.dot, { backgroundColor: color, width: 5, height: 5, borderRadius: 1 }]} />}
+        {resOfColor(color) ? <ResIcon kind={resOfColor(color)!} size={15} /> : <View style={[styles.dot, { backgroundColor: color, width: 5, height: 5, borderRadius: 1 }]} />}
         <Text style={styles.resLabel} numberOfLines={1}>
           {label}
         </Text>
@@ -2296,6 +2331,10 @@ function RoomLine({ room, want }: { room: number; want: number }) {
   );
 }
 
+/** 자원 칸 폭 (점검 디3: 글자가 작아 키움) */
+const RES_W = 136;
+const RES_W_NOCAP = 104;
+
 /** 창고가 90% 넘게 찼지만 아직 가득은 아님 */
 const NEAR_FULL = "#FF9F43";
 function nearFull(value: number, cap: number) {
@@ -2306,7 +2345,7 @@ function nearFull(value: number, cap: number) {
 function SideBtn({ icon, label, onPress, badge, on }: { icon: React.ComponentProps<typeof Ionicons>["name"]; label: string; onPress: () => void; badge?: string; on?: boolean }) {
   return (
     <Pressable onPress={onPress} style={[styles.side, on && { borderColor: "#FFD166" }]} accessibilityLabel={label}>
-      <Ionicons name={icon} size={13} color="#fff" />
+      <Ionicons name={icon} size={16} color="#fff" />
       <Text style={styles.fabText} numberOfLines={1}>
         {label}
       </Text>
@@ -3563,6 +3602,10 @@ function splitPages(text: string, width: number, lines: number): string[] {
 }
 // 게임 화면은 글자 크게 보기와 상관없이 그대로 (그림·칸 크기가 정해져 있음)
 const styles = fixedStyles({
+  rotate: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, zIndex: 2000, backgroundColor: "#0B1730", alignItems: "center", justifyContent: "center", gap: 18, padding: 32 },
+  rotateText: { color: "#FFFFFF", fontSize: 20, fontWeight: "800", textAlign: "center", lineHeight: 28 },
+  rotateBack: { paddingHorizontal: 22, paddingVertical: 10, borderRadius: 20, borderWidth: 1, borderColor: "#9FB3D9" },
+  rotateBackText: { color: "#DCE6F7", fontSize: 15, fontWeight: "700" },
   full: { flex: 1, backgroundColor: "#1F6FA8", overflow: "hidden", userSelect: "none" },
   center: { alignItems: "center", justifyContent: "center", backgroundColor: colors.bg },
   trainCard: { backgroundColor: "#0F2236", borderRadius: radius.md, borderWidth: 1, borderColor: "#FFFFFF22", padding: space.sm, gap: space.sm, width: 520, maxWidth: "100%" },
@@ -3579,11 +3622,11 @@ const styles = fixedStyles({
   lvSub: { fontSize: 11, fontWeight: "700", textShadowColor: "#000", textShadowRadius: 3 },
   sideCol: { gap: 6, marginTop: 4 },
   todoRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
-  side: { width: 36, height: 37, borderRadius: 9, alignItems: "center", justifyContent: "center", gap: 1, ...hudBtn },
-  resBar: { width: 100, height: 17, borderRadius: 9, backgroundColor: UI.hud, borderWidth: 1, borderColor: "#7FB2E688", flexDirection: "row", alignItems: "center", gap: 3, paddingLeft: 1, paddingRight: 6, overflow: "hidden" },
+  side: { width: 46, height: 44, borderRadius: 9, alignItems: "center", justifyContent: "center", gap: 1, ...hudBtn },
+  resBar: { width: RES_W, height: 21, borderRadius: 10, backgroundColor: UI.hud, borderWidth: 1, borderColor: "#7FB2E688", flexDirection: "row", alignItems: "center", gap: 3, paddingLeft: 1, paddingRight: 6, overflow: "hidden" },
   resFill: { position: "absolute", left: 0, top: 0, bottom: 0, opacity: 0.55 },
   resGlow: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "#FFF3B0", opacity: 0 },
-  resFull: { color: "#3A2A00", backgroundColor: "#FFD166", fontSize: 7, fontWeight: "800", borderRadius: 4, paddingHorizontal: 3, overflow: "hidden" },
+  resFull: { color: "#3A2A00", backgroundColor: "#FFD166", fontSize: 9, fontWeight: "800", borderRadius: 4, paddingHorizontal: 3, overflow: "hidden" },
   tray: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: HUD, borderRadius: 12, padding: 3 },
   trayArrow: { width: 20, height: 39, alignItems: "center", justifyContent: "center" },
   weldy: { position: "absolute", gap: 4, alignItems: "stretch" },
@@ -3609,9 +3652,10 @@ const styles = fixedStyles({
   rallyItem: { width: "50%", flexDirection: "row", alignItems: "center", gap: 4 },
   resRow: { flexDirection: "row", flexWrap: "wrap", gap: 4, alignItems: "center" },
   res: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: HUD, borderRadius: 12, paddingVertical: 4, paddingHorizontal: 8 },
-  resValue: { color: "#fff", fontSize: 8, fontWeight: "700" },
-  resLabel: { color: "#FFFFFFCC", fontSize: 7 },
+  resValue: { color: "#fff", fontSize: 11, fontWeight: "700" },
+  resLabel: { color: "#FFFFFFDD", fontSize: 9, flexShrink: 1 },
   resOn: { borderWidth: 1, borderColor: "#FFD166" },
+  swapBox: { gap: 4, borderTopWidth: 1, borderTopColor: "#FFFFFF22", paddingTop: 6 },
   infoCard: { backgroundColor: "#0B2033F2", borderRadius: radius.md, padding: 10, gap: 6, maxWidth: 360, borderWidth: 1, borderColor: "#FFFFFF33" },
   infoTitle: { color: "#fff", fontSize: 14, fontWeight: "700" },
   infoText: { color: "#fff", fontSize: 12, lineHeight: 17 },
@@ -3624,7 +3668,7 @@ const styles = fixedStyles({
   choiceRight: { borderColor: colors.success },
   choiceBig: { color: colors.text, fontSize: 18, fontWeight: "800" },
   input: { backgroundColor: colors.cardAlt, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, color: colors.text, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14 },
-  resSub: { color: "#FFFFFF88", fontSize: 7 },
+  resSub: { color: "#FFFFFFAA", fontSize: 9 },
   pageTag: { position: "absolute", right: 10, bottom: 5, color: "#1B6FD0", fontSize: 10, fontWeight: "700" },
   dot: { width: 8, height: 8, borderRadius: 2 },
   round: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", ...hudBtn },
@@ -3667,7 +3711,7 @@ const styles = fixedStyles({
   actBtn: { flexDirection: "row", alignItems: "center", gap: 2, backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, maxWidth: 170 },
   actText: { color: "#fff", fontWeight: "700", fontSize: 13, flexShrink: 1 },
   fab: { width: 40, height: 41, borderRadius: 10, alignItems: "center", justifyContent: "center", gap: 2, ...hudBtn },
-  fabText: { color: "#fff", fontSize: 7 },
+  fabText: { color: "#fff", fontSize: 9, fontWeight: "700" },
   fabBadge: { position: "absolute", top: -5, right: -5, color: "#fff", backgroundColor: colors.danger, borderRadius: 7, paddingHorizontal: 3, minWidth: 13, textAlign: "center", fontSize: 8, overflow: "hidden" },
   sheet: { position: "absolute", ...panelBox },
   stateTag: { color: "#fff", fontSize: 11, fontWeight: "700", borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1, overflow: "hidden", marginLeft: 4 },

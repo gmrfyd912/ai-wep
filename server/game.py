@@ -199,6 +199,9 @@ DEFAULTS = {
     "supply_steel": 40,               # 1문제 맞힘 → 강판
     "supply_rods": 20,                # 1문제 맞힘 → 용접봉
     "supply_day_max": 0,              # 하루 최대 횟수 (0 = 무제한)
+    # 용접봉 → 강판 바꾸기 (점검 방1, 박사 승인 2026-12-05: 골고루 지으면 강판만 모자라고 용접봉은 넘쳐서. 숫자는 예시)
+    "swap_rate": 2,                   # 강판 1을 얻는 데 드는 용접봉
+    "swap_day_max": 1000,             # 하루에 바꿀 수 있는 강판 (0 = 바꾸기 끔)
     # 방어 시설과 연결할 교재 장 (장 번호, 0 = 자동: 해안포대 1장, 미사일 기지 2장 … 차례로)
     "link_battery": 0, "link_missile": 0, "link_mine": 0, "link_asw": 0, "link_radar": 0, "link_wall": 0,
     # G2c 바다 지도·공격 (박사 결정 2026-11-28: 같은 과정 동료도 기본 공격 가능, 약탈 창고 자원의 20%)
@@ -1442,6 +1445,7 @@ def view(s, lang="ko"):
                                      "tutor_ok_tech", "unit_done_tech", "practice_steel", "pass_day_max", "pass_high_score",
                                      "pass_jump", "supply_steel", "supply_rods", "supply_day_max")},
         "supply": {**supply_spec(st), "done_today": supply_today(s["rows"], now)},
+        "swap": {"rate": max(1, int(st["swap_rate"])), "day_max": int(st["swap_day_max"]), "used": swap_today(s["rows"], now)},
         "gifts": unseen_gifts(s["rows"], now),
         "scraps": scraps(s["uid"], buildings, s["rows"], grid_of(base), now),
         "scrap_reward": SCRAP_REWARD,
@@ -1538,8 +1542,11 @@ def tutorial(s, buildings, ship, delivered):
         ("ship", bool(ship) or bool(delivered) or bool(s.get("fleet"))),
         ("hq", bool(hq and hq["level"] >= 2) or bool(hq and hq.get("busy_until"))),  # 승급 시험 → 올리기
     ]
+    # 이미 한 일은 건너뜀 (점검 방8): 뒤 단계를 했으면 앞 단계도 한 것으로 보고, 본관을 올렸으면 따라 하기는 끝
+    last_ok = max((i for i, (_, ok) in enumerate(steps) if ok), default=-1)
+    steps = [(k, ok or i < last_ok) for i, (k, ok) in enumerate(steps)]
     cur = next((i for i, (_, ok) in enumerate(steps) if not ok), None)
-    done = bool(s["base"].get("tutorial_done")) or cur is None
+    done = bool(s["base"].get("tutorial_done")) or cur is None or steps[-1][1]
     spot = None
     if not done and steps[cur][0] == "yard":
         spot = free_spot(buildings, "yard", grid_of(s["base"]), sea_of(s["base"]))
@@ -2466,6 +2473,42 @@ def supply_spec(st):
             "rods": int(st["supply_rods"]), "day_max": int(st["supply_day_max"])}
 
 
+def swap_today(rows, now=None):
+    """오늘(한국 날짜) 용접봉으로 바꾼 강판 (장부 열쇠 swap:날짜:id)."""
+    pre = f"swap:{(now or _now()).astimezone(KST).date().isoformat()}:"
+    return sum(int(r.get("steel") or 0) for r in rows if str(r.get("key", "")).startswith(pre))
+
+
+class SwapBody(BaseModel):
+    steel: int
+
+
+@router.post("/game/swap")
+def swap(body: SwapBody, user=Depends(need_player)):
+    """용접봉 → 강판 바꾸기 (점검 방1). 하루 한도·창고 자리·가진 용접봉만큼."""
+    uid = user["id"]
+    st = settings()
+    rate, day_max = max(1, int(st["swap_rate"])), int(st["swap_day_max"])
+    if day_max <= 0:
+        _err(400, "swap_off")
+    with _lock(uid):
+        now = _now()
+        rows = ledger(uid)
+        bal, cap = balance(rows), caps(_buildings(uid))
+        left = day_max - swap_today(rows, now)
+        if left <= 0:
+            _err(400, "swap_day_max", n=day_max)
+        room = cap["steel"] - bal["steel"]
+        if room <= 0:
+            _err(400, "swap_full")
+        n = min(int(body.steel), left, room, bal["rods"] // rate)
+        if n <= 0:
+            _err(400, "money")
+        _add(uid, [{"key": f"swap:{_kday(now)}:{uuid.uuid4()}", "steel": n, "rods": -n * rate, "note": "swap"}],
+             room=(bal, cap))
+    return _fresh(user)
+
+
 def supply_today(rows, now=None):
     """오늘(한국 날짜) 자재 조달을 몇 번 했나 (장부 열쇠 supply:날짜:id)."""
     pre = f"supply:{(now or _now()).astimezone(KST).date().isoformat()}:"
@@ -2698,6 +2741,8 @@ def put_game_settings(body: dict, user=Depends(need_admin)):
             _err(400, "bad_value", key=f"supply_{k}")
     if sum(cur[f"supply_{k}"] for k in SUPPLY_KINDS) < 1:
         _err(400, "bad_value", key="supply_ox")
+    if not 1 <= cur["swap_rate"] <= 100:
+        _err(400, "bad_value", key="swap_rate")
     if cur["raid_loot_pct"] > 100:
         _err(400, "bad_value", key="raid_loot_pct")
     for k in ("raid_class_from", "raid_class_to", "raid_night_from", "raid_night_to"):

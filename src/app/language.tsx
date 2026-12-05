@@ -5,14 +5,18 @@ import { useTranslation } from "react-i18next";
 
 import { Screen, Subtitle } from "@/components/ui";
 import { LANGUAGES, setLanguage, type LangCode } from "@/i18n";
+import { saveMyLang } from "@/lib/api";
+import { useSession } from "@/state/session";
 import { colors, radius, space } from "@/theme";
 
 export default function LanguageScreen() {
   const { t, i18n } = useTranslation();
   const { first } = useLocalSearchParams<{ first?: string }>();
+  const { user } = useSession();
 
   const choose = async (code: LangCode) => {
     await setLanguage(code);
+    if (user) saveMyLang(code).catch(() => null); // 로그인했으면 계정에도 기억 (점검 방2)
     if (first || !router.canGoBack()) router.replace("/login");
     else router.back();
   };

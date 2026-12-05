@@ -20,6 +20,7 @@ import {
   goStep,
   finishTour,
   locateSpot,
+  spotExists,
   replayCurrent,
   setGuideVoice,
   stopTour,
@@ -81,7 +82,8 @@ export function GuideOverlay() {
   const [a, setA] = useState<Active | null>(activeGuide());
   const [rect, setRect] = useState<Rect | null>(null);
   const [ready, setReady] = useState(false); // 칸을 다 찾았는지 (찾는 동안은 말풍선을 숨김)
-  const [asking, setAsking] = useState(false); // [그만 보기] 를 눌러 고르는 중
+  // 이 안내에서 화면에 없어 건너뛴 단계 (번호를 보이는 단계로만 세기, 점검 디5)
+  const skipped = useRef<{ steps: unknown; set: Set<number> }>({ steps: null, set: new Set() });
   const [wakeOn, setWakeOn] = useState(false);
   const fade = useRef(new Animated.Value(0)).current;
   const pathAtStart = useRef(path);
@@ -109,7 +111,6 @@ export function GuideOverlay() {
     if (!a || !step) return;
     let alive = true;
     setReady(false);
-    setAsking(false);
     fade.setValue(0);
     if (a.step === 0) pathAtStart.current = path;
     (async () => {
@@ -118,6 +119,7 @@ export function GuideOverlay() {
         r = await locateSpot(step.spot, 600);
         if (!alive) return;
         if (!r) {
+          skipped.current.set.add(a.step);
           if (a.step + a.dir < 0) goStep(1);
           else goStep(a.dir);
           return;
@@ -147,7 +149,14 @@ export function GuideOverlay() {
 
   const hole = rect ? { x: rect.x - PAD, y: rect.y - PAD, w: rect.w + PAD * 2, h: rect.h + PAD * 2 } : null;
   const last = a.step === a.steps.length - 1;
-  const total = a.steps.length;
+  if (skipped.current.steps !== a.steps) {
+    // 새 안내: 화면에 아예 없는 칸(그 사람에게 안 보이는 칸)은 처음부터 빼고 센다
+    skipped.current = { steps: a.steps, set: new Set(a.steps.flatMap((s, i) => (s.spot && !spotExists(s.spot) ? [i] : []))) };
+  }
+  const gone = skipped.current.set;
+  const visible = a.steps.map((_, i) => i).filter((i) => !gone.has(i) || i === a.step);
+  const total = visible.length;
+  const shown = visible.indexOf(a.step) + 1;
   const BW = Math.min(W - 24, 440);
   const left = (W - BW) / 2;
   // 말풍선: 칸 아래에 자리가 있으면 아래, 없으면 위, 칸이 없으면 가운데
@@ -238,32 +247,28 @@ export function GuideOverlay() {
             </Pressable>
           ) : null}
 
-          {asking ? (
-            <View style={{ gap: space.xs }}>
-              <Text style={styles.ask}>{t("gd_stopAsk")}</Text>
-              <View style={styles.choices}>
-                <Btn label={t("gd_stopScreen")} onPress={() => stopTour("screen")} kind="soft" />
-                <Btn label={t("gd_stopAll")} onPress={() => stopTour("all")} kind="soft" />
-                <Btn label={t("gd_keep")} onPress={() => setAsking(false)} kind="main" />
-              </View>
-              <Text style={styles.small}>{t("gd_stopHint")}</Text>
-            </View>
-          ) : (
+          {(
             <View style={{ gap: space.xs }}>
               <View style={styles.progress}>
                 <View style={styles.dots}>
-                  {a.steps.map((_, i) => (
+                  {visible.map((i) => (
                     <View key={i} style={[styles.dot, i <= a.step && styles.dotOn]} />
                   ))}
                 </View>
                 <Text style={styles.count}>
-                  {a.step + 1}/{total}
+                  {shown}/{total}
                 </Text>
               </View>
               <View style={styles.foot}>
-                <Pressable onPress={() => setAsking(true)} hitSlop={8} style={styles.stopBtn} accessibilityRole="button">
-                  <Text style={styles.stopText}>{t("gd_stop")}</Text>
-                </Pressable>
+                {/* 한 번에: [그만 보기] = 이 화면 안내 끝, [모두 끄기] = 모든 안내 끄기 (점검 디5) */}
+                <View style={styles.stopRow}>
+                  <Pressable onPress={() => stopTour("screen")} hitSlop={8} style={styles.stopBtn} accessibilityRole="button">
+                    <Text style={styles.stopText}>{t("gd_stop")}</Text>
+                  </Pressable>
+                  <Pressable onPress={() => stopTour("all")} hitSlop={8} style={styles.stopBtn} accessibilityRole="button">
+                    <Text style={styles.stopText}>{t("gd_stopAll")}</Text>
+                  </Pressable>
+                </View>
                 <View style={styles.footRight}>
                   {a.step > 0 ? <Btn label={t("gd_prev")} onPress={() => goStep(-1)} kind="soft" /> : null}
                   {step.until ? (
@@ -344,6 +349,7 @@ const styles = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#dfe3ec" },
   dotOn: { backgroundColor: "#3BA7FF" },
   count: { color: "#5b6478", fontSize: font.min },
+  stopRow: { flexDirection: "row", gap: space.sm },
   stopBtn: { minHeight: 40, justifyContent: "center", paddingHorizontal: 4 },
   stopText: { color: "#5b6478", fontSize: font.sub, textDecorationLine: "underline" },
   btn: { minHeight: 40, paddingHorizontal: 14, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
@@ -352,8 +358,6 @@ const styles = StyleSheet.create({
   btnText: { fontSize: font.sub, fontWeight: "700" },
   tryTag: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "#FF8A3D", borderRadius: radius.md, paddingHorizontal: 12, minHeight: 40 },
   tryText: { color: "#3a1500", fontWeight: "800", fontSize: font.sub },
-  ask: { color: "#1a2033", fontSize: font.sub, fontWeight: "700" },
-  choices: { flexDirection: "row", flexWrap: "wrap", gap: space.xs },
   small: { color: "#5b6478", fontSize: font.min },
   wakeBtn: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", backgroundColor: colors.primary, borderRadius: radius.md, paddingHorizontal: 14, minHeight: 42 },
   wakeText: { color: colors.onPrimary, fontWeight: "800", fontSize: font.sub },

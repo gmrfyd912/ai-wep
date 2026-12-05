@@ -76,6 +76,7 @@ def main():
     out = c.post("/game/collect", headers=S9).json()
     assert out["collect_gift"] is True and out["collected"] == {"steel": 100, "rods": 50}, out
     assert out["tutorial"]["steps"][2]["ok"] is True
+    assert out["tutorial"]["step"] == 3 and out["tutorial"]["steps"][0]["ok"], out["tutorial"]   # 이미 한 일은 건너뜀 (점검 방8)
     out = c.post("/game/collect", headers=S9).json()
     assert out["collect_gift"] is False and out["collected"] == {"steel": 0, "rods": 0}
 
@@ -557,6 +558,21 @@ def main():
     assert len(c.get("/game/state", headers=S8).json()["gifts"]) == 1
     tick(8 * 86400)
     assert c.get("/game/state", headers=S8).json()["gifts"] == []
+    # 용접봉 → 강판 바꾸기 (점검 방1): 2봉 = 1강판, 하루 한도, 창고 자리·가진 봉만큼
+    sw, SW = user("s_swap", "student")
+    c.get("/game/state", headers=SW)
+    db.insert_rows("game_ledger", {"user_id": sw, "key": "test_rods", "steel": 0, "rods": 900, "tech": 0, "passes": 0, "fame": 0, "note": ""})
+    d0 = c.get("/game/state", headers=SW).json()
+    assert d0["swap"] == {"rate": 2, "day_max": 1000, "used": 0}, d0["swap"]
+    d = c.post("/game/swap", headers=SW, json={"steel": 100}).json()
+    assert d["resources"]["steel"] == d0["resources"]["steel"] + 100 and d["resources"]["rods"] == d0["resources"]["rods"] - 200
+    assert d["swap"]["used"] == 100
+    d = c.post("/game/swap", headers=SW, json={"steel": 99999}).json()   # 가진 봉·창고 자리·하루 한도 중 작은 만큼
+    got = d["resources"]["steel"] - d0["resources"]["steel"] - 100
+    assert got > 0 and d["resources"]["rods"] >= 0 and d["swap"]["used"] == 100 + got and d["swap"]["used"] <= 1000, (got, d["resources"])
+    assert c.put("/admin/game-settings", headers=A, json={"swap_day_max": 0}).status_code == 200
+    assert c.post("/game/swap", headers=SW, json={"steel": 1}).json()["detail"]["code"] == "swap_off"
+    assert c.put("/admin/game-settings", headers=A, json={"swap_day_max": 1000, "swap_rate": 0}).status_code == 400
     g2b(c, user, A, T1, qs)
     print("game_check OK")
 

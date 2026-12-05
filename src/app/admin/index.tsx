@@ -54,7 +54,6 @@ export default function AdminHome() {
       tint: TINT.navy,
       items: [
         { icon: "library-outline", title: t("admin_courses"), desc: t("admin_coursesDesc"), href: "/manage/courses" },
-        { icon: "people-outline", title: t("admin_members"), desc: t("admin_membersDesc"), href: "/manage/members" },
         { icon: "person-add-outline", title: t("admin_signupSettings"), desc: t("admin_signupSettingsDesc"), href: "/manage/signup-settings" },
         { icon: "phone-portrait-outline", title: t("av_title"), desc: t("av_desc"), href: "/manage/app-version" },
         { icon: "notifications-outline", title: t("push_title"), desc: t("push_desc"), href: "/manage/push" },
