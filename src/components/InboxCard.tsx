@@ -23,6 +23,7 @@ export const INBOX_ICON: Record<InboxKind, IconName> = {
   practice_photo: "camera-outline",
   ox_result: "flash-outline",
   late_mark: "help-circle-outline",
+  backup_failed: "cloud-offline-outline",
 };
 const PREVIEW = 3; // 홈 카드에 미리 보여 줄 줄 수
 
@@ -47,6 +48,7 @@ export function goInbox(it: InboxItem, role?: string): boolean {
   else if (it.kind === "late_mark") router.push({ pathname: "/lesson-report", params: { lesson: it.ref_id } });
   else if (it.kind === "practice_photo") router.push({ pathname: "/result/[id]", params: { id: it.ref_id } });
   else if (it.kind === "signup" && role === "admin") router.push("/manage/members");
+  else if (it.kind === "backup_failed") router.push("/admin");
   else return false;
   return true;
 }

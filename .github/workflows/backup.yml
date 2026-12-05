@@ -1,0 +1,55 @@
+# 자료 정기 백업 (박사 요청 2026-12-05): 매일 새벽 3시(한국) Supabase 표 전부 + 새 사진을
+# 비밀번호로 잠가 박사 구글 드라이브 "AI-WEP-백업" 폴더에 보관. 일요일에는 되살리기 시험도 한다.
+# 필요한 비밀 값(Settings › Secrets and variables › Actions): SUPABASE_URL, SUPABASE_SECRET_KEY, BACKUP_PASSWORD, RCLONE_CONF
+# 지금 바로 해 보기: Actions › backup › Run workflow.
+# ⚠ 이 저장소는 공개라 실행 기록을 누구나 볼 수 있다. 스크립트는 숫자만 찍는다.
+name: backup
+
+on:
+  schedule:
+    - cron: "0 18 * * *"    # 한국 매일 03:00 (UTC 18:00)
+    - cron: "0 20 * * 6"    # 한국 일요일 05:00 되살리기 시험
+  workflow_dispatch:
+    inputs:
+      what:
+        description: "backup(백업) 또는 verify(되살리기 시험)"
+        default: backup
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 준비 (rclone·7z)
+        run: |
+          pip install -q requests
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y -q rclone p7zip-full > /dev/null
+      - name: 구글 드라이브 연결 설정
+        env:
+          RCLONE_CONF: ${{ secrets.RCLONE_CONF }}
+        run: |
+          printf '%s\n' "$RCLONE_CONF" > "$RUNNER_TEMP/rclone.conf"
+          chmod 600 "$RUNNER_TEMP/rclone.conf"
+      - name: 백업 또는 되살리기 시험
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          BACKUP_PASSWORD: ${{ secrets.BACKUP_PASSWORD }}
+          RCLONE_CONFIG_PATH: ${{ runner.temp }}/rclone.conf
+          WHAT: ${{ github.event_name == 'workflow_dispatch' && inputs.what || (github.event.schedule == '0 20 * * 6' && 'verify' || 'backup') }}
+        run: python tools/backup/backup.py "$WHAT"
+      - name: 연결 설정 지우기
+        if: always()
+        run: rm -f "$RUNNER_TEMP/rclone.conf"

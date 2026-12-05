@@ -2298,7 +2298,23 @@ export const getStudentHome = () => request<StudentHome>("/home", {}, BOARD_TIME
 export const claimHomeBonus = () => request<StudentHome>("/home/bonus", { method: "POST" }, BOARD_TIMEOUT);
 
 /** 관리자 첫 화면 현황 숫자 (센 값이 없으면 null) */
-export type AdminOverview = { pending: number | null; analyses_today: number | null; tutor_today: number | null; reported: number | null };
+export type BackupStatus = {
+  state: "ok" | "failed" | "stale" | "none";
+  last_ok_at: string | null;
+  rows: number | null;
+  new_photos: number | null;
+  drive_free: number | null;
+  failed_at: string | null;
+  verify_at: string | null;
+  verify_ok: boolean | null;
+};
+export type AdminOverview = {
+  pending: number | null;
+  analyses_today: number | null;
+  tutor_today: number | null;
+  reported: number | null;
+  backup?: BackupStatus | null;
+};
 export const getAdminOverview = () => request<AdminOverview>("/admin/overview", {}, BOARD_TIMEOUT);
 
 // ---- 설치용 앱 버전 (server/app_version.py) ----
@@ -3081,7 +3097,7 @@ export const makeLessonWeekReport = (courseId: string) => request<LessonWeekRepo
 
 // ---- 홈 맨 위 "확인할 일" ----
 export type InboxKind =
-  | "lesson_summary" | "lesson_note" | "quiz_scored" | "quiz_pending" | "quiz_report" | "signup" | "tutor_report" | "practice_photo" | "ox_result" | "late_mark";
+  | "lesson_summary" | "lesson_note" | "quiz_scored" | "quiz_pending" | "quiz_report" | "signup" | "tutor_report" | "practice_photo" | "ox_result" | "late_mark" | "backup_failed";
 export type InboxOxQ = { question: string; answer: number; explanation?: string; tr?: Record<string, { question?: string | null; explanation?: string | null }> };
 export type InboxItem = {
   id: string; kind: InboxKind; ref_id: string; name: string; created_at: string | null;
