@@ -21,11 +21,13 @@ export const INBOX_ICON: Record<InboxKind, IconName> = {
   tutor_report: "flag-outline",
   practice_photo: "camera-outline",
   ox_result: "flash-outline",
+  late_mark: "help-circle-outline",
 };
 const PREVIEW = 3; // 홈 카드에 미리 보여 줄 줄 수
 
 /** 확인할 일 한 줄의 글 */
-export function inboxText(t: TFunction, it: InboxItem): string {
+export function inboxText(t: TFunction, it: InboxItem, lang = "ko"): string {
+  if (it.kind === "late_mark") return t("ib_late_mark", { name: [it.name, it.data.at ? lessonDate(it.data.at, lang) : ""].filter(Boolean).join(" · ") });
   if (it.kind === "lesson_summary") return it.data.quiz ? t("ib_lesson_summaryQuiz", { name: it.name, n: it.data.quiz }) : t("ib_lesson_summary", { name: it.name });
   if (it.kind === "ox_result") {
     const n = it.data.n ?? 1;
@@ -41,6 +43,7 @@ export function goInbox(it: InboxItem, role?: string): boolean {
   else if (it.kind === "quiz_scored") router.push({ pathname: "/lesson-quiz", params: { id: it.ref_id } });
   else if (it.kind === "quiz_pending" || it.kind === "quiz_report") router.push({ pathname: "/lesson-summary-edit", params: { sid: it.ref_id } });
   else if (it.kind === "tutor_report") router.push("/manage/tutor-reports");
+  else if (it.kind === "late_mark") router.push({ pathname: "/lesson-report", params: { lesson: it.ref_id } });
   else if (it.kind === "practice_photo") router.push({ pathname: "/result/[id]", params: { id: it.ref_id } });
   else if (it.kind === "signup" && role === "admin") router.push("/manage/members");
   else return false;
@@ -101,7 +104,7 @@ export function InboxCard() {
               <Ionicons name={INBOX_ICON[it.kind] ?? "notifications-outline"} size={20} color={colors.primary} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.text}>{inboxText(t, it)}</Text>
+              <Text style={styles.text}>{inboxText(t, it, i18n.language)}</Text>
               {it.created_at ? <Text style={styles.time}>{lessonDate(it.created_at, i18n.language)}</Text> : null}
             </View>
           </View>

@@ -106,7 +106,7 @@ export default function InboxScreen() {
                   <Ionicons name={INBOX_ICON[it.kind] ?? "notifications-outline"} size={20} color={colors.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.text}>{inboxText(t, it)}</Text>
+                  <Text style={styles.text}>{inboxText(t, it, lang)}</Text>
                   {it.created_at ? <Text style={styles.time}>{lessonDate(it.created_at, lang)}</Text> : null}
                 </View>
                 <Ionicons name={openId === it.id ? "chevron-up" : it.kind === "ox_result" || (it.kind === "signup" && user?.role !== "admin") ? "chevron-down" : "chevron-forward"} size={18} color={colors.faint} />

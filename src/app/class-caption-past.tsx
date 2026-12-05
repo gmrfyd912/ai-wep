@@ -4,6 +4,7 @@ import { StyleSheet, Text } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { clock, lessonDate } from "@/app/lesson";
+import { MarkableText, SentenceMarkBar, useSentenceMark } from "@/components/MarkableText";
 import { AppButton, Card, ErrorRetry, LoadingView, Screen } from "@/components/ui";
 import { getPastCaption, type PastCaptionText } from "@/lib/api";
 import { colors, font } from "@/theme";
@@ -16,6 +17,7 @@ export default function ClassCaptionPastScreen() {
   const [d, setD] = useState<PastCaptionText | null>(null);
   const [failed, setFailed] = useState(false);
   const [ko, setKo] = useState(false);
+  const sm = useSentenceMark({ lesson_id: id });
   const load = useCallback(() => {
     setFailed(false);
     getPastCaption(id, lang)
@@ -29,20 +31,27 @@ export default function ClassCaptionPastScreen() {
   const mine = lang !== "ko";
   const showKo = !mine || ko || !d.tr;
   return (
-    <Screen>
+    <Screen footer={sm.pick || sm.note ? <SentenceMarkBar m={sm} /> : undefined}>
       <Card style={{ gap: 4 }}>
         <Text style={styles.title}>{d.lesson.course_name}</Text>
         <Text style={styles.meta}>{`${lessonDate(d.lesson.started_at, lang)} · ${clock(d.lesson.seconds)}`}</Text>
       </Card>
+      {d.ko || d.tr ? <Text style={styles.meta}>{t("cc_markHint")}</Text> : null}
       {mine && !d.tr ? <Card><Text style={styles.meta}>{t("cc_pastNoTr")}</Text></Card> : null}
       {mine && d.tr ? (
-        <Card><Text style={styles.body} selectable>{d.tr}</Text></Card>
+        <Card><MarkableText text={d.tr} base={0} lang={lang} pick={sm.pick} done={sm.done} onPick={sm.choose} style={styles.body} /></Card>
       ) : null}
       {mine && d.tr ? (
         <AppButton label={ko ? t("lsum_showMine") : t("lsum_showKo")} icon="language-outline" variant="secondary" onPress={() => setKo(!ko)} />
       ) : null}
       {showKo ? (
-        <Card><Text style={mine ? styles.ko : styles.body} selectable>{d.ko || t("ls_viewNone")}</Text></Card>
+        <Card>
+          {d.ko ? (
+            <MarkableText text={d.ko} base={0} lang="ko" pick={sm.pick} done={sm.done} onPick={sm.choose} style={mine ? styles.ko : styles.body} />
+          ) : (
+            <Text style={styles.meta}>{t("ls_viewNone")}</Text>
+          )}
+        </Card>
       ) : null}
     </Screen>
   );

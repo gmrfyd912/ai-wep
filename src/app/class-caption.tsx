@@ -6,6 +6,7 @@ import { AppState, PixelRatio, ScrollView, StyleSheet, Switch, Text, View, type 
 import { useTranslation } from "react-i18next";
 
 import { voiceLang } from "@/components/StudyBuddy";
+import { MarkableText, SentenceMarkBar, useSentenceMark } from "@/components/MarkableText";
 import { AppButton, Card, Screen } from "@/components/ui";
 import { markClassCaption, readClassCaption } from "@/lib/api";
 import { useClassCaption } from "@/lib/classCaption";
@@ -47,7 +48,8 @@ export default function ClassCaptionScreen() {
   const lang = i18n.language;
   const mine = lang !== "ko";
   const [pref, setPref] = useState<Pref>({ fs: 2, ko: true, fast: false });
-  const [text, setText] = useState({ ko: "", tr: "", koPart: "", trPart: "" });
+  const [text, setText] = useState<{ ko: string; tr: string; koPart: string; trPart: string; base: number | null }>({ ko: "", tr: "", koPart: "", trPart: "", base: null });
+  const sm = useSentenceMark({ code: cap?.code });
   const [status, setStatus] = useState<"wait" | "live" | "paused" | "ended" | "retry">("wait");
   const [slow, setSlow] = useState(false);
   const [past, setPast] = useState(false);
@@ -180,7 +182,10 @@ export default function ClassCaptionScreen() {
         take("ko", "ko");
         const add = mine ? take("tr", lang) : "";
         const live = d.status === "live";
-        setText({ ko: hist.current.ko, tr: hist.current.tr, koPart: live ? d.streams.ko?.partial ?? "" : "", trPart: live && mine ? d.streams[lang]?.partial ?? "" : "" });
+        // 화면의 글이 수업 전체 글에서 몇 글자째부터인지 (지난 문장에 표시할 때 서버에 알려 준다. 서버가 아직 안 알려 주면 누를 수 없다)
+        const ms = d.streams[mine ? lang : "ko"];
+        const base = ms && typeof ms.off === "number" ? ms.n + ms.off - hist.current[mine ? "tr" : "ko"].length : null;
+        setText({ ko: hist.current.ko, tr: hist.current.tr, koPart: live ? d.streams.ko?.partial ?? "" : "", trPart: live && mine ? d.streams[lang]?.partial ?? "" : "", base });
         setStatus(d.status);
         setSlow(mine && d.streams[lang]?.mode === "slow");
         feedVoice(add);
@@ -287,11 +292,12 @@ export default function ClassCaptionScreen() {
           onContentSizeChange={() => !pastRef.current && box.current?.scrollToEnd({ animated: false })}
         >
           {!main && !mainPart ? <Text style={styles.note}>{status === "ended" ? t("cc_ended") : t("cc_waiting")}</Text> : null}
-          <Text style={[styles.main, { fontSize: fs, lineHeight: Math.round(fs * 1.4) }]} selectable>
-            {main}
+          <MarkableText text={main} base={text.base} lang={mine ? lang : "ko"} pick={sm.pick} done={sm.done} onPick={sm.choose} style={[styles.main, { fontSize: fs, lineHeight: Math.round(fs * 1.4) }]}>
             <Text style={styles.part}>{mainPart}</Text>
-          </Text>
+          </MarkableText>
         </ScrollView>
+        {text.base !== null && !sm.pick && !sm.note && main ? <Text style={styles.hint}>{t("cc_markHint")}</Text> : null}
+        <SentenceMarkBar m={sm} />
         {past ? <AppButton label={t("cc_toLive")} icon="arrow-down-outline" onPress={toLive} /> : null}
         {status === "live" || status === "paused" ? (
           <AppButton label={marked ? t("cc_marked") : t("cc_mark")} icon={marked ? "checkmark-outline" : "help-circle-outline"} variant="secondary" disabled={marked} onPress={mark} />

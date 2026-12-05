@@ -2829,7 +2829,7 @@ export const fillGlossary = () => request<GlossaryInfo & { filled: number }>("/m
 /** 교실 PC 에서 여는 자막 주소 */
 export const CAPTION_URL = "gmrfyd912.github.io/ai-wep/caption";
 /** 교육생 휴대폰 자막: 자기 언어 한 가지만, 지난번 뒤로 늘어난 글만 받는다 (로그인 확인 없이 코드로, 2초마다) */
-export type CaptionStream = { text: string; n: number; partial: string; mode: "ko" | "rt" | "slow"; delta?: boolean };
+export type CaptionStream = { text: string; n: number; partial: string; mode: "ko" | "rt" | "slow"; delta?: boolean; off?: number };
 export type CaptionRead = { status: "live" | "paused" | "ended"; course: string; streams: Record<string, CaptionStream> };
 export async function readClassCaption(code: string, lang: string, since: Record<string, number>, phone: string): Promise<CaptionRead | null> {
   const ctrl = new AbortController();
@@ -2846,6 +2846,9 @@ export async function readClassCaption(code: string, lang: string, since: Record
 }
 /** "이 부분 모르겠어요": 방금 선생님이 한 말을 모르겠다고 표시 (10초에 한 번, again = 방금 이미 표시함) */
 export const markClassCaption = (code: string) => request<{ ok: boolean; again?: boolean }>("/class-captions/mark", jsonInit("POST", { code }), 8000);
+/** 지난 문장에 "모르겠어요": 수업 중이면 code, 지난 수업이면 lesson_id. offset = 그 언어 글에서 문장이 시작하는 글자 위치 (again = 이미 표시한 곳) */
+export const markCaptionAt = (b: { code?: string; lesson_id?: string; lang: string; offset: number }) =>
+  request<{ ok: boolean; again?: boolean }>("/class-captions/mark-at", jsonInit("POST", b), 10000);
 /** 지난 수업 자막 (langs = 번역 글이 남아 있는 언어) */
 export type PastCaption = { id: string; course_name: string; started_at: string; seconds: number; langs: string[] };
 export type PastCaptionText = { lesson: Omit<PastCaption, "langs">; ko: string; tr: string; lang: string };
@@ -3059,11 +3062,11 @@ export const makeLessonWeekReport = (courseId: string) => request<LessonWeekRepo
 
 // ---- 홈 맨 위 "확인할 일" ----
 export type InboxKind =
-  | "lesson_summary" | "lesson_note" | "quiz_scored" | "quiz_pending" | "quiz_report" | "signup" | "tutor_report" | "practice_photo" | "ox_result";
+  | "lesson_summary" | "lesson_note" | "quiz_scored" | "quiz_pending" | "quiz_report" | "signup" | "tutor_report" | "practice_photo" | "ox_result" | "late_mark";
 export type InboxOxQ = { question: string; answer: number; explanation?: string; tr?: Record<string, { question?: string | null; explanation?: string | null }> };
 export type InboxItem = {
   id: string; kind: InboxKind; ref_id: string; name: string; created_at: string | null;
-  data: { quiz?: number; role?: string; n?: number; answered?: number; correct?: number; mine?: (number | null)[]; qs?: InboxOxQ[] };
+  data: { quiz?: number; role?: string; n?: number; answered?: number; correct?: number; mine?: (number | null)[]; qs?: InboxOxQ[]; at?: string };
 };
 export const getInbox = () => request<{ count: number; items: InboxItem[] }>("/inbox", {}, 20000);
 export const seenInbox = (id: string) => request<{ ok: boolean }>(`/inbox/${id}/seen`, { method: "POST" });

@@ -136,12 +136,35 @@ def main():
     assert push_(9, {"add": "끝난 뒤"}).status_code == 409
     # 수업 뒤 자막 다시 보기: 수업 중의 번역 글이 언어마다 남고, 그 반 교육생이 자기 언어로 본다
     saved = {r["lang"]: r["text"] for r in db.TABLES["lesson_captions"] if r["lesson_id"] == lid}
-    assert "Cau moi." in saved["vi"] and "ko" not in saved, saved.keys()
+    assert "Cau moi." in saved["vi"] and saved["ko"].strip(), saved.keys()
     past = c.get("/class-captions", headers=S1).json()["lessons"]
     assert [x["id"] for x in past] == [lid] and "vi" in past[0]["langs"], past
     assert c.get("/class-captions", headers=S9).json()["lessons"] == []
     one = c.get(f"/class-captions/{lid}?lang=vi", headers=S1).json()
-    assert one["ko"] == "아크는 전기 불꽃입니다." and "Cau moi." in one["tr"], one
+    assert one["ko"] == saved["ko"] and "Cau moi." in one["tr"], one
+    assert "ko" not in past[0]["langs"]
+    # 지난 수업의 문장을 눌러 "모르겠어요": 한국어 문장은 그 문장 그대로, 번역 문장은 위치표로 찾은 한국어 글이 남는다
+    import inbox
+    real_add = inbox.add
+    inbox.add = lambda *a, **k: real_add(*a, **{**k, "wait": True})
+    db.TABLES["lesson_marks"][:] = []
+    n0 = 0
+    at = one["ko"].index("아크")
+    r = c.post("/class-captions/mark-at", json={"lesson_id": lid, "lang": "ko", "offset": at}, headers=S1)
+    assert r.json() == {"ok": True}, r.text
+    m = db.TABLES["lesson_marks"][-1]
+    assert m["ko"].startswith("아크") and m["user_id"] == uid["s1"] and len(db.TABLES["lesson_marks"]) == n0 + 1, m
+    assert c.post("/class-captions/mark-at", json={"lesson_id": lid, "lang": "ko", "offset": at + 3}, headers=S1).json() == {"ok": True, "again": True}
+    r = c.post("/class-captions/mark-at", json={"lesson_id": lid, "lang": "vi", "offset": one["tr"].index("Cau moi.")}, headers=S1)
+    assert r.json() in ({"ok": True}, {"ok": True, "again": True}), r.text
+    ko2, pos2 = caption._ko_for(one["ko"], one["tr"], [r_ for r_ in db.TABLES["lesson_captions"] if r_["lesson_id"] == lid and r_["lang"] == "vi"][0].get("map") or [], "vi", one["tr"].index("Cau moi."))
+    m2 = {"ko": ko2}
+    assert pos2 > 0 and m2["ko"] and m2["ko"] in one["ko"], m2
+    assert c.post("/class-captions/mark-at", json={"lesson_id": lid, "lang": "ko", "offset": 0}, headers=S9).status_code == 403
+    # 끝난 수업의 표시는 교사의 "확인할 일"에 한 줄 (수업마다 하나)
+    box = [i for i in c.get("/inbox", headers=T1).json()["items"] if i["kind"] == "late_mark"]
+    assert len(box) == 1 and box[0]["ref_id"] == lid and box[0]["data"]["at"], box
+    inbox.add = real_add
     assert c.get(f"/class-captions/{lid}?lang=es", headers=S1).json()["tr"] == ""
     assert c.get(f"/class-captions/{lid}?lang=vi", headers=S9).status_code == 404
 
