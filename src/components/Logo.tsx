@@ -11,10 +11,11 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
-import Svg, { Circle, Defs, G, Path, RadialGradient, Stop } from "react-native-svg";
+import Svg, { Circle, Defs, G, Line, Path, RadialGradient, Stop } from "react-native-svg";
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const AnimatedG = Animated.createAnimatedComponent(G);
+const AnimatedLine = Animated.createAnimatedComponent(Line);
 
 /** 그림 바탕색 (앱 아이콘·시작 화면의 남색) */
 export const LOGO_BG = "#040E29";
@@ -63,11 +64,12 @@ const SPARKS_SOFT: [number, number, number, number][] = [
   [-20, 150, 0.0, 5], [10, 170, 0.35, 4], [-45, 130, 0.6, 4], [35, 120, 0.15, 3.5],
   [-5, 190, 0.8, 3], [-70, 100, 0.5, 3.5], [60, 110, 0.7, 3], [200, 90, 0.25, 3],
 ];
+/** login 불똥: 실제 불똥처럼 가늘고 빠르게 날아가며 꼬리를 끌고 사라짐 (박사 요청 2026-12-05: 동그란 불똥 대신, 범위 작게).
+ *  방향(도), 거리(그림 좌표), 시작 어긋남, 굵기 — 대부분 그림의 주황 불꽃 쪽(오른쪽 위·오른쪽)으로 */
 const SPARKS_STRONG: [number, number, number, number][] = [
-  [-20, 230, 0.0, 8], [5, 250, 0.32, 7], [-40, 210, 0.6, 7], [25, 200, 0.12, 6],
-  [-8, 270, 0.82, 6], [-60, 170, 0.48, 6], [45, 170, 0.7, 5], [195, 140, 0.24, 5],
-  [-30, 260, 0.9, 5], [15, 220, 0.55, 6], [-85, 150, 0.2, 5], [70, 140, 0.4, 5],
-  [-15, 180, 0.66, 7], [165, 120, 0.05, 5], [-50, 240, 0.38, 5], [35, 250, 0.78, 6],
+  [-25, 130, 0.0, 3], [-5, 150, 0.27, 2.5], [-45, 115, 0.55, 2.5], [10, 120, 0.12, 2],
+  [-15, 160, 0.8, 2], [-60, 100, 0.42, 2], [25, 105, 0.68, 2], [-35, 140, 0.9, 2.5],
+  [0, 135, 0.36, 2], [-70, 90, 0.18, 2], [-20, 120, 0.6, 3], [15, 145, 0.48, 2],
 ];
 
 /**
@@ -198,8 +200,8 @@ function ArcSpark({ size, t, strong, arc }: { size: number; t: SharedValue<numbe
   });
   const coreProps = useAnimatedProps(() => ({ r: c0 + 14 * flicker(t.value) }));
   const starProps = useAnimatedProps(() => ({ opacity: 0.35 + 0.65 * flicker(t.value) }));
-  const ray = strong ? 175 : 120;
-  const rayV = strong ? 130 : 95;
+  const ray = strong ? 130 : 120;
+  const rayV = strong ? 95 : 95;
   const sparks = strong ? SPARKS_STRONG : SPARKS_SOFT;
   return (
     <Svg pointerEvents="none" width={size} height={size} viewBox="0 0 700 700" style={{ position: "absolute", left: 0, top: 0 }}>
@@ -221,19 +223,12 @@ function ArcSpark({ size, t, strong, arc }: { size: number; t: SharedValue<numbe
         <Path
           d={`M${ARC_X - ray} ${ARC_Y}H${ARC_X + ray}M${ARC_X} ${ARC_Y - rayV}V${ARC_Y + rayV}`}
           stroke={strong ? "#2E8BFF" : "#E8F6FF"}
-          strokeWidth={strong ? 7 : 5}
+          strokeWidth={strong ? 4 : 5}
           strokeLinecap="round"
         />
-        {strong ? (
-          <Path
-            d={`M${ARC_X - 70} ${ARC_Y - 70}L${ARC_X + 70} ${ARC_Y + 70}M${ARC_X - 70} ${ARC_Y + 70}L${ARC_X + 70} ${ARC_Y - 70}`}
-            stroke="#7CC8FF"
-            strokeWidth={4}
-            strokeLinecap="round"
-          />
-        ) : null}
+
       </AnimatedG>
-      <AnimatedCircle cx={ARC_X} cy={ARC_Y} fill="#FFFFFF" animatedProps={coreProps} />
+      {strong ? null : <AnimatedCircle cx={ARC_X} cy={ARC_Y} fill="#FFFFFF" animatedProps={coreProps} />}
       {sparks.map((s, i) => (
         <Spark key={i} spec={s} t={t} strong={strong} arc={arc} />
       ))}
@@ -280,19 +275,42 @@ function Spark({
   arc: readonly [number, number];
 }) {
   const [ARC_X, ARC_Y] = arc;
-  const [deg, dist, offset, r0] = spec;
-  const r = strong ? r0 * 1.4 : r0;
+  const [deg, dist, offset, r] = spec;
   const dx = Math.cos((deg * Math.PI) / 180) * dist;
   const dy = Math.sin((deg * Math.PI) / 180) * dist;
-  const times = strong ? 3 : 2; // 한 바퀴에 몇 번 튀는지
-  const props = useAnimatedProps(() => {
+  const times = strong ? 4 : 2; // 한 바퀴에 몇 번 튀는지
+  const dotProps = useAnimatedProps(() => {
     const p = (t.value * times + offset) % 1;
     const e = 1 - (1 - p) * (1 - p);
     return { cx: ARC_X + dx * e, cy: ARC_Y + dy * e + 70 * p * p, opacity: p < 0.08 ? p / 0.08 : 1 - p, r: r * (1 - 0.5 * p) };
   });
+  // 불똥 선: 머리 = 날아간 자리, 꼬리 = 날아온 방향으로 (빠를수록 길게). 처음엔 확 튀고 점점 느려지며 살짝 떨어짐
+  const line = (v: number) => {
+    "worklet";
+    const p = (v * times + offset) % 1;
+    const e = 1 - (1 - p) * (1 - p) * (1 - p);
+    const hx = ARC_X + dx * e;
+    const hy = ARC_Y + dy * e + 40 * p * p;
+    const vx = dx * 3 * (1 - p) * (1 - p);
+    const vy = dy * 3 * (1 - p) * (1 - p) + 80 * p;
+    const vl = Math.max(Math.sqrt(vx * vx + vy * vy), 1);
+    const tail = Math.min(10 + 0.2 * vl, dist * e * 0.8);
+    return {
+      x1: hx - (vx / vl) * tail,
+      y1: hy - (vy / vl) * tail,
+      x2: hx,
+      y2: hy,
+      opacity: p < 0.05 ? p / 0.05 : Math.pow(1 - p, 1.5),
+    };
+  };
+  const outerProps = useAnimatedProps(() => line(t.value));
+  const innerProps = useAnimatedProps(() => line(t.value));
   return strong ? (
-    <AnimatedCircle fill="#FFB020" stroke="#F05A00" strokeWidth={2} animatedProps={props} />
+    <>
+      <AnimatedLine stroke="#F26200" strokeWidth={r + 5} strokeLinecap="round" strokeOpacity={0.9} animatedProps={outerProps} />
+      <AnimatedLine stroke="#FFD780" strokeWidth={r * 1.3} strokeLinecap="round" animatedProps={innerProps} />
+    </>
   ) : (
-    <AnimatedCircle fill="#FFC266" animatedProps={props} />
+    <AnimatedCircle fill="#FFC266" animatedProps={dotProps} />
   );
 }
