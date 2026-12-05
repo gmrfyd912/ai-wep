@@ -62,6 +62,7 @@ def backup_status():
         "rows": good and good.get("rows"),
         "new_photos": good and good.get("new_photos"),
         "drive_free": good and good.get("drive_free"),
+        "note": (good and good.get("message")) or "",   # 성공했지만 빠진 표가 있으면 그 이름
         "failed_at": last["created_at"] if state == "failed" else None,
         "verify_at": check and check["created_at"],
         "verify_ok": check and bool(check.get("ok")),
