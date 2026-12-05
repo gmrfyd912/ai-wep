@@ -21,6 +21,7 @@ import { clock } from "@/app/lesson";
 import { useLesson } from "@/lib/lesson";
 import { DailyBoardSection } from "@/screens/DailyBoard";
 import { colors, font, radius, scoreColor, space } from "@/theme";
+import { Spot } from "@/components/Guide";
 
 const TREND_ICON = { up: "trending-up", down: "trending-down", flat: "remove" } as const;
 const TREND_COLOR = { up: colors.success, down: colors.danger, flat: colors.faint };
@@ -102,6 +103,7 @@ export function TeacherBoard({ courseId, quick = true }: { courseId: string; qui
   return (
     <View style={{ gap: space.md }}>
       {/* 반 요약: 남색 띠 */}
+      <Spot id="tb.hero">
       <View style={styles.hero}>
         <Text style={styles.heroTitle}>{t("th_today", { course: d.course.name })}</Text>
         <TeacherLine teachers={d.teachers} light />
@@ -113,7 +115,10 @@ export function TeacherBoard({ courseId, quick = true }: { courseId: string; qui
         </View>
       </View>
 
+      </Spot>
+
       {/* 챙길 것 3가지 */}
+      <Spot id="tb.care" style={{ gap: space.md }}>
       <SectionTitle>{t("th_care")}</SectionTitle>
       <View style={styles.careRow}>
         {cares.map((c) => {
@@ -136,9 +141,11 @@ export function TeacherBoard({ courseId, quick = true }: { courseId: string; qui
         })}
       </View>
       {care ? <CareList d={d} care={care} canApprove={d.can_care} onApprove={approve} /> : null}
+      </Spot>
 
       {/* 바로 하기 */}
       {quick ? (
+        <Spot id="tb.quick">
         <View style={styles.pair}>
           <MiniCard
             icon="flash-outline"
@@ -149,11 +156,17 @@ export function TeacherBoard({ courseId, quick = true }: { courseId: string; qui
           />
           <MiniCard icon="podium-outline" tint={TINT.blue} title={t("sb_title")} desc={t("theory_sbDesc")} onPress={() => router.push("/study-board")} />
         </View>
+        </Spot>
       ) : null}
 
-      {quick ? <LessonCard /> : null}
+      {quick ? (
+        <Spot id="tb.lesson">
+          <LessonCard />
+        </Spot>
+      ) : null}
 
       {/* 평가 (평가 E1): 실습 평가 열기·점수 확정·평가표 */}
+      <Spot id="tb.assess">
       <MiniCard
         icon="ribbon-outline"
         tint={TINT.green}
@@ -161,14 +174,17 @@ export function TeacherBoard({ courseId, quick = true }: { courseId: string; qui
         desc={t("as_board_desc")}
         onPress={() => router.push({ pathname: "/assess", params: { course: courseId } })}
       />
+      </Spot>
 
       {/* 도움이 필요한 교육생 */}
+      <Spot id="tb.help">
       <View style={styles.rowBetween}>
         <SectionTitle>{t("th_help")}</SectionTitle>
         <Pressable onPress={() => setHelpInfo(!helpInfo)} hitSlop={10} accessibilityLabel={t("th_helpWhy")}>
           <Ionicons name="information-circle-outline" size={20} color={colors.muted} />
         </Pressable>
       </View>
+      </Spot>
       {helpInfo ? <Text style={styles.meta}>{t("th_helpInfo", { score: d.pass_score })}</Text> : null}
       {d.help.length === 0 ? (
         <Card style={styles.okCard}>
@@ -199,6 +215,7 @@ export function TeacherBoard({ courseId, quick = true }: { courseId: string; qui
       )}
 
       {/* 교육생 목록 | 오늘의 문제 */}
+      <Spot id="tb.list">
       <View style={styles.seg} accessibilityRole="tablist">
         {(["students", "daily"] as const).map((p) => (
           <Pressable
@@ -212,6 +229,7 @@ export function TeacherBoard({ courseId, quick = true }: { courseId: string; qui
           </Pressable>
         ))}
       </View>
+      </Spot>
       {part === "students" ? (
         <>
           <View style={styles.sortRow}>

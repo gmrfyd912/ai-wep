@@ -20,6 +20,8 @@ import {
   type LiveTeacher,
 } from "@/lib/api";
 import { colors, radius, space } from "@/theme";
+import { Spot } from "@/components/Guide";
+import { useRoleGuide } from "@/lib/guide";
 
 const COURSE_KEY = "live_ox_course";
 const STATUS_MS = 2000;
@@ -144,6 +146,7 @@ export default function LiveOxScreen() {
     if (mode === "bank") pick();
   };
 
+  useRoleGuide("liveOx", !!setup?.courses.length && !quiz);
   if (!setup) {
     return (
       <Screen>
@@ -165,6 +168,7 @@ export default function LiveOxScreen() {
 
   return (
     <Screen>
+      <Spot id="lo.course">
       <Card style={{ gap: space.sm }}>
         <Label>{t("lo_course")}</Label>
         <Chips
@@ -178,6 +182,7 @@ export default function LiveOxScreen() {
           }}
         />
       </Card>
+      </Spot>
 
       {quiz ? (
         <LivePanel
@@ -188,6 +193,7 @@ export default function LiveOxScreen() {
         />
       ) : (
         <>
+          <Spot id="lo.pick">
           <Card style={{ gap: space.sm }}>
             <Label>{t("lo_how")}</Label>
             <Chips
@@ -272,7 +278,9 @@ export default function LiveOxScreen() {
               </View>
             ) : null}
           </Card>
+          </Spot>
 
+          <Spot id="lo.time">
           <Card style={{ gap: space.sm }}>
             <Label>{t("lo_seconds")}</Label>
             <Chips
@@ -281,12 +289,16 @@ export default function LiveOxScreen() {
               onChange={(v) => setSeconds(Number(v))}
             />
           </Card>
-          <AppButton label={t("lo_send")} icon="flash-outline" onPress={send} disabled={!canSend} />
+          </Spot>
+          <Spot id="lo.send">
+            <AppButton label={t("lo_send")} icon="flash-outline" onPress={send} disabled={!canSend} />
+          </Spot>
           <Text style={styles.small}>{t("lo_sendNote")}</Text>
         </>
       )}
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
+      <Spot id="lo.today">
       <Card style={{ gap: space.sm }}>
         <Label>{t("lo_today", { n: history.length })}</Label>
         {history.length === 0 ? <Text style={styles.small}>{t("lo_todayNone")}</Text> : null}
@@ -303,6 +315,7 @@ export default function LiveOxScreen() {
           </View>
         ))}
       </Card>
+      </Spot>
     </Screen>
   );
 }

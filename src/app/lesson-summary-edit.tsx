@@ -18,6 +18,8 @@ import {
   type LessonSummaryEdit,
 } from "@/lib/api";
 import { colors, font, space } from "@/theme";
+import { Spot } from "@/components/Guide";
+import { useRoleGuide } from "@/lib/guide";
 
 const ERR = ["lesson_short", "lesson_ai_failed", "lesson_busy", "lesson_summary_off", "lesson_summary_sent", "lesson_summary_empty"] as const;
 
@@ -110,6 +112,7 @@ export default function LessonSummaryEditScreen() {
     }
   };
 
+  useRoleGuide("summaryEdit", state !== "failed" && state !== "loading" && state !== "none" && !making && !!s);
   if (state === "failed") return <Screen><ErrorRetry onRetry={load} /></Screen>;
   if (state === "loading") return <Screen><LoadingView /></Screen>;
   if (making) return <Screen><LoadingView label={t("lsum_making")} /></Screen>;
@@ -141,6 +144,7 @@ export default function LessonSummaryEditScreen() {
         <Field label={t("lsum_topic")} value={v.title} onChangeText={(x) => edit({ title: x })} maxLength={60} />
       </Card>
 
+      <Spot id="lse.points">
       <Card style={styles.card}>
         <Text style={styles.head}>{t("lsum_points")}</Text>
         {v.points.map((p, i) => (
@@ -153,6 +157,7 @@ export default function LessonSummaryEditScreen() {
         ))}
         {v.points.length < 12 ? <AppButton label={t("lsum_add")} icon="add" variant="secondary" onPress={() => edit({ points: [...v.points, ""] })} /> : null}
       </Card>
+      </Spot>
 
       <Card style={styles.card}>
         <Text style={styles.head}>{t("lsum_qa")}</Text>
@@ -182,7 +187,9 @@ export default function LessonSummaryEditScreen() {
         {v.terms.length < 12 ? <AppButton label={t("lsum_add")} icon="add" variant="secondary" onPress={() => edit({ terms: [...v.terms, { term: "", meaning: "" }] })} /> : null}
       </Card>
 
-      <LessonQuizEditor key={`${s.id}:${s.status}:${made}`} sid={s.id} sent={sent} />
+      <Spot id="lse.quiz">
+        <LessonQuizEditor key={`${s.id}:${s.status}:${made}`} sid={s.id} sent={sent} />
+      </Spot>
 
       {msg ? <Text style={{ color: msg.ok ? colors.success : colors.danger }}>{msg.text}</Text> : null}
       {ask === "send" ? (
@@ -197,14 +204,18 @@ export default function LessonSummaryEditScreen() {
             <AppButton label={t("lsum_saveSent")} icon="save-outline" onPress={save} disabled={!dirty} />
           ) : (
             <>
-              <AppButton label={t("lsum_send")} icon="send-outline" onPress={() => setAsk("send")} />
+              <Spot id="lse.send">
+                <AppButton label={t("lsum_send")} icon="send-outline" onPress={() => setAsk("send")} />
+              </Spot>
               <AppButton label={t("av_save")} icon="save-outline" variant="secondary" onPress={save} disabled={!dirty} />
             </>
           )}
         </>
       )}
       {s.lesson_id ? (
-        <AppButton label={t("lr_open")} icon="help-buoy-outline" variant="secondary" onPress={() => router.push({ pathname: "/lesson-report", params: { lesson: s.lesson_id as string } })} />
+        <Spot id="lse.report">
+          <AppButton label={t("lr_open")} icon="help-buoy-outline" variant="secondary" onPress={() => router.push({ pathname: "/lesson-report", params: { lesson: s.lesson_id as string } })} />
+        </Spot>
       ) : null}
       {!sent && s.lesson_id ? (
         ask === "remake" ? (

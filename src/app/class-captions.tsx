@@ -7,6 +7,7 @@ import { clock, lessonDate } from "@/app/lesson";
 import { Card, EmptyView, ErrorRetry, ListRow, LoadingView, Screen } from "@/components/ui";
 import { getPastCaptions, type PastCaption } from "@/lib/api";
 import { colors } from "@/theme";
+import { useRoleGuide } from "@/lib/guide";
 
 /** 지난 수업 자막 목록 (내 반, 새 것부터). 누르면 내 언어로 다시 읽는다 */
 export default function ClassCaptionsScreen() {
@@ -21,6 +22,7 @@ export default function ClassCaptionsScreen() {
   }, []);
   useEffect(load, [load]);
 
+  useRoleGuide("captions", !!list?.length);
   if (failed) return <Screen><ErrorRetry onRetry={load} /></Screen>;
   if (!list) return <Screen><LoadingView /></Screen>;
   if (list.length === 0) return <Screen><EmptyView icon="chatbox-ellipses-outline" text={t("cc_pastNone")} /></Screen>;

@@ -9,6 +9,7 @@ import { getStudentInfo, listStudentSubmissions, type Member, type StudentInfo, 
 import { DatedRecords, RecordLegend } from "@/screens/Cumulative";
 import { MemberActions } from "@/screens/MemberActions";
 import { colors } from "@/theme";
+import { useRoleGuide } from "@/lib/guide";
 
 /** 한 사람의 기록 (랭킹·갤러리·교사 보드에서). 누구나 볼 수 있고, 담당 교사·관리자에게는 관리 버튼도 보인다.
  * 기록은 내 기록 화면과 같이 날짜별로, 누르면 그 결과 화면 */
@@ -30,6 +31,7 @@ export default function StudentView() {
   }, [id]);
   useFocusEffect(load);
 
+  useRoleGuide("studentView", !!info && !!rows);
   if (failed) {
     return (
       <Screen>

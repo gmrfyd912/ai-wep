@@ -8,6 +8,7 @@ import { MarkableText, SentenceMarkBar, useSentenceMark } from "@/components/Mar
 import { AppButton, Card, ErrorRetry, LoadingView, Screen } from "@/components/ui";
 import { getPastCaption, type PastCaptionText } from "@/lib/api";
 import { colors, font } from "@/theme";
+import { useRoleGuide } from "@/lib/guide";
 
 /** 지난 수업 자막 다시 보기: 내 언어 번역(수업 중에 남은 만큼)과 한국어 */
 export default function ClassCaptionPastScreen() {
@@ -26,6 +27,7 @@ export default function ClassCaptionPastScreen() {
   }, [id, lang]);
   useEffect(load, [load]);
 
+  useRoleGuide("captionPast", !!d);
   if (failed) return <Screen><ErrorRetry onRetry={load} /></Screen>;
   if (!d) return <Screen><LoadingView /></Screen>;
   const mine = lang !== "ko";

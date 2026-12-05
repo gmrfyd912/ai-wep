@@ -7,6 +7,8 @@ import { clock, lessonDate } from "@/app/lesson";
 import { AppButton, Card, DangerZone, EmptyView, ErrorRetry, LoadingView, Screen } from "@/components/ui";
 import { deleteLesson, getLesson, getLessonMarks, type Lesson, type LessonLine, type LessonMark } from "@/lib/api";
 import { colors, font, space } from "@/theme";
+import { Spot } from "@/components/Guide";
+import { useRoleGuide } from "@/lib/guide";
 
 /** 지난 수업 받아쓴 글 보기 (교사) */
 export default function LessonView() {
@@ -34,16 +36,20 @@ export default function LessonView() {
     }
   };
 
+  useRoleGuide("lessonView", !!d);
   if (failed) return <Screen><ErrorRetry onRetry={load} /></Screen>;
   if (!d) return <Screen><LoadingView /></Screen>;
   return (
     <Screen>
+      <Spot id="lv.head">
       <Card style={{ gap: 4 }}>
         <Text style={styles.title}>{d.lesson.course_name}</Text>
         <Text style={styles.meta}>{lessonDate(d.lesson.started_at, i18n.language)}</Text>
         <Text style={styles.meta}>{t("ls_pastDesc", { time: clock(d.lesson.seconds), n: d.lines.length })}</Text>
       </Card>
+      </Spot>
       {marks && marks.marks.length > 0 ? (
+        <Spot id="lv.marks">
         <Card style={{ gap: space.sm }}>
           <Text style={styles.speaker}>{t("ls_marksTitle")}</Text>
           <Text style={styles.meta}>{t("ls_marksDesc", { n: marks.students })}</Text>
@@ -57,6 +63,7 @@ export default function LessonView() {
             </View>
           ))}
         </Card>
+        </Spot>
       ) : null}
       {d.lines.length === 0 ? (
         <EmptyView icon="document-text-outline" text={t("ls_viewNone")} />
@@ -78,10 +85,14 @@ export default function LessonView() {
         </Card>
       )}
       {!d.lesson.live ? (
-        <AppButton label={t("lr_open")} icon="help-buoy-outline" variant="secondary" onPress={() => router.push({ pathname: "/lesson-report", params: { lesson: id } })} />
+        <Spot id="lv.report">
+          <AppButton label={t("lr_open")} icon="help-buoy-outline" variant="secondary" onPress={() => router.push({ pathname: "/lesson-report", params: { lesson: id } })} />
+        </Spot>
       ) : null}
       {!d.lesson.live && d.lines.length >= 3 ? (
+        <Spot id="lv.summary">
         <AppButton label={t("lsum_open")} icon="sparkles-outline" onPress={() => router.push({ pathname: "/lesson-summary-edit", params: { lesson: id } })} />
+        </Spot>
       ) : null}
       {err ? <Text style={{ color: colors.danger }}>{err}</Text> : null}
       <DangerZone>
