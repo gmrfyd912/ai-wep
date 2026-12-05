@@ -178,6 +178,7 @@ function BackupLine({ b }: { b: BackupStatus }) {
         {b.last_ok_at ? (
           <Text style={styles.statLabel}>{t("bk_detail", { rows: (b.rows ?? 0).toLocaleString(), photos: b.new_photos ?? 0, free: gb(b.drive_free) })}</Text>
         ) : null}
+        {b.note ? <Text style={[styles.statLabel, { color: colors.danger }]}>{b.note}</Text> : null}
         {b.verify_at ? (
           <Text style={[styles.statLabel, !b.verify_ok && { color: colors.danger }]}>
             {t(b.verify_ok ? "bk_verifyOk" : "bk_verifyBad", { when: when(b.verify_at) })}

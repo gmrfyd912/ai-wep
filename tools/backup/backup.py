@@ -80,7 +80,7 @@ def tables_and_keys():
 
 
 def dump_table(name, pk, out):
-    """표 하나를 통째로 JSON 파일로. 없는 표(아직 SQL 안 돌림)는 None."""
+    """표 하나를 통째로 JSON 파일로. 없는 표(아직 SQL 안 돌림)는 None, 서버 키에 읽기 권한이 없는 표는 "denied"."""
     order = ",".join(f"{c}.asc" for c in pk) if pk else None
     rows, off = [], 0
     while True:
@@ -90,8 +90,10 @@ def dump_table(name, pk, out):
         try:
             batch = _get(f"/rest/v1/{name}", params).json()
         except RuntimeError as e:
-            if off == 0 and (" 404 " in f" {e} " or "Supabase 404" in str(e)):
+            if off == 0 and "Supabase 404" in str(e):
                 return None
+            if off == 0 and "Supabase 403" in str(e):
+                return "denied"
             raise
         rows += batch
         if len(batch) < PAGE:
@@ -222,11 +224,15 @@ def backup():
         tdir = work / "db"
         tdir.mkdir()
         names, keys = tables_and_keys()
-        counts = {}
+        counts, denied = {}, []
         for n in names:
             c = dump_table(n, keys.get(n) or [], tdir / f"{n}.json")
-            if c is not None:
+            if c == "denied":
+                denied.append(n)     # 한 표 때문에 전체 백업을 멈추지 않는다 (그 표만 빠짐, 관리자 화면에 이름 표시)
+            elif c is not None:
                 counts[n] = c
+        if denied:
+            print(f"권한이 없어 건너뛴 표 {len(denied)}개")
         (tdir / "_counts.json").write_text(json.dumps({"date": stamp, "counts": counts}, ensure_ascii=False), encoding="utf-8")
         row["tables"], row["rows"] = len(counts), sum(counts.values())
         print(f"표 {row['tables']}개, 모두 {row['rows']}줄")
@@ -269,7 +275,7 @@ def backup():
 
         row["drive_free"] = drive_free()
         row["ok"] = True
-        row["message"] = ""
+        row["message"] = ("권한이 없어 빠진 표: " + ", ".join(denied)) if denied else ""
     except Exception as e:  # noqa: BLE001
         row["message"] = str(e)[:300]
         print("백업 실패:", row["message"])

@@ -2304,6 +2304,7 @@ export type BackupStatus = {
   rows: number | null;
   new_photos: number | null;
   drive_free: number | null;
+  note?: string;
   failed_at: string | null;
   verify_at: string | null;
   verify_ok: boolean | null;
