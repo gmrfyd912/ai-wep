@@ -369,8 +369,8 @@ Input and output have the same JSON shape: {{"items":[{{"id":"","question":"","c
 Reply with ONLY the JSON object."""
 
 
-def ensure_translations(questions, lang):
-    """문제 번역이 없으면 한 번에 번역해 저장 (실패하면 한국어 그대로)."""
+def ensure_translations(questions, lang, table="quiz_questions"):
+    """문제 번역이 없으면 한 번에 번역해 저장 (실패하면 한국어 그대로). table = 문제가 들어 있는 표."""
     if lang == "ko" or lang not in LANGS:
         return
     need = [q for q in questions if lang not in (q.get("translations") or {})]
@@ -397,7 +397,7 @@ def ensure_translations(questions, lang):
               "explanation": str(t.get("explanation") or "")[:900], "model_answer": str(t.get("model_answer") or "")[:900]}
         q["translations"] = {**(q.get("translations") or {}), lang: tr}
         try:
-            store.patch("quiz_questions", {"id": f"eq.{q['id']}"}, {"translations": q["translations"]})
+            store.patch(table, {"id": f"eq.{q['id']}"}, {"translations": q["translations"]})
         except Exception:  # noqa: BLE001
             pass
 

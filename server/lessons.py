@@ -27,7 +27,8 @@ SONIOX_KEY_URL = "https://api.soniox.com/v1/auth/temporary-api-key"
 WS_URL = "wss://stt-rt.soniox.com/transcribe-websocket"
 MODEL = "stt-rt-v6"
 # 보관 기간·한도는 예시 값 (관리자가 바꾼다)
-DEFAULT = {"on": True, "keep_days": 30, "month_hours": 150, "terms": "", "summary": True, "caption": True, "caption_rt": 5, "caption_phone": True}
+DEFAULT = {"on": True, "keep_days": 30, "month_hours": 150, "terms": "", "summary": True, "caption": True, "caption_rt": 5, "caption_phone": True,
+           "quiz": True, "quiz_counts": {"ox": 2, "mc": 3, "word": 0, "short": 0}}  # 복습 문제 개수는 예시 값
 STALE_S = 180  # 이만큼 글자·신호가 없으면 듣는 중이 아닌 것으로 본다 (앱이 꺼졌을 때)
 MAX_LINE = 2000
 MAX_BATCH = 200
@@ -244,6 +245,7 @@ def config(user=Depends(accounts.current_user)):
     names = {c["id"]: c["name"] for c in courses}
     return {"on": bool(s["on"]), "can": True, "courses": out, "keep_days": int(s["keep_days"]),
             "summary": bool(s.get("summary", True)), "caption": bool(s.get("caption", True)),
+            "quiz": bool(s.get("summary", True)) and bool(s.get("quiz", True)),
             "active": _out(live[0], names) if live else None}
 
 
@@ -419,10 +421,16 @@ class LessonSettings(BaseModel):
     caption: bool = True    # 교실 화면 자막
     caption_rt: int = 5     # 실시간으로 번역할 언어 수 (넘는 언어는 문장마다 번역)
     caption_phone: bool = True  # 교육생 휴대폰 자막
+    quiz: bool = True           # 수업 요약 복습 문제
+    quiz_ox: int = 2            # 처음 만들 때 종류별 개수 (교사가 수업마다 바꿀 수 있다)
+    quiz_mc: int = 3
+    quiz_word: int = 0
+    quiz_short: int = 0
 
 
 @router.get("/manage/lessons")
 def get_settings(user=Depends(_need_admin)):
+    import lesson_quiz
     s = settings()
     since = _month_start().isoformat()
     rows = store.select("lessons", {"started_at": f"gte.{since}", "select": "seconds"})
@@ -430,6 +438,8 @@ def get_settings(user=Depends(_need_admin)):
             "month_hours": int(s["month_hours"]),
             "caption": bool(s.get("caption", True)), "caption_rt": int(s.get("caption_rt", 5)),
             "caption_phone": bool(s.get("caption_phone", True)),
+            "quiz": bool(s.get("quiz", True)), **{f"quiz_{k}": v for k, v in lesson_quiz.default_counts().items()},
+            "quiz_max": lesson_quiz.KIND_MAX, "quiz_total_max": lesson_quiz.TOTAL_MAX,
             "terms": s.get("terms") or "", "has_key": bool(os.environ.get("SONIOX_API_KEY")),
             "month_used_s": sum(int(r.get("seconds") or 0) for r in rows), "month_lessons": len(rows),
             "base_terms": len(BASE_TERMS), "book_terms": len(_book_terms())}
@@ -437,6 +447,7 @@ def get_settings(user=Depends(_need_admin)):
 
 @router.put("/manage/lessons")
 def put_settings(body: LessonSettings, user=Depends(_need_admin)):
+    import lesson_quiz
     if not 1 <= body.keep_days <= 365:
         _err(400, "lesson_bad_days")
     if not 0 <= body.month_hours <= 744:
@@ -444,7 +455,8 @@ def put_settings(body: LessonSettings, user=Depends(_need_admin)):
     if not 0 <= body.caption_rt <= 5:
         _err(400, "lesson_bad_caption")
     value = {"on": body.on, "summary": body.summary, "keep_days": body.keep_days, "month_hours": body.month_hours, "terms": body.terms.strip()[:3000],
-             "caption": body.caption, "caption_rt": body.caption_rt, "caption_phone": body.caption_phone}
+             "caption": body.caption, "caption_rt": body.caption_rt, "caption_phone": body.caption_phone, "quiz": body.quiz,
+             "quiz_counts": lesson_quiz.clean_counts({"ox": body.quiz_ox, "mc": body.quiz_mc, "word": body.quiz_word, "short": body.quiz_short})}
     now = _now().isoformat()
     if store.select("app_settings", {"key": "eq.lessons", "select": "key"}):
         store.patch("app_settings", {"key": "eq.lessons"}, {"value": value, "updated_at": now})
@@ -571,6 +583,8 @@ def make_lesson_summary(lesson_id: str, user=Depends(accounts.current_user)):
                 "lesson_id": lesson_id, "course_id": row["course_id"], "teacher_id": user["id"],
                 "lesson_at": row.get("started_at"), "title": title, "content": content, "translations": {},
                 "status": "draft"})[0]
+    import lesson_quiz
+    lesson_quiz.auto_make(out)   # 복습 문제도 같이 (꺼져 있거나 실패해도 요약은 그대로)
     return _sum_out(out, _course_names([row["course_id"]]))
 
 
@@ -616,8 +630,13 @@ def send_summary(sid: str, user=Depends(accounts.current_user)):
         try:
             import push
             students, _ = manage._students_of(row["course_id"])
-            push.send([s["id"] for s in students if s.get("status") == "active"], "lesson_summary",
-                      name=row.get("title") or "", data={"id": sid})
+            name = row.get("title") or ""
+            try:
+                n = len(store.select("lesson_quiz_questions", {"summary_id": f"eq.{sid}", "select": "id", "limit": "50"}))
+                name += f" (+ Quiz {n})" if n else ""
+            except Exception:  # noqa: BLE001
+                pass
+            push.send([s["id"] for s in students if s.get("status") == "active"], "lesson_summary", name=name, data={"id": sid})
         except Exception as e:  # noqa: BLE001
             print("[lesson] 알림 실패", str(e)[:150], flush=True)
     return _sum_out(row, _course_names([row["course_id"]]))

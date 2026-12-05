@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { LessonQuizRetryCard } from "@/components/LessonQuizRetryCard";
 import { AppButton, Body, Card, Screen, SectionTitle } from "@/components/ui";
 import { answerDaily, getDailyHistory, getMyDaily, reportQuestion, type DailyItem, type MyDaily } from "@/lib/api";
 import { kindKey } from "@/screens/QuizBank";
@@ -48,6 +49,7 @@ export default function DailyScreen() {
   if (!data.ready) {
     return (
       <Screen>
+        <LessonQuizRetryCard />
         <Body muted>{t(data.reason === "no_book" ? "theory_noBook" : "dq_noQuestions")}</Body>
       </Screen>
     );
@@ -70,6 +72,7 @@ export default function DailyScreen() {
 
   return (
     <Screen>
+      <LessonQuizRetryCard />
       <View style={styles.dots}>
         {data.items.map((it, i) => (
           <Pressable key={it.id} onPress={() => setAt(i)} style={[styles.dot, { borderColor: i === at ? colors.text : "transparent", backgroundColor: dotColor(it) }]}>

@@ -2785,12 +2785,16 @@ export type LessonConfig = {
   summary?: boolean;
   /** 교실 화면 자막을 쓸 수 있는가 (관리자 설정) */
   caption?: boolean;
+  /** 수업 요약 복습 문제를 쓸 수 있는가 (관리자 설정) */
+  quiz?: boolean;
   /** 끝나지 않은 내 수업 */
   active: Lesson | null;
 };
 /** caption = 교실 화면 자막, caption_rt = 실시간으로 번역할 언어 수 (0~5, 넘는 언어는 문장마다 번역) */
-export type LessonSettings = { on: boolean; summary: boolean; keep_days: number; month_hours: number; terms: string; caption: boolean; caption_rt: number; caption_phone: boolean };
+export type LessonSettings = { on: boolean; summary: boolean; keep_days: number; month_hours: number; terms: string; caption: boolean; caption_rt: number; caption_phone: boolean; quiz: boolean; quiz_ox: number; quiz_mc: number; quiz_word: number; quiz_short: number };
 export type LessonSettingsInfo = LessonSettings & {
+  quiz_max: KindCounts;
+  quiz_total_max: number;
   has_key: boolean;
   month_used_s: number;
   month_lessons: number;
@@ -2893,3 +2897,76 @@ export const getLessonSummary = (id: string, lang: string) =>
 /** 수업 중 음성 명령: 최근 수업 내용으로 돌발 OX 를 만들어 반에 보낸다 (10~20초) */
 export const sendLessonOx = (id: string, count = 1) =>
   request<{ question: string; answer: number; count: number }>(`/lessons/${id}/ox`, jsonInit("POST", { count }), 90000);
+
+// ---- 수업 요약 복습 문제 (박사 승인 2026-12-05) ----
+
+/** 교사가 보는 문제 (정답 포함). choices = 객관식 보기 4개 / 단답형 다른 정답 / 서술형 채점 핵심 내용 */
+export type LessonQuizQ = {
+  id: string;
+  seq: number;
+  kind: QuizKind;
+  question: string;
+  choices: string[];
+  answer: number | null;
+  model_answer: string;
+  explanation: string;
+  /** 교육생이 "이 부분 모르겠어요"로 표시한 곳에서 낸 문제 */
+  from_mark: boolean;
+  report_count: number;
+};
+export type LessonQuizEdit = Pick<LessonQuizQ, "question" | "choices" | "answer" | "model_answer" | "explanation">;
+export type LessonQuizInfo = { on: boolean; sent: boolean; making: boolean; questions: LessonQuizQ[]; counts: KindCounts; max: KindCounts; total_max: number };
+export const getLessonQuiz = (sid: string) => request<LessonQuizInfo>(`/lesson-summaries/${sid}/quiz`);
+/** 종류별 개수를 정해 다시 만들기 (10~30초) */
+export const makeLessonQuiz = (sid: string, counts: KindCounts) =>
+  request<{ questions: LessonQuizQ[]; counts: KindCounts }>(`/lesson-summaries/${sid}/quiz`, jsonInit("POST", counts), 150000);
+export const moreLessonQuiz = (sid: string, kind: QuizKind) =>
+  request<{ question: LessonQuizQ }>(`/lesson-summaries/${sid}/quiz/more`, jsonInit("POST", { kind }), 150000);
+export const saveLessonQuizQ = (qid: string, v: LessonQuizEdit) => request<{ question: LessonQuizQ }>(`/lesson-quiz/${qid}`, jsonInit("PUT", v));
+export const deleteLessonQuizQ = (qid: string) => request<{ ok: boolean }>(`/lesson-quiz/${qid}`, { method: "DELETE" });
+
+/** 교사 결과: 문제는 많이 틀린 순서. rate = 맞은 비율(%), 채점된 답이 없으면 null */
+export type LessonQuizResult = {
+  sent: boolean;
+  students: number;
+  done: number;
+  started: number;
+  not_done: string[];
+  questions: (LessonQuizQ & { answered: number; correct: number; rate: number | null; pending: { user_id: string; name: string; answer: string }[]; retry: number; retry_correct: number })[];
+};
+export const getLessonQuizResult = (sid: string) => request<LessonQuizResult>(`/lesson-summaries/${sid}/quiz/result`);
+export const scoreLessonQuiz = (qid: string, uid: string, score: number) =>
+  request<{ ok: boolean }>(`/lesson-quiz/${qid}/score/${uid}`, jsonInit("PUT", { score }));
+
+/** 교육생이 보는 문제. 답한 뒤에만 answer·model_answer·explanation 이 온다 */
+export type MyLessonQuizQ = {
+  id: string;
+  kind: QuizKind;
+  question: string;
+  choices: string[];
+  translated: boolean;
+  mine: { answer: string | null; correct: boolean | null; score: number | null; feedback: string; graded_by: string; reported: boolean; retried: boolean; retry_correct: boolean | null } | null;
+  answer?: number | null;
+  model_answer?: string;
+  explanation?: string;
+};
+/** reward = 다 풀면 받는 '웰디의 조선소' 자원 (조선소를 시작한 교육생만). got = 방금 받은 양 */
+export type LessonQuizReward = { reward: { steel?: number; tech?: number }; claimed: boolean; got: { steel?: number; tech?: number } | null } | null;
+export type MyLessonQuiz = { summary_id: string; title: string; questions: MyLessonQuizQ[]; total: number; answered: number; correct: number; done: boolean; reward: LessonQuizReward };
+/** 처음 여는 언어는 번역하느라 10초쯤 걸릴 수 있다 */
+export const getMyLessonQuiz = (sid: string, lang: string) => request<MyLessonQuiz>(`/lesson-summaries/${sid}/quiz/mine?lang=${lang}`, {}, 90000);
+export type LessonQuizAnswered = { question: MyLessonQuizQ; total: number; answered: number; correct: number; done: boolean; reward: LessonQuizReward };
+export const answerLessonQuiz = (qid: string, answer: number | string, lang: string) =>
+  request<LessonQuizAnswered>(`/lesson-quiz/${qid}/answer`, jsonInit("POST", { answer, lang }), 90000);
+/** 전에 틀린 문제를 한 번 더 풀기 (처음 답은 그대로 남는다) */
+export const retryLessonQuiz = (qid: string, answer: number | string, lang: string) =>
+  request<{ question: MyLessonQuizQ; retry: { answer: string; correct: boolean | null; score: number | null; feedback: string } }>(
+    `/lesson-quiz/${qid}/answer`, jsonInit("POST", { answer, lang, retry: true }), 90000);
+export const reportLessonQuiz = (qid: string) => request<{ ok: boolean }>(`/lesson-quiz/${qid}/report`, { method: "POST" });
+/** 어제까지 푼 복습 문제 가운데 틀리고 아직 다시 안 푼 문제 (3개까지) */
+export const getLessonQuizRetry = (lang: string) => request<{ questions: MyLessonQuizQ[] }>(`/lesson-quiz/retry?lang=${lang}`, {}, 90000);
+
+/** 교사 수업 듣기: 지난 수업의 OX 문제를 돌발 OX 로 다시 내기 */
+export const getPastLessonOx = (lessonId: string) => request<{ count: number; title: string }>(`/lessons/${lessonId}/quiz-ox`);
+export const sendPastLessonOx = (lessonId: string) =>
+  request<{ count: number; title: string; question: string }>(`/lessons/${lessonId}/quiz-ox`, { method: "POST" }, 60000);

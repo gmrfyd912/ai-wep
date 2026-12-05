@@ -176,6 +176,10 @@ DEFAULTS = {
     "home_bonus_on": True,
     "home_bonus_steel": 300,
     "home_bonus_tech": 20,
+    # 수업 요약 복습 문제를 다 풀면 주는 자원 (박사 승인 2026-12-05, 숫자는 예시)
+    "lesson_quiz_on": True,
+    "lesson_quiz_steel": 100,
+    "lesson_quiz_tech": 10,
     "pass_day_max": 2,                # 즉시 완료권 하루 최대
     "pass_high_score": 90,            # 고득점 기준
     "pass_jump": 10,                  # 실력 급상승: 같은 자세 지난 5번 평균보다 이만큼 이상

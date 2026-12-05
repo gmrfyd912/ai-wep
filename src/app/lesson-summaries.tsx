@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { lessonDate } from "@/app/lesson";
+import { LessonQuizRetryCard } from "@/components/LessonQuizRetryCard";
 import { Body, EmptyView, ErrorRetry, ListRow, LoadingView, Screen } from "@/components/ui";
 import { getLessonSummaries, type LessonSummaryRow } from "@/lib/api";
 import { useSession } from "@/state/session";
@@ -28,6 +29,7 @@ export default function LessonSummaries() {
   return (
     <Screen>
       <Body muted>{teach ? t("lsum_listIntroTeacher") : t("lsum_listIntro")}</Body>
+      <LessonQuizRetryCard />
       {rows.length === 0 ? (
         <EmptyView icon="reader-outline" text={t("lsum_none")} />
       ) : (

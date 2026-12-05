@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import { VOICE } from "@/components/StudyBuddy";
 import { AppButton, Body, Card, Chips, ErrorRetry, ListRow, LoadingView, Screen, SectionTitle } from "@/components/ui";
 import { LANGUAGES } from "@/i18n";
-import { CAPTION_PC_URL, CAPTION_URL, endLesson, getLessonConfig, getLessons, type Lesson, type LessonConfig } from "@/lib/api";
+import { CAPTION_PC_URL, CAPTION_URL, endLesson, getLessonConfig, getLessons, getPastLessonOx, NetworkError, sendPastLessonOx, type Lesson, type LessonConfig } from "@/lib/api";
 import { cancelLessonCmd, lessonOxNow, LESSON_SUPPORTED, pauseLesson, resumeLesson, startLessonListen, stopLesson, useLesson } from "@/lib/lesson";
 import { colors, font, radius, space } from "@/theme";
 
@@ -97,6 +97,38 @@ export default function LessonScreen() {
       setErr(t("error_network"));
     }
     load();
+  };
+
+  // 지난 수업 복습 OX: 이 반에서 지난번에 보낸 복습 문제 가운데 OX 를 돌발 OX 로 다시 낸다
+  const liveId = st.status === "live" ? st.lesson?.id : undefined;
+  const [pastOx, setPastOx] = useState<{ count: number; title: string } | null>(null);
+  const [pastBusy, setPastBusy] = useState(false);
+  const [pastMsg, setPastMsg] = useState("");
+  useEffect(() => {
+    setPastOx(null);
+    setPastMsg("");
+    if (!liveId) return;
+    let alive = true;
+    getPastLessonOx(liveId)
+      .then((r) => alive && setPastOx(r))
+      .catch(() => null);
+    return () => {
+      alive = false;
+    };
+  }, [liveId]);
+  const sendPast = async () => {
+    if (!liveId) return;
+    setPastBusy(true);
+    setPastMsg("");
+    try {
+      const r = await sendPastLessonOx(liveId);
+      setPastMsg(t("lq_pastOxSent", { n: r.count }));
+    } catch (e) {
+      const code = e instanceof NetworkError ? e.detail?.code : undefined;
+      setPastMsg(code === "live_no_students" ? t("ls_err_live_no_students") : t("error_network"));
+    } finally {
+      setPastBusy(false);
+    }
   };
 
   if (failed) return <Screen><ErrorRetry onRetry={load} /></Screen>;
@@ -199,6 +231,12 @@ export default function LessonScreen() {
               )}
               {st.status === "live" ? (
                 <AppButton label={t("ls_cmdOxNow")} icon="flash-outline" variant="secondary" onPress={() => lessonOxNow(1)} disabled={st.ox === "making" || !!st.cmd} />
+              ) : null}
+              {st.status === "live" && pastOx && pastOx.count > 0 ? (
+                <>
+                  <AppButton label={t("lq_pastOx", { n: pastOx.count })} icon="repeat-outline" variant="secondary" onPress={sendPast} loading={pastBusy} disabled={pastBusy || st.ox === "making" || !!st.cmd} />
+                  <Text style={styles.meta}>{pastMsg || t("lq_pastOxHint", { title: pastOx.title })}</Text>
+                </>
               ) : null}
               <AppButton label={t("ls_end")} icon="stop-circle-outline" variant="secondary" onPress={() => setConfirmEnd(true)} disabled={st.status === "ending" || st.status === "starting"} loading={st.status === "ending"} />
             </>
