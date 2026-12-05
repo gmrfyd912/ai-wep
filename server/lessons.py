@@ -28,7 +28,7 @@ WS_URL = "wss://stt-rt.soniox.com/transcribe-websocket"
 MODEL = "stt-rt-v6"
 # 보관 기간·한도는 예시 값 (관리자가 바꾼다)
 DEFAULT = {"on": True, "keep_days": 30, "month_hours": 150, "terms": "", "summary": True, "caption": True, "caption_rt": 5, "caption_phone": True,
-           "quiz": True, "quiz_counts": {"ox": 2, "mc": 3, "word": 0, "short": 0}}  # 복습 문제 개수는 예시 값
+           "quiz": True, "quiz_counts": {"ox": 2, "mc": 3, "word": 0, "short": 0}, "report": True}  # 복습 문제 개수는 예시 값
 STALE_S = 180  # 이만큼 글자·신호가 없으면 듣는 중이 아닌 것으로 본다 (앱이 꺼졌을 때)
 MAX_LINE = 2000
 MAX_BATCH = 200
@@ -246,6 +246,7 @@ def config(user=Depends(accounts.current_user)):
     return {"on": bool(s["on"]), "can": True, "courses": out, "keep_days": int(s["keep_days"]),
             "summary": bool(s.get("summary", True)), "caption": bool(s.get("caption", True)),
             "quiz": bool(s.get("summary", True)) and bool(s.get("quiz", True)),
+            "report": bool(s.get("report", True)),
             "active": _out(live[0], names) if live else None}
 
 
@@ -426,6 +427,7 @@ class LessonSettings(BaseModel):
     quiz_mc: int = 3
     quiz_word: int = 0
     quiz_short: int = 0
+    report: bool = True         # 교사용 헷갈린 것 보고
 
 
 @router.get("/manage/lessons")
@@ -438,6 +440,7 @@ def get_settings(user=Depends(_need_admin)):
             "month_hours": int(s["month_hours"]),
             "caption": bool(s.get("caption", True)), "caption_rt": int(s.get("caption_rt", 5)),
             "caption_phone": bool(s.get("caption_phone", True)),
+            "report": bool(s.get("report", True)),
             "quiz": bool(s.get("quiz", True)), **{f"quiz_{k}": v for k, v in lesson_quiz.default_counts().items()},
             "quiz_max": lesson_quiz.KIND_MAX, "quiz_total_max": lesson_quiz.TOTAL_MAX,
             "terms": s.get("terms") or "", "has_key": bool(os.environ.get("SONIOX_API_KEY")),
@@ -455,7 +458,7 @@ def put_settings(body: LessonSettings, user=Depends(_need_admin)):
     if not 0 <= body.caption_rt <= 5:
         _err(400, "lesson_bad_caption")
     value = {"on": body.on, "summary": body.summary, "keep_days": body.keep_days, "month_hours": body.month_hours, "terms": body.terms.strip()[:3000],
-             "caption": body.caption, "caption_rt": body.caption_rt, "caption_phone": body.caption_phone, "quiz": body.quiz,
+             "caption": body.caption, "caption_rt": body.caption_rt, "caption_phone": body.caption_phone, "quiz": body.quiz, "report": body.report,
              "quiz_counts": lesson_quiz.clean_counts({"ox": body.quiz_ox, "mc": body.quiz_mc, "word": body.quiz_word, "short": body.quiz_short})}
     now = _now().isoformat()
     if store.select("app_settings", {"key": "eq.lessons", "select": "key"}):

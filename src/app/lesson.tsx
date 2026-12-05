@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform, ScrollView, Share, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { LessonReportCard } from "@/components/LessonReportCard";
 import { VOICE } from "@/components/StudyBuddy";
 import { AppButton, Body, Card, Chips, ErrorRetry, ListRow, LoadingView, Screen, SectionTitle } from "@/components/ui";
 import { LANGUAGES } from "@/i18n";
@@ -296,6 +297,7 @@ export default function LessonScreen() {
 
       {!busy && cfg.can ? (
         <>
+          {cfg.report !== false && course ? <LessonReportCard courseId={course} /> : null}
           <SectionTitle>{t("ls_past")}</SectionTitle>
           {past.filter((l) => !l.live && l.id !== old?.id).length === 0 ? (
             <Text style={styles.meta}>{t("ls_pastNone")}</Text>

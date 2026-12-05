@@ -19,7 +19,8 @@ import store
 router = APIRouter()
 KST = timezone(timedelta(hours=9))
 EXPO_URL = "https://exp.host/--/api/v2/push/send"
-KINDS = ("live_ox", "daily", "launch", "lesson_summary")
+KINDS = ("live_ox", "daily", "launch", "lesson_summary", "lesson_note")
+SAME_SETTING = {"lesson_note": "lesson_summary"}   # 보충 설명 알림은 수업 요약 알림 설정을 따른다
 DEFAULT = {"live_ox": True, "daily": False, "launch": True, "lesson_summary": True, "daily_time": "08:50"}  # 시각은 예시. 매일 문제 알림은 기본 꺼짐(박사 확인 전)
 LANGS = ("ko", "en", "vi", "th", "fil", "uz", "id", "es")
 
@@ -65,6 +66,17 @@ TEXT = {
         "uz": ("Dars xulosasi keldi", "\"{name}\" darsining xulosasi keldi. O'qish uchun bosing."),
         "id": ("Ringkasan kelas tiba", "Ringkasan kelas \"{name}\" sudah ada. Ketuk untuk membaca."),
         "es": ("Llegó el resumen de la clase", "Ya está el resumen de \"{name}\". Toca para leerlo."),
+    },
+    # {name} = 헷갈린 내용 (한국어 주제 이름)
+    "lesson_note": {
+        "ko": ("선생님의 보충 설명", "{name} 보충 설명이 왔어요. 눌러서 읽어 보세요."),
+        "en": ("Extra explanation from your teacher", "Your teacher sent an extra explanation. Tap to read. ({name})"),
+        "vi": ("Giải thích thêm từ giáo viên", "Giáo viên đã gửi phần giải thích thêm. Chạm để đọc. ({name})"),
+        "th": ("คำอธิบายเพิ่มเติมจากครู", "ครูส่งคำอธิบายเพิ่มเติมมาแล้ว แตะเพื่ออ่าน ({name})"),
+        "fil": ("Dagdag na paliwanag mula sa guro", "Nagpadala ang guro ng dagdag na paliwanag. I-tap para basahin. ({name})"),
+        "uz": ("O'qituvchidan qo'shimcha tushuntirish", "O'qituvchi qo'shimcha tushuntirish yubordi. O'qish uchun bosing. ({name})"),
+        "id": ("Penjelasan tambahan dari guru", "Guru mengirim penjelasan tambahan. Ketuk untuk membaca. ({name})"),
+        "es": ("Explicación adicional del profesor", "El profesor envió una explicación adicional. Toca para leerla. ({name})"),
     },
 }
 
@@ -177,7 +189,7 @@ def _send(user_ids, kind, name="", data=None, force=False):
     """지금 보내고 보낸 수를 돌려준다. 실패해도 예외를 내지 않는다."""
     if kind not in KINDS or not user_ids:
         return 0
-    if not force and not settings().get(kind):
+    if not force and not settings().get(SAME_SETTING.get(kind, kind)):
         return 0
     ids = sorted({str(u) for u in user_ids})
     rows = []
