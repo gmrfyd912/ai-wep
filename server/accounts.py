@@ -98,6 +98,8 @@ def _courses_of(user_id):
     return [{"id": c["id"], "name": c["name"]} for c in cs]
 
 
+# 개인정보처리방침·이용약관 판. 방침을 크게 바꾸면 올린다 → 모두 다음 접속 때 다시 동의 (src/legal/*.json 과 함께)
+CONSENT_VERSION = "2026-12-06"
 SIGNUP_DEFAULT = {"student_approval": False, "staff_approval": True, "avatar_required": True}
 AVATAR_MAX = 8 * 1024 * 1024
 
@@ -117,6 +119,10 @@ def public_user(u):
         "must_change_password": bool(u.get("must_change_password")),
         "permissions": {k: bool((u.get("permissions") or {}).get(k)) for k in ("manage_courses", "manage_members")},
         "courses": _courses_of(u["id"]),
+        # 개인정보 동의 (step43 전에는 칸이 없어 묻지 않는다). 관리자는 묻지 않음
+        "needs_consent": u["role"] != "admin" and "consent_version" in u and u.get("consent_version") != CONSENT_VERSION,
+        "consent_version": u.get("consent_version"), "consented_at": u.get("consented_at"),
+        "ai_training": u.get("ai_training"),
     }
 
 
@@ -233,6 +239,7 @@ class SignupBody(BaseModel):
     course_ids: list[str] = []
     device_id: str | None = None
     avatar_b64: str | None = None  # 프로필 사진 (앱이 줄여서 보낸 JPEG, base64)
+    consent: dict | None = None    # 가입 동의 {"version","age14","terms","privacy","ai_training","lang"} (옛 앱은 없음 → 로그인 뒤 동의 화면)
 
 
 @router.post("/auth/signup")
@@ -278,6 +285,8 @@ def signup(body: SignupBody):
 
     # 교사·행정 관리자는 설정과 상관없이 늘 승인 대기 (아무나 교사로 가입해 교육생 비밀번호를 초기화하지 못하게, 점검 고1)
     need = bool(rules.get("student_approval")) if body.role == "student" else True
+    if body.consent:
+        check_consent(body.consent)   # 계정을 만들기 전에 (잘못 보내면 다시 가입할 수 있게)
     try:
         user = store.insert_rows("users", {
             "login_id": login_id, "login_key": login_key(login_id), "password_hash": hash_password(body.password),
@@ -297,6 +306,13 @@ def signup(body: SignupBody):
             user["avatar_path"] = media.save_avatar(user["id"], avatar)
         except Exception as e:  # noqa: BLE001 - 사진 저장이 안 돼도 가입은 된다 (다음 로그인 때 다시 올림)
             print("[signup] 프로필 사진 저장 실패", str(e)[:200], flush=True)
+    if body.consent:
+        try:
+            user.update(save_consent(user, body.consent))
+        except HTTPException:
+            raise
+        except Exception as e:  # noqa: BLE001 - step43 전이면 저장 못 해도 가입은 된다
+            print("[signup] 동의 저장 실패", str(e)[:150], flush=True)
     if need:
         try:
             import inbox
@@ -538,6 +554,32 @@ def delete_me(body: DeleteBody, user=Depends(current_user)):
         _err(403, "admin_cannot_delete")
     if not check_password(body.password, user["password_hash"]):
         _err(400, "wrong_password")
+    remove_user(user)
+    return {"ok": True}
+
+
+def check_consent(c):
+    if (c or {}).get("version") != CONSENT_VERSION:
+        _err(400, "consent_old")
+    if not all(c.get(k) is True for k in ("age14", "terms", "privacy")):
+        _err(400, "consent_required")
+
+
+def save_consent(user, c):
+    """동의 저장: 필수 3개(만 14세 이상·약관·처리 안내)가 모두 있어야 하고, AI 학습은 선택. 바뀐 users 칸을 돌려준다."""
+    check_consent(c)
+    ai = c.get("ai_training") is True
+    fields = {"consent_version": CONSENT_VERSION, "consented_at": _now().isoformat(), "ai_training": ai}
+    store.patch("users", {"id": f"eq.{user['id']}"}, fields)
+    lang = str(c.get("lang") or "")[:5] or None
+    store.insert_rows("consent_log", {"user_id": user["id"], "version": CONSENT_VERSION, "lang": lang,
+                                      "items": {"age14": True, "terms": True, "privacy": True, "ai_training": ai}},
+                      returning=False)
+    return fields
+
+
+def remove_user(user):
+    """계정과 사진·분석 기록·리포트·로그인 기록을 모두 지운다 (계정 삭제, 수료 1년 뒤 자동 삭제)."""
     rows = store.select("submissions", {"user_id": f"eq.{user['id']}",
                                         "select": "photo_path,thumb_path,check_path,check_thumb_path,"
                                                   "back_photo:result->back->>photo_path,back_check:result->back->>check_path"})
@@ -546,7 +588,6 @@ def delete_me(body: DeleteBody, user=Depends(current_user)):
     store.remove_files("results", [r.get("check_path") for r in rows] + [r.get("check_thumb_path") for r in rows]
                        + [r.get("back_check") for r in rows])
     store.delete("users", {"id": f"eq.{user['id']}"})  # 기록·리포트·로그인은 함께 지워진다 (on delete cascade)
-    return {"ok": True}
 
 
 @router.post("/me/avatar")

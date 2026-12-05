@@ -1,0 +1,172 @@
+{
+  "privacyTitle": "Maxfiylik siyosati",
+  "termsTitle": "Foydalanish shartlari",
+  "note": "Bu tarjima. Koreyscha matndan farq qilsa, koreyscha matn amal qiladi.",
+  "effective": "Kuchga kirish sanasi: 2026-yil 6-dekabr",
+  "privacy": [
+    {
+      "p": [
+        "HD Hyundai Heavy Industries Texnik o'quv markazi ('Markaz') 'AI W.E.P' payvandlash o'quv ilovasini (veb versiyasi bilan birga, 'Ilova') boshqaradi. Koreyaning Shaxsiy ma'lumotlarni himoya qilish to'g'risidagi qonuniga ko'ra, shaxsiy ma'lumotlaringizni himoya qilish va muammolarni tez hal qilish uchun ushbu siyosatni yuritamiz."
+      ]
+    },
+    {
+      "h": "1. Qanday ma'lumotlarni va nima uchun ishlatamiz",
+      "rows": [
+        ["Turi", "Ma'lumotlar", "Maqsad", "Asos"],
+        ["Ro'yxatdan o'tish (majburiy)", "Ism, ID, parol (shifrlangan holda saqlanadi), rol, kurs", "Shaxsni tasdiqlash, kirish, guruhlarga ajratish, o'qitishni boshqarish", "O'quv xizmatini ko'rsatish (shartnoma)"],
+        ["Ro'yxatdan o'tish (majburiy)", "Profil surati (admin sozlamasiga ko'ra ixtiyoriy bo'lishi mumkin)", "Galereya, reyting va izohlarda sizni ko'rsatish", "O'quv xizmatini ko'rsatish"],
+        ["Ro'yxatdan o'tish (ixtiyoriy)", "Email", "ID ni topish yoki parolni tiklash xati", "Rozilik (faqat kiritilgan bo'lsa)"],
+        ["Foydalanish davomida yaratiladi", "Payvand suratlari, chok tahlili natijalari, ballar, AI hisobotlari, nazariy test va savollarga javoblar, 'Weldy kemasozlik zavodi' o'yini yozuvlari", "Amaliy va nazariy baholash, o'quv yozuvlari, galereya va reyting", "O'quv xizmatini ko'rsatish"],
+        ["Foydalanish davomida yaratiladi", "Weldy (AI yordamchi) bilan suhbatlar, 'Tushunmadim' belgilari, dars subtitri matni va xulosasi (o'qituvchi ovozi matnga aylantirilgan)", "Savollarga javob, dars subtitrlari, tarjima, takrorlash", "O'quv xizmatini ko'rsatish"],
+        ["Avtomatik yig'iladi", "Kirish vaqti, qurilma ID si, bildirishnoma tokeni, ilova tili", "Tizimda qolish, bildirishnomalar, suiiste'molning oldini olish", "O'quv xizmatini ko'rsatish"],
+        ["Ixtiyoriy rozilik", "Payvand suratlarimni AI o'qitishda ishlatish", "Chokni aniqlash aniqligini oshirish (ism qo'shilmaydi)", "Rozilik"]
+      ],
+      "p": [
+        "Fuqarolik ro'yxat raqami yoki sog'liq kabi nozik ma'lumotlarni yig'maymiz.",
+        "14 yoshga to'lmaganlar ro'yxatdan o'ta olmaydi."
+      ]
+    },
+    {
+      "h": "2. Boshqa foydalanuvchilar ko'radigan ma'lumotlar",
+      "p": [
+        "Tahlil qilingan payvand suratlari va natijalar (ballar, AI hisobotlari) avtomatik ravishda galereyaga joylanadi va ilova foydalanuvchilari (o'quvchilar, o'qituvchilar, xodimlar) ularni ismingiz va profil suratingiz bilan ko'radi. O'quvchilar ballari reytingda haqiqiy ism bilan ko'rinadi.",
+        "O'qituvchi va admin nomaqbul post yoki suratlarni olib tashlashi mumkin. Ilovadan tashqarida internetda hech narsa e'lon qilinmaydi."
+      ]
+    },
+    {
+      "h": "3. Qancha saqlaymiz va qanday o'chiramiz",
+      "p": [
+        "Hisobni o'chirsangiz, darhol o'chiramiz (Sozlamalar > Mening ma'lumotlarim > Hisobni o'chirish).",
+        "Bitiruvchilar: kurs tugagandan keyin 1 yil davomida ilovadan foydalanmasangiz, hisob va barcha yozuvlar avtomatik o'chiriladi. Sizga va adminga 7 kun oldin xabar beramiz.",
+        "90 kun ishlatilmasa, tizimga kirish tugaydi.",
+        "Baxtsiz hodisalarga tayyorgarlik uchun har kuni shifrlangan zaxira nusxa olamiz va uni 12 oygacha saqlaymiz. Shuning uchun o'chirilgan ma'lumotlar zaxiradan ko'pi bilan 12 oyda butunlay yo'qoladi. Zaxira faqat tiklash uchun ishlatiladi.",
+        "Qonun bo'yicha saqlanishi kerak bo'lgan ma'lumotlar o'sha muddat davomida alohida saqlanadi.",
+        "Elektron fayllar tiklab bo'lmaydigan qilib o'chiriladi."
+      ]
+    },
+    {
+      "h": "4. Biz uchun ma'lumotlarni qayta ishlovchi kompaniyalar va xorijga uzatish",
+      "rows": [
+        ["Kompaniya (server mamlakati)", "Yuboriladigan ma'lumot", "Maqsad", "Saqlash muddati"],
+        ["Supabase Inc. (Seul, Koreya)", "Barcha a'zo ma'lumotlari va yozuvlar", "Ma'lumotlarni saqlash", "Chiqib ketguningizcha yoki o'chirilguncha"],
+        ["Render Services, Inc. (Singapur)", "Ilova serverga yuboradigan ma'lumotlar", "Serverni ishlatish (faqat qayta ishlash)", "Qayta ishlangandan so'ng darhol"],
+        ["Anthropic, PBC (AQSh)", "Weldy bilan suhbatlar, dars subtitri matni, yozma javoblar", "AI javoblari, xulosa, tarjima, baholash", "Kompaniya siyosatiga ko'ra qisqa muddatdan keyin o'chiriladi; AI o'qitishda ishlatilmaydi"],
+        ["Soniox, Inc. (AQSh)", "Dars paytidagi o'qituvchi ovozi", "Jonli matnga aylantirish", "Kompaniya siyosatiga ko'ra"],
+        ["Roboflow, Inc. (AQSh)", "Payvand suratlari (ismsiz)", "Chok chegarasini topish", "Kompaniya siyosatiga ko'ra"],
+        ["Brevo (Fransiya)", "Email manzil, ID", "ID yoki parolni topish xati", "Kompaniya siyosatiga ko'ra"],
+        ["650 Industries, Inc. (Expo, AQSh)", "Bildirishnoma tokeni va matni", "Telefon bildirishnomalari", "Kompaniya siyosatiga ko'ra"],
+        ["Google LLC (AQSh)", "Shifrlangan zaxira fayllar", "Zaxirani saqlash", "12 oygacha"]
+      ],
+      "p": [
+        "Qachon va qanday: har safar funksiyadan foydalanganingizda, shifrlangan internet aloqasi (HTTPS) orqali.",
+        "Asos: xizmat ko'rsatish uchun zarur bo'lgan topshiriq va saqlash, ushbu siyosatda oshkor qilingan (Shaxsiy ma'lumotlarni himoya qilish to'g'risidagi qonun, 28-8-modda 1-qism 3-band).",
+        "Qanday rad etish: xorijga uzatishni xohlamasangiz, o'sha funksiyalardan (Weldy, dars subtitrlari, email, bildirishnomalar) foydalanmasligingiz yoki hisobni o'chirishingiz mumkin. Surat tahlili va server ilovaning asosiy qismi bo'lgani uchun rad etsangiz, ilovadan foydalanib bo'lmaydi."
+      ]
+    },
+    {
+      "h": "5. AI qanday ishlatiladi",
+      "p": [
+        "AI dastlabki bahosi: ballar va o'tdi/o'tmadi belgilari AI hisoblagan ma'lumot uchun qiymatdir. Baho va kursni tugatish kabi yakuniy qarorni o'qituvchi qabul qiladi. Tushuntirish so'rashingiz yoki e'tiroz bildirishingiz mumkin (o'qituvchiga yoki quyidagi mas'ul shaxsga).",
+        "Weldy: siz yozgan yoki aytgan narsalar (matnga aylantirilgan) suhbat tarixi sifatida saqlanadi va javob tayyorlash uchun Anthropic ga yuboriladi. Anthropic buni AI o'qitishda ishlatmaydi. G'alati javoblar haqida Weldy ekranidagi shikoyat tugmasi orqali xabar bering.",
+        "'Hey Weldy' chaqiruvini tinglash telefoningizning nutqni aniqlash funksiyasidan foydalanadi va biz serverda ovoz saqlamaymiz. Dars paytida o'qituvchi telefonidagi vaqtinchalik yozuv dars tugashi bilan o'chiriladi.",
+        "AI o'qitish: payvand suratlaringiz faqat rozi bo'lsangiz o'qitish ma'lumotlariga qo'shiladi. Istalgan vaqtda Sozlamalar > Maxfiylik siyosati bo'limida o'chirib qo'yishingiz mumkin."
+      ]
+    },
+    {
+      "h": "6. Sizning huquqlaringiz",
+      "p": [
+        "Istalgan vaqtda ma'lumotlaringizni ko'rish, tuzatish, o'chirish yoki qayta ishlashni to'xtatishni so'rashingiz va roziligingizni qaytarib olishingiz mumkin.",
+        "Qanday: ilova Sozlamalarida o'zingiz qiling (Mening ma'lumotlarim, Ma'lumotlarimni yuklab olish, Hisobni o'chirish, AI o'qitishni o'chirish) yoki quyidagi mas'ul shaxsga murojaat qiling, 10 kun ichida hal qilamiz. Vakil orqali ham so'rashingiz mumkin."
+      ]
+    },
+    {
+      "h": "7. Qanday himoya qilamiz",
+      "p": [
+        "Parollar bir tomonlama shifrlash bilan saqlanadi va barcha aloqalar shifrlanadi.",
+        "Ko'ra oladigan ma'lumotlaringiz rolingizga (o'quvchi, o'qituvchi, xodim, admin) bog'liq, admin huquqlari faqat kerakli odamlarga beriladi.",
+        "Server kalitlari alohida saqlanadi, zaxira fayllar shifrlanadi."
+      ]
+    },
+    {
+      "h": "8. Cookie",
+      "p": [
+        "Cookie ishlatmaymiz. Veb versiya tizimda qolish uchun brauzer xotirasidan foydalanadi (chiqqaningizda o'chiriladi)."
+      ]
+    },
+    {
+      "h": "9. Shaxsiy ma'lumotlar bo'yicha mas'ul shaxs",
+      "p": [
+        "Ism: Lee Jae-mun (HD Hyundai Heavy Industries Texnik o'quv markazi)",
+        "Telefon: 010-5858-6829",
+        "Shaxsiy ma'lumotlar bo'yicha savol, shikoyat yoki yordam uchun mas'ul shaxsga murojaat qiling."
+      ]
+    },
+    {
+      "h": "10. Yordam olish mumkin bo'lgan boshqa joylar (Koreya)",
+      "p": [
+        "Shaxsiy ma'lumotlar buzilishi haqida xabar berish markazi: 118, privacy.kisa.or.kr",
+        "Shaxsiy ma'lumotlar nizolarini hal qilish qo'mitasi: 1833-6972, www.kopico.go.kr",
+        "Oliy prokuratura: 1301 / Milliy politsiya: 182"
+      ]
+    },
+    {
+      "h": "11. Siyosatdagi o'zgarishlar",
+      "p": [
+        "Bu siyosat o'zgarsa, ilovadagi 'Tekshirish kerak' ro'yxatida va shu sahifada xabar beramiz. Muhim qismlar o'zgarsa, roziligingizni qayta so'raymiz."
+      ]
+    }
+  ],
+  "terms": [
+    {
+      "h": "1. Maqsad",
+      "p": ["Ushbu shartlar HD Hyundai Heavy Industries Texnik o'quv markazi ('Markaz') o'quvchilari, o'qituvchilari va xodimlariga taqdim etadigan 'AI W.E.P' payvandlash o'quv ilovasidan foydalanish shartlarini belgilaydi."]
+    },
+    {
+      "h": "2. Ro'yxatdan o'tish va hisob",
+      "p": [
+        "Faqat Markazning o'quvchilari, o'qituvchilari va xodimlari haqiqiy ismi bilan ro'yxatdan o'ta oladi.",
+        "Hisobni boshqalarga bermang yoki birga ishlatmang. Parolingiz uchun o'zingiz javobgarsiz."
+      ]
+    },
+    {
+      "h": "3. Xizmat",
+      "p": [
+        "Amaliy surat tahlili, nazariy o'qish va testlar, Weldy (AI yordamchi), dars subtitrlari, galereya va reyting, 'Weldy kemasozlik zavodi' o'yini va boshqalarni bepul taqdim etamiz.",
+        "O'qitish ehtiyojiga ko'ra funksiyalar o'zgarishi yoki vaqtincha to'xtashi mumkin."
+      ]
+    },
+    {
+      "h": "4. AI natijalari",
+      "p": ["AI bergan ballar, baholar va javoblar ma'lumot uchun bo'lib, xato bo'lishi mumkin. Yakuniy qarorni o'qituvchi qabul qiladi."]
+    },
+    {
+      "h": "5. Qoidalar",
+      "p": [
+        "Boshqalarni haqorat qilmang va boshqalarning shaxsiy ma'lumotlarini joylamang.",
+        "Payvandlash yoki o'qitishga aloqasi yo'q suratlarni yuklamang.",
+        "Ilovani buzmang va avtomatik dasturlar bilan ishlatmang.",
+        "O'quv materiallari va Markazning maxfiy ma'lumotlarini (masalan, tasniflash jamiyati qoidalari) ilovadan tashqariga tarqatmang."
+      ]
+    },
+    {
+      "h": "6. Postlaringiz va suratlaringiz",
+      "p": ["Joylagan surat va izohlaringiz o'quv maqsadida boshqa foydalanuvchilarga ko'rinadi. O'qituvchi va admin nomaqbul postlarni olib tashlashi mumkin."]
+    },
+    {
+      "h": "7. Cheklovlar",
+      "p": ["Ushbu shartlarni buzsangiz, foydalanish cheklanishi yoki hisob to'xtatilishi mumkin."]
+    },
+    {
+      "h": "8. Chiqib ketish",
+      "p": ["Istalgan vaqtda Sozlamalar > Mening ma'lumotlarim > Hisobni o'chirish orqali chiqib ketishingiz mumkin."]
+    },
+    {
+      "h": "9. Javobgarlik",
+      "p": ["Markaz qasddan yoki qo'pol ehtiyotsizlik tufayli bo'lmagan xizmat uzilishi, tarmoq muammolari yoki AI xatolari uchun javobgar emas."]
+    },
+    {
+      "h": "10. Kuchga kirish sanasi",
+      "p": ["Ushbu shartlar 2026-yil 6-dekabrdan amal qiladi."]
+    }
+  ]
+}

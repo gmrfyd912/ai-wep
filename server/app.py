@@ -69,6 +69,7 @@ import popular
 import lesson_quiz
 import lesson_report
 import glossary
+import privacy
 import push
 import assessment
 import exam
@@ -131,6 +132,7 @@ app.include_router(inbox.router)
 app.include_router(guide.router)
 app.include_router(popular.router)
 app.include_router(glossary.router)
+app.include_router(privacy.router)
 # 너무 오래된 설치본(최소 설치본 번호 미만)의 요청은 426 으로 돌려보낸다 (app_version.py)
 app.middleware("http")(app_version.guard)
 
@@ -156,6 +158,7 @@ def get_progress(job_id: str):
 @app.get("/health")
 def health():
     push.maybe_daily()  # 매일 문제 알림: keep-awake 가 두드릴 때 시각이 지났으면 한 번
+    privacy.maybe_purge()  # 수료 1년 뒤 자동 삭제 확인: 하루 한 번 (뒤에서)
     return {"ok": True, "engine_version": ENGINE_VERSION, "storage": store.configured(),
             "ai_report": report.configured(), "mail": mail.configured(), "accounts": True}
 

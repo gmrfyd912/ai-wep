@@ -55,6 +55,7 @@ export default function AdminHome() {
       items: [
         { icon: "library-outline", title: t("admin_courses"), desc: t("admin_coursesDesc"), href: "/manage/courses" },
         { icon: "person-add-outline", title: t("admin_signupSettings"), desc: t("admin_signupSettingsDesc"), href: "/manage/signup-settings" },
+        { icon: "shield-checkmark-outline", title: t("pva_title"), desc: t("pva_desc"), href: "/manage/privacy" },
         { icon: "phone-portrait-outline", title: t("av_title"), desc: t("av_desc"), href: "/manage/app-version" },
         { icon: "share-social-outline", title: t("sl_title"), desc: t("sl_rowDesc"), href: "/share-links" },
         { icon: "notifications-outline", title: t("push_title"), desc: t("push_desc"), href: "/manage/push" },

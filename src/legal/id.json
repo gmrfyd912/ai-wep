@@ -1,0 +1,172 @@
+{
+  "privacyTitle": "Kebijakan privasi",
+  "termsTitle": "Ketentuan penggunaan",
+  "note": "Ini adalah terjemahan. Jika berbeda dengan versi bahasa Korea, versi bahasa Korea yang berlaku.",
+  "effective": "Berlaku sejak: 6 Desember 2026",
+  "privacy": [
+    {
+      "p": [
+        "Pusat Pelatihan Teknik HD Hyundai Heavy Industries ('Pusat') menjalankan aplikasi pelatihan las 'AI W.E.P' (termasuk versi web, 'Aplikasi'). Sesuai Undang-Undang Perlindungan Informasi Pribadi Korea, kami memiliki kebijakan ini untuk melindungi informasi pribadi Anda dan menyelesaikan masalah dengan cepat."
+      ]
+    },
+    {
+      "h": "1. Informasi yang kami tangani dan tujuannya",
+      "rows": [
+        ["Jenis", "Item", "Tujuan", "Dasar"],
+        ["Pendaftaran (wajib)", "Nama, ID, kata sandi (disimpan terenkripsi), peran, kursus", "Mengenali Anda, masuk, membagi kelas, mengelola pelatihan", "Penyediaan layanan pelatihan (kontrak)"],
+        ["Pendaftaran (wajib)", "Foto profil (bisa opsional sesuai pengaturan admin)", "Menampilkan Anda di galeri, peringkat, dan komentar", "Penyediaan layanan pelatihan"],
+        ["Pendaftaran (opsional)", "Email", "Email untuk mencari ID atau mengatur ulang kata sandi", "Persetujuan (hanya jika diisi)"],
+        ["Dibuat saat digunakan", "Foto las, hasil analisis manik las, nilai, laporan AI, jawaban ujian teori dan kuis, catatan permainan 'Galangan Kapal Weldy'", "Penilaian praktik dan teori, catatan belajar, galeri dan peringkat", "Penyediaan layanan pelatihan"],
+        ["Dibuat saat digunakan", "Obrolan dengan Weldy (asisten AI), tanda 'Saya tidak paham', teks dan ringkasan teks kelas (suara guru diubah menjadi teks)", "Menjawab pertanyaan, teks kelas, terjemahan, ulasan", "Penyediaan layanan pelatihan"],
+        ["Dikumpulkan otomatis", "Waktu akses, ID perangkat, token notifikasi, bahasa aplikasi", "Tetap masuk, notifikasi, mencegah penyalahgunaan", "Penyediaan layanan pelatihan"],
+        ["Persetujuan opsional", "Menggunakan foto las saya untuk pelatihan AI", "Meningkatkan akurasi deteksi manik las (tanpa nama)", "Persetujuan"]
+      ],
+      "p": [
+        "Kami tidak mengumpulkan nomor registrasi penduduk atau informasi sensitif seperti kesehatan.",
+        "Anak di bawah 14 tahun tidak dapat mendaftar."
+      ]
+    },
+    {
+      "h": "2. Yang dapat dilihat pengguna lain",
+      "p": [
+        "Foto las yang dianalisis dan hasilnya (nilai, laporan AI) otomatis masuk ke galeri, dan pengguna aplikasi (peserta, guru, staf) dapat melihatnya bersama nama dan foto profil Anda. Nilai peserta muncul di peringkat dengan nama asli.",
+        "Guru dan admin dapat menghapus postingan atau foto yang tidak pantas. Tidak ada yang dipublikasikan di internet di luar aplikasi."
+      ]
+    },
+    {
+      "h": "3. Lama penyimpanan dan cara penghapusan",
+      "p": [
+        "Jika Anda menghapus akun, kami langsung menghapusnya (Pengaturan > Info saya > Hapus akun).",
+        "Untuk lulusan: jika Anda tidak menggunakan aplikasi selama 1 tahun setelah kursus berakhir, akun dan semua catatan dihapus otomatis. Kami memberi tahu Anda dan admin 7 hari sebelumnya.",
+        "Sesi masuk berakhir jika tidak digunakan selama 90 hari.",
+        "Untuk berjaga-jaga, kami membuat cadangan terenkripsi setiap hari dan menyimpannya hingga 12 bulan. Jadi informasi yang dihapus akan hilang sepenuhnya dari cadangan paling lambat 12 bulan. Cadangan hanya dipakai untuk pemulihan.",
+        "Informasi yang wajib disimpan menurut hukum disimpan terpisah selama jangka waktu itu.",
+        "File elektronik dihapus sehingga tidak dapat dipulihkan."
+      ]
+    },
+    {
+      "h": "4. Perusahaan yang memproses data untuk kami dan transfer ke luar negeri",
+      "rows": [
+        ["Perusahaan (negara server)", "Informasi yang dikirim", "Tujuan", "Lama penyimpanan"],
+        ["Supabase Inc. (Seoul, Korea)", "Semua informasi dan catatan anggota", "Penyimpanan data", "Sampai Anda keluar atau data dihapus"],
+        ["Render Services, Inc. (Singapura)", "Informasi yang dikirim aplikasi ke server", "Menjalankan server (hanya memproses)", "Segera setelah diproses"],
+        ["Anthropic, PBC (AS)", "Obrolan dengan Weldy, teks kelas, jawaban tertulis", "Jawaban AI, ringkasan, terjemahan, penilaian", "Dihapus setelah waktu singkat sesuai kebijakannya; tidak dipakai untuk pelatihan AI"],
+        ["Soniox, Inc. (AS)", "Suara guru selama kelas", "Transkripsi langsung", "Sesuai kebijakannya"],
+        ["Roboflow, Inc. (AS)", "Foto las (tanpa nama)", "Mencari garis tepi manik las", "Sesuai kebijakannya"],
+        ["Brevo (Prancis)", "Alamat email, ID", "Email untuk mencari ID atau kata sandi", "Sesuai kebijakannya"],
+        ["650 Industries, Inc. (Expo, AS)", "Token dan isi notifikasi", "Notifikasi ponsel", "Sesuai kebijakannya"],
+        ["Google LLC (AS)", "File cadangan terenkripsi", "Penyimpanan cadangan", "Hingga 12 bulan"]
+      ],
+      "p": [
+        "Kapan dan bagaimana: setiap kali Anda memakai fitur, melalui koneksi internet terenkripsi (HTTPS).",
+        "Dasar hukum: alih daya dan penyimpanan yang diperlukan untuk layanan, diungkapkan dalam kebijakan ini (UU Perlindungan Informasi Pribadi, Pasal 28-8 ayat 1 butir 3).",
+        "Cara menolak: jika tidak ingin data ditransfer ke luar negeri, Anda dapat tidak memakai fitur tersebut (Weldy, teks kelas, email, notifikasi) atau menghapus akun. Analisis foto dan server adalah bagian dasar aplikasi, jadi aplikasi tidak dapat dipakai jika Anda menolaknya."
+      ]
+    },
+    {
+      "h": "5. Cara AI digunakan",
+      "p": [
+        "Penilaian awal AI: nilai dan tanda lulus/tidak lulus adalah nilai acuan yang dihitung AI. Keputusan akhir seperti nilai dan kelulusan dibuat oleh guru. Anda dapat meminta penjelasan atau mengajukan keberatan (kepada guru atau petugas di bawah).",
+        "Weldy: apa yang Anda ketik atau ucapkan (diubah menjadi teks) disimpan sebagai riwayat obrolan dan dikirim ke Anthropic untuk membuat jawaban. Anthropic tidak memakainya untuk pelatihan AI. Laporkan jawaban aneh dengan tombol lapor di layar Weldy.",
+        "Mendengarkan panggilan 'Hey Weldy' memakai fitur pengenalan suara ponsel Anda, dan kami tidak menyimpan suara di server kami. Rekaman sementara di ponsel guru selama kelas langsung dihapus setelah kelas selesai.",
+        "Pelatihan AI: foto las Anda hanya dimasukkan ke data pelatihan jika Anda setuju. Anda dapat mematikannya kapan saja di Pengaturan > Kebijakan privasi."
+      ]
+    },
+    {
+      "h": "6. Hak Anda",
+      "p": [
+        "Anda dapat meminta kapan saja untuk melihat, memperbaiki, menghapus, atau menghentikan pemrosesan informasi Anda, dan menarik persetujuan.",
+        "Caranya: lakukan sendiri di Pengaturan aplikasi (Info saya, Unduh data saya, Hapus akun, matikan pelatihan AI), atau hubungi petugas di bawah dan kami akan menanganinya dalam 10 hari. Anda juga dapat meminta melalui perwakilan."
+      ]
+    },
+    {
+      "h": "7. Cara kami menjaganya",
+      "p": [
+        "Kata sandi disimpan dengan enkripsi satu arah, dan semua koneksi dienkripsi.",
+        "Yang dapat Anda lihat tergantung peran (peserta, guru, staf, admin), dan hak admin hanya diberikan kepada yang membutuhkan.",
+        "Kunci server disimpan terpisah, dan file cadangan dienkripsi."
+      ]
+    },
+    {
+      "h": "8. Cookie",
+      "p": [
+        "Kami tidak memakai cookie. Versi web memakai penyimpanan browser agar Anda tetap masuk (dihapus saat keluar)."
+      ]
+    },
+    {
+      "h": "9. Petugas privasi",
+      "p": [
+        "Nama: Lee Jae-mun (Pusat Pelatihan Teknik HD Hyundai Heavy Industries)",
+        "Telepon: 010-5858-6829",
+        "Hubungi petugas untuk pertanyaan, keluhan, atau bantuan terkait privasi."
+      ]
+    },
+    {
+      "h": "10. Tempat lain untuk mendapat bantuan (Korea)",
+      "p": [
+        "Pusat Laporan Pelanggaran Informasi Pribadi: 118, privacy.kisa.or.kr",
+        "Komite Mediasi Sengketa Informasi Pribadi: 1833-6972, www.kopico.go.kr",
+        "Kejaksaan Agung: 1301 / Kepolisian Nasional: 182"
+      ]
+    },
+    {
+      "h": "11. Perubahan kebijakan",
+      "p": [
+        "Jika kebijakan ini berubah, kami akan memberi tahu di daftar 'Perlu dicek' aplikasi dan di halaman ini. Jika bagian penting berubah, kami akan meminta persetujuan Anda lagi."
+      ]
+    }
+  ],
+  "terms": [
+    {
+      "h": "1. Tujuan",
+      "p": ["Ketentuan ini mengatur syarat penggunaan aplikasi pelatihan las 'AI W.E.P' yang disediakan Pusat Pelatihan Teknik HD Hyundai Heavy Industries ('Pusat') untuk peserta, guru, dan stafnya."]
+    },
+    {
+      "h": "2. Pendaftaran dan akun",
+      "p": [
+        "Hanya peserta, guru, dan staf Pusat yang dapat mendaftar, dengan nama asli.",
+        "Jangan meminjamkan atau berbagi akun. Anda bertanggung jawab atas kata sandi Anda."
+      ]
+    },
+    {
+      "h": "3. Layanan",
+      "p": [
+        "Kami menyediakan gratis analisis foto praktik, belajar dan ujian teori, Weldy (asisten AI), teks kelas, galeri dan peringkat, permainan 'Galangan Kapal Weldy', dan lainnya.",
+        "Fitur dapat berubah atau berhenti sementara sesuai kebutuhan pelatihan."
+      ]
+    },
+    {
+      "h": "4. Hasil AI",
+      "p": ["Nilai, penilaian, dan jawaban dari AI hanya sebagai acuan dan bisa salah. Guru yang membuat keputusan akhir."]
+    },
+    {
+      "h": "5. Aturan",
+      "p": [
+        "Jangan menghina orang lain atau memposting informasi pribadi orang lain.",
+        "Jangan mengunggah foto yang tidak terkait las atau pelatihan.",
+        "Jangan meretas aplikasi atau memakainya dengan program otomatis.",
+        "Jangan menyebarkan materi pelatihan atau informasi rahasia Pusat (seperti aturan badan klasifikasi) ke luar aplikasi."
+      ]
+    },
+    {
+      "h": "6. Postingan dan foto Anda",
+      "p": ["Foto dan komentar yang Anda posting dapat dilihat pengguna lain untuk tujuan pelatihan. Guru dan admin dapat menghapus postingan yang tidak pantas."]
+    },
+    {
+      "h": "7. Pembatasan",
+      "p": ["Jika melanggar ketentuan ini, penggunaan Anda dapat dibatasi atau akun ditangguhkan."]
+    },
+    {
+      "h": "8. Keluar",
+      "p": ["Anda dapat keluar kapan saja di Pengaturan > Info saya > Hapus akun."]
+    },
+    {
+      "h": "9. Tanggung jawab",
+      "p": ["Pusat tidak bertanggung jawab atas gangguan layanan, masalah jaringan, atau kesalahan AI yang tidak disebabkan oleh kesengajaan atau kelalaian berat."]
+    },
+    {
+      "h": "10. Tanggal berlaku",
+      "p": ["Ketentuan ini berlaku sejak 6 Desember 2026."]
+    }
+  ]
+}

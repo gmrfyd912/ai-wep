@@ -106,6 +106,7 @@ export default function TrainingScreen() {
   return (
     <Screen>
       <Text style={styles.hint}>{t("train_intro")}</Text>
+      <Text style={styles.hint}>{t("train_consentOnly")}</Text>
       <Label>{t("train_range")}</Label>
       <Chips<ExportRange>
         options={[

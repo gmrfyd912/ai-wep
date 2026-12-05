@@ -1,0 +1,172 @@
+{
+  "privacyTitle": "Privacy policy",
+  "termsTitle": "Terms of use",
+  "note": "This is a translation. If it differs from the Korean version, the Korean version applies.",
+  "effective": "Effective: December 6, 2026",
+  "privacy": [
+    {
+      "p": [
+        "HD Hyundai Heavy Industries Technical Training Center (the 'Center') runs the welding training app 'AI W.E.P' (including the web version, the 'App'). Under Korea's Personal Information Protection Act, we keep this policy to protect your personal information and to resolve problems quickly."
+      ]
+    },
+    {
+      "h": "1. Information we handle and why",
+      "rows": [
+        ["Type", "Items", "Purpose", "Legal basis"],
+        ["Sign-up (required)", "Name, user ID, password (stored encrypted), role, course", "Identify you, log in, separate classes, manage training", "Providing the training service (contract)"],
+        ["Sign-up (required)", "Profile photo (may be optional by admin setting)", "Show who you are in the gallery, ranking and comments", "Providing the training service"],
+        ["Sign-up (optional)", "Email", "Emails to find your ID or reset your password", "Consent (only if entered)"],
+        ["Created while using", "Weld photos, bead analysis results, scores, AI reports, theory test and quiz answers, 'Weldy's Shipyard' game records", "Practical and theory assessment, learning records, gallery and ranking", "Providing the training service"],
+        ["Created while using", "Chats with Weldy (AI helper), 'I don't understand' marks, class caption text and summaries (the teacher's voice turned into text)", "Answering questions, class captions, translation, review", "Providing the training service"],
+        ["Collected automatically", "Access times, device ID, notification token, app language", "Keeping you logged in, notifications, preventing misuse", "Providing the training service"],
+        ["Optional consent", "Using my weld photos for AI training", "Making bead detection more accurate (no names included)", "Consent"]
+      ],
+      "p": [
+        "We do not collect resident registration numbers or sensitive information such as health data.",
+        "Children under 14 cannot sign up."
+      ]
+    },
+    {
+      "h": "2. What other users can see",
+      "p": [
+        "Analyzed weld photos and results (scores, AI reports) are automatically posted to the gallery, where app users (trainees, teachers, staff) can see them with your name and profile photo. Trainee scores appear in the ranking under real names.",
+        "Teachers and admins can remove inappropriate posts or photos. Nothing is published on the internet outside the app."
+      ]
+    },
+    {
+      "h": "3. How long we keep it and how we delete it",
+      "p": [
+        "If you delete your account, we delete your information right away (Settings > My info > Delete account).",
+        "For graduates: if you do not use the app for 1 year after your course ends and you become a graduate, your account and all records are deleted automatically. We notify you and the admin 7 days before.",
+        "A login ends if it is not used for 90 days.",
+        "To prepare for accidents, we make an encrypted backup every day and keep it for up to 12 months. So deleted information fully disappears from backups after at most 12 months. Backups are used only for recovery.",
+        "Information that must be kept by law is stored separately for that period.",
+        "Electronic files are deleted so they cannot be restored."
+      ]
+    },
+    {
+      "h": "4. Companies that process data for us and transfers abroad",
+      "rows": [
+        ["Company (server country)", "Information sent", "Purpose", "Retention"],
+        ["Supabase Inc. (Seoul, Korea)", "All member information and records", "Data storage", "Until you leave or data is deleted"],
+        ["Render Services, Inc. (Singapore)", "Information the app sends to the server", "Running the server (processing only)", "Right after processing"],
+        ["Anthropic, PBC (USA)", "Chats with Weldy, class caption text, written answers", "AI answers, summaries, translation, grading", "Deleted after a short period under its policy; not used for AI training"],
+        ["Soniox, Inc. (USA)", "The teacher's voice during class", "Live transcription", "Under its policy"],
+        ["Roboflow, Inc. (USA)", "Weld photos (no names)", "Finding the bead outline", "Under its policy"],
+        ["Brevo (France)", "Email address, user ID", "Emails to find your ID or password", "Under its policy"],
+        ["650 Industries, Inc. (Expo, USA)", "Notification token, notification content", "Phone notifications", "Under its policy"],
+        ["Google LLC (USA)", "Encrypted backup files", "Storing backups", "Up to 12 months"]
+      ],
+      "p": [
+        "When and how: each time you use a feature, over encrypted internet connections (HTTPS).",
+        "Legal basis: outsourcing and storage needed to provide the service, disclosed in this policy (Personal Information Protection Act, Article 28-8(1)(3)).",
+        "How to refuse: if you do not want transfers abroad, you can stop using those features (Weldy, class captions, email, notifications) or delete your account. Photo analysis and the server are basic parts of the app, so the app cannot be used without them."
+      ]
+    },
+    {
+      "h": "5. How AI is used",
+      "p": [
+        "AI preliminary judgment: scores and pass/fail marks are reference values calculated by AI. Final decisions such as grades and completion are made by teachers. You can ask for an explanation or object (to your teacher or the officer below).",
+        "Weldy: what you type or say (turned into text) is saved as chat history and sent to Anthropic to create answers. Anthropic does not use it for AI training. Report strange answers with the report button on the Weldy screen.",
+        "Listening for 'Hey Weldy' uses your phone's speech recognition, and we do not store any sound on our server. Temporary recordings on the teacher's phone during class are deleted as soon as class ends.",
+        "AI training: your weld photos are added to training data only if you agree. You can turn this off anytime in Settings > Privacy policy."
+      ]
+    },
+    {
+      "h": "6. Your rights",
+      "p": [
+        "You can ask at any time to see, correct, delete, or stop processing your information, and you can withdraw consent.",
+        "How: do it yourself in the app's Settings (My info, Download my data, Delete account, turn off AI training), or contact the officer below and we will handle it within 10 days. You can also ask through a representative."
+      ]
+    },
+    {
+      "h": "7. How we keep it safe",
+      "p": [
+        "Passwords are stored with one-way encryption, and all connections are encrypted.",
+        "What you can see depends on your role (trainee, teacher, staff, admin), and admin rights are given only to people who need them.",
+        "Server keys are kept separately, and backup files are encrypted."
+      ]
+    },
+    {
+      "h": "8. Cookies",
+      "p": [
+        "We do not use cookies. The web version uses browser storage to keep you logged in (cleared when you log out)."
+      ]
+    },
+    {
+      "h": "9. Privacy officer",
+      "p": [
+        "Name: Lee Jae-mun (HD Hyundai Heavy Industries Technical Training Center)",
+        "Phone: 010-5858-6829",
+        "Contact the officer for questions, complaints, or help with privacy problems."
+      ]
+    },
+    {
+      "h": "10. Where else to get help (Korea)",
+      "p": [
+        "Personal Information Infringement Report Center: 118, privacy.kisa.or.kr",
+        "Personal Information Dispute Mediation Committee: 1833-6972, www.kopico.go.kr",
+        "Supreme Prosecutors' Office: 1301 / Korean National Police Agency: 182"
+      ]
+    },
+    {
+      "h": "11. Changes to this policy",
+      "p": [
+        "If this policy changes, we will tell you in the app's 'To check' list and on this page. If important parts change, we will ask for your consent again."
+      ]
+    }
+  ],
+  "terms": [
+    {
+      "h": "1. Purpose",
+      "p": ["These terms set the conditions for using the welding training app 'AI W.E.P' that HD Hyundai Heavy Industries Technical Training Center (the 'Center') provides to its trainees, teachers and staff."]
+    },
+    {
+      "h": "2. Sign-up and accounts",
+      "p": [
+        "Only the Center's trainees, teachers and staff can sign up, using their real names.",
+        "Do not lend or share your account. You are responsible for your password."
+      ]
+    },
+    {
+      "h": "3. The service",
+      "p": [
+        "We provide practice photo analysis, theory study and tests, Weldy (AI helper), class captions, gallery and ranking, the 'Weldy's Shipyard' game and more, free of charge.",
+        "Features may change or stop for a while depending on training needs."
+      ]
+    },
+    {
+      "h": "4. AI results",
+      "p": ["Scores, judgments and answers from AI are for reference and may be wrong. Teachers make the final decisions."]
+    },
+    {
+      "h": "5. Rules",
+      "p": [
+        "Do not insult others or post other people's personal information.",
+        "Do not upload photos unrelated to welding or training.",
+        "Do not hack the app or use it with automated programs.",
+        "Do not share training materials or the Center's confidential information (such as classification society rules) outside the app."
+      ]
+    },
+    {
+      "h": "6. Your posts and photos",
+      "p": ["Photos and comments you post are visible to other users for training purposes. Teachers and admins can remove inappropriate posts."]
+    },
+    {
+      "h": "7. Restrictions",
+      "p": ["If you break these terms, your use may be limited or your account suspended."]
+    },
+    {
+      "h": "8. Leaving",
+      "p": ["You can leave at any time in Settings > My info > Delete account."]
+    },
+    {
+      "h": "9. Liability",
+      "p": ["The Center is not responsible for service interruptions, network problems or AI errors that are not caused intentionally or by serious negligence."]
+    },
+    {
+      "h": "10. Effective date",
+      "p": ["These terms apply from December 6, 2026."]
+    }
+  ]
+}

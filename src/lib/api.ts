@@ -77,6 +77,12 @@ export type Me = {
   needs_avatar?: boolean;
   /** 계정에 기억한 앱 언어 (없으면 아직 안 정함) */
   lang?: string | null;
+  /** 개인정보처리방침·이용약관에 아직(또는 바뀐 판에) 동의하지 않음 → 로그인 뒤 동의 화면 */
+  needs_consent?: boolean;
+  consent_version?: string | null;
+  consented_at?: string | null;
+  /** 내 용접 사진을 AI 학습에 써도 되는지 (선택 동의) */
+  ai_training?: boolean | null;
 };
 /** 계정별 앱 언어 저장 (점검 방2) */
 export const saveMyLang = (lang: string) => request<{ ok: boolean }>("/me/lang", json("PUT", { lang }), 8000);
@@ -460,6 +466,7 @@ export async function signup(form: {
   email: string | null;
   course_ids: string[];
   avatar_b64?: string | null;
+  consent?: ConsentForm | null;
 }): Promise<AuthResult> {
   const device_id = await getDeviceId();
   return request("/auth/signup", json("POST", { ...form, device_id }), AUTH_TIMEOUT);
@@ -556,6 +563,54 @@ export async function claimDeviceRecords(): Promise<number> {
 
 export async function deleteAccount(password: string): Promise<void> {
   await request("/me/delete", json("POST", { password }), AUTH_TIMEOUT);
+}
+
+// ---- 개인정보처리방침·이용 동의 (새 기능 2번) ----
+
+/** 동의 화면에서 보내는 값. version 은 서버가 정한 판 (CONSENT_VERSION) */
+export type ConsentForm = { version: string; age14: boolean; terms: boolean; privacy: boolean; ai_training: boolean; lang: string };
+/** 지금 판 (server/accounts.py CONSENT_VERSION 과 같게, src/legal/*.json 과 함께 바꾼다) */
+export const CONSENT_VERSION = "2026-12-06";
+
+export async function giveConsent(form: ConsentForm): Promise<Me> {
+  return request<Me>("/me/consent", json("POST", form), AUTH_TIMEOUT);
+}
+
+export async function setAiTraining(on: boolean): Promise<Me> {
+  return request<Me>("/me/ai-training", json("PUT", { on }), AUTH_TIMEOUT);
+}
+
+export type ConsentHistory = {
+  version: string | null;
+  consented_at: string | null;
+  required: string;
+  ai_training: boolean | null;
+  history: { version: string; items: Record<string, boolean>; lang: string | null; created_at: string }[];
+};
+export async function getMyConsent(): Promise<ConsentHistory> {
+  return request<ConsentHistory>("/me/consent", {}, AUTH_TIMEOUT);
+}
+
+/** 내 정보 내려받기: 10분짜리 주소를 받아 브라우저로 연다 */
+export async function myExportLink(): Promise<{ path: string }> {
+  return request("/me/export-link", { method: "POST" }, AUTH_TIMEOUT);
+}
+
+export type AdminPrivacy = {
+  ready: boolean;
+  version: string;
+  total?: number;
+  done?: number;
+  todo_count?: number;
+  todo?: { id: string; name: string; role: Role }[];
+  ai_on?: number;
+  ai_off?: number;
+  purge_days?: number;
+  warn_days?: number;
+  purge_soon?: { id: string; name: string; delete_on: string }[];
+};
+export async function getAdminPrivacy(): Promise<AdminPrivacy> {
+  return request<AdminPrivacy>("/admin/privacy", {}, AUTH_TIMEOUT);
 }
 
 /** 서버 오류 → 화면 문구 키 (auth_err_...) 와 값 */
@@ -3098,11 +3153,11 @@ export const makeLessonWeekReport = (courseId: string) => request<LessonWeekRepo
 
 // ---- 홈 맨 위 "확인할 일" ----
 export type InboxKind =
-  | "lesson_summary" | "lesson_note" | "quiz_scored" | "quiz_pending" | "quiz_report" | "signup" | "tutor_report" | "practice_photo" | "ox_result" | "late_mark" | "backup_failed";
+  | "lesson_summary" | "lesson_note" | "quiz_scored" | "quiz_pending" | "quiz_report" | "signup" | "tutor_report" | "practice_photo" | "ox_result" | "late_mark" | "backup_failed" | "purge_soon";
 export type InboxOxQ = { question: string; answer: number; explanation?: string; tr?: Record<string, { question?: string | null; explanation?: string | null }> };
 export type InboxItem = {
   id: string; kind: InboxKind; ref_id: string; name: string; created_at: string | null;
-  data: { quiz?: number; role?: string; n?: number; answered?: number; correct?: number; mine?: (number | null)[]; qs?: InboxOxQ[]; at?: string };
+  data: { quiz?: number; role?: string; n?: number; answered?: number; correct?: number; mine?: (number | null)[]; qs?: InboxOxQ[]; at?: string; delete_on?: string };
 };
 export const getInbox = () => request<{ count: number; items: InboxItem[] }>("/inbox", {}, 20000);
 export const seenInbox = (id: string) => request<{ ok: boolean }>(`/inbox/${id}/seen`, { method: "POST" });
