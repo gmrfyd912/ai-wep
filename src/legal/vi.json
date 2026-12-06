@@ -19,6 +19,7 @@
         ["Tạo ra khi sử dụng", "Ảnh mối hàn, kết quả phân tích đường hàn, điểm, báo cáo AI, câu trả lời bài kiểm tra lý thuyết và câu hỏi, dữ liệu trò chơi 'Xưởng đóng tàu của Weldy'", "Đánh giá thực hành và lý thuyết, hồ sơ học tập, thư viện ảnh và xếp hạng", "Cung cấp dịch vụ đào tạo"],
         ["Tạo ra khi sử dụng", "Trò chuyện với Weldy (trợ lý AI), đánh dấu 'Tôi không hiểu', chữ phụ đề và tóm tắt bài học (giọng giáo viên chuyển thành chữ)", "Trả lời câu hỏi, phụ đề bài học, dịch, ôn tập", "Cung cấp dịch vụ đào tạo"],
         ["Tạo ra khi sử dụng", "Dữ liệu điểm danh (giờ điểm danh; có mặt, muộn, vắng, về sớm, có phép; lý do giáo viên ghi)", "Quản lý điểm danh, sổ điểm danh", "Cung cấp dịch vụ đào tạo"],
+        ["Tạo ra khi sử dụng", "Dữ liệu thi đăng kiểm (loại và ngày thi; đỗ/trượt theo tư thế; bước trượt và lỗi; ghi chú của giáo viên)", "Chuẩn bị và kết quả thi đăng kiểm", "Cung cấp dịch vụ đào tạo"],
         ["Thu thập tự động", "Thời gian truy cập, mã thiết bị, mã thông báo, ngôn ngữ ứng dụng", "Duy trì đăng nhập, thông báo, ngăn lạm dụng", "Cung cấp dịch vụ đào tạo"],
         ["Đồng ý tùy chọn", "Dùng ảnh mối hàn của tôi để huấn luyện AI", "Nâng độ chính xác nhận diện đường hàn (không kèm tên)", "Đồng ý"]
       ],
