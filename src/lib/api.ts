@@ -3217,11 +3217,12 @@ export const makeLessonWeekReport = (courseId: string) => request<LessonWeekRepo
 export type InboxKind =
   | "lesson_summary" | "lesson_note" | "quiz_scored" | "quiz_pending" | "quiz_report" | "signup" | "tutor_report" | "practice_photo" | "ox_result" | "late_mark" | "backup_failed" | "purge_soon" | "photo_done" | "absent_streak"
   | "cert_help" | "cert_result"
-  | "safety_open_miss" | "safety_close_miss" | "safety_ppe_missing" | "safety_report";
+  | "safety_open_miss" | "safety_close_miss" | "safety_ppe_missing" | "safety_report"
+  | "notice";
 export type InboxOxQ = { question: string; answer: number; explanation?: string; tr?: Record<string, { question?: string | null; explanation?: string | null }> };
 export type InboxItem = {
   id: string; kind: InboxKind; ref_id: string; name: string; created_at: string | null;
-  data: { quiz?: number; role?: string; n?: number; answered?: number; correct?: number; mine?: (number | null)[]; qs?: InboxOxQ[]; at?: string; delete_on?: string; exam_id?: string; test_no?: string; days?: number; result?: string; by?: string; items?: string[]; course_id?: string; kind?: string };
+  data: { quiz?: number; role?: string; n?: number; answered?: number; correct?: number; mine?: (number | null)[]; qs?: InboxOxQ[]; at?: string; delete_on?: string; exam_id?: string; test_no?: string; days?: number; result?: string; by?: string; items?: string[]; course_id?: string; kind?: string; important?: boolean; tr?: Record<string, string> };
 };
 export const getInbox = () => request<{ count: number; items: InboxItem[] }>("/inbox", {}, 20000);
 export const seenInbox = (id: string) => request<{ ok: boolean }>(`/inbox/${id}/seen`, { method: "POST" });
@@ -3274,7 +3275,8 @@ export type AttendReport = {
 export type AttendSettings = {
   on: boolean; late_min: number; close_min: number; one_device: boolean; reward_on: boolean; reward_steel: number; week_steel: number; week_days: number;
 };
-export const startAttend = (cid: string) => request<AttendSession>(`/attendance/courses/${cid}/start`, { method: "POST" });
+export const startAttend = (cid: string, force = false) =>
+  request<AttendSession>(`/attendance/courses/${cid}/start${force ? "?force=1" : ""}`, { method: "POST" });
 export const closeAttend = (sid: string) => request<AttendSession>(`/attendance/sessions/${sid}/close`, { method: "POST" });
 export const getAttendSession = (sid: string) => request<AttendSessionView>(`/attendance/sessions/${sid}`, {}, 20000);
 export const editAttendMark = (sid: string, uid: string, status: AttendStatus, note = "") =>
@@ -3595,5 +3597,88 @@ export function safetyErrorKey(e: unknown): string {
   const code = e instanceof NetworkError ? String(e.detail?.code ?? "") : "";
   if (code.startsWith("safety_")) return `sf_err_${code.slice(7)}`;
   if (["ai_busy", "ai_failed", "ai_key_invalid", "ai_not_configured", "too_large", "bad_file"].includes(code)) return `auth_err_${code}`;
+  return "error_network";
+}
+
+// ---- 공지·일정 게시판 (새 기능 8번, 박사 승인 2026-12-06) ----
+export type NoticeScope = "all" | "students" | "staff" | "courses";
+export type NoticeTr = Record<string, { title: string; body: string }>;
+export type CourseName = { id: string; name: string };
+export type Notice = {
+  id: string; scope: NoticeScope; course_ids: string[]; title: string; body: string; tr: NoticeTr;
+  pinned: boolean; important: boolean; publish_at: string; ends_on: string | null; published: boolean;
+  photos: number; has_file: boolean; created_by: string | null; author: string; created_at: string | null;
+  seen: boolean; acked: boolean; can_edit: boolean; unread: boolean;
+};
+export type NoticeStatus = { total: number; seen: number; acked: number; by: "ack" | "seen"; left: string[] };
+export type NoticeFull = Notice & {
+  photo_urls: string[]; photo_paths: string[]; file: { name: string; url: string } | null; courses: CourseName[];
+  can_status: boolean; status?: NoticeStatus;
+};
+export type EventKind = "class" | "event" | "holiday" | "other" | "exam" | "cert";
+export type ScheduleItem = {
+  id: string; kind: EventKind; auto: "exam" | "cert" | "kr" | null; title: string; note: string; tr: NoticeTr;
+  day: string; start_time: string; end_time: string; place: string; courses: CourseName[]; can_edit: boolean;
+  weekly?: boolean; until?: string | null; end_day?: string | null; first_day?: string; notice_id?: string | null; remind?: boolean;
+};
+export type ScheduleView = {
+  items: ScheduleItem[]; duty: { course: string; names: string[]; week: string }[]; today: string;
+  can_write: boolean; can_holiday: boolean; courses: CourseName[];
+};
+export type EventInput = {
+  kind: "class" | "event" | "holiday" | "other"; title: string; note: string; day: string; end_day: string | null;
+  start_time: string; end_time: string; place: string; course_ids: string[]; weekly: boolean; until: string | null;
+  notice_id: string | null; remind: boolean;
+};
+export type NoticeHome = { on: false } | {
+  on: true; notices: Notice[]; unread: number; events: ScheduleItem[]; today: string; can_write: boolean;
+};
+export type NoticeSettings = {
+  on: boolean; teacher_write: boolean; translate: boolean; holidays: boolean; holiday_pause: boolean;
+  remind_eve: string; remind_morning: string; remind_unread: boolean; unread_time: string;
+};
+export type NoticeInput = {
+  scope: NoticeScope; course_ids: string[]; title: string; body: string; pinned: boolean; important: boolean;
+  publish_at: string; ends_on: string;
+};
+
+export const getNoticeOn = () => request<{ on: boolean; can_write: boolean }>("/notice/on", {}, 20000);
+export const getNoticeHome = () => request<NoticeHome>("/notice/home", {}, 20000);
+export const getNotices = (past = false) =>
+  request<{ items: Notice[]; can_write: boolean; courses: CourseName[] }>(`/notices${past ? "?past=1" : ""}`, {}, BOARD_TIMEOUT);
+export const getNotice = (id: string) => request<NoticeFull>(`/notices/${id}`, {}, 30000);
+export const ackNotice = (id: string) => request<{ ok: boolean }>(`/notices/${id}/ack`, { method: "POST" });
+export const remindNotice = (id: string) => request<{ sent: number }>(`/notices/${id}/remind`, { method: "POST" });
+export const deleteNotice = (id: string) => request<{ ok: boolean }>(`/notices/${id}`, { method: "DELETE" });
+/** 공지 쓰기·고치기 (사진 최대 5장, PDF 하나). id 가 있으면 고치기: keep = 남길 사진 경로, keepFile = PDF 남기기 */
+export const saveNotice = (
+  v: NoticeInput,
+  photos: PickedFile[],
+  file: PickedFile | null,
+  edit?: { id: string; keep: string[]; keepFile: boolean },
+) =>
+  sendForm<Notice>(
+    edit ? `/notices/${edit.id}` : "/notices",
+    {
+      scope: v.scope, course_ids: v.course_ids.join(","), title: v.title, body: v.body, pinned: v.pinned ? "1" : "",
+      important: v.important ? "1" : "", publish_at: v.publish_at, ends_on: v.ends_on,
+      ...(edit ? { keep_photos: edit.keep.join(","), keep_file: edit.keepFile ? "1" : "0" } : {}),
+    },
+    [...photos.map((f) => ({ field: "photos", f })), ...(file ? [{ field: "file", f: file }] : [])],
+  );
+export const getSchedule = (start: string, end: string) => request<ScheduleView>(`/schedule?start=${start}&end=${end}`, {}, BOARD_TIMEOUT);
+export const getEvent = (id: string) => request<EventInput & { id: string }>(`/schedule/${id}`);
+export const saveEvent = (v: EventInput, id?: string) =>
+  request<{ ok: boolean; id?: string }>(id ? `/schedule/${id}` : "/schedule", json(id ? "PUT" : "POST", v));
+export const deleteEvent = (id: string) => request<{ ok: boolean }>(`/schedule/${id}`, { method: "DELETE" });
+export const getNoticeSettings = () => request<NoticeSettings>("/notice/settings");
+export const saveNoticeSettings = (v: NoticeSettings) => request<NoticeSettings>("/notice/settings", json("PUT", v));
+
+/** 공지·일정 오류 코드 → 번역 열쇠 */
+export function noticeErrorKey(e: unknown): string {
+  const code = e instanceof NetworkError ? String(e.detail?.code ?? "") : "";
+  const known = ["notice_off", "own_course_only", "pick_course", "title_required", "too_many_photos", "pdf_only", "photo_too_large",
+    "file_too_large", "bad_time", "bad_day", "bad_range", "staff_only_kind", "forbidden", "not_found"];
+  if (known.includes(code)) return `nb_err_${code}`;
   return "error_network";
 }

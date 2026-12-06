@@ -582,3 +582,22 @@ TOURS.push(
   one("admin.safetyRoster", ["admin"], "sf_rosterTitle", "/safety-roster", ["gd_sfr_hello", "gd_sfr_duty"]),
   one("admin.safetySettings", ["admin"], "sf_setTitle", "/manage/safety", ["gd_sfs_hello"]),
 );
+
+// 공지·일정 게시판 (새 기능 8번, 2026-12-06)
+TOURS.push(
+  one("student.notices", ["student"], "nb_title", "/notices", ["gd_nb_hello", "gd_nb_schedule"]),
+  one("teacher.notices", ["teacher"], "nb_title", "/notices", ["gd_nb_hello", "gd_nb_write", "gd_nb_schedule"]),
+  one("staff.notices", ["staff"], "nb_title", "/notices", ["gd_nb_hello", "gd_nb_writeAll", "gd_nb_schedule"]),
+  one("admin.notices", ["admin"], "nb_title", "/notices", ["gd_nb_hello", "gd_nb_writeAll", "gd_nb_schedule"]),
+  one("student.notice", ["student"], "nb_noticeTitle", "/notice", ["gd_nbn_hello", "gd_nbn_ack"]),
+  one("teacher.notice", ["teacher"], "nb_noticeTitle", "/notice", ["gd_nbn_hello", "gd_nbn_status"]),
+  one("staff.notice", ["staff"], "nb_noticeTitle", "/notice", ["gd_nbn_hello", "gd_nbn_status"]),
+  one("admin.notice", ["admin"], "nb_noticeTitle", "/notice", ["gd_nbn_hello", "gd_nbn_status"]),
+  one("teacher.noticeEdit", ["teacher"], "nb_writeTitle", "/notice-edit", ["gd_nbe_hello", "gd_nbe_important"]),
+  one("staff.noticeEdit", ["staff"], "nb_writeTitle", "/notice-edit", ["gd_nbe_hello", "gd_nbe_important"]),
+  one("admin.noticeEdit", ["admin"], "nb_writeTitle", "/notice-edit", ["gd_nbe_hello", "gd_nbe_important"]),
+  one("teacher.eventEdit", ["teacher"], "nb_eventTitle", "/event-edit", ["gd_nbv_hello"]),
+  one("staff.eventEdit", ["staff"], "nb_eventTitle", "/event-edit", ["gd_nbv_hello", "gd_nbv_holiday"]),
+  one("admin.eventEdit", ["admin"], "nb_eventTitle", "/event-edit", ["gd_nbv_hello", "gd_nbv_holiday"]),
+  one("admin.noticeSettings", ["admin"], "nb_setTitle", "/manage/notice", ["gd_nbs_hello"]),
+);

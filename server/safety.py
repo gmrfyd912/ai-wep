@@ -31,6 +31,7 @@ from pydantic import BaseModel
 
 import accounts
 import inbox
+import notice
 import manage
 import push
 import store
@@ -1122,6 +1123,8 @@ def check_alerts(now=None):
         if not c or not c[0].get("active", True):
             continue
         name = c[0]["name"]
+        if notice.is_holiday(day, cid):   # 공지·일정 게시판의 휴일·휴강 날은 시설 알림을 쉰다
+            continue
         rows = roster(cid)
         pair = duty_for(cid, mon, rows, d)
         if not pair:

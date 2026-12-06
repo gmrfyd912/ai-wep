@@ -306,7 +306,7 @@ export function AppButton({
   );
 }
 
-export function Field({ label, onFocus, onSubmitEditing, returnKeyType, ...props }: TextInputProps & { label: string }) {
+export function Field({ label, onFocus, onSubmitEditing, returnKeyType, style, ...props }: TextInputProps & { label: string }) {
   const { s: styles, c: colors } = useStyles();
   const nav = useContext(FormNavContext);
   const inputRef = useRef<TextInputInstance | null>(null);
@@ -320,7 +320,7 @@ export function Field({ label, onFocus, onSubmitEditing, returnKeyType, ...props
         ref={inputRef}
         placeholderTextColor={colors.faint}
         autoCapitalize="none"
-        style={styles.input}
+        style={[styles.input, style]}
         // 자판의 "다음" 키를 누르면 아래 칸으로 넘어간다 (화면이 따로 정한 동작이 있으면 그걸 따름)
         returnKeyType={returnKeyType ?? (onSubmitEditing ? "done" : "next")}
         submitBehavior={onSubmitEditing ? "blurAndSubmit" : "submit"}

@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 
 import { AttendHomeCard } from "@/components/Attend";
 import { SafetyHomeCard } from "@/components/Safety";
+import { NoticeHomeCard } from "@/components/Notice";
 import { CertHomeCard } from "@/components/Cert";
 import { Avatar } from "@/components/Avatar";
 import { EvalHomeCard } from "@/components/EvalHomeCard";
@@ -86,6 +87,7 @@ function HomeBody({ d, onChange }: { d: StudentHome; onChange: (d: StudentHome) 
 
   return (
     <>
+      <NoticeHomeCard />
       <AttendHomeCard />
       <SafetyHomeCard />
       <CertHomeCard />

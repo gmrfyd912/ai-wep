@@ -45,6 +45,7 @@ export default function AdminHome() {
       tint: TINT.blue,
       items: [
         { icon: "grid-outline", title: t("admin_boards"), desc: t("admin_boardsDesc"), href: "/boards" },
+        { icon: "megaphone-outline", title: t("nb_title"), desc: t("nb_desc"), href: "/notices" },
         { icon: "calendar-outline", title: t("at_bookTitle"), desc: t("at_bookDesc"), href: "/attendance" },
         { icon: "shield-checkmark-outline", title: t("sf_courseTitle"), desc: t("sf_courseDesc"), href: "/safety-course" },
         { icon: "ribbon-outline", title: t("ce_title"), desc: t("ce_manageDesc"), href: "/cert-course" },
@@ -60,6 +61,7 @@ export default function AdminHome() {
         { icon: "library-outline", title: t("admin_courses"), desc: t("admin_coursesDesc"), href: "/manage/courses" },
         { icon: "hand-right-outline", title: t("at_setTitle"), desc: t("at_setDesc"), href: "/manage/attendance" },
         { icon: "shield-outline", title: t("sf_setTitle"), desc: t("sf_setDesc"), href: "/manage/safety" },
+        { icon: "megaphone-outline", title: t("nb_setTitle"), desc: t("nb_setDesc"), href: "/manage/notice" },
         { icon: "ribbon-outline", title: t("ce_setTitle"), desc: t("ce_setDesc"), href: "/manage/cert" },
         { icon: "briefcase-outline", title: t("pf_setTitle"), desc: t("pf_setDesc"), href: "/manage/portfolio" },
         { icon: "person-add-outline", title: t("admin_signupSettings"), desc: t("admin_signupSettingsDesc"), href: "/manage/signup-settings" },

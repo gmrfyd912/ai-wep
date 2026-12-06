@@ -31,6 +31,7 @@ import daily
 import scoring
 import store
 import app_map
+import notice
 import textbook
 from admin_settings import need_admin
 
@@ -942,6 +943,10 @@ def run(body: AskBody, user):
     base = {"id": None, "reply": "", "key": None, "params": {}, "pages": [], "outside": False, "open": None,
             "quiz": None, "book_id": book["id"] if book else None, "left": None, "cached": False, "made": False,
             "go": None}
+    extra = notice.weldy_context(user, text, lang)   # "내일 일정 뭐야?"·"새 공지 읽어 줘": 진짜 일정·공지로 대답
+    if extra:
+        yield from run_app(text, lang, body.history, user, base, extra)
+        return
     if not book or not textbook.can_view(user, book):
         # 교재가 없어도 앱 사용법 질문은 대답한다 (교사·행정·관리자도)
         if app_map.looks_app(text):
@@ -1104,7 +1109,7 @@ def run(body: AskBody, user):
     yield ev
 
 
-def run_app(text, lang, history, user, base):
+def run_app(text, lang, history, user, base, extra=""):
     """교재 없이 앱 사용법만 대답 (교재가 없거나 그 사람이 못 볼 때)."""
     import report
     if not report.configured():
@@ -1121,7 +1126,7 @@ def run_app(text, lang, history, user, base):
     hist = "\n".join(f"User: {h.q}\nWeldy: {h.a}" for h in history[-HISTORY:] if h.q or h.a)
     prompt = (f"RECENT CONVERSATION:\n{hist}\n\n" if hist else "") + f"USER NOW SAYS:\n{text}"
     system = app_map.APP_SYSTEM.format(lang=daily.LANG_NAMES.get(lang, "Korean"), weldy=app_map.WELDY_CAN,
-                                       map=app_map.map_text(user["role"]))
+                                       map=app_map.map_text(user["role"]) + (f"\n{extra}" if extra else ""))
     raw, sent = "", 0
     row = {"id": str(uuid.uuid4()), "user_id": user["id"], "book_id": base["book_id"], "lang": lang, "question": text,
            "answer": "", "pages": [], "unit_key": None, "ai": True, "kind": "app", "created_at": _now()}

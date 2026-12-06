@@ -33,11 +33,13 @@ export const INBOX_ICON: Record<InboxKind, IconName> = {
   safety_report: "warning-outline",
   cert_help: "ribbon-outline",
   cert_result: "ribbon-outline",
+  notice: "megaphone-outline",
 };
 const PREVIEW = 3; // 홈 카드에 미리 보여 줄 줄 수
 
 /** 확인할 일 한 줄의 글 */
 export function inboxText(t: TFunction, it: InboxItem, lang = "ko"): string {
+  if (it.kind === "notice") return t(it.data.important ? "ib_notice_important" : "ib_notice", { name: it.data.tr?.[lang] || it.name });
   if (it.kind === "purge_soon") return t("ib_purge_soon", { name: it.name, date: it.data.delete_on ?? "" });
   if (it.kind === "safety_open_miss") return t("ib_safety_open_miss", { name: it.name, time: it.data.by ?? "07:50" });
   if (it.kind === "safety_close_miss") return t("ib_safety_close_miss", { name: it.name, time: it.data.by ?? "16:50" });
@@ -65,6 +67,7 @@ export function goInbox(it: InboxItem, role?: string): boolean {
   else if (it.kind === "late_mark") router.push({ pathname: "/lesson-report", params: { lesson: it.ref_id } });
   else if (it.kind === "practice_photo" || it.kind === "photo_done") router.push({ pathname: "/result/[id]", params: { id: it.ref_id } });
   else if (it.kind === "signup" && role === "admin") router.push("/manage/members");
+  else if (it.kind === "notice") router.push({ pathname: "/notice", params: { id: it.ref_id } });
   else if (it.kind.startsWith("safety_")) router.push({ pathname: "/safety-course", params: { course: String(it.data.course_id ?? (it.kind.endsWith("_miss") ? it.ref_id : "")) } });
   else if (it.kind === "absent_streak") router.push({ pathname: "/student-view/[id]", params: { id: it.ref_id } });
   else if (it.kind === "cert_help" && it.data.exam_id) router.push({ pathname: "/cert-exam", params: { id: String(it.data.exam_id) } });

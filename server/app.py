@@ -72,6 +72,7 @@ import glossary
 import privacy
 import attendance
 import safety
+import notice
 import cert
 import portfolio
 import push
@@ -139,6 +140,7 @@ app.include_router(glossary.router)
 app.include_router(privacy.router)
 app.include_router(attendance.router)
 app.include_router(safety.router)
+app.include_router(notice.router)
 app.include_router(cert.router)
 app.include_router(portfolio.router)
 # 너무 오래된 설치본(최소 설치본 번호 미만)의 요청은 426 으로 돌려보낸다 (app_version.py)
@@ -168,6 +170,7 @@ def health():
     push.maybe_daily()  # 매일 문제 알림: keep-awake 가 두드릴 때 시각이 지났으면 한 번
     cert.maybe_remind()  # 선급 시험 D-7·D-3·D-1 알림 (하루 한 번)
     privacy.maybe_purge()  # 수료 1년 뒤 자동 삭제 확인: 하루 한 번 (뒤에서)
+    notice.maybe_tick()  # 공지·일정: 예약 공지 올리기, 중요 공지 다음 날 아침 다시 알림, 일정 하루 전 저녁·당일 아침 알림
     safety.maybe_alerts()  # 안전 점검: 07:50 창문·16:50 닫기 사진 없으면 교사·당번 알림, 금요일 인수인계
     return {"ok": True, "engine_version": ENGINE_VERSION, "storage": store.configured(),
             "ai_report": report.configured(), "mail": mail.configured(), "accounts": True}

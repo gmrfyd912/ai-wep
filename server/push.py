@@ -19,13 +19,47 @@ import store
 router = APIRouter()
 KST = timezone(timedelta(hours=9))
 EXPO_URL = "https://exp.host/--/api/v2/push/send"
-KINDS = ("live_ox", "daily", "launch", "lesson_summary", "lesson_note", "purge_soon", "photo_done", "attend", "cert", "safety_open", "safety_close", "safety_handover", "safety_ppe")
-SAME_SETTING = {"lesson_note": "lesson_summary"}   # 보충 설명 알림은 수업 요약 알림 설정을 따른다
-DEFAULT = {"live_ox": True, "daily": False, "launch": True, "lesson_summary": True, "photo_done": True, "attend": True, "cert": True, "safety_open": True, "safety_close": True, "safety_handover": True, "safety_ppe": True, "daily_time": "08:50"}  # 시각은 예시. 매일 문제 알림은 기본 꺼짐(박사 확인 전)
+KINDS = ("live_ox", "daily", "launch", "lesson_summary", "lesson_note", "purge_soon", "photo_done", "attend", "cert", "safety_open", "safety_close", "safety_handover", "safety_ppe",
+         "notice", "notice_important", "notice_remind", "schedule_eve", "schedule_am")
+SAME_SETTING = {"lesson_note": "lesson_summary", "notice_important": "notice", "notice_remind": "notice",
+                "schedule_eve": "schedule", "schedule_am": "schedule"}   # 보충 설명 알림은 수업 요약 알림 설정을 따른다
+DEFAULT = {"live_ox": True, "daily": False, "launch": True, "lesson_summary": True, "photo_done": True, "attend": True, "cert": True, "safety_open": True, "safety_close": True, "safety_handover": True, "safety_ppe": True, "notice": True, "schedule": True, "daily_time": "08:50"}  # 시각은 예시. 매일 문제 알림은 기본 꺼짐(박사 확인 전)
 LANGS = ("ko", "en", "vi", "th", "fil", "uz", "id", "es")
 
 # 알림 문구 (8개 언어). {name} = 친구 이름
 TEXT = {
+    # 공지·일정 게시판 (새 기능 8번): {name} = 그 사람 언어로 번역된 공지 제목 / 일정 한 줄 (언어별 dict 로 넘김)
+    "notice": {
+        "ko": ("새 공지", "{name}"), "en": ("New notice", "{name}"), "vi": ("Thông báo mới", "{name}"),
+        "th": ("ประกาศใหม่", "{name}"), "fil": ("Bagong anunsiyo", "{name}"), "uz": ("Yangi e'lon", "{name}"),
+        "id": ("Pengumuman baru", "{name}"), "es": ("Nuevo aviso", "{name}"),
+    },
+    "notice_important": {
+        "ko": ("중요 공지", "{name} · 읽고 [확인했어요]를 눌러 주세요."),
+        "en": ("Important notice", "{name} · Read it and tap [I've read it]."),
+        "vi": ("Thông báo quan trọng", "{name} · Hãy đọc và bấm [Tôi đã đọc]."),
+        "th": ("ประกาศสำคัญ", "{name} · อ่านแล้วแตะ [อ่านแล้ว]"),
+        "fil": ("Mahalagang anunsiyo", "{name} · Basahin at i-tap ang [Nabasa ko na]."),
+        "uz": ("Muhim e'lon", "{name} · O'qing va [O'qidim] ni bosing."),
+        "id": ("Pengumuman penting", "{name} · Baca dan ketuk [Sudah saya baca]."),
+        "es": ("Aviso importante", "{name} · Léelo y toca [Ya lo leí]."),
+    },
+    "notice_remind": {
+        "ko": ("공지를 확인해 주세요", "{name}"), "en": ("Please check this notice", "{name}"),
+        "vi": ("Hãy xem thông báo này", "{name}"), "th": ("โปรดอ่านประกาศนี้", "{name}"),
+        "fil": ("Pakitingnan ang anunsiyong ito", "{name}"), "uz": ("Iltimos, e'lonni o'qing", "{name}"),
+        "id": ("Silakan baca pengumuman ini", "{name}"), "es": ("Revisa este aviso", "{name}"),
+    },
+    "schedule_eve": {
+        "ko": ("내일 일정", "{name}"), "en": ("Tomorrow", "{name}"), "vi": ("Lịch ngày mai", "{name}"),
+        "th": ("กำหนดการพรุ่งนี้", "{name}"), "fil": ("Iskedyul bukas", "{name}"), "uz": ("Ertangi reja", "{name}"),
+        "id": ("Jadwal besok", "{name}"), "es": ("Mañana", "{name}"),
+    },
+    "schedule_am": {
+        "ko": ("오늘 일정", "{name}"), "en": ("Today", "{name}"), "vi": ("Lịch hôm nay", "{name}"),
+        "th": ("กำหนดการวันนี้", "{name}"), "fil": ("Iskedyul ngayon", "{name}"), "uz": ("Bugungi reja", "{name}"),
+        "id": ("Jadwal hari ini", "{name}"), "es": ("Hoy", "{name}"),
+    },
     # 안전 점검 (새 기능 7번): {name} = 반 이름. 교사와 그 주 당번에게
     "safety_open": {
         "ko": ("실습장 창문 열기", "{name}: 실습장 창문을 연 사진이 아직 없어요. 당번은 창문을 열고 사진을 올려 주세요."),
@@ -265,8 +299,10 @@ def test_push(user=Depends(_need_admin)):
 def _messages(rows, kind, name, data):
     out = []
     for r in rows:
-        title, body = TEXT[kind].get(r.get("lang") or "ko") or TEXT[kind]["ko"]
-        out.append({"to": r["token"], "title": title, "body": body.format(name=name), "sound": "default",
+        lang = r.get("lang") or "ko"
+        title, body = TEXT[kind].get(lang) or TEXT[kind]["ko"]
+        nm = (name.get(lang) or name.get("ko") or "") if isinstance(name, dict) else name   # 언어마다 다른 이름(공지 제목 번역)
+        out.append({"to": r["token"], "title": title, "body": body.format(name=nm), "sound": "default",
                     "channelId": "default", "priority": "high", "data": {"kind": kind, **(data or {})}})
     return out
 
