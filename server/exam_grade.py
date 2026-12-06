@@ -475,13 +475,19 @@ def course_report_links(cid: str, user=Depends(accounts.current_user)):
 def report_file(t: str):
     from urllib.parse import quote
     p = ep.unsign(t)
-    if p.get("k") != "report" or p.get("w") not in ("exam", "course") or p.get("x") not in ("xlsx", "pdf"):
+    if p.get("k") != "report" or p.get("w") not in ("exam", "course", "attend") or p.get("x") not in ("xlsx", "pdf"):
         _err(403, "bad_link")
-    if p["w"] == "exam":
+    if p["w"] == "attend":   # 출석부 (o = "과정 id|달")
+        import attendance
+        cid, _, month = str(p["o"]).partition("|")
+        d = attendance.report(cid, month)
+        data = attendance.report_xlsx(d) if p["x"] == "xlsx" else attendance.report_pdf(d)
+    elif p["w"] == "exam":
         d = exam_report(ex._exam(p["o"]))
     else:
         d = course_report(p["o"])
-    data = (exam_xlsx if p["w"] == "exam" else course_xlsx)(d) if p["x"] == "xlsx" else (exam_pdf if p["w"] == "exam" else course_pdf)(d)
+    if p["w"] != "attend":
+        data = (exam_xlsx if p["w"] == "exam" else course_xlsx)(d) if p["x"] == "xlsx" else (exam_pdf if p["w"] == "exam" else course_pdf)(d)
     media = "application/pdf" if p["x"] == "pdf" else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     name = f"{d['title']}.{p['x']}".replace("/", "-")
     return Response(data, media_type=media, headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"})

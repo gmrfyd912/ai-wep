@@ -18,6 +18,7 @@
         ["Pendaftaran (opsional)", "Email", "Email untuk mencari ID atau mengatur ulang kata sandi", "Persetujuan (hanya jika diisi)"],
         ["Dibuat saat digunakan", "Foto las, hasil analisis manik las, nilai, laporan AI, jawaban ujian teori dan kuis, catatan permainan 'Galangan Kapal Weldy'", "Penilaian praktik dan teori, catatan belajar, galeri dan peringkat", "Penyediaan layanan pelatihan"],
         ["Dibuat saat digunakan", "Obrolan dengan Weldy (asisten AI), tanda 'Saya tidak paham', teks dan ringkasan teks kelas (suara guru diubah menjadi teks)", "Menjawab pertanyaan, teks kelas, terjemahan, ulasan", "Penyediaan layanan pelatihan"],
+        ["Dibuat saat digunakan", "Catatan absensi (waktu absen; hadir, terlambat, absen, pulang awal, izin; alasan yang ditulis guru)", "Pengelolaan absensi, daftar absensi", "Penyediaan layanan pelatihan"],
         ["Dikumpulkan otomatis", "Waktu akses, ID perangkat, token notifikasi, bahasa aplikasi", "Tetap masuk, notifikasi, mencegah penyalahgunaan", "Penyediaan layanan pelatihan"],
         ["Persetujuan opsional", "Menggunakan foto las saya untuk pelatihan AI", "Meningkatkan akurasi deteksi manik las (tanpa nama)", "Persetujuan"]
       ],

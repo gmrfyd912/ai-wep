@@ -23,6 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 import accounts
+import attendance
 import daily
 import glossary
 import lessons
@@ -407,6 +408,8 @@ def read_caption(code: str, langs: str = "", since: str = "", phone: str = "", r
         out = {"status": status, "course": cap["course"], "streams": streams, "max_langs": MAX_LANGS}
         course_cap = cap
     out["ox"] = None if out["status"] == "ended" or phone else _ox(course_cap, want)
+    # 출석 체크 (새 기능 4번): 그 반이 출석을 받는 중이면 교실 화면에도 번호를 띄운다 (교육생 휴대폰 자막에는 안 줌)
+    out["attend"] = None if phone else attendance.caption_code(course_cap["course_id"])
     return out
 
 

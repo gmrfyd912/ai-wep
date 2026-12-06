@@ -67,6 +67,7 @@ function openFor(data: unknown) {
   else if (kind === "daily") router.push("/daily");
   else if (kind === "launch") router.push("/game");
   else if (kind === "live_ox") router.navigate("/");
+  else if (kind === "attend") router.push("/attend");
   else if (kind === "photo_done" && id) router.push({ pathname: "/result/[id]", params: { id } });
 }
 

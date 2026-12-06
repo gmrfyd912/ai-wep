@@ -18,6 +18,7 @@
         ["Registro (opcional)", "Correo electrónico", "Correos para recuperar el ID o la contraseña", "Consentimiento (solo si lo escribe)"],
         ["Generado durante el uso", "Fotos de soldadura, resultados del análisis del cordón, puntuaciones, informes de IA, respuestas de exámenes teóricos y preguntas, registros del juego 'El astillero de Weldy'", "Evaluación práctica y teórica, historial de aprendizaje, galería y ranking", "Prestación del servicio de formación"],
         ["Generado durante el uso", "Conversaciones con Weldy (asistente de IA), marcas de 'No entiendo', texto y resúmenes de subtítulos de clase (la voz del profesor convertida en texto)", "Responder preguntas, subtítulos de clase, traducción, repaso", "Prestación del servicio de formación"],
+        ["Generado durante el uso", "Registro de asistencia (hora de marcado; presente, tarde, ausente, salió antes, justificado; motivo escrito por el profesor)", "Gestión de asistencia, hoja de asistencia", "Prestación del servicio de formación"],
         ["Recogido automáticamente", "Hora de acceso, ID del dispositivo, token de notificaciones, idioma de la app", "Mantener la sesión, notificaciones, evitar abusos", "Prestación del servicio de formación"],
         ["Consentimiento opcional", "Usar mis fotos de soldadura para entrenar la IA", "Mejorar la detección del cordón (sin nombres)", "Consentimiento"]
       ],

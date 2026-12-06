@@ -8,6 +8,8 @@ GET /boards/courses/{cid}/today
     score_down    최근 점수가 그 전 평균보다 3점 넘게 떨어짐
     no_photo      마지막 사진이 7일 넘게 전 (n = 지난 날 수, 사진이 한 번도 없으면 n = None)
     daily_missed  오늘의 문제를 평일 2일 넘게 연속으로 안 풂 (n = 안 푼 평일 수, 오늘은 빼고 셈)
+    absent_often  지난 7일 출석 체크에서 2번 넘게 결석 (n = 결석 수, 출석 체크를 켰을 때만)
+- attendance: 오늘 출석 요약 (attendance.today_summary)
 교육생 카드(점수·추이·이번 주 제출)는 기존 교사 보드(/boards/courses/{cid})와 같은 계산을 쓴다.
 """
 from datetime import date, datetime, timedelta, timezone
@@ -15,6 +17,7 @@ from datetime import date, datetime, timedelta, timezone
 from fastapi import APIRouter, Depends
 
 import accounts
+import attendance
 import daily
 import manage
 import scoring
@@ -24,6 +27,7 @@ router = APIRouter()
 
 PHOTO_DAYS = 7      # 이 날 수 넘게 사진이 없으면 챙김
 DAILY_MISSED = 2    # 오늘의 문제를 이 평일 수 이상 연속으로 안 풀면 챙김
+ABSENT_OFTEN = 2   # 지난 7일 결석이 이만큼이면 챙김 (예시 값)
 LOOKBACK = 21       # 오늘의 문제 기록을 보는 날 수
 
 
@@ -74,6 +78,8 @@ def course_today(cid: str, user=Depends(accounts.current_user)):
         for r in store.select("daily_sets", {"user_id": inn, "day": f"eq.{today.isoformat()}", "select": "user_id,question_ids"}):
             need_today[r["user_id"]] = len(r.get("question_ids") or [])
     total = daily.daily_total()
+    att = attendance.today_summary(cid, ids)
+    often = att.get("absent_often") or {}
 
     def brief(c):
         return {"id": c["id"], "name": c["name"], "avatar_url": c.get("avatar_url"), "avatar_key": c.get("avatar_key")}
@@ -103,6 +109,8 @@ def course_today(cid: str, user=Depends(accounts.current_user)):
             missed = _weekdays_between(date.fromisoformat(days[-1]) if days else None, today, since)
         if missed >= DAILY_MISSED:
             reasons.append({"code": "daily_missed", "n": missed})
+        if often.get(c["id"], 0) >= ABSENT_OFTEN:
+            reasons.append({"code": "absent_often", "n": often[c["id"]]})
         if reasons:
             help_rows.append({**brief(c), "last_score": c["last_score"], "trend": c["trend"], "reasons": reasons})
 
@@ -116,4 +124,5 @@ def course_today(cid: str, user=Depends(accounts.current_user)):
         "help": help_rows,
         "daily": {"count": len(active), "finished": len(active) - len(daily_left)},
         "pass_score": pass_score,
+        "attendance": {k: v for k, v in att.items() if k != "absent_often"},
     }

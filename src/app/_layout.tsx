@@ -131,6 +131,10 @@ function RootStack() {
       <Stack.Screen name="lesson-note" options={{ title: t("lr_noteScreen") }} />
       <Stack.Screen name="inbox" options={{ title: t("ib_title") }} />
       <Stack.Screen name="outbox" options={{ title: t("ob_title") }} />
+      <Stack.Screen name="attend" options={{ title: t("at_checkBtn") }} />
+      <Stack.Screen name="attend-take" options={{ title: t("at_takeTitle") }} />
+      <Stack.Screen name="attendance" options={{ title: t("at_bookTitle") }} />
+      <Stack.Screen name="my-attendance" options={{ title: t("at_myTitle") }} />
       <Stack.Screen name="my-assess" options={{ title: t("as_my_title") }} />
       <Stack.Screen name="assess/index" options={{ title: t("as_manage_title") }} />
       <Stack.Screen name="assess/eval/[id]" options={{ title: t("as_eval_title") }} />

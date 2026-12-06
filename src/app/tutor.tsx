@@ -26,6 +26,9 @@ import { StudyBuddy, VOICE } from "@/components/StudyBuddy";
 import {
   answerTutorQuiz,
   askTutorStream,
+  attendErrorKey,
+  checkAttend,
+  getAttendMe,
   getPopularQuestions,
   getTutorReview,
   getMyTextbook,
@@ -62,6 +65,16 @@ const FAST_RE =
 /** 앱 사용법 대답 뒤 "거기로 가 줘": 그 화면으로 (서버에 묻지 않음) */
 const GO_RE =
   /^\s*((거기|그\s*화면|그리로|그쪽|그\s*곳)\s*(으로|로|에)?\s*(가|이동|열어|보여|데려)|(바로\s*)?(가\s*(줘|주세요|줄래|자)|이동해\s*(줘|주세요)|데려가\s*(줘|주세요))[.!?\s]*$)|take me there|go there|open (it|that( screen)?)|đi (đến )?(đó|đấy)|mở (màn hình )?(đó|đấy)|ไปที่นั่น|ไปหน้านั้น|pumunta (tayo )?(doon|dun)|dalhin mo ako|bawa saya ke sana|buka (layar )?itu|ll[eé]vame|ir all[ií]|o'?sha (yerga|ekranga)/i;
+/** 출석 체크 (2026-12-06): "웰디야 출석" → 칠판 번호 4자리를 말하면 출석 (서버 AI 에 묻지 않음) */
+const ATTEND_RE = /출석|attendance|điểm danh|เช็คชื่อ|asistencia|davomat|kehadiran|absen\b|pagdalo/i;
+const KO_DIGIT: Record<string, string> = { 공: "0", 영: "0", 빵: "0", 일: "1", 이: "2", 삼: "3", 사: "4", 오: "5", 육: "6", 륙: "6", 칠: "7", 팔: "8", 구: "9" };
+/** 말한 문장에서 번호 4자리 ("1 2 3 4", "일이삼사", "1234번") */
+function spokenCode(q: string): string {
+  const d = q.replace(/\D/g, "");
+  if (d.length === 4) return d;
+  const ko = [...q.replace(/출석|번호|칠판|입니다|이에요|예요|요|\s/g, "")].map((ch) => KO_DIGIT[ch] ?? "").join("");
+  return ko.length === 4 ? ko : "";
+}
 /** "안내 보여 줘": 그 화면으로 가서 말풍선 안내 시작 */
 const GUIDE_RE =
   /안내\s*(해|보여|시작|틀어|부탁)|사용법\s*(보여|알려)|show me how|guide me|hướng dẫn|แนะนำ|gabay|panduan|gu[ií]a|qo'?llanma/i;
@@ -97,6 +110,7 @@ export default function TutorScreen() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const { user } = useSession();
+  const attendWait = useRef(false); // 웰디가 출석 번호를 물어보고 기다리는 중
   const params = useLocalSearchParams<{ page?: string; ask?: string }>();
   const ctxPage = params.page ? Number(params.page) || undefined : undefined;
 
@@ -628,6 +642,41 @@ export default function TutorScreen() {
       Keyboard.dismiss();
       silent.current = false;
       say(line, prev?.quiz ? () => setPhase("closed") : undefined);
+      return;
+    }
+    if (user?.role === "student" && (ATTEND_RE.test(q) || attendWait.current)) {
+      // 출석: 번호까지 같이 말했으면 바로, 아니면 번호를 물어본다 (한 번만 기다림)
+      const code = spokenCode(q);
+      const waited = attendWait.current;
+      attendWait.current = false;
+      Keyboard.dismiss();
+      silent.current = false;
+      const reply = (s: string) => {
+        push({ who: "buddy", text: s });
+        say(s);
+      };
+      if (code) {
+        try {
+          const r = await checkAttend(code, "voice");
+          const what = t(`at_s_${r.status}`);
+          reply(r.already ? t("at_already", { status: what }) : r.status === "late" ? t("at_wLate") : t("at_wDone"));
+        } catch (e) {
+          reply(t(attendErrorKey(e).key as "error_network", { n: 10 }));
+        }
+        return;
+      }
+      if (waited && !ATTEND_RE.test(q)) {
+        reply(t("at_wNoCode"));
+        return;
+      }
+      const me = await getAttendMe().catch(() => null);
+      if (!me?.on) reply(t("at_off"));
+      else if (!me.open) reply(t("at_noneNow"));
+      else if (me.open.mine) reply(t("at_already", { status: t(`at_s_${me.open.mine}`) }));
+      else {
+        attendWait.current = true;
+        reply(t("at_wAsk"));
+      }
       return;
     }
     const lastGo = [...msgs].reverse().find((m) => m.who === "buddy" && m.res)?.res?.go;

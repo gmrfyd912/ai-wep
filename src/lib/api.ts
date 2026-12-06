@@ -772,7 +772,7 @@ export const getCourseBoard = (id: string) => request<CourseBoard>(`/boards/cour
 
 /** 교사 홈 "오늘 우리 반" (디자인 7단계): 교사 보드 값 + 챙길 것 + 도움이 필요한 교육생 */
 export type BriefStudent = { id: string; name: string } & AvatarFields;
-export type HelpReason = { code: "low_score" | "score_down" | "no_photo" | "daily_missed"; n: number | null };
+export type HelpReason = { code: "low_score" | "score_down" | "no_photo" | "daily_missed" | "absent_often"; n: number | null };
 export type CourseToday = CourseBoard & {
   counts: { pending: number; daily_left: number; no_photo_week: number };
   lists: {
@@ -783,6 +783,7 @@ export type CourseToday = CourseBoard & {
   help: (BriefStudent & { last_score: number | null; trend: Trend; reasons: HelpReason[] })[];
   daily: { count: number; finished: number };
   pass_score: number;
+  attendance?: AttendToday;
 };
 export const getCourseToday = (id: string) => request<CourseToday>(`/boards/courses/${id}/today`, {}, BOARD_TIMEOUT);
 export const getStudentInfo = (id: string) => request<StudentInfo>(`/students/${id}`, {}, BOARD_TIMEOUT);
@@ -3213,7 +3214,7 @@ export const makeLessonWeekReport = (courseId: string) => request<LessonWeekRepo
 
 // ---- 홈 맨 위 "확인할 일" ----
 export type InboxKind =
-  | "lesson_summary" | "lesson_note" | "quiz_scored" | "quiz_pending" | "quiz_report" | "signup" | "tutor_report" | "practice_photo" | "ox_result" | "late_mark" | "backup_failed" | "purge_soon" | "photo_done";
+  | "lesson_summary" | "lesson_note" | "quiz_scored" | "quiz_pending" | "quiz_report" | "signup" | "tutor_report" | "practice_photo" | "ox_result" | "late_mark" | "backup_failed" | "purge_soon" | "photo_done" | "absent_streak";
 export type InboxOxQ = { question: string; answer: number; explanation?: string; tr?: Record<string, { question?: string | null; explanation?: string | null }> };
 export type InboxItem = {
   id: string; kind: InboxKind; ref_id: string; name: string; created_at: string | null;
@@ -3236,3 +3237,56 @@ export const markGuideSeen = (id: string, ver: number, done = false) =>
   request<{ ok: boolean; reward?: Record<string, number> | null }>("/guide/seen", json("POST", { id, ver, done }));
 export const resetGuides = (ids: string[] = []) => request<{ ok: boolean }>("/guide/reset", json("POST", { ids }));
 export const setGuidesOff = (off: boolean) => request<{ ok: boolean }>("/guide/off", json("POST", { off }));
+
+// ---- 출석 체크 (새 기능 4번, 박사 승인 2026-12-06) ----
+export type AttendStatus = "present" | "late" | "absent" | "early" | "excused";
+export const ATTEND_STATUSES: AttendStatus[] = ["present", "late", "absent", "early", "excused"];
+export type AttendCounts = Record<AttendStatus, number> & { none?: number };
+/** 교사 홈 "오늘 우리 반"의 출석 요약 */
+export type AttendToday = {
+  on: boolean; need_sql?: boolean; open?: string | null; latest?: string | null; sessions?: number; counts?: AttendCounts | null;
+};
+export type AttendSession = {
+  id: string; course_id: string; day: string; started_at: string; late_at: string; closes_at: string; open: boolean; code?: string; left?: number;
+};
+export type AttendRosterRow = {
+  id: string; name: string; avatar_url?: string | null; avatar_key?: string | null;
+  status: AttendStatus | null; checked_at: string | null; method: string | null; note: string; edited: boolean;
+};
+export type AttendSessionView = AttendSession & { course: string; students: AttendRosterRow[]; counts: AttendCounts; can_edit: boolean };
+export type AttendRecord = { day: string; started_at: string; status: AttendStatus; checked_at: string | null; note: string };
+export type AttendMe = {
+  on: boolean; need_sql?: boolean;
+  open?: { session_id: string; closes_at: string; late_at: string; mine: AttendStatus | null } | null;
+  today?: AttendRecord[]; month?: string; records?: AttendRecord[]; counts?: Partial<AttendCounts>; rate?: number | null;
+  reward?: { on: boolean; steel: number; week_steel: number; week_days: number };
+};
+export type AttendCheck = { ok: boolean; already: boolean; status: AttendStatus; checked_at: string | null; reward: { steel: number; week_steel: number } | null };
+export type AttendReport = {
+  course: { id: string; name: string }; month: string; days: string[];
+  sessions: { id: string; day: string; started_at: string; open: boolean }[];
+  rows: { id: string; name: string; cells: (AttendStatus | null)[][]; counts: AttendCounts; rate: number | null; notes: string[] }[];
+  title: string; can_edit: boolean;
+};
+export type AttendSettings = {
+  on: boolean; late_min: number; close_min: number; one_device: boolean; reward_on: boolean; reward_steel: number; week_steel: number; week_days: number;
+};
+export const startAttend = (cid: string) => request<AttendSession>(`/attendance/courses/${cid}/start`, { method: "POST" });
+export const closeAttend = (sid: string) => request<AttendSession>(`/attendance/sessions/${sid}/close`, { method: "POST" });
+export const getAttendSession = (sid: string) => request<AttendSessionView>(`/attendance/sessions/${sid}`, {}, 20000);
+export const editAttendMark = (sid: string, uid: string, status: AttendStatus, note = "") =>
+  request<{ ok: boolean }>(`/attendance/sessions/${sid}/marks/${uid}`, json("PUT", { status, note }));
+export const getAttendMe = (month = "") => request<AttendMe>(`/attendance/me${month ? `?month=${month}` : ""}`, {}, 20000);
+export const checkAttend = (code: string, method: "code" | "voice" = "code") => request<AttendCheck>("/attendance/check", json("POST", { code, method }));
+export const getAttendReport = (cid: string, month: string) => request<AttendReport>(`/attendance/courses/${cid}/report?month=${month}`, {}, BOARD_TIMEOUT);
+export const getAttendReportLinks = (cid: string, month: string) =>
+  request<{ links: ReportLink[]; expires_at: number }>(`/attendance/courses/${cid}/report-links?month=${month}`, { method: "POST" });
+export const getAttendSettings = () => request<AttendSettings>("/attendance/settings");
+export const saveAttendSettings = (v: AttendSettings) => request<AttendSettings>("/attendance/settings", json("PUT", v));
+/** 출석 오류 코드 → 번역 열쇠 */
+export function attendErrorKey(e: unknown): { key: string; seconds?: number } {
+  if (e instanceof NetworkError && e.detail?.code && String(e.detail.code).startsWith("attend_")) {
+    return { key: `at_err_${String(e.detail.code).slice(7)}`, seconds: Number((e.detail as { seconds?: number }).seconds) || 0 };
+  }
+  return { key: "error_network" };
+}
