@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { Spot } from "@/components/Guide";
 import { ScoreSpark } from "@/components/ScoreSpark";
 import { useGuide } from "@/lib/guide";
-import { AppButton, Card, EmptyView, ErrorRetry, LoadingView, Screen } from "@/components/ui";
+import { AppButton, Card, EmptyView, ErrorRetry, ListRow, LoadingView, Screen } from "@/components/ui";
 import { listSubmissions, type SubmissionListItem } from "@/lib/api";
 import { DatedRecords, RecordLegend } from "@/screens/Cumulative";
 import { useSession } from "@/state/session";
@@ -58,6 +58,9 @@ export default function RecordsScreen() {
   const best = scored.length ? Math.max(...scored.map((r) => r.score)) : null;
   return (
     <Screen>
+      {user?.role === "student" ? (
+        <ListRow icon="briefcase-outline" title={t("pf_myTitle")} desc={t("pf_myDesc")} onPress={() => router.push("/portfolio")} />
+      ) : null}
       <Spot id="records.trend">
       <Card style={{ gap: space.md }}>
         <Text style={styles.cardTitle}>{t("records_scoreTrend")}</Text>

@@ -3406,3 +3406,51 @@ export function certErrorKey(e: unknown): string {
   if (["ai_busy", "ai_failed", "ai_key_invalid", "ai_not_configured", "too_large", "bad_file"].includes(code)) return `auth_err_${code}`;
   return "error_network";
 }
+
+// ---- 수료 포트폴리오 (새 기능 6번, server/portfolio.py) ----
+
+export type PfShot = { id: string; score: number; day: string; work_type: "plate" | "pipe"; process: string; position: string; url?: string | null };
+export type PfNote = { text: string; en: string; confirmed_at: string | null; status: "none" | "draft" | "confirmed" };
+export type PfData = {
+  course: { id: string; name: string };
+  student: { id: string; name: string; avatar_url?: string | null };
+  period: { from: string | null; to: string | null };
+  org: string;
+  skills: { work_type: "plate" | "pipe"; process: string; position: string; n: number; best: number; judged: number; pass_rate: number | null }[];
+  quals: { test_no: string; code: string; passed_on: string; q_positions: string; q_thickness: string; q_diameter: string }[];
+  picks: PfShot[];
+  picked_by_hand: boolean;
+  candidates: PfShot[];
+  photos: { n: number; avg: number | null; best: number | null; first_avg: number | null; last_avg: number | null; trend: { week: string; n: number; avg: number | null }[] };
+  theory: { title: string; date: string; score: number | null }[];
+  practice: { title: string; date: string; score: number; kind: string }[];
+  attendance: { rate: number | null; days: number; counts: Record<string, number> } | null;
+  note: PfNote;
+  verify: { enabled: boolean; off: boolean; issued_at: string | null; path: string | null };
+};
+export type PfMe = { on: boolean; self_make?: boolean; need_sql?: boolean; courses?: { id: string; name: string }[]; course_id?: string; data?: PfData };
+export type PfView = { data: PfData; can_edit_note: boolean; can_pick: boolean; draft: string };
+export type PfList = { course: { id: string; name: string }; can_edit: boolean; students: { id: string; name: string; note: PfNote["status"]; issued: boolean }[] };
+export type PfSettings = { on: boolean; self_make: boolean; verify_on: boolean; org_name: string };
+
+export const getPfMe = (course = "") => request<PfMe>(`/portfolio/me${course ? `?course=${course}` : ""}`, {}, BOARD_TIMEOUT);
+export const getPfList = (cid: string) => request<PfList>(`/portfolio/courses/${cid}`, {}, BOARD_TIMEOUT);
+export const getPfStudent = (cid: string, uid: string) => request<PfView>(`/portfolio/courses/${cid}/students/${uid}`, {}, BOARD_TIMEOUT);
+export const savePfPicks = (cid: string, uid: string, picks: string[]) =>
+  request<{ picks: string[] }>(`/portfolio/courses/${cid}/students/${uid}/picks`, json("PUT", { picks }));
+export const savePfVerify = (cid: string, uid: string, off: boolean) =>
+  request<{ off: boolean }>(`/portfolio/courses/${cid}/students/${uid}/verify`, json("PUT", { off }));
+export const savePfNote = (cid: string, uid: string, v: { note: string; note_en: string; confirm?: boolean | null }) =>
+  request<PfNote>(`/portfolio/courses/${cid}/students/${uid}/note`, json("PUT", v), BOARD_TIMEOUT);
+/** PDF(uid 있음) 또는 반 전체 ZIP(교사·행정) 10분 링크 */
+export const getPfLink = (cid: string, v: { uid?: string; lang: "ko" | "en" }) =>
+  request<{ fmt: "pdf" | "zip"; path: string; expires_at: number }>(`/portfolio/courses/${cid}/links`, json("POST", v), BOARD_TIMEOUT);
+export const getPfSettings = () => request<PfSettings>("/portfolio/settings");
+export const savePfSettings = (v: PfSettings) => request<PfSettings>("/portfolio/settings", json("PUT", v));
+/** 포트폴리오 오류 코드 → 번역 열쇠 */
+export function pfErrorKey(e: unknown): string {
+  const code = e instanceof NetworkError ? String(e.detail?.code ?? "") : "";
+  if (code.startsWith("portfolio_")) return `pf_err_${code.slice(10)}`;
+  if (code === "forbidden") return "pf_err_forbidden";
+  return "error_network";
+}

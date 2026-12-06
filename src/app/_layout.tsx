@@ -139,6 +139,8 @@ function RootStack() {
       <Stack.Screen name="cert-course" options={{ title: t("ce_title") }} />
       <Stack.Screen name="cert-exam" options={{ title: t("ce_examTitle") }} />
       <Stack.Screen name="cert-exam-edit" options={{ title: t("ce_editTitle") }} />
+      <Stack.Screen name="portfolio" options={{ title: t("pf_myTitle") }} />
+      <Stack.Screen name="portfolio-course" options={{ title: t("pf_courseTitle") }} />
       <Stack.Screen name="my-assess" options={{ title: t("as_my_title") }} />
       <Stack.Screen name="assess/index" options={{ title: t("as_manage_title") }} />
       <Stack.Screen name="assess/eval/[id]" options={{ title: t("as_eval_title") }} />

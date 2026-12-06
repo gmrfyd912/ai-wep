@@ -90,6 +90,7 @@ export default function SettingsScreen() {
         <>
           <ListRow icon="calendar-outline" title={t("at_myTitle")} desc={t("at_myDesc")} onPress={() => router.push("/my-attendance")} />
           <ListRow icon="ribbon-outline" title={t("ce_myTitle")} desc={t("ce_myDesc")} onPress={() => router.push("/cert")} />
+          <ListRow icon="briefcase-outline" title={t("pf_myTitle")} desc={t("pf_myDesc")} onPress={() => router.push("/portfolio")} />
         </>
       ) : null}
       <Spot id="set.share">
