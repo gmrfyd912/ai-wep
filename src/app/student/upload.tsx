@@ -14,7 +14,7 @@ import { ShotGuide, type ShotKind } from "@/components/ShotGuide";
 import { AppButton, Body, Card, Chips, Label, Screen } from "@/components/ui";
 import { Spot } from "@/components/Guide";
 import { useGuide } from "@/lib/guide";
-import { analyzePhoto, getOpenEvals, getProgress, isConnectionError, NetworkError, newJobId, STAGES, STAGES_WITH_BACK, wakeServer, type PracticeEval, type Stage } from "@/lib/api";
+import { analyzePhoto, getOpenEvals, getSafetyMe, getProgress, isConnectionError, NetworkError, newJobId, STAGES, STAGES_WITH_BACK, wakeServer, type PracticeEval, type Stage } from "@/lib/api";
 import { assessErrorKey, evalCondition, untilTime } from "@/lib/assess";
 import { isOnline } from "@/lib/netStatus";
 import { addToOutbox } from "@/lib/outbox";
@@ -88,6 +88,8 @@ export default function UploadScreen() {
   const [stage, setStage] = useState<Stage>("wake");
   const [uploadPct, setUploadPct] = useState(0);
   const poll = useRef<ReturnType<typeof setInterval> | null>(null);
+  // 안전 점검 (관리자가 '점검 안 하면 실습 사진 막기'를 켰을 때): 오늘 보호구 점검을 안 했으면 먼저 점검
+  const [safetyGate, setSafetyGate] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
 
   // 지난번 고른 종류·공정·자세·재질로 시작
@@ -127,6 +129,18 @@ export default function UploadScreen() {
     }, [user?.role, params.eval]),
   );
   const ev = evals.find((e) => e.id === evalId) ?? null;
+  useFocusEffect(
+    useCallback(() => {
+      if (user?.role !== "student") return;
+      let alive = true;
+      getSafetyMe()
+        .then((d) => alive && setSafetyGate(!!(d.on && d.block_upload && d.ppe && !d.ppe.done)))
+        .catch(() => null);
+      return () => {
+        alive = false;
+      };
+    }, [user?.role]),
+  );
 
   /** 평가를 고르면 공정·자세·재질·형상을 평가 조건으로 맞춘다 */
   function pickEval(e: PracticeEval | null) {
@@ -315,7 +329,7 @@ export default function UploadScreen() {
     } catch (e) {
       const code = e instanceof NetworkError ? e.code : `app: ${(e as Error)?.message ?? String(e)}`;
       console.warn("[upload] 분석 실패:", code);
-      const key = e instanceof NetworkError ? assessErrorKey(e.detail?.code) : "error_network";
+      const key = e instanceof NetworkError ? (e.detail?.code === "safety_first" ? "sf_err_first" : assessErrorKey(e.detail?.code)) : "error_network";
       setError(key === "error_network" ? `${t("error_network")}\n(${code})` : t(key));
     } finally {
       if (poll.current) clearInterval(poll.current);
@@ -339,6 +353,15 @@ export default function UploadScreen() {
           </Card>
         ) : null}
         <OutboxBanner />
+        {safetyGate && !ev ? (
+          <Card style={{ ...styles.step, backgroundColor: colors.primaryDim, borderColor: colors.primary }}>
+            <View style={styles.stepHead}>
+              <Ionicons name="shield-outline" size={22} color={colors.primaryText} />
+              <Text style={[styles.stepTitle, { color: colors.primaryText, flex: 1 }]}>{t("sf_err_first")}</Text>
+            </View>
+            <AppButton label={t("sf_ppeStart")} icon="shirt-outline" onPress={() => router.push("/safety-ppe")} />
+          </Card>
+        ) : null}
         {/* 평가로 올리기: 지금 열린 실습 평가가 있을 때만 */}
         {evals.length ? (
           <Spot id="upload.eval">

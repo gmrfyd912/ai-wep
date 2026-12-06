@@ -10,6 +10,7 @@ GET /boards/courses/{cid}/today
     daily_missed  오늘의 문제를 평일 2일 넘게 연속으로 안 풂 (n = 안 푼 평일 수, 오늘은 빼고 셈)
     absent_often  지난 7일 출석 체크에서 2번 넘게 결석 (n = 결석 수, 출석 체크를 켰을 때만)
 - attendance: 오늘 출석 요약 (attendance.today_summary)
+- safety: 오늘 안전 점검 요약 (safety.today_summary, 관리자가 켰을 때만)
 교육생 카드(점수·추이·이번 주 제출)는 기존 교사 보드(/boards/courses/{cid})와 같은 계산을 쓴다.
 """
 from datetime import date, datetime, timedelta, timezone
@@ -18,6 +19,7 @@ from fastapi import APIRouter, Depends
 
 import accounts
 import attendance
+import safety
 import daily
 import manage
 import scoring
@@ -125,4 +127,5 @@ def course_today(cid: str, user=Depends(accounts.current_user)):
         "daily": {"count": len(active), "finished": len(active) - len(daily_left)},
         "pass_score": pass_score,
         "attendance": {k: v for k, v in att.items() if k != "absent_often"},
+        "safety": safety.today_summary(cid),
     }

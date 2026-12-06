@@ -71,6 +71,7 @@ import lesson_report
 import glossary
 import privacy
 import attendance
+import safety
 import cert
 import portfolio
 import push
@@ -137,6 +138,7 @@ app.include_router(popular.router)
 app.include_router(glossary.router)
 app.include_router(privacy.router)
 app.include_router(attendance.router)
+app.include_router(safety.router)
 app.include_router(cert.router)
 app.include_router(portfolio.router)
 # 너무 오래된 설치본(최소 설치본 번호 미만)의 요청은 426 으로 돌려보낸다 (app_version.py)
@@ -166,6 +168,7 @@ def health():
     push.maybe_daily()  # 매일 문제 알림: keep-awake 가 두드릴 때 시각이 지났으면 한 번
     cert.maybe_remind()  # 선급 시험 D-7·D-3·D-1 알림 (하루 한 번)
     privacy.maybe_purge()  # 수료 1년 뒤 자동 삭제 확인: 하루 한 번 (뒤에서)
+    safety.maybe_alerts()  # 안전 점검: 07:50 창문·16:50 닫기 사진 없으면 교사·당번 알림, 금요일 인수인계
     return {"ok": True, "engine_version": ENGINE_VERSION, "storage": store.configured(),
             "ai_report": report.configured(), "mail": mail.configured(), "accounts": True}
 
@@ -308,6 +311,9 @@ async def analyze(
         if not 10 <= od <= 2000:
             raise HTTPException(400, "pipe_od_required")
     ev = None
+    # 안전 점검 (관리자가 켰을 때만): 그날 보호구 점검을 안 했으면 실습 사진은 막는다. 평가 사진은 막지 않는다
+    if not eval_id and await run_in_threadpool(safety.upload_blocked, user, taken_at if from_box else ""):
+        raise HTTPException(403, {"code": "safety_first"})
     if eval_id:  # 평가로 올리기: 기간·조건·횟수 확인 (평가 E1)
         ev = await run_in_threadpool(assessment.check_upload, user, eval_id, work_type, process, position, material,
                                      back_photo is not None, taken_at if from_box else "")

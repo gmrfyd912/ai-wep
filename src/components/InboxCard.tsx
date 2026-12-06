@@ -27,6 +27,10 @@ export const INBOX_ICON: Record<InboxKind, IconName> = {
   purge_soon: "time-outline",
   photo_done: "cloud-done-outline",
   absent_streak: "calendar-clear-outline",
+  safety_open_miss: "sunny-outline",
+  safety_close_miss: "moon-outline",
+  safety_ppe_missing: "shirt-outline",
+  safety_report: "warning-outline",
   cert_help: "ribbon-outline",
   cert_result: "ribbon-outline",
 };
@@ -35,6 +39,10 @@ const PREVIEW = 3; // 홈 카드에 미리 보여 줄 줄 수
 /** 확인할 일 한 줄의 글 */
 export function inboxText(t: TFunction, it: InboxItem, lang = "ko"): string {
   if (it.kind === "purge_soon") return t("ib_purge_soon", { name: it.name, date: it.data.delete_on ?? "" });
+  if (it.kind === "safety_open_miss") return t("ib_safety_open_miss", { name: it.name, time: it.data.by ?? "07:50" });
+  if (it.kind === "safety_close_miss") return t("ib_safety_close_miss", { name: it.name, time: it.data.by ?? "16:50" });
+  if (it.kind === "safety_ppe_missing") return t("ib_safety_ppe_missing", { name: it.name, n: it.data.items?.length ?? 1 });
+  if (it.kind === "safety_report") return t("ib_safety_report", { name: it.name });
   if (it.kind === "absent_streak") return t("ib_absent_streak", { name: it.name, n: it.data.n ?? 2 });
   if (it.kind === "cert_help") return t("ib_cert_help", { name: it.name, test: it.data.test_no ?? "", d: it.data.days ?? 0 });
   if (it.kind === "cert_result") return t(it.data.result === "pass" ? "ib_cert_pass" : it.data.result === "absent" ? "ib_cert_absent" : "ib_cert_fail", { name: it.name });
@@ -57,6 +65,7 @@ export function goInbox(it: InboxItem, role?: string): boolean {
   else if (it.kind === "late_mark") router.push({ pathname: "/lesson-report", params: { lesson: it.ref_id } });
   else if (it.kind === "practice_photo" || it.kind === "photo_done") router.push({ pathname: "/result/[id]", params: { id: it.ref_id } });
   else if (it.kind === "signup" && role === "admin") router.push("/manage/members");
+  else if (it.kind.startsWith("safety_")) router.push({ pathname: "/safety-course", params: { course: String(it.data.course_id ?? (it.kind.endsWith("_miss") ? it.ref_id : "")) } });
   else if (it.kind === "absent_streak") router.push({ pathname: "/student-view/[id]", params: { id: it.ref_id } });
   else if (it.kind === "cert_help" && it.data.exam_id) router.push({ pathname: "/cert-exam", params: { id: String(it.data.exam_id) } });
   else if (it.kind === "cert_result") router.push("/cert");

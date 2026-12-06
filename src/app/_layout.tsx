@@ -135,6 +135,12 @@ function RootStack() {
       <Stack.Screen name="attend-take" options={{ title: t("at_takeTitle") }} />
       <Stack.Screen name="attendance" options={{ title: t("at_bookTitle") }} />
       <Stack.Screen name="my-attendance" options={{ title: t("at_myTitle") }} />
+      <Stack.Screen name="safety" options={{ title: t("sf_title") }} />
+      <Stack.Screen name="safety-ppe" options={{ title: t("sf_ppeTitle") }} />
+      <Stack.Screen name="safety-duty" options={{ title: t("sf_dutyTitle") }} />
+      <Stack.Screen name="safety-report" options={{ title: t("sf_reportTitle") }} />
+      <Stack.Screen name="safety-course" options={{ title: t("sf_courseTitle") }} />
+      <Stack.Screen name="safety-roster" options={{ title: t("sf_rosterTitle") }} />
       <Stack.Screen name="cert" options={{ title: t("ce_myTitle") }} />
       <Stack.Screen name="cert-course" options={{ title: t("ce_title") }} />
       <Stack.Screen name="cert-exam" options={{ title: t("ce_examTitle") }} />

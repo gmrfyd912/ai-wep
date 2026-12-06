@@ -784,6 +784,7 @@ export type CourseToday = CourseBoard & {
   daily: { count: number; finished: number };
   pass_score: number;
   attendance?: AttendToday;
+  safety?: SafetyToday;
 };
 export const getCourseToday = (id: string) => request<CourseToday>(`/boards/courses/${id}/today`, {}, BOARD_TIMEOUT);
 export const getStudentInfo = (id: string) => request<StudentInfo>(`/students/${id}`, {}, BOARD_TIMEOUT);
@@ -3215,11 +3216,12 @@ export const makeLessonWeekReport = (courseId: string) => request<LessonWeekRepo
 // ---- 홈 맨 위 "확인할 일" ----
 export type InboxKind =
   | "lesson_summary" | "lesson_note" | "quiz_scored" | "quiz_pending" | "quiz_report" | "signup" | "tutor_report" | "practice_photo" | "ox_result" | "late_mark" | "backup_failed" | "purge_soon" | "photo_done" | "absent_streak"
-  | "cert_help" | "cert_result";
+  | "cert_help" | "cert_result"
+  | "safety_open_miss" | "safety_close_miss" | "safety_ppe_missing" | "safety_report";
 export type InboxOxQ = { question: string; answer: number; explanation?: string; tr?: Record<string, { question?: string | null; explanation?: string | null }> };
 export type InboxItem = {
   id: string; kind: InboxKind; ref_id: string; name: string; created_at: string | null;
-  data: { quiz?: number; role?: string; n?: number; answered?: number; correct?: number; mine?: (number | null)[]; qs?: InboxOxQ[]; at?: string; delete_on?: string; exam_id?: string; test_no?: string; days?: number; result?: string };
+  data: { quiz?: number; role?: string; n?: number; answered?: number; correct?: number; mine?: (number | null)[]; qs?: InboxOxQ[]; at?: string; delete_on?: string; exam_id?: string; test_no?: string; days?: number; result?: string; by?: string; items?: string[]; course_id?: string; kind?: string };
 };
 export const getInbox = () => request<{ count: number; items: InboxItem[] }>("/inbox", {}, 20000);
 export const seenInbox = (id: string) => request<{ ok: boolean }>(`/inbox/${id}/seen`, { method: "POST" });
@@ -3452,5 +3454,146 @@ export function pfErrorKey(e: unknown): string {
   const code = e instanceof NetworkError ? String(e.detail?.code ?? "") : "";
   if (code.startsWith("portfolio_")) return `pf_err_${code.slice(10)}`;
   if (code === "forbidden") return "pf_err_forbidden";
+  return "error_network";
+}
+
+// ---- 안전 점검 체크 (새 기능 7번, server/safety.py) ----
+export type SafetyKind = "windows" | "open" | "close";
+export type SafetyItem = { key: string; label?: Record<string, string> };
+export type SafetyFacilityRec = { id: string; at: string; by_name: string; items: string[]; argon: boolean; photos: number } | null;
+export type SafetyRoom = { windows: SafetyFacilityRec; open: SafetyFacilityRec; close: SafetyFacilityRec; used: boolean; closed: boolean; argon: boolean };
+export type SafetyToday = {
+  on: boolean; need_sql?: boolean; windows?: boolean; closed?: boolean; used?: boolean; done?: number; total?: number;
+  duty?: string[]; duty_set?: boolean; reports?: number;
+};
+export type SafetyMe = {
+  on: boolean; student?: boolean; need_sql?: boolean; course?: string | null; day?: string;
+  rooms?: Record<string, SafetyRoom>; room_names?: string[]; open_by?: string; close_by?: string;
+  duty?: { names: string[]; me: boolean; next_names: string[]; next_me: boolean; my_week: string | null; my_no: number | null; handover_done: boolean; friday: boolean };
+  ppe?: { items: SafetyItem[]; done: boolean; at: string | null; missing: string[]; ai: { seen: Record<string, boolean | null> } | null };
+  photo_ai?: boolean; block_upload?: boolean;
+  quiz?: { n: number; answered: boolean | null; answer: boolean | null } | null;
+  reward?: { steel: number; week_steel: number; week_days: number };
+  report_kinds?: string[];
+};
+export type SafetyPerson = {
+  id: string; name: string; no: number | null; state: "done" | "missing" | "none"; missing: string[]; at: string | null; by: string | null; ai_missing: string[];
+};
+export type SafetyReportRow = {
+  id: string; kind: string; room: string; text: string; text_ko: string; photo_url: string | null; status: "open" | "seen" | "fixed"; created_at: string; name: string;
+};
+export type SafetyCourse = {
+  course: { id: string; name: string }; day: string; rooms: Record<string, SafetyRoom>; open_by: string; close_by: string;
+  roster_count: number; duty_set: boolean;
+  duty: { names: string[]; nos: number[]; linked: boolean[]; next_names: string[]; next_nos: number[]; handover: { at: string } | null; friday: boolean };
+  people: SafetyPerson[]; counts: { done: number; missing: number; none: number }; reports: SafetyReportRow[]; ppe_items: SafetyItem[]; can_edit: boolean;
+};
+export type SafetyRosterRow = { id: string; no: number; name: string; user_id: string | null; status: "active" | "left" };
+export type SafetyRoster = {
+  course: { id: string; name: string }; rows: SafetyRosterRow[]; students: { id: string; name: string }[];
+  duty: { anchor_week: string; anchor_no: number } | null; weeks: { week: string; nos: number[]; names: string[] }[]; can_edit: boolean;
+};
+export type SafetyDraftRow = { no: number; name: string; user_id?: string | null };
+export type SafetySettings = {
+  on: boolean; rooms: string[]; open_by: string; close_by: string; ppe_off: string[]; ppe_extra: { key: string; label: Record<string, string> }[];
+  photo_ai: boolean; block_upload: boolean; quiz_on: boolean; reward_steel: number; week_steel: number; week_days: number;
+};
+export type SafetyReportBook = {
+  course: { id: string; name: string }; month: string; days: string[];
+  facility: { day: string; room: string; windows: string; open: string; close: string }[];
+  people: { name: string; no: number | null; cells: ("done" | "missing" | null)[]; done: number }[];
+  reports: SafetyReportRow[]; title: string;
+};
+
+export const getSafetyMe = () => request<SafetyMe>("/safety/me", {}, 20000);
+export const saveSafetyPpe = (ok: string[], missing: string[], room = "") =>
+  request<{ ok: boolean; done: boolean; missing: string[]; reward: { week_steel: number } | null }>("/safety/ppe", json("POST", { ok, missing, room }));
+export const answerSafetyQuiz = (answer: boolean) =>
+  request<{ ok: boolean; already: boolean; right: boolean; answer: boolean; reward: { steel: number } | null }>("/safety/quiz", json("POST", { answer }));
+export const safetyHandover = (course_id: string) => request<{ ok: boolean }>("/safety/handover", json("POST", { course_id }));
+export const getSafetyCourse = (cid: string) => request<SafetyCourse>(`/safety/courses/${cid}/today`, {}, BOARD_TIMEOUT);
+export const markSafetyPpe = (cid: string, uid: string, done: boolean) => request<{ ok: boolean }>(`/safety/courses/${cid}/ppe/${uid}`, json("PUT", { done }));
+export const remindSafety = (cid: string) => request<{ ok: boolean; n: number }>(`/safety/courses/${cid}/remind`, { method: "POST" });
+export const setSafetyReport = (rid: string, status: "seen" | "fixed") => request<{ ok: boolean }>(`/safety/reports/${rid}`, json("PUT", { status }));
+export const getSafetyRoster = (cid: string) => request<SafetyRoster>(`/safety/courses/${cid}/roster`, {}, BOARD_TIMEOUT);
+export const saveSafetyRoster = (cid: string, rows: SafetyDraftRow[], first_no: number | null, replace = true) =>
+  request<SafetyRoster>(`/safety/courses/${cid}/roster`, json("PUT", { rows, first_no, replace }), BOARD_TIMEOUT);
+export const editSafetyRow = (rid: string, v: { no?: number; name?: string; user_id?: string; status?: "active" | "left" }) =>
+  request<{ ok: boolean }>(`/safety/roster/${rid}`, json("PATCH", v));
+export const deleteSafetyRow = (rid: string) => request<{ ok: boolean }>(`/safety/roster/${rid}`, { method: "DELETE" });
+export const setSafetyDuty = (cid: string, no: number) => request<SafetyRoster>(`/safety/courses/${cid}/duty`, json("PUT", { no }));
+export const getSafetyFacilityPhotos = (fid: string) => request<{ urls: string[] }>(`/safety/facility/${fid}/photos`);
+export const getSafetyReport = (cid: string, month: string) => request<SafetyReportBook>(`/safety/courses/${cid}/report?month=${month}`, {}, BOARD_TIMEOUT);
+export const getSafetyReportLinks = (cid: string, month: string) =>
+  request<{ links: ReportLink[]; expires_at: number }>(`/safety/courses/${cid}/report-links?month=${month}`, { method: "POST" });
+export const getSafetySettings = () => request<SafetySettings>("/safety/settings");
+export const saveSafetySettings = (v: SafetySettings) => request<SafetySettings>("/safety/settings", json("PUT", v), 60000);
+
+/** 사진·파일을 FormData 로 보낸다 (SDK 58 의 fetch 는 { uri } 파일을 못 담아서 XMLHttpRequest) */
+async function sendForm<T>(path: string, fields: Record<string, string>, files: { field: string; f: PickedFile }[], timeoutMs = 120000): Promise<T> {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(fields)) form.append(k, v);
+  for (const { field, f } of files) {
+    const type = f.mimeType || (/\.pdf$/i.test(f.name) ? "application/pdf" : /\.xlsx$/i.test(f.name) ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : /\.csv$/i.test(f.name) ? "text/csv" : "image/jpeg");
+    if (Platform.OS === "web") {
+      const blob = f.file ?? (await (await fetch(f.uri)).blob());
+      form.append(field, blob, f.name);
+    } else {
+      form.append(field, { uri: f.uri, name: f.name, type } as unknown as Blob);
+    }
+  }
+  const step = path.split("/")[1] || "api";
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${API_URL}${path}`);
+    for (const [k, v] of Object.entries(authHeaders())) xhr.setRequestHeader(k, v);
+    xhr.timeout = timeoutMs;
+    xhr.onload = () => {
+      setOnline(true);
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          resolve(JSON.parse(xhr.responseText));
+        } catch {
+          reject(new NetworkError(`${step}: bad response`));
+        }
+        return;
+      }
+      if (xhr.status === 401) onUnauthorized?.();
+      let detail: { code?: string } | null = null;
+      try {
+        const d = JSON.parse(xhr.responseText)?.detail;
+        if (d && typeof d === "object") detail = d;
+      } catch {
+        /* 본문이 JSON 이 아님 */
+      }
+      reject(new NetworkError(`${step}: server ${xhr.status}`, xhr.status, detail));
+    };
+    xhr.onerror = () => {
+      setOnline(false);
+      reject(new NetworkError(`${step}: network`));
+    };
+    xhr.ontimeout = () => reject(new NetworkError(`${step}: timeout`));
+    xhr.send(form);
+  });
+}
+
+export const sendSafetyFacility = (v: { course_id: string; room: string; kind: SafetyKind; items: string[]; argon: boolean }, photos: PickedFile[]) =>
+  sendForm<{ ok: boolean; id: string; rooms: Record<string, SafetyRoom> }>(
+    "/safety/facility",
+    { course_id: v.course_id, room: v.room, kind: v.kind, items: JSON.stringify(v.items), argon: v.argon ? "1" : "" },
+    photos.map((f) => ({ field: "photos", f })),
+  );
+export const checkSafetyPhoto = (f: PickedFile) =>
+  sendForm<{ seen: Record<string, boolean | null>; missing: string[] }>("/safety/ppe/photo", {}, [{ field: "photo", f }], 90000);
+export const sendSafetyReport = (v: { kind: string; text: string; room: string; lang: string }, photo: PickedFile | null) =>
+  sendForm<{ ok: boolean; id: string }>("/safety/reports", v, photo ? [{ field: "photo", f: photo }] : []);
+export const readSafetyRoster = (cid: string, f: PickedFile) =>
+  sendForm<{ rows: SafetyDraftRow[] }>(`/safety/courses/${cid}/roster/read`, {}, [{ field: "file", f }], 180000);
+
+/** 안전 점검 오류 코드 → 번역 열쇠 */
+export function safetyErrorKey(e: unknown): string {
+  const code = e instanceof NetworkError ? String(e.detail?.code ?? "") : "";
+  if (code.startsWith("safety_")) return `sf_err_${code.slice(7)}`;
+  if (["ai_busy", "ai_failed", "ai_key_invalid", "ai_not_configured", "too_large", "bad_file"].includes(code)) return `auth_err_${code}`;
   return "error_network";
 }
