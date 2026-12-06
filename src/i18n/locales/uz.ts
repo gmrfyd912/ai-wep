@@ -4224,7 +4224,7 @@ const uz: Translation = {
   sf_kind_windows: "Derazalarni ochish",
   sf_kind_open: "Ventil va tokni yoqish",
   sf_kind_close: "Yopish",
-  sf_kindHint_windows: "Ertalab kelishingiz bilan (07:00–07:50) barcha derazalarni oching va 1 ta surat yuklang.",
+  sf_kindHint_windows: "Ertalab kelishingiz bilan (07:00–07:50) barcha derazalarni oching va surat yuklang (bir nechta bo‘lishi mumkin).",
   sf_kindHint_open: "Ustaxonaga kirishda havo, kislorod va etilen ventillarini oching (kerak bo'lsa argon) va asosiy tokni yoqing. Surat ixtiyoriy.",
   sf_kindHint_close: "Amaliyotdan keyin derazalarni yoping, ventillarni berkiting, asosiy tokni o'chiring va surat yuklang (1–3).",
   sf_photoWhat_windows: "Ochiq derazalar ko'rinadigan qilib suratga oling.",

@@ -34,18 +34,30 @@ export function readAloud(text: string, lang: string) {
 }
 
 /** 사진 1장 찍기(또는 고르기) → 긴 변 1600px JPEG */
-export async function pickSafetyPhoto(camera: boolean, name: string): Promise<PickedFile | "denied" | null> {
-  const perm = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!perm.granted) return "denied";
-  const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 1, exif: false };
-  const r = camera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
-  if (r.canceled || !r.assets[0]) return null;
-  const a = r.assets[0];
+async function shrinkPhoto(a: ImagePicker.ImagePickerAsset, name: string, k = 0): Promise<PickedFile> {
   const ctx = ImageManipulator.manipulate(a.uri);
   const LONG = 1600;
   if (Math.max(a.width, a.height) > LONG) ctx.resize(a.width >= a.height ? { width: LONG } : { height: LONG });
   const out = await (await ctx.renderAsync()).saveAsync({ compress: 0.85, format: SaveFormat.JPEG });
-  return { uri: out.uri, name: `${name}-${Date.now()}.jpg`, mimeType: "image/jpeg" };
+  return { uri: out.uri, name: `${name}-${Date.now()}-${k}.jpg`, mimeType: "image/jpeg" };
+}
+
+export async function pickSafetyPhoto(camera: boolean, name: string): Promise<PickedFile | "denied" | null> {
+  const r = await pickSafetyPhotos(camera, name, 1);
+  return r === "denied" || r === null ? r : r[0];
+}
+
+/** 사진 여러 장: 앨범에서는 한 번에 여러 장 고르기(최대 limit), 카메라는 한 장씩 */
+export async function pickSafetyPhotos(camera: boolean, name: string, limit: number): Promise<PickedFile[] | "denied" | null> {
+  const perm = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (!perm.granted) return "denied";
+  const multi = !camera && limit > 1;
+  const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 1, exif: false, allowsMultipleSelection: multi, selectionLimit: multi ? limit : 1 };
+  const r = camera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+  if (r.canceled || !r.assets.length) return null;
+  const out: PickedFile[] = [];
+  for (const [k, a] of r.assets.slice(0, Math.max(1, limit)).entries()) out.push(await shrinkPhoto(a, name, k));
+  return out;
 }
 
 /** 실습장 한 곳의 오늘 상태 한 줄: 창문 열기 · 밸브·전원 · 닫기 */

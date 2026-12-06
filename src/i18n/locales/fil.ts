@@ -4224,7 +4224,7 @@ const fil: Translation = {
   sf_kind_windows: "Buksan ang bintana",
   sf_kind_open: "Buksan ang valve at power",
   sf_kind_close: "Isara",
-  sf_kindHint_windows: "Pagdating sa umaga (07:00–07:50), buksan lahat ng bintana at mag-upload ng 1 litrato.",
+  sf_kindHint_windows: "Pagdating sa umaga (07:00–07:50), buksan lahat ng bintana at mag-upload ng litrato (puwede ang ilan).",
   sf_kindHint_open: "Pagpasok, buksan ang air, oxygen at ethylene valve (argon kung kailangan) at i-on ang main power. Opsyonal ang litrato.",
   sf_kindHint_close: "Pagkatapos, isara lahat ng bintana, ang mga valve, patayin ang main power at mag-upload ng litrato (1–3).",
   sf_photoWhat_windows: "Kunan na kita ang bukas na bintana.",

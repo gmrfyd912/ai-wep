@@ -4224,7 +4224,7 @@ const vi: Translation = {
   sf_kind_windows: "Mở cửa sổ",
   sf_kind_open: "Mở van & bật điện",
   sf_kind_close: "Đóng",
-  sf_kindHint_windows: "Sáng vừa đến (07:00–07:50), mở hết cửa sổ xưởng và tải 1 ảnh.",
+  sf_kindHint_windows: "Sáng vừa đến (07:00–07:50), mở hết cửa sổ xưởng và tải ảnh lên (được nhiều ảnh).",
   sf_kindHint_open: "Khi vào xưởng, mở van khí nén, oxy, ethylene (argon nếu cần) và bật nguồn chính. Ảnh là tùy chọn.",
   sf_kindHint_close: "Sau thực hành, đóng hết cửa sổ, khóa van, tắt nguồn chính rồi tải ảnh (1–3 ảnh).",
   sf_photoWhat_windows: "Chụp thấy rõ cửa sổ đang mở.",

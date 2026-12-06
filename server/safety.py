@@ -52,7 +52,7 @@ FACILITY = {
     "close": ("windows_close", "air_close", "oxygen_close", "ethylene_close", "argon_close", "power_off"),
 }
 OPTIONAL = {"argon_open", "argon_close"}       # 알곤은 쓸 때만
-PHOTO_NEED = {"windows": (1, 1), "open": (0, 1), "close": (1, 3)}   # (최소, 최대) 장
+PHOTO_NEED = {"windows": (1, 10), "open": (0, 10), "close": (1, 10)}   # (최소, 최대) 장
 REPORT_KINDS = ("gas", "electric", "fire", "tool", "floor", "other")
 # 매일 안전 OX 정답 (문제·풀이 글자는 앱 번역 sf_q<번호>·sf_qwhy<번호>)
 QUIZ = (False, False, True, False, True, False, True, False, False, True, False, True)

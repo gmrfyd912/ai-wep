@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { itemLabel, pickSafetyPhoto, RoomLine } from "@/components/Safety";
+import { itemLabel, pickSafetyPhotos, RoomLine } from "@/components/Safety";
 import { AppButton, Body, Card, Chips, EmptyView, ErrorRetry, LoadingView, Screen, SectionTitle } from "@/components/ui";
 import {
   getSafetyCourse, getSafetyMe, safetyErrorKey, sendSafetyFacility,
@@ -19,7 +19,7 @@ const ITEMS: Record<SafetyKind, string[]> = {
   open: ["air_open", "oxygen_open", "ethylene_open", "argon_open", "power_on"],
   close: ["windows_close", "air_close", "oxygen_close", "ethylene_close", "argon_close", "power_off"],
 };
-const PHOTOS: Record<SafetyKind, [number, number]> = { windows: [1, 1], open: [0, 1], close: [1, 3] };
+const PHOTOS: Record<SafetyKind, [number, number]> = { windows: [1, 10], open: [0, 10], close: [1, 10] };
 const KINDS: SafetyKind[] = ["windows", "open", "close"];
 
 /** 당번(또는 교사): 아침 창문 열기 사진 → 실습장 투입 때 밸브·전원 열기 → 실습 끝 닫기 사진 */
@@ -85,9 +85,9 @@ export default function SafetyDuty() {
 
   const addPhoto = async (camera: boolean) => {
     setMsg("");
-    const f = await pickSafetyPhoto(camera, kind);
+    const f = await pickSafetyPhotos(camera, kind, hi - photos.length);
     if (f === "denied") return setMsg(t("upload_permissionDenied"));
-    if (f) setPhotos((ps) => [...ps, f].slice(0, hi));
+    if (f) setPhotos((ps) => [...ps, ...f].slice(0, hi));
   };
   const send = async () => {
     setMsg("");
