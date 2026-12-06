@@ -64,18 +64,11 @@ const SPARKS_SOFT: [number, number, number, number][] = [
   [-20, 150, 0.0, 5], [10, 170, 0.35, 4], [-45, 130, 0.6, 4], [35, 120, 0.15, 3.5],
   [-5, 190, 0.8, 3], [-70, 100, 0.5, 3.5], [60, 110, 0.7, 3], [200, 90, 0.25, 3],
 ];
-/** login 불똥: 실제 불똥처럼 가늘고 빠르게 날아가며 꼬리를 끌고 사라짐 (박사 요청 2026-12-05: 동그란 불똥 대신, 범위 작게).
- *  방향(도), 거리(그림 좌표), 시작 어긋남, 굵기 — 대부분 그림의 주황 불꽃 쪽(오른쪽 위·오른쪽)으로 */
-const SPARKS_STRONG: [number, number, number, number][] = [
-  [-25, 130, 0.0, 3], [-5, 150, 0.27, 2.5], [-45, 115, 0.55, 2.5], [10, 120, 0.12, 2],
-  [-15, 160, 0.8, 2], [-60, 100, 0.42, 2], [25, 105, 0.68, 2], [-35, 140, 0.9, 2.5],
-  [0, 135, 0.36, 2], [-70, 90, 0.18, 2], [-20, 120, 0.6, 3], [15, 145, 0.48, 2],
-];
 
 /**
  * 앱 로고: 박사가 고른 그림 위에 코드로 움직임을 얹는다.
  * - 회로 선을 따라 빛 띠가 위에서 아래(토치 쪽)로 흐르고, light 는 회로 마디도 반짝인다.
- * - 토치 끝 아크 불꽃이 깜빡이고 불똥이 튄다 (light 는 더 크고 많이).
+ * - 토치 끝 아크 불꽃이 깜빡인다. tile 은 불똥도 튄다 (login 은 불똥 없음, 2026-12-06).
  * 움직임은 휴대폰 화면 그리기 쪽(reanimated)에서 돌아서 입력·서버 연결을 막지 않는다.
  * animate=false 또는 기기에서 "동작 줄이기"를 켜면 멈춘 그림만 보여 준다.
  */
@@ -199,10 +192,15 @@ function ArcSpark({ size, t, strong, arc }: { size: number; t: SharedValue<numbe
     return { r: g0 + g1 * f, opacity: o0 + 0.45 * f };
   });
   const coreProps = useAnimatedProps(() => ({ r: c0 + 14 * flicker(t.value) }));
-  const starProps = useAnimatedProps(() => ({ opacity: 0.35 + 0.65 * flicker(t.value) }));
-  const ray = strong ? 130 : 120;
-  const rayV = strong ? 95 : 95;
-  const sparks = strong ? SPARKS_STRONG : SPARKS_SOFT;
+  // login 십자 빛: 박사 요청(2026-12-06) — 파란 십자가 너무 도드라져서 아주 연하고 가늘고 짧게
+  const starProps = useAnimatedProps(() => {
+    const f = flicker(t.value);
+    return { opacity: strong ? 0.08 + 0.17 * f : 0.35 + 0.65 * f };
+  });
+  const ray = strong ? 85 : 120;
+  const rayV = strong ? 60 : 95;
+  // login 은 튀는 불똥 없음 (박사 요청 2026-12-06). 그림 속 불꽃은 그대로
+  const sparks = strong ? [] : SPARKS_SOFT;
   return (
     <Svg pointerEvents="none" width={size} height={size} viewBox="0 0 700 700" style={{ position: "absolute", left: 0, top: 0 }}>
       <Defs>
@@ -222,8 +220,8 @@ function ArcSpark({ size, t, strong, arc }: { size: number; t: SharedValue<numbe
       <AnimatedG animatedProps={starProps}>
         <Path
           d={`M${ARC_X - ray} ${ARC_Y}H${ARC_X + ray}M${ARC_X} ${ARC_Y - rayV}V${ARC_Y + rayV}`}
-          stroke={strong ? "#2E8BFF" : "#E8F6FF"}
-          strokeWidth={strong ? 4 : 5}
+          stroke={strong ? "#BFE0FF" : "#E8F6FF"}
+          strokeWidth={strong ? 2 : 5}
           strokeLinecap="round"
         />
 
