@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { AttendHomeCard } from "@/components/Attend";
+import { SafetyHomeCard } from "@/components/Safety";
 import { CertHomeCard } from "@/components/Cert";
 import { Avatar } from "@/components/Avatar";
 import { EvalHomeCard } from "@/components/EvalHomeCard";
@@ -86,6 +87,7 @@ function HomeBody({ d, onChange }: { d: StudentHome; onChange: (d: StudentHome) 
   return (
     <>
       <AttendHomeCard />
+      <SafetyHomeCard />
       <CertHomeCard />
       <LessonLive />
       <EvalHomeCard spot="home.eval" />

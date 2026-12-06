@@ -78,6 +78,28 @@ function AttendCard({ courseId, a }: { courseId: string; a: NonNullable<CourseTo
   );
 }
 
+/** 안전 점검: 아직 안 연 실습장·안 닫은 실습장·위험 신고가 있으면 주황, 다 됐으면 초록 */
+function SafetyCard({ courseId, s }: { courseId: string; s: NonNullable<CourseToday["safety"]> }) {
+  const { t } = useTranslation();
+  const warn = !s.duty_set || !s.windows || (s.reports ?? 0) > 0 || (s.used && !s.closed && new Date().getHours() >= 16);
+  const desc = !s.duty_set
+    ? t("sf_cardSetup")
+    : [
+        s.windows ? (s.closed ? t("sf_cardClosed") : t("sf_cardOpen")) : t("sf_cardNotOpen"),
+        t("sf_cardPpe", { n: s.done ?? 0, total: s.total ?? 0 }),
+        s.reports ? t("sf_cardReports", { n: s.reports }) : "",
+      ].filter(Boolean).join(" · ");
+  return (
+    <MiniCard
+      icon="shield-checkmark-outline"
+      tint={warn ? TINT.orange : TINT.green}
+      title={t("sf_title")}
+      desc={desc}
+      onPress={() => router.push({ pathname: "/safety-course", params: { course: courseId } })}
+    />
+  );
+}
+
 type Care = "pending" | "daily_left" | "no_photo_week";
 type Sort = "name" | "low" | "old";
 type Part = "students" | "daily";
@@ -145,6 +167,13 @@ export function TeacherBoard({ courseId, quick = true }: { courseId: string; qui
       {d.attendance?.on && !d.attendance.need_sql ? (
         <Spot id="tb.attend">
           <AttendCard courseId={courseId} a={d.attendance} />
+        </Spot>
+      ) : null}
+
+      {/* 안전 점검 (관리자가 켰을 때만): 실습장 열기·닫기, 보호구 점검 수, 새 위험 신고 */}
+      {d.safety?.on && !d.safety.need_sql ? (
+        <Spot id="tb.safety">
+          <SafetyCard courseId={courseId} s={d.safety} />
         </Spot>
       ) : null}
 

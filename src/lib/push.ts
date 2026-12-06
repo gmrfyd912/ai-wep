@@ -68,6 +68,8 @@ function openFor(data: unknown) {
   else if (kind === "launch") router.push("/game");
   else if (kind === "live_ox") router.navigate("/");
   else if (kind === "attend") router.push("/attend");
+  else if (kind === "safety_ppe") router.push("/safety-ppe");
+  else if (kind === "safety_open" || kind === "safety_close" || kind === "safety_handover") router.push("/safety");
   else if (kind === "cert") router.push("/cert");
   else if (kind === "photo_done" && id) router.push({ pathname: "/result/[id]", params: { id } });
 }

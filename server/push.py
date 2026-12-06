@@ -19,13 +19,54 @@ import store
 router = APIRouter()
 KST = timezone(timedelta(hours=9))
 EXPO_URL = "https://exp.host/--/api/v2/push/send"
-KINDS = ("live_ox", "daily", "launch", "lesson_summary", "lesson_note", "purge_soon", "photo_done", "attend", "cert")
+KINDS = ("live_ox", "daily", "launch", "lesson_summary", "lesson_note", "purge_soon", "photo_done", "attend", "cert", "safety_open", "safety_close", "safety_handover", "safety_ppe")
 SAME_SETTING = {"lesson_note": "lesson_summary"}   # 보충 설명 알림은 수업 요약 알림 설정을 따른다
-DEFAULT = {"live_ox": True, "daily": False, "launch": True, "lesson_summary": True, "photo_done": True, "attend": True, "cert": True, "daily_time": "08:50"}  # 시각은 예시. 매일 문제 알림은 기본 꺼짐(박사 확인 전)
+DEFAULT = {"live_ox": True, "daily": False, "launch": True, "lesson_summary": True, "photo_done": True, "attend": True, "cert": True, "safety_open": True, "safety_close": True, "safety_handover": True, "safety_ppe": True, "daily_time": "08:50"}  # 시각은 예시. 매일 문제 알림은 기본 꺼짐(박사 확인 전)
 LANGS = ("ko", "en", "vi", "th", "fil", "uz", "id", "es")
 
 # 알림 문구 (8개 언어). {name} = 친구 이름
 TEXT = {
+    # 안전 점검 (새 기능 7번): {name} = 반 이름. 교사와 그 주 당번에게
+    "safety_open": {
+        "ko": ("실습장 창문 열기", "{name}: 실습장 창문을 연 사진이 아직 없어요. 당번은 창문을 열고 사진을 올려 주세요."),
+        "en": ("Open the workshop windows", "{name}: no photo of the open workshop windows yet. Duty trainees, open the windows and upload a photo."),
+        "vi": ("Mở cửa sổ xưởng", "{name}: chưa có ảnh cửa sổ xưởng đã mở. Người trực hãy mở cửa sổ và tải ảnh lên."),
+        "th": ("เปิดหน้าต่างโรงฝึก", "{name}: ยังไม่มีรูปหน้าต่างโรงฝึกที่เปิดแล้ว เวรประจำวันโปรดเปิดหน้าต่างและอัปโหลดรูป"),
+        "fil": ("Buksan ang mga bintana", "{name}: wala pang litrato ng bukas na bintana ng workshop. Mga naka-duty, buksan ang bintana at mag-upload ng litrato."),
+        "uz": ("Ustaxona derazalarini oching", "{name}: ochilgan derazalar surati hali yo'q. Navbatchilar derazalarni ochib, surat yuklang."),
+        "id": ("Buka jendela bengkel", "{name}: belum ada foto jendela bengkel yang sudah dibuka. Petugas piket, buka jendela dan unggah foto."),
+        "es": ("Abrir las ventanas del taller", "{name}: aún no hay foto de las ventanas abiertas. Los de turno, abran las ventanas y suban una foto."),
+    },
+    "safety_close": {
+        "ko": ("실습장 닫기", "{name}: 실습장 닫기 사진이 아직 없어요. 창문을 닫고, 가스 밸브를 잠그고, 메인 전원을 내린 뒤 사진을 올려 주세요."),
+        "en": ("Close the workshop", "{name}: no closing photo yet. Close the windows, shut the gas valves, turn off the main power and upload a photo."),
+        "vi": ("Đóng xưởng", "{name}: chưa có ảnh đóng xưởng. Đóng cửa sổ, khóa van khí, tắt nguồn chính rồi tải ảnh lên."),
+        "th": ("ปิดโรงฝึก", "{name}: ยังไม่มีรูปการปิดโรงฝึก ปิดหน้าต่าง ปิดวาล์วแก๊ส ปิดไฟหลัก แล้วอัปโหลดรูป"),
+        "fil": ("Isara ang workshop", "{name}: wala pang litrato ng pagsasara. Isara ang bintana, ang gas valve, patayin ang main power, at mag-upload ng litrato."),
+        "uz": ("Ustaxonani yoping", "{name}: yopish surati hali yo'q. Derazalarni yoping, gaz ventillarini berkiting, asosiy tokni o'chiring va surat yuklang."),
+        "id": ("Tutup bengkel", "{name}: belum ada foto penutupan. Tutup jendela, tutup katup gas, matikan listrik utama, lalu unggah foto."),
+        "es": ("Cerrar el taller", "{name}: aún no hay foto del cierre. Cierren ventanas y válvulas de gas, apaguen la corriente principal y suban una foto."),
+    },
+    "safety_handover": {
+        "ko": ("당번 인수인계", "{name}: 오늘은 금요일, 당번 인수인계 날이에요. 다음 주 당번은 앱에서 [인수인계 받았어요]를 눌러 주세요."),
+        "en": ("Duty handover", "{name}: it's Friday, duty handover day. Next week's duty, tap [Handover received] in the app."),
+        "vi": ("Bàn giao trực", "{name}: hôm nay thứ Sáu, ngày bàn giao trực. Người trực tuần sau hãy bấm [Đã nhận bàn giao] trong ứng dụng."),
+        "th": ("ส่งต่อเวร", "{name}: วันนี้วันศุกร์ วันส่งต่อเวร เวรสัปดาห์หน้าโปรดแตะ [รับส่งต่อแล้ว] ในแอป"),
+        "fil": ("Pasahan ng duty", "{name}: Biyernes ngayon, araw ng pasahan ng duty. Ang naka-duty sa susunod na linggo, i-tap ang [Natanggap ko na]."),
+        "uz": ("Navbatchilikni topshirish", "{name}: bugun juma, navbatchilikni topshirish kuni. Keyingi hafta navbatchilari ilovada [Qabul qildim] ni bossin."),
+        "id": ("Serah terima piket", "{name}: hari ini Jumat, hari serah terima piket. Petugas minggu depan, ketuk [Sudah diterima] di aplikasi."),
+        "es": ("Relevo de turno", "{name}: hoy es viernes, día de relevo. Los de turno la próxima semana, toquen [Relevo recibido] en la app."),
+    },
+    "safety_ppe": {
+        "ko": ("보호구 점검", "오늘 보호구 점검을 아직 안 했어요. 눌러서 착용 순서대로 점검해요."),
+        "en": ("Protective gear check", "You haven't done today's gear check. Tap and check your gear in order."),
+        "vi": ("Kiểm tra đồ bảo hộ", "Bạn chưa kiểm tra đồ bảo hộ hôm nay. Chạm để kiểm tra theo thứ tự."),
+        "th": ("ตรวจอุปกรณ์ป้องกัน", "วันนี้ยังไม่ได้ตรวจอุปกรณ์ป้องกัน แตะเพื่อตรวจตามลำดับ"),
+        "fil": ("Pagsuri ng PPE", "Hindi mo pa nasusuri ang PPE ngayon. I-tap at suriin ayon sa pagkakasunod."),
+        "uz": ("Himoya vositalarini tekshirish", "Bugun himoya vositalarini hali tekshirmadingiz. Bosing va tartib bilan tekshiring."),
+        "id": ("Cek APD", "Kamu belum cek APD hari ini. Ketuk dan cek sesuai urutan."),
+        "es": ("Revisión de EPP", "Aún no hiciste la revisión del equipo de hoy. Toca y revisa en orden."),
+    },
     # 선급 시험 D-7·D-3·D-1 (응시자에게). {name} = "SB01 CS-FC-2G/3G · D-3"
     "cert": {
         "ko": ("선급 시험이 다가와요", "{name} 시험이 다가와요. 눌러서 준비 상태를 보세요."),

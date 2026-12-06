@@ -571,4 +571,14 @@ TOURS.push(
   one("staff.attendBook", ["staff"], "at_bookTitle", "/attendance", ["gd_atb_hello"]),
   one("admin.attendBook", ["admin"], "at_bookTitle", "/attendance", ["gd_atb_hello", "gd_atb_edit"]),
   one("admin.attendSettings", ["admin"], "at_setTitle", "/manage/attendance", ["gd_ats_hello"]),
+  // 안전 점검 체크 (새 기능 7번, 2026-12-06)
+  one("student.safety", ["student"], "sf_title", "/safety", ["gd_sf_hello", "gd_sf_duty"]),
+  one("student.safetyPpe", ["student"], "sf_ppeTitle", "/safety-ppe", ["gd_sfp_hello"]),
+  one("student.safetyDuty", ["student"], "sf_dutyTitle", "/safety-duty", ["gd_sfd_hello"]),
+  one("teacher.safety", ["teacher"], "sf_courseTitle", "/safety-course", ["gd_sfc_hello", "gd_sfc_ppe"]),
+  one("staff.safety", ["staff"], "sf_courseTitle", "/safety-course", ["gd_sfc_hello"]),
+  one("admin.safety", ["admin"], "sf_courseTitle", "/safety-course", ["gd_sfc_hello", "gd_sfc_ppe"]),
+  one("teacher.safetyRoster", ["teacher"], "sf_rosterTitle", "/safety-roster", ["gd_sfr_hello", "gd_sfr_duty"]),
+  one("admin.safetyRoster", ["admin"], "sf_rosterTitle", "/safety-roster", ["gd_sfr_hello", "gd_sfr_duty"]),
+  one("admin.safetySettings", ["admin"], "sf_setTitle", "/manage/safety", ["gd_sfs_hello"]),
 );
