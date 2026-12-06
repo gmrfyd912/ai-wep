@@ -86,6 +86,9 @@ export default function SettingsScreen() {
         </Card>
         </Spot>
       ) : null}
+      {user?.role === "student" ? (
+        <ListRow icon="calendar-outline" title={t("at_myTitle")} desc={t("at_myDesc")} onPress={() => router.push("/my-attendance")} />
+      ) : null}
       <Spot id="set.share">
         <ListRow icon="share-social-outline" title={t("sl_title")} desc={t("sl_rowDesc")} onPress={() => router.push("/share-links")} />
       </Spot>

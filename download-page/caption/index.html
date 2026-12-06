@@ -74,6 +74,11 @@ body.pip .panel{padding:4px 10px 6px}
 body.pip .panel .hd{height:20px;font-size:12px}
 body.pip .panel .hd button{display:none}
 body.pip .panel .hd select{appearance:none;-webkit-appearance:none;background:transparent;padding-left:0;color:var(--arc);pointer-events:none}
+/* 출석 체크 번호 (교사가 [출석 받기]를 누르면 30초마다 바뀌는 번호 4자리) */
+#att{position:fixed;left:50%;top:64px;transform:translateX(-50%);background:#101830f2;border:3px solid var(--fire);border-radius:18px;padding:10px 28px;text-align:center;display:none;z-index:5}
+#att .l{font-size:clamp(16px,1.6vw,24px);color:var(--mute)}
+#att .c{font-size:clamp(48px,7vw,110px);font-weight:900;letter-spacing:.15em;line-height:1.1;color:var(--ink)}
+#att .s{font-size:clamp(14px,1.3vw,20px);color:var(--mute)}
 /* 돌발 OX */
 #ox{position:fixed;inset:0;background:#0b1020f2;display:none;place-items:center;padding:3vw;overflow:auto}
 #ox .card{width:min(100%,1300px);background:var(--panel);border-radius:22px;padding:3vw;border:3px solid var(--fire)}
@@ -123,6 +128,7 @@ body.pip .panel .hd select{appearance:none;-webkit-appearance:none;background:tr
 <div id="note"></div>
 <div id="qr"><div class="qrbox"><img src="../qr.svg" alt="앱 내려받기 QR"></div><div style="margin-top:6px">AI W.E.P 앱 내려받기</div></div>
 <div id="ox"><div class="card" id="oxc"></div></div>
+<div id="att" aria-live="polite"><div class="l">출석 번호 · Attendance number</div><div class="c" id="attc"></div><div class="s" id="atts"></div></div>
 
 <script>
 const API = "https://ai-wep-server.onrender.com";
@@ -227,6 +233,16 @@ function render(d) {
   $("stt").textContent = live ? "듣고 있어요" : d.status === "ended" ? "수업이 끝났어요" : "잠깐 멈춤";
   note(d.status === "ended" ? "수업이 끝났어요. 수고하셨습니다!" : "");
   ox(d.ox);
+  att(d.attend);
+}
+
+// 출석 번호: 앱의 [출석하기]에 넣는 번호. 남은 초는 1초마다 줄여 보여 준다
+function att(a) {
+  const el = $("att");
+  if (!a) { el.style.display = "none"; return; }
+  el.style.display = "block";
+  $("attc").textContent = a.code;
+  $("atts").textContent = "앱 [출석하기]에 넣어 주세요 · " + a.left + "초 뒤 바뀌어요";
 }
 
 function note(t) { noteEl.style.display = t ? "block" : "none"; noteEl.textContent = t; }
@@ -278,6 +294,7 @@ function leave(msg) {
   clearInterval(timer);
   timer = null; code = ""; last = null; fails = 0; hist = {}; histN = {};
   store("code", "");
+  $("att").style.display = "none";
   $("view").style.display = "none";
   $("join").style.display = "grid";
   $("jmsg").textContent = msg || "";

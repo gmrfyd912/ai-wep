@@ -18,6 +18,7 @@
         ["Pag-sign up (opsyonal)", "Email", "Email para hanapin ang ID o i-reset ang password", "Pahintulot (kung inilagay lang)"],
         ["Nalilikha habang ginagamit", "Mga larawan ng weld, resulta ng bead analysis, iskor, AI report, sagot sa theory test at quiz, record ng larong 'Shipyard ni Weldy'", "Pagtatasa ng praktikal at teorya, learning record, gallery at ranking", "Pagbibigay ng training service"],
         ["Nalilikha habang ginagamit", "Mga usapan kay Weldy (AI helper), markang 'Hindi ko maintindihan', text at buod ng caption sa klase (boses ng guro na ginawang text)", "Pagsagot sa tanong, caption sa klase, pagsasalin, review", "Pagbibigay ng training service"],
+        ["Nalilikha habang ginagamit", "Tala ng attendance (oras ng pag-attendance; pumasok, late, absent, umuwi nang maaga, excused; dahilang isinulat ng guro)", "Pamamahala ng attendance, attendance sheet", "Pagbibigay ng training service"],
         ["Awtomatikong kinokolekta", "Oras ng pag-access, device ID, notification token, wika ng app", "Panatilihing naka-log in, notification, pag-iwas sa maling paggamit", "Pagbibigay ng training service"],
         ["Opsyonal na pahintulot", "Paggamit ng aking mga larawan ng weld sa AI training", "Pagpapahusay ng pagkilala sa bead (walang pangalan)", "Pahintulot"]
       ],

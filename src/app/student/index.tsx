@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { AttendHomeCard } from "@/components/Attend";
 import { Avatar } from "@/components/Avatar";
 import { EvalHomeCard } from "@/components/EvalHomeCard";
 import { Spot } from "@/components/Guide";
@@ -83,6 +84,7 @@ function HomeBody({ d, onChange }: { d: StudentHome; onChange: (d: StudentHome) 
 
   return (
     <>
+      <AttendHomeCard />
       <LessonLive />
       <EvalHomeCard spot="home.eval" />
       {rows.length ? (

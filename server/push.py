@@ -19,13 +19,24 @@ import store
 router = APIRouter()
 KST = timezone(timedelta(hours=9))
 EXPO_URL = "https://exp.host/--/api/v2/push/send"
-KINDS = ("live_ox", "daily", "launch", "lesson_summary", "lesson_note", "purge_soon", "photo_done")
+KINDS = ("live_ox", "daily", "launch", "lesson_summary", "lesson_note", "purge_soon", "photo_done", "attend")
 SAME_SETTING = {"lesson_note": "lesson_summary"}   # 보충 설명 알림은 수업 요약 알림 설정을 따른다
-DEFAULT = {"live_ox": True, "daily": False, "launch": True, "lesson_summary": True, "photo_done": True, "daily_time": "08:50"}  # 시각은 예시. 매일 문제 알림은 기본 꺼짐(박사 확인 전)
+DEFAULT = {"live_ox": True, "daily": False, "launch": True, "lesson_summary": True, "photo_done": True, "attend": True, "daily_time": "08:50"}  # 시각은 예시. 매일 문제 알림은 기본 꺼짐(박사 확인 전)
 LANGS = ("ko", "en", "vi", "th", "fil", "uz", "id", "es")
 
 # 알림 문구 (8개 언어). {name} = 친구 이름
 TEXT = {
+    # 선생님이 [출석 받기]를 눌렀다 (그 반 교육생에게)
+    "attend": {
+        "ko": ("출석 체크", "선생님이 출석을 받고 있어요. 눌러서 칠판의 번호 4자리를 넣어요."),
+        "en": ("Attendance check", "Your teacher is taking attendance. Tap and enter the 4-digit number on the board."),
+        "vi": ("Điểm danh", "Giáo viên đang điểm danh. Chạm và nhập 4 số trên bảng."),
+        "th": ("เช็คชื่อ", "ครูกำลังเช็คชื่อ แตะแล้วใส่ตัวเลข 4 หลักบนกระดาน"),
+        "fil": ("Attendance", "Nagtatala ng attendance ang guro. I-tap at ilagay ang 4 na numero sa pisara."),
+        "uz": ("Davomat", "O'qituvchi davomat olmoqda. Bosing va doskadagi 4 xonali raqamni kiriting."),
+        "id": ("Absensi", "Guru sedang mengambil absensi. Ketuk dan masukkan 4 angka di papan."),
+        "es": ("Asistencia", "Tu profesor está tomando asistencia. Toca e ingresa el número de 4 dígitos de la pizarra."),
+    },
     # 보낼 사진함(약한 와이파이 대비)에 보관했던 사진의 분석이 끝났다 (본인에게만)
     "photo_done": {
         "ko": ("사진 분석이 끝났어요", "보관했던 실습 사진을 올렸어요. 눌러서 결과를 보세요."),

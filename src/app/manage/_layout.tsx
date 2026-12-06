@@ -18,6 +18,7 @@ export default function ManageLayout() {
       <Stack.Screen name="member/[id]" options={{ title: t("manage_memberTitle") }} />
       <Stack.Screen name="signup-settings" options={{ title: t("admin_signupSettings") }} />
       <Stack.Screen name="privacy" options={{ title: t("pva_title") }} />
+      <Stack.Screen name="attendance" options={{ title: t("at_setTitle") }} />
       <Stack.Screen name="criteria" options={{ title: t("admin_criteria") }} />
       <Stack.Screen name="training" options={{ title: t("admin_training") }} />
       <Stack.Screen name="rules" options={{ title: t("admin_rules") }} />

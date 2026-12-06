@@ -54,6 +54,29 @@ function LessonCard() {
   );
 }
 
+/** 오늘 출석: 받는 중이면 주황, 다 받았으면 결과 숫자. 누르면 출석 받기(열기) 화면 */
+function AttendCard({ courseId, a }: { courseId: string; a: NonNullable<CourseToday["attendance"]> }) {
+  const { t } = useTranslation();
+  const c = a.counts;
+  const desc = a.open
+    ? t("at_cardOpen", { n: (c?.present ?? 0) + (c?.late ?? 0), total: c ? Object.values(c).reduce((x, y) => x + (y ?? 0), 0) : 0 })
+    : c
+      ? t("at_cardDone", { p: c.present + c.early, l: c.late, a: c.absent, x: c.excused })
+      : t("at_cardNone");
+  return (
+    <View style={styles.pair}>
+      <MiniCard
+        icon="hand-right-outline"
+        tint={a.open ? TINT.orange : c ? TINT.green : TINT.navy}
+        title={a.open ? t("at_cardOpenTitle") : t("at_takeTitle")}
+        desc={desc}
+        onPress={() => router.push({ pathname: "/attend-take", params: a.open ? { session: a.open } : a.latest ? { session: a.latest } : { course: courseId } })}
+      />
+      <MiniCard icon="calendar-outline" tint={TINT.blue} title={t("at_bookTitle")} desc={t("at_bookShort")} onPress={() => router.push({ pathname: "/attendance", params: { course: courseId } })} />
+    </View>
+  );
+}
+
 type Care = "pending" | "daily_left" | "no_photo_week";
 type Sort = "name" | "low" | "old";
 type Part = "students" | "daily";
@@ -116,6 +139,13 @@ export function TeacherBoard({ courseId, quick = true }: { courseId: string; qui
       </View>
 
       </Spot>
+
+      {/* 출석 체크 (관리자가 켰을 때만) */}
+      {d.attendance?.on && !d.attendance.need_sql ? (
+        <Spot id="tb.attend">
+          <AttendCard courseId={courseId} a={d.attendance} />
+        </Spot>
+      ) : null}
 
       {/* 챙길 것 3가지 */}
       <Spot id="tb.care" style={{ gap: space.md }}>
@@ -335,13 +365,14 @@ function CareList({ d, care, canApprove, onApprove }: { d: CourseToday; care: Ca
 }
 
 function reasonText(t: TFunction, r: HelpReason) {
+  if (r.code === "absent_often") return t("th_rAbsent", { n: r.n });
   if (r.code === "low_score") return t("th_rLow", { n: r.n });
   if (r.code === "score_down") return t("th_rDown");
   if (r.code === "no_photo") return r.n == null ? t("th_rNoPhotoEver") : t("th_rNoPhoto", { n: r.n });
   return t("th_rDaily", { n: r.n });
 }
-const reasonColor = (r: HelpReason) => (r.code === "low_score" || r.code === "score_down" ? colors.danger : colors.warning);
-const reasonBg = (r: HelpReason) => (r.code === "low_score" || r.code === "score_down" ? colors.dangerDim : colors.warningDim);
+const reasonColor = (r: HelpReason) => (r.code === "low_score" || r.code === "score_down" || r.code === "absent_often" ? colors.danger : colors.warning);
+const reasonBg = (r: HelpReason) => (r.code === "low_score" || r.code === "score_down" || r.code === "absent_often" ? colors.dangerDim : colors.warningDim);
 
 function HeroStat({ value, label }: { value: string; label: string }) {
   return (

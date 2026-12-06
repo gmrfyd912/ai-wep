@@ -26,13 +26,14 @@ export type Tour = { id: string; ver: number; roles: Role[]; titleKey: string; r
 export const TOURS: Tour[] = [
   {
     id: "student.home",
-    ver: 1,
+    ver: 2,
     roles: ["student"],
     titleKey: "tab_home",
     route: "/student",
     steps: [
       { key: "gd_sh_hello" },
       { key: "gd_sh_inbox", spot: "home.inbox" },
+      { key: "gd_sh_attend", spot: "home.attend", since: 2 },
       { key: "gd_sh_eval", spot: "home.eval" },
       { key: "gd_sh_today", spot: "home.today" },
       { key: "gd_sh_practice", spot: "home.practice" },
@@ -302,7 +303,7 @@ function copyTour(from: string, role: Role, route?: string, swap: Record<string,
 TOURS.push(
   {
     id: "teacher.home",
-    ver: 1,
+    ver: 2,
     roles: ["teacher"],
     titleKey: "tab_teacherBoard",
     route: "/teacher",
@@ -310,6 +311,7 @@ TOURS.push(
       { key: "gd_th_hello" },
       { key: "gd_th_inbox", spot: "home.inbox" },
       { key: "gd_th_hero", spot: "tb.hero" },
+      { key: "gd_th_attend", spot: "tb.attend", since: 2 },
       { key: "gd_th_care", spot: "tb.care" },
       { key: "gd_th_quick", spot: "tb.quick" },
       { key: "gd_th_lesson", spot: "tb.lesson" },
@@ -560,4 +562,13 @@ TOURS.push(
   one("teacher.share", ["teacher"], "sl_title", "/share-links", ["gd_sl_helloStaff", "gd_sl_btns"]),
   one("staff.share", ["staff"], "sl_title", "/share-links", ["gd_sl_helloStaff", "gd_sl_btns"]),
   one("admin.share", ["admin"], "sl_title", "/share-links", ["gd_sl_helloStaff", "gd_sl_btns"]),
+  // 출석 체크 (새 기능 4번, 2026-12-06)
+  one("student.attend", ["student"], "at_checkBtn", "/student", ["gd_at_hello", "gd_at_voice"]),
+  one("student.myAttend", ["student"], "at_myTitle", "/my-attendance", ["gd_atm_hello"]),
+  one("teacher.attendTake", ["teacher"], "at_takeTitle", "/teacher", ["gd_att_hello", "gd_att_fix"]),
+  one("admin.attendTake", ["admin"], "at_takeTitle", "/attendance", ["gd_att_hello", "gd_att_fix"]),
+  one("teacher.attendBook", ["teacher"], "at_bookTitle", "/attendance", ["gd_atb_hello", "gd_atb_edit"]),
+  one("staff.attendBook", ["staff"], "at_bookTitle", "/attendance", ["gd_atb_hello"]),
+  one("admin.attendBook", ["admin"], "at_bookTitle", "/attendance", ["gd_atb_hello", "gd_atb_edit"]),
+  one("admin.attendSettings", ["admin"], "at_setTitle", "/manage/attendance", ["gd_ats_hello"]),
 );
