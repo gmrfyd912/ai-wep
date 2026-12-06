@@ -1,13 +1,16 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { Spot } from "@/components/Guide";
 import { LessonQuizRetryCard } from "@/components/LessonQuizRetryCard";
 import { AppButton, Body, Card, Screen, SectionTitle } from "@/components/ui";
-import { answerDaily, getDailyHistory, getMyDaily, reportQuestion, type DailyItem, type MyDaily } from "@/lib/api";
+import { answerDaily, getDailyHistory, getMyDaily, isConnectionError, reportQuestion, type DailyItem, type MyDaily } from "@/lib/api";
+import { onOnline } from "@/lib/netStatus";
+import { useSession } from "@/state/session";
 import { useRoleGuide } from "@/lib/guide";
 import { kindKey } from "@/screens/QuizBank";
 import { textbookError } from "@/screens/TextbookParts";
@@ -15,6 +18,22 @@ import { colors, radius, space } from "@/theme";
 
 const MARK = ["①", "②", "③", "④"];
 const OX = ["O", "X"];
+
+// ---- 약한 와이파이 대비 (박사 승인 2026-12-06) ----
+// 오늘 문제를 받아 두고(끊겨도 그날은 다시 보임), 끊겼을 때 푼 답은 보관했다가 연결되면 보내 채점한다.
+type Held = Record<string, { answer: number | string; lang: string }>;
+const today = () => new Date().toDateString();
+const cacheKey = (uid: string | undefined, lang: string) => `daily_cache:v1:${uid ?? "-"}:${lang}`;
+const heldKey = (uid: string | undefined) => `daily_held:v1:${uid ?? "-"}`;
+
+async function readJson<T>(k: string): Promise<T | null> {
+  try {
+    const raw = await AsyncStorage.getItem(k);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
 
 /** 오늘의 문제: 한 문제씩 풀고 바로 채점·해설, 근거 쪽으로 가기, 신고, 지난 문제 */
 export default function DailyScreen() {
@@ -25,20 +44,83 @@ export default function DailyScreen() {
   const [at, setAt] = useState(0);
   const [mine, setMine] = useState(lang !== "ko"); // 내 언어로 보기
   const [history, setHistory] = useState<{ day: string; items: DailyItem[]; done: number }[] | null>(null);
+  const { user } = useSession();
+  const uid = user?.id;
+  const [held, setHeld] = useState<Held>({});
+  const heldRef = useRef<Held>({});
+  const flushing = useRef(false);
+  const saveHeld = (h: Held) => {
+    heldRef.current = h;
+    setHeld(h);
+    void AsyncStorage.setItem(heldKey(uid), JSON.stringify({ day: today(), held: h })).catch(() => null);
+  };
 
   const load = useCallback(() => {
     getMyDaily(lang)
       .then((d) => {
+        void AsyncStorage.setItem(cacheKey(uid, lang), JSON.stringify({ day: today(), data: d })).catch(() => null);
+        return d;
+      })
+      .catch(async (e) => {
+        // 끊겼으면 오늘 받아 둔 문제로
+        const c = await readJson<{ day: string; data: MyDaily }>(cacheKey(uid, lang));
+        if (c && c.day === today()) return c.data;
+        throw e;
+      })
+      .then((d) => {
         setData(d);
         if (d.ready) {
-          const first = d.items.findIndex((i) => !i.result);
+          const first = d.items.findIndex((i) => !i.result && !heldRef.current[i.id]);
           setAt(first < 0 ? d.items.length : first);
         }
+        void flush();
       })
       .catch((e) => setError(textbookError(t, e)));
-  }, [lang, t]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang, t, uid]);
   useFocusEffect(load);
   useRoleGuide("daily", !!data?.ready);
+
+  // 보관한 답 불러오기 (오늘 것만)
+  useEffect(() => {
+    void readJson<{ day: string; held: Held }>(heldKey(uid)).then((v) => {
+      const h = v && v.day === today() ? v.held : {};
+      heldRef.current = h;
+      setHeld(h);
+    });
+  }, [uid]);
+
+  /** 보관한 답을 보내 채점한다. 다시 끊기면 멈추고 다음에 */
+  const flush = async () => {
+    if (flushing.current || !Object.keys(heldRef.current).length) return;
+    flushing.current = true;
+    try {
+      for (const [qid, h] of Object.entries(heldRef.current)) {
+        try {
+          const it = await answerDaily(qid, h.answer, h.lang);
+          setData((cur) => (cur ? withItem(cur, it) : cur));
+        } catch (e) {
+          if (isConnectionError(e)) return;
+          // 이미 낸 답·날이 바뀐 문제 등: 보관한 답은 버린다
+        }
+        const rest = { ...heldRef.current };
+        delete rest[qid];
+        saveHeld(rest);
+      }
+    } finally {
+      flushing.current = false;
+    }
+  };
+  useEffect(() => {
+    if (!Object.keys(held).length) return;
+    const off = onOnline((v) => v && void flush());
+    const id = setInterval(() => void flush(), 20000);
+    return () => {
+      off();
+      clearInterval(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [held]);
 
   if (error && !data) return <Screen>{<Text style={styles.error}>{error}</Text>}</Screen>;
   if (!data) {
@@ -58,11 +140,7 @@ export default function DailyScreen() {
     );
   }
 
-  const replace = (item: DailyItem) => {
-    const items = data.items.map((x) => (x.id === item.id ? item : x));
-    const answered = items.filter((x) => x.result);
-    setData({ ...data, items, done: answered.length, score: answered.reduce((s, x) => s + (x.result?.score ?? 0), 0) });
-  };
+  const replace = (item: DailyItem) => setData(withItem(data, item));
 
   const finished = data.done >= data.total;
   const showHistory = async () => {
@@ -110,9 +188,12 @@ export default function DailyScreen() {
           lang={lang}
           bookId={data.book_id}
           onAnswered={replace}
+          held={held[data.items[at].id]?.answer}
+          onHold={(answer) => saveHeld({ ...heldRef.current, [data.items[at].id]: { answer, lang } })}
           onNext={() => {
-            const next = data.items.findIndex((x, i) => i > at && !x.result);
-            const any = data.items.findIndex((x) => !x.result);
+            const open = (x: DailyItem) => !x.result && !held[x.id];
+            const next = data.items.findIndex((x, i) => i > at && open(x));
+            const any = data.items.findIndex(open);
             setAt(next >= 0 ? next : any >= 0 ? any : data.items.length);
           }}
         />
@@ -166,6 +247,13 @@ export default function DailyScreen() {
   );
 }
 
+function withItem(data: MyDaily, item: DailyItem): MyDaily {
+  if (!data.ready) return data;
+  const items = data.items.map((x) => (x.id === item.id ? item : x));
+  const answered = items.filter((x) => x.result);
+  return { ...data, items, done: answered.length, score: answered.reduce((s, x) => s + (x.result?.score ?? 0), 0) };
+}
+
 function dotColor(it: DailyItem) {
   const r = it.result;
   if (!r || r.graded_by === "missed") return colors.border;
@@ -207,6 +295,8 @@ function QuestionCard({
   bookId,
   onAnswered,
   onNext,
+  held,
+  onHold,
 }: {
   item: DailyItem;
   index: number;
@@ -215,6 +305,9 @@ function QuestionCard({
   bookId: string;
   onAnswered: (it: DailyItem) => void;
   onNext: () => void;
+  /** 끊겼을 때 보관한 답 (연결되면 채점) */
+  held?: number | string;
+  onHold: (answer: number | string) => void;
 }) {
   const { t } = useTranslation();
   const [text, setText] = useState("");
@@ -233,7 +326,8 @@ function QuestionCard({
     try {
       onAnswered(await answerDaily(item.id, answer, lang));
     } catch (e) {
-      setError(textbookError(t, e));
+      if (isConnectionError(e)) onHold(answer);
+      else setError(textbookError(t, e));
     } finally {
       setBusy(false);
     }
@@ -273,10 +367,11 @@ function QuestionCard({
             return (
               <Pressable
                 key={i}
-                disabled={!!r || busy}
+                disabled={!!r || busy || held != null}
                 onPress={() => send(i)}
                 style={({ pressed }) => [
                   styles.choice,
+                  !r && held === i && { borderColor: colors.primary, backgroundColor: colors.primaryDim },
                   isRight && { borderColor: colors.success, backgroundColor: "rgba(34,197,94,0.15)" },
                   isWrongPick && { borderColor: colors.danger, backgroundColor: "rgba(239,68,68,0.15)" },
                   pressed && { opacity: 0.7 },
@@ -300,10 +395,11 @@ function QuestionCard({
             return (
               <Pressable
                 key={m}
-                disabled={!!r || busy}
+                disabled={!!r || busy || held != null}
                 onPress={() => send(i)}
                 style={({ pressed }) => [
                   styles.oxBtn,
+                  !r && held === i && { borderColor: colors.primary, backgroundColor: colors.primaryDim },
                   isRight && { borderColor: colors.success, backgroundColor: "rgba(34,197,94,0.15)" },
                   isWrongPick && { borderColor: colors.danger, backgroundColor: "rgba(239,68,68,0.15)" },
                   pressed && { opacity: 0.7 },
@@ -316,7 +412,18 @@ function QuestionCard({
         </View>
       ) : null}
 
-      {typed && !r ? (
+      {!r && held != null ? (
+        <View style={styles.heldBox}>
+          <Ionicons name="cloud-upload-outline" size={18} color={colors.primaryText} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[styles.body, { color: colors.primaryText, fontWeight: "700" }]}>{t("dq_held")}</Text>
+            {typed ? <Text style={styles.small}>{t("dq_myAnswer")}: {String(held)}</Text> : null}
+          </View>
+        </View>
+      ) : null}
+      {!r && held != null ? <AppButton label={t("dq_next")} variant="secondary" icon="arrow-forward-outline" onPress={onNext} /> : null}
+
+      {typed && !r && held == null ? (
         <>
           <TextInput
             value={text}
@@ -434,6 +541,7 @@ function Banner({ color, bg, icon, text }: { color: string; bg: string; icon: ke
 }
 
 const styles = StyleSheet.create({
+  heldBox: { flexDirection: "row", gap: 8, alignItems: "center", backgroundColor: colors.primaryDim, borderRadius: radius.sm, padding: space.sm },
   error: { color: colors.danger },
   dots: { flexDirection: "row", alignItems: "center", gap: space.sm },
   dot: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", borderWidth: 2 },

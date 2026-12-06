@@ -184,6 +184,7 @@ function SubLine({
               <Text style={[styles.pillText, { color: fg }]}>{t(`as_status_${x.eval_status}`)}</Text>
             </View>
             {x.specimen_no ? <Text style={styles.small}>{t("as_specimenN", { n: x.specimen_no })}</Text> : null}
+            {x.late ? <Text style={[styles.small, { color: colors.warning, fontWeight: "700" }]}>{t("ob_lateArrived")}</Text> : null}
           </View>
           <Text style={styles.small}>
             {t("as_ai")} {x.ai_score ?? t("as_ai_none")}

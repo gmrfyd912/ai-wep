@@ -14,6 +14,7 @@ import { GuideHelpButton, GuideOverlay } from "@/components/Guide";
 import { loadGuides } from "@/lib/guide";
 import { WakeListener } from "@/components/WakeListener";
 import { LiveOxPopup } from "@/components/LiveOxPopup";
+import { OfflineBar } from "@/components/OfflineBar";
 import { Logo } from "@/components/Logo";
 import { headerOptions } from "@/components/ui";
 import { preloadYard } from "@/game/yardPreload";
@@ -129,6 +130,7 @@ function RootStack() {
       <Stack.Screen name="lesson-report" options={{ title: t("lr_screenTitle") }} />
       <Stack.Screen name="lesson-note" options={{ title: t("lr_noteScreen") }} />
       <Stack.Screen name="inbox" options={{ title: t("ib_title") }} />
+      <Stack.Screen name="outbox" options={{ title: t("ob_title") }} />
       <Stack.Screen name="my-assess" options={{ title: t("as_my_title") }} />
       <Stack.Screen name="assess/index" options={{ title: t("as_manage_title") }} />
       <Stack.Screen name="assess/eval/[id]" options={{ title: t("as_eval_title") }} />
@@ -152,6 +154,8 @@ function RootStack() {
     <WakeListener />
     {/* 설치용 앱: 새 버전 안내 · 새 앱 설치 화면 (Expo Go·웹에서는 아무것도 안 함) */}
     <AppUpdateGate />
+    {/* 약한 와이파이 대비: 끊김 띠 + 보낼 사진함 자동 올리기 */}
+    <OfflineBar />
     </>
   );
 }

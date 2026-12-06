@@ -25,6 +25,7 @@ export const INBOX_ICON: Record<InboxKind, IconName> = {
   late_mark: "help-circle-outline",
   backup_failed: "cloud-offline-outline",
   purge_soon: "time-outline",
+  photo_done: "cloud-done-outline",
 };
 const PREVIEW = 3; // 홈 카드에 미리 보여 줄 줄 수
 
@@ -48,7 +49,7 @@ export function goInbox(it: InboxItem, role?: string): boolean {
   else if (it.kind === "quiz_pending" || it.kind === "quiz_report") router.push({ pathname: "/lesson-summary-edit", params: { sid: it.ref_id } });
   else if (it.kind === "tutor_report") router.push("/manage/tutor-reports");
   else if (it.kind === "late_mark") router.push({ pathname: "/lesson-report", params: { lesson: it.ref_id } });
-  else if (it.kind === "practice_photo") router.push({ pathname: "/result/[id]", params: { id: it.ref_id } });
+  else if (it.kind === "practice_photo" || it.kind === "photo_done") router.push({ pathname: "/result/[id]", params: { id: it.ref_id } });
   else if (it.kind === "signup" && role === "admin") router.push("/manage/members");
   else if (it.kind === "backup_failed") router.push("/admin");
   else if (it.kind === "purge_soon") router.push({ pathname: "/manage/member/[id]", params: { id: it.ref_id } });
