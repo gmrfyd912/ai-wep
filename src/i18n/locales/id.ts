@@ -4079,7 +4079,7 @@ const id: Translation = {
   ce_setNotify: "Kirim notifikasi D-7, D-3, D-1",
   ce_setHelpDays: "Beri tahu guru soal 'Perlu bantuan' (berapa hari sebelum ujian)",
   ce_setHelpHint: "Peserta 'Perlu bantuan' menjelang ujian ditambahkan ke daftar tugas guru.",
-  ce_setReward: "Hadiah {{name}} saat lulus",
+  ce_setReward: "Hadiah '{{name}}' saat lulus",
   ce_setRewardSteel: "Baja saat lulus",
   ce_tblTitle: "Tabel jenis ujian",
   ce_tblIntro: "Jenis ujian dari aturan klas. Tabel ini hanya disimpan di server dan tidak publik.",

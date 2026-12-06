@@ -4079,7 +4079,7 @@ const vi: Translation = {
   ce_setNotify: "Gửi thông báo D-7, D-3, D-1",
   ce_setHelpDays: "Báo giáo viên về 'Cần giúp' (trước kỳ thi mấy ngày)",
   ce_setHelpHint: "Học viên 'Cần giúp' khi gần ngày thi sẽ được đưa vào việc cần xem của giáo viên.",
-  ce_setReward: "Thưởng {{name}} khi đỗ",
+  ce_setReward: "Thưởng '{{name}}' khi đỗ",
   ce_setRewardSteel: "Thép khi đỗ",
   ce_tblTitle: "Bảng loại bài thi",
   ce_tblIntro: "Các loại bài thi theo quy định đăng kiểm. Bảng này chỉ lưu trên máy chủ, không công khai.",

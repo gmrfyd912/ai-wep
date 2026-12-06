@@ -4079,7 +4079,7 @@ const fil: Translation = {
   ce_setNotify: "Magpadala ng abiso D-7, D-3, D-1",
   ce_setHelpDays: "Abisuhan ang guro sa 'Kailangan ng tulong' (ilang araw bago ang test)",
   ce_setHelpHint: "Idinadagdag sa to-do ng guro ang mga trainee na 'Kailangan ng tulong' kapag malapit na ang test.",
-  ce_setReward: "Gantimpala sa {{name}} kapag pumasa",
+  ce_setReward: "Gantimpala sa '{{name}}' kapag pumasa",
   ce_setRewardSteel: "Steel kapag pumasa",
   ce_tblTitle: "Talaan ng uri ng test",
   ce_tblIntro: "Mga uri ng test mula sa class rules. Sa server lang ito naka-save at hindi pampubliko.",

@@ -4092,7 +4092,7 @@ const ko = {
   ce_setNotify: "시험 D-7·D-3·D-1 알림 보내기",
   ce_setHelpDays: "도움 필요 교사 알림 (시험 며칠 전부터)",
   ce_setHelpHint: "시험이 가까운데 '도움 필요'인 교육생을 선생님의 확인할 일에 올려요.",
-  ce_setReward: "합격하면 {{name}} 보상",
+  ce_setReward: "합격하면 '{{name}}' 보상",
   ce_setRewardSteel: "합격 강판",
   ce_tblTitle: "시험 종류 표",
   ce_tblIntro: "선급 규정의 시험 종류예요. 이 표는 서버에만 저장되고 공개되지 않아요.",

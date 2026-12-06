@@ -4079,7 +4079,7 @@ const en: Translation = {
   ce_setNotify: "Send D-7, D-3, D-1 test alerts",
   ce_setHelpDays: "Alert teacher about 'Needs help' (days before test)",
   ce_setHelpHint: "Trainees marked 'Needs help' close to the test are added to the teacher's to-do list.",
-  ce_setReward: "{{name}} reward for passing",
+  ce_setReward: "'{{name}}' reward for passing",
   ce_setRewardSteel: "Steel for passing",
   ce_tblTitle: "Test type table",
   ce_tblIntro: "Test types from the class rules. This table is stored only on the server and is not public.",

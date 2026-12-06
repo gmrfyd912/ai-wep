@@ -4079,7 +4079,7 @@ const uz: Translation = {
   ce_setNotify: "D-7, D-3, D-1 bildirishnomalarini yuborish",
   ce_setHelpDays: "'Yordam kerak' haqida o'qituvchiga xabar (imtihondan necha kun oldin)",
   ce_setHelpHint: "Imtihon yaqin bo'lganda 'Yordam kerak' o'quvchilar o'qituvchining ko'riladigan ishlariga qo'shiladi.",
-  ce_setReward: "O'tganda {{name}} mukofoti",
+  ce_setReward: "O'tganda '{{name}}' mukofoti",
   ce_setRewardSteel: "O'tganda po'lat",
   ce_tblTitle: "Imtihon turlari jadvali",
   ce_tblIntro: "Klass qoidalaridagi imtihon turlari. Bu jadval faqat serverda saqlanadi va ochiq emas.",

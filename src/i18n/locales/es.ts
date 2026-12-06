@@ -4079,7 +4079,7 @@ const es: Translation = {
   ce_setNotify: "Enviar avisos D-7, D-3, D-1",
   ce_setHelpDays: "Avisar al profesor de 'Necesita ayuda' (días antes)",
   ce_setHelpHint: "Los alumnos con 'Necesita ayuda' cerca del examen se agregan a los pendientes del profesor.",
-  ce_setReward: "Premio de {{name}} al aprobar",
+  ce_setReward: "Premio de '{{name}}' al aprobar",
   ce_setRewardSteel: "Acero al aprobar",
   ce_tblTitle: "Tabla de tipos de examen",
   ce_tblIntro: "Tipos de examen de las reglas de clasificación. Esta tabla se guarda solo en el servidor y no es pública.",
