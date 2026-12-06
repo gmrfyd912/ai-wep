@@ -91,6 +91,7 @@ export default function AssessManage() {
       <Spot id="as.sheet" style={{ gap: space.md }}>
       <AppButton label={t("as_sheet_open")} icon="grid-outline" variant="secondary" onPress={() => router.push({ pathname: "/assess/sheet", params: { course: d.course.id } })} />
       <AppButton label={t("fin_open")} icon="ribbon-outline" variant="secondary" onPress={() => router.push({ pathname: "/assess/final", params: { course: d.course.id } })} />
+      <AppButton label={t("pf_courseTitle")} icon="briefcase-outline" variant="secondary" onPress={() => router.push({ pathname: "/portfolio-course", params: { course: d.course.id } })} />
       </Spot>
 
       {/* 이론 시험 */}

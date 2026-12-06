@@ -33,6 +33,7 @@ export default function StaffHome() {
       ) : null}
       <ListRow icon="calendar-outline" title={t("at_bookTitle")} desc={t("at_bookDesc")} onPress={() => router.push("/attendance")} />
       <ListRow icon="ribbon-outline" title={t("ce_title")} desc={t("ce_manageDesc")} onPress={() => router.push("/cert-course")} />
+      <ListRow icon="briefcase-outline" title={t("pf_courseTitle")} desc={t("pf_courseDesc")} onPress={() => router.push("/portfolio-course")} />
       <ListRow icon="podium-outline" title={t("sb_title")} desc={t("sb_desc")} onPress={() => router.push("/study-board")} />
       <ListRow icon="share-social-outline" title={t("sl_title")} desc={t("sl_rowDesc")} onPress={() => router.push("/share-links")} />
     </Screen>

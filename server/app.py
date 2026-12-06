@@ -72,6 +72,7 @@ import glossary
 import privacy
 import attendance
 import cert
+import portfolio
 import push
 import assessment
 import exam
@@ -137,6 +138,7 @@ app.include_router(glossary.router)
 app.include_router(privacy.router)
 app.include_router(attendance.router)
 app.include_router(cert.router)
+app.include_router(portfolio.router)
 # 너무 오래된 설치본(최소 설치본 번호 미만)의 요청은 426 으로 돌려보낸다 (app_version.py)
 app.middleware("http")(app_version.guard)
 

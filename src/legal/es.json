@@ -20,6 +20,7 @@
         ["Generado durante el uso", "Conversaciones con Weldy (asistente de IA), marcas de 'No entiendo', texto y resúmenes de subtítulos de clase (la voz del profesor convertida en texto)", "Responder preguntas, subtítulos de clase, traducción, repaso", "Prestación del servicio de formación"],
         ["Generado durante el uso", "Registro de asistencia (hora de marcado; presente, tarde, ausente, salió antes, justificado; motivo escrito por el profesor)", "Gestión de asistencia, hoja de asistencia", "Prestación del servicio de formación"],
         ["Generado durante el uso", "Registro de exámenes de clasificación (tipo y fecha; aprobado o reprobado por posición; etapa y defectos; nota del profesor)", "Preparación y resultados del examen de clasificación", "Prestación del servicio de formación"],
+        ["Generado durante el uso", "Portafolio de formación (fotos elegidas, recomendación del instructor y su traducción al inglés, dirección de verificación y fecha de emisión, enlace desactivado)", "PDF de portafolio para empleo; verificación QR por empresas (solo nombre, curso, período y calificaciones)", "Prestar el servicio de formación"],
         ["Recogido automáticamente", "Hora de acceso, ID del dispositivo, token de notificaciones, idioma de la app", "Mantener la sesión, notificaciones, evitar abusos", "Prestación del servicio de formación"],
         ["Consentimiento opcional", "Usar mis fotos de soldadura para entrenar la IA", "Mejorar la detección del cordón (sin nombres)", "Consentimiento"]
       ],

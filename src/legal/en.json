@@ -20,6 +20,7 @@
         ["Created while using", "Chats with Weldy (AI helper), 'I don't understand' marks, class caption text and summaries (the teacher's voice turned into text)", "Answering questions, class captions, translation, review", "Providing the training service"],
         ["Created while using", "Attendance records (check-in time; present, late, absent, left early or excused; reason written by the teacher)", "Attendance management, attendance sheet", "Providing the training service"],
         ["Created while using", "Class welder test records (test type and date; pass or fail by position; failed stage and defects; teacher's note)", "Class welder test preparation and results", "Providing the training service"],
+        ["Created while using", "Training portfolio (chosen photos, teacher's recommendation and its English translation, verification address and issue date, link off setting)", "Job portfolio PDF; employers' QR check (shows only name, course, period and qualifications)", "Providing the training service"],
         ["Collected automatically", "Access times, device ID, notification token, app language", "Keeping you logged in, notifications, preventing misuse", "Providing the training service"],
         ["Optional consent", "Using my weld photos for AI training", "Making bead detection more accurate (no names included)", "Consent"]
       ],

@@ -20,6 +20,7 @@
         ["Dibuat saat digunakan", "Obrolan dengan Weldy (asisten AI), tanda 'Saya tidak paham', teks dan ringkasan teks kelas (suara guru diubah menjadi teks)", "Menjawab pertanyaan, teks kelas, terjemahan, ulasan", "Penyediaan layanan pelatihan"],
         ["Dibuat saat digunakan", "Catatan absensi (waktu absen; hadir, terlambat, absen, pulang awal, izin; alasan yang ditulis guru)", "Pengelolaan absensi, daftar absensi", "Penyediaan layanan pelatihan"],
         ["Dibuat saat digunakan", "Catatan ujian klas (jenis dan tanggal; lulus atau tidak per posisi; tahap gagal dan cacat; catatan guru)", "Persiapan dan hasil ujian klas", "Penyediaan layanan pelatihan"],
+        ["Dibuat saat digunakan", "Portofolio pelatihan (foto pilihan, rekomendasi instruktur dan terjemahan Inggrisnya, alamat verifikasi dan tanggal terbit, pengaturan tautan nonaktif)", "PDF portofolio kerja; cek QR oleh perusahaan (hanya nama, kursus, masa dan kualifikasi)", "Menyediakan layanan pelatihan"],
         ["Dikumpulkan otomatis", "Waktu akses, ID perangkat, token notifikasi, bahasa aplikasi", "Tetap masuk, notifikasi, mencegah penyalahgunaan", "Penyediaan layanan pelatihan"],
         ["Persetujuan opsional", "Menggunakan foto las saya untuk pelatihan AI", "Meningkatkan akurasi deteksi manik las (tanpa nama)", "Persetujuan"]
       ],
