@@ -197,6 +197,8 @@ def main():
     assert ("2026-12-18", "수료식") in [(x["day"], x["title"]) for x in s3sch["items"]]
     assert all(x["title"] != "배관 6G 실습" for x in s3sch["items"])
     assert c.get("/schedule?start=2026-12-01&end=2027-03-01", headers=S1).status_code == 400
+    assert c.get(f"/schedule/{ev1}", headers=T1).json()["weekly"] is True
+    assert c.get(f"/schedule/{ev1}", headers=S1).status_code == 403
     assert c.put(f"/schedule/{ev1}", headers=T2, json={**base, "kind": "class", "course_ids": [c1]}).status_code == 403
 
     # 14) 휴일: 안전 점검 시설 알림을 쉬고, 출석 받기는 한 번 더 묻는다

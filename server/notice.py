@@ -338,7 +338,8 @@ def publish(n):
     if not ids:
         return True
     try:
-        inbox.add(ids, "notice", n["id"], n["title"], {"important": bool(n.get("important"))})
+        trt = {k: v.get("title") for k, v in (n.get("tr") or {}).items() if v.get("title")}
+        inbox.add(ids, "notice", n["id"], n["title"], {"important": bool(n.get("important")), "tr": trt})
     except Exception as e:  # noqa: BLE001
         print("[notice] 확인할 일 실패", str(e)[:150], flush=True)
     names = {k: _title_in(n, k) for k in LANGS}
@@ -478,15 +479,32 @@ def _courses_named(ids):
     return [{"id": c["id"], "name": c["name"]} for c in store.select("courses", {"id": _in(ids), "select": "id,name"})]
 
 
+def _for_me(user, n):
+    """내가 받는 사람인지 (쓴 사람, 관리로 보는 행정·관리자는 아님)."""
+    if n.get("created_by") == user["id"]:
+        return False
+    s = n.get("scope")
+    if user["role"] in ("admin", "staff") and s in ("courses", "students"):
+        return False
+    if s == "students":
+        return user["role"] == "student"
+    if s == "staff":
+        return user["role"] != "student"
+    return True
+
+
 def _brief(n, user, reads=None, names=None):
     r = (reads or {}).get(n["id"]) or {}
+    mine = _for_me(user, n)
     return {"id": n["id"], "scope": n["scope"], "course_ids": n.get("course_ids") or [], "title": n["title"],
             "body": n.get("body") or "", "tr": n.get("tr") or {}, "pinned": bool(n.get("pinned")),
             "important": bool(n.get("important")), "publish_at": n["publish_at"], "ends_on": n.get("ends_on"),
             "published": bool(n.get("published")), "photos": len(n.get("photos") or []), "has_file": bool(n.get("file")),
             "created_by": n.get("created_by"), "author": (names or {}).get(n.get("created_by"), ""),
-            "created_at": n.get("created_at"), "seen": bool(r.get("seen_at")) or n.get("created_by") == user["id"],
-            "acked": bool(r.get("ack_at")), "can_edit": _can_edit(user, n)}
+            "created_at": n.get("created_at"), "seen": bool(r.get("seen_at")) or not mine,
+            "acked": bool(r.get("ack_at")), "can_edit": _can_edit(user, n),
+            # 아직 할 일: 안 봤거나, 중요 공지인데 [확인했어요]를 안 눌렀음 (받는 사람일 때만)
+            "unread": mine and (not r.get("seen_at") or (bool(n.get("important")) and not r.get("ack_at")))}
 
 
 def _visible(user, past=False, limit=200):
@@ -877,6 +895,17 @@ def _event(eid):
     return rows[0]
 
 
+@router.get("/schedule/{eid}")
+def get_event(eid: str, user=Depends(accounts.current_user)):
+    """고치기 화면용 일정 하나 (쓴 사람·관리자)."""
+    _need_on()
+    e = _event(eid)
+    if not _can_edit(user, e):
+        _err(403, "forbidden")
+    return {k: e.get(k) for k in ("id", "kind", "title", "note", "day", "end_day", "start_time", "end_time", "place",
+                                  "course_ids", "weekly", "until", "notice_id", "remind")}
+
+
 @router.put("/schedule/{eid}")
 def update_event(eid: str, body: EventBody, user=Depends(accounts.current_user)):
     _need_on()
@@ -915,7 +944,7 @@ def home(user=Depends(accounts.current_user)):
     rows = _visible(user, limit=60)
     reads = _reads_of(user, [n["id"] for n in rows])
     items = [_brief(n, user, reads) for n in rows if _when(n["publish_at"]) <= _now()]
-    unread = [x for x in items if not x["seen"] or (x["important"] and not x["acked"] and x["created_by"] != user["id"])]
+    unread = [x for x in items if x["unread"]]
     top = [x for x in items if x["pinned"]][:2]
     show = top + [x for x in unread if x not in top]
     today = _today()

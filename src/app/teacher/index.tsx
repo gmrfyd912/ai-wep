@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { InboxCard } from "@/components/InboxCard";
+import { NoticeHomeCard } from "@/components/Notice";
 import { Chips, EmptyView, ListRow, Screen } from "@/components/ui";
 import { useSession } from "@/state/session";
 import { TeacherBoard } from "@/screens/TeacherBoard";
@@ -21,6 +22,7 @@ export default function TeacherHome() {
     return (
       <Screen>
         <InboxCard />
+        <NoticeHomeCard />
         <EmptyView icon="people-outline" text={t("board_noCourses")} />
         <ListRow icon="share-social-outline" title={t("sl_title")} desc={t("sl_rowDesc")} onPress={() => router.push("/share-links")} />
       </Screen>
@@ -31,6 +33,7 @@ export default function TeacherHome() {
       <Spot id="home.inbox">
         <InboxCard />
       </Spot>
+      <NoticeHomeCard />
       {courses.length > 1 ? (
         <Chips options={courses.map((c) => ({ value: c.id, label: c.name }))} value={courseId} onChange={setCourseId} />
       ) : null}

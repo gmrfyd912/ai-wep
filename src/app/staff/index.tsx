@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 
 import { InboxCard } from "@/components/InboxCard";
+import { NoticeHomeCard } from "@/components/Notice";
 import { ListRow, Screen, SectionTitle } from "@/components/ui";
 import { canManage } from "@/lib/api";
 import { useSession } from "@/state/session";
@@ -19,6 +20,7 @@ export default function StaffHome() {
       <Spot id="home.inbox">
         <InboxCard />
       </Spot>
+      <NoticeHomeCard />
       <Spot id="st.courses">
         <CourseCards summary />
       </Spot>
@@ -31,6 +33,7 @@ export default function StaffHome() {
       {canManage(user, "manage_members") ? (
         <ListRow icon="people-outline" title={t("admin_members")} desc={t("admin_membersDesc")} onPress={() => router.push("/manage/members")} />
       ) : null}
+      <ListRow icon="megaphone-outline" title={t("nb_title")} desc={t("nb_desc")} onPress={() => router.push("/notices")} />
       <ListRow icon="calendar-outline" title={t("at_bookTitle")} desc={t("at_bookDesc")} onPress={() => router.push("/attendance")} />
       <ListRow icon="shield-checkmark-outline" title={t("sf_courseTitle")} desc={t("sf_courseDesc")} onPress={() => router.push("/safety-course")} />
       <ListRow icon="ribbon-outline" title={t("ce_title")} desc={t("ce_manageDesc")} onPress={() => router.push("/cert-course")} />

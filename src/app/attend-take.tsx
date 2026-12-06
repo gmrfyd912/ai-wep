@@ -13,6 +13,7 @@ import {
   closeAttend,
   editAttendMark,
   getAttendSession,
+  NetworkError,
   startAttend,
   type AttendRosterRow,
   type AttendSessionView,
@@ -33,6 +34,7 @@ export default function AttendTake() {
   const [err, setErr] = useState("");
   const [left, setLeft] = useState(0);
   const [edit, setEdit] = useState<string | null>(null);
+  const [holiday, setHoliday] = useState("");   // 공지·일정 게시판에서 오늘을 휴일·휴강으로 정함 → 한 번 묻는다
   useRoleGuide("attendTake", !!d);
 
   // course 로 왔으면 출석 열기
@@ -40,7 +42,10 @@ export default function AttendTake() {
     if (sid || typeof params.course !== "string") return;
     startAttend(params.course)
       .then((s) => setSid(s.id))
-      .catch((e) => setErr(t(attendErrorKey(e).key as "error_network")));
+      .catch((e) => {
+        if (e instanceof NetworkError && e.detail?.code === "holiday") setHoliday(String((e.detail as { name?: string }).name ?? ""));
+        else setErr(t(attendErrorKey(e).key as "error_network"));
+      });
   }, [params.course, sid, t]);
 
   const load = useCallback(() => {
@@ -80,6 +85,28 @@ export default function AttendTake() {
     return () => clearInterval(id);
   }, [open]);
 
+  if (holiday && !sid && typeof params.course === "string") {
+    const cid = params.course;
+    return (
+      <Screen>
+        <Card style={{ gap: space.md }}>
+          <Ionicons name="sunny-outline" size={32} color={colors.warning} />
+          <Text style={styles.holiday}>{t("nb_attendHoliday", { name: holiday })}</Text>
+          <AppButton
+            label={t("nb_attendAnyway")}
+            icon="hand-right-outline"
+            onPress={() =>
+              startAttend(cid, true).then(
+                (s) => setSid(s.id),
+                (e) => setErr(t(attendErrorKey(e).key as "error_network")),
+              )
+            }
+          />
+          {err ? <Text style={{ color: colors.danger }}>{err}</Text> : null}
+        </Card>
+      </Screen>
+    );
+  }
   if (err && !d) return <ErrorRetry text={err} onRetry={load} />;
   if (!d) return <LoadingView />;
 
@@ -200,6 +227,7 @@ function EditRow({ sid, s, onDone }: { sid: string; s: AttendRosterRow; onDone: 
 }
 
 const styles = StyleSheet.create({
+  holiday: { color: colors.text, fontSize: font.body, fontWeight: "700", lineHeight: 22 },
   codeCard: { alignItems: "center", gap: space.xs, backgroundColor: colors.header, paddingVertical: space.xl },
   course: { color: "#C9D2E6", fontSize: font.sub },
   codeLabel: { color: colors.headerText, fontSize: font.body, fontWeight: "700" },
