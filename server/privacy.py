@@ -28,7 +28,7 @@ EXPORT_CAP = 5000     # 표 하나에서 받을 최대 줄 수
 # 내 정보 내려받기에 넣는 표 (user_id 칸이 있는 표)
 EXPORT_TABLES = ("submissions", "comments", "reactions", "daily_answers", "tutor_messages", "question_reports",
                  "exam_results", "assessment_scores", "final_reports", "live_ox_answers", "lesson_marks",
-                 "lesson_quiz_answers", "textbook_progress", "game_bases", "consent_log", "attendance_marks", "portfolios", "safety_ppe", "safety_reports")
+                 "lesson_quiz_answers", "textbook_progress", "game_bases", "consent_log", "attendance_marks", "portfolios", "safety_ppe", "safety_reports", "notice_reads")
 HIDE = {"password_hash", "login_key", "token_hash", "device_id", "push_token"}
 
 

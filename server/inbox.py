@@ -4,6 +4,7 @@
 - 교육생: 보관했다 올린 실습 사진의 분석이 끝났다(photo_done), 수업 요약(복습 문제 포함)이 왔다, 선생님의 보충 설명이 왔다, 선생님이 내 복습 문제 답을 채점했다, 돌발 OX 결과가 나왔다
 - 교사: 복습 문제에 채점할 답이 생겼다, 교육생이 복습 문제가 이상하다고 알렸다, 우리 반에 가입 신청이 왔다, 우리 반 교육생이 실습 사진을 올렸다, 우리 반 교육생이 출석 받은 날 2일 연속 결석했다(absent_streak), 끝난 수업의 자막에 "모르겠어요" 표시가 새로 생겼다
 - 선급 시험: 시험이 며칠 안 남았는데 준비 상태가 '도움 필요'인 교육생(cert_help, 교사) · 시험 결과가 나왔다(cert_result, 교육생)
+- 공지·일정 게시판: 나에게 새 공지가 올라왔다(notice, 공지를 열거나 중요 공지 [확인했어요]를 누르면 없어짐)
 - 관리자: 가입 신청이 왔다, 웰디의 답이 이상하다는 신고가 왔다, 자료 백업(또는 되살리기 시험)이 실패했다 (tools/backup/backup.py 가 직접 쌓음)
 같은 일(사람·종류·대상이 같음)은 한 줄만 둔다: 이미 있으면 다시 안 본 것으로 되돌리고 맨 위로 올린다.
 쌓는 쪽은 inbox.add(...) 만 부르면 된다. 실패해도(표가 아직 없어도) 원래 하던 일은 그대로 된다.
@@ -22,7 +23,7 @@ router = APIRouter()
 ID_RE = re.compile(r"^[0-9a-fA-F-]{36}$")
 KINDS = ("lesson_summary", "lesson_note", "quiz_scored", "quiz_pending", "quiz_report", "signup", "tutor_report",
          "practice_photo", "ox_result", "late_mark", "backup_failed", "purge_soon", "photo_done",
-         "absent_streak", "safety_open_miss", "safety_close_miss", "safety_ppe_missing", "safety_report", "cert_help", "cert_result")
+         "absent_streak", "safety_open_miss", "safety_close_miss", "safety_ppe_missing", "safety_report", "cert_help", "cert_result", "notice")
 SHOW_MAX = 100     # 한 번에 보여 줄 줄 수 (예시 값)
 KEEP_DAYS = 30     # 이보다 오래된 줄은 안 보여 준다 (예시 값)
 

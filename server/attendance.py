@@ -277,13 +277,19 @@ def _brief(s, now=None):
 
 
 @router.post("/attendance/courses/{cid}/start")
-def start(cid: str, user=Depends(accounts.current_user)):
-    """[출석 받기]: 열린 출석이 있으면 그것을, 없으면 새로 연다. 반 교육생 휴대폰에 알림."""
+def start(cid: str, force: int = 0, user=Depends(accounts.current_user)):
+    """[출석 받기]: 열린 출석이 있으면 그것을, 없으면 새로 연다. 반 교육생 휴대폰에 알림.
+    공지·일정 게시판에서 오늘을 휴일·휴강으로 정했으면 한 번 묻는다 (409 holiday → 앱이 [그래도 받기] 하면 force=1)."""
     _need_on()
     if not ID_RE.match(cid) or not _can_teach(user, cid):
         _err(403, "forbidden")
     now = _now()
     s = _open_of(cid, now)
+    if not s and not force:
+        import notice
+        hol = notice.is_holiday(_today(now), cid)
+        if hol:
+            _err(409, "holiday", name=hol)
     if not s:
         st = settings()
         s = store.insert_rows("attendance_sessions", {
