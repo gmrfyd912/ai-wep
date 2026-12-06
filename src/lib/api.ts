@@ -3214,11 +3214,12 @@ export const makeLessonWeekReport = (courseId: string) => request<LessonWeekRepo
 
 // ---- 홈 맨 위 "확인할 일" ----
 export type InboxKind =
-  | "lesson_summary" | "lesson_note" | "quiz_scored" | "quiz_pending" | "quiz_report" | "signup" | "tutor_report" | "practice_photo" | "ox_result" | "late_mark" | "backup_failed" | "purge_soon" | "photo_done" | "absent_streak";
+  | "lesson_summary" | "lesson_note" | "quiz_scored" | "quiz_pending" | "quiz_report" | "signup" | "tutor_report" | "practice_photo" | "ox_result" | "late_mark" | "backup_failed" | "purge_soon" | "photo_done" | "absent_streak"
+  | "cert_help" | "cert_result";
 export type InboxOxQ = { question: string; answer: number; explanation?: string; tr?: Record<string, { question?: string | null; explanation?: string | null }> };
 export type InboxItem = {
   id: string; kind: InboxKind; ref_id: string; name: string; created_at: string | null;
-  data: { quiz?: number; role?: string; n?: number; answered?: number; correct?: number; mine?: (number | null)[]; qs?: InboxOxQ[]; at?: string; delete_on?: string };
+  data: { quiz?: number; role?: string; n?: number; answered?: number; correct?: number; mine?: (number | null)[]; qs?: InboxOxQ[]; at?: string; delete_on?: string; exam_id?: string; test_no?: string; days?: number; result?: string };
 };
 export const getInbox = () => request<{ count: number; items: InboxItem[] }>("/inbox", {}, 20000);
 export const seenInbox = (id: string) => request<{ ok: boolean }>(`/inbox/${id}/seen`, { method: "POST" });
@@ -3289,4 +3290,119 @@ export function attendErrorKey(e: unknown): { key: string; seconds?: number } {
     return { key: `at_err_${String(e.detail.code).slice(7)}`, seconds: Number((e.detail as { seconds?: number }).seconds) || 0 };
   }
   return { key: "error_network" };
+}
+
+// ---- 선급 시험 준비 (새 기능 5번, 박사 승인 2026-12-06) ----
+export type CertLevel = "help" | "few" | "soon" | "ready" | "no_rules";
+export type CertStage = "visual" | "ut" | "bend" | "macro";
+export const CERT_STAGES: CertStage[] = ["visual", "ut", "bend", "macro"];
+export const CERT_DEFECTS = ["crack", "porosity", "undercut", "overlap", "slag", "fusion", "penetration", "other"] as const;
+export type CertDefect = (typeof CERT_DEFECTS)[number];
+export type CertResult = "pass" | "fail" | "absent";
+export type CertTest = {
+  id: string; test_no: string; code: string; product: "plate" | "pipe"; joint: "butt" | "fillet"; auto: boolean;
+  material: string; process: string; processes: string[]; positions: string[]; filler: string; diameter: string; thickness: string;
+  q_joint: string; q_filler: string; q_positions: string; q_diameter: string; q_thickness: string;
+  std_minutes: number | null; active?: boolean; sort?: number; next_test?: CertStage; exists?: boolean;
+};
+export type CertPosReady = { position: string; n: number; pass: number; review: number; fail: number; level: CertLevel; defects: [string, number][] };
+export type CertReadiness = { level: CertLevel; positions: CertPosReady[] };
+export type CertMock = { position: string; submission_id: string | null; verdict: "pass" | "review" | "fail" | null; minutes: number | null; over: number; teacher: "pass" | "fail" | null };
+export type CertPosResult = { result: "pass" | "fail" | null; stage: CertStage | null; defects: CertDefect[] };
+export type CertExamBrief = {
+  id: string; course_id: string; exam_at: string; place: string; std_minutes: number; note: string; retry_of: string | null; days_left: number;
+  mock: { started_at: string | null; ended_at: string | null }; test: CertTest | null;
+  takers: number; pass: number; fail: number; absent: number; done: boolean;
+};
+export type CertRules = { recent: number; ready_pct: number; soon_pct: number; min_photos: number };
+export type CertTaker = {
+  id: string; name: string; avatar_url?: string | null; avatar_key?: string | null;
+  readiness: CertReadiness | null; mock: CertMock[] | null; result: CertResult | null; positions: Record<string, CertPosResult>;
+  note: string; entered_at: string | null;
+};
+export type CertExamView = CertExamBrief & {
+  course: { id: string; name: string }; students: CertTaker[]; levels: Record<CertLevel, number>; rules_on: boolean; can_edit: boolean; settings: CertRules;
+};
+export type CertMyExam = CertExamBrief & {
+  result: CertResult | null; positions: Record<string, CertPosResult>; note: string; readiness: CertReadiness | null; mock: CertMock[] | null;
+};
+export type CertMe = {
+  on: boolean; need_sql?: boolean; exams?: CertMyExam[]; quals?: { exam_id: string; test: CertTest; passed_on: string }[];
+  rules_on?: boolean; settings?: CertRules;
+};
+export type CertCourse = { course: { id: string; name: string }; need_sql?: boolean; exams: CertExamBrief[]; can_edit: boolean };
+export type CertSummary = { on: boolean; need_sql?: boolean; next?: (CertExamBrief & { levels: Record<CertLevel, number> }) | null; more?: number };
+export type CertSettings = {
+  on: boolean; recent: number; ready_pct: number; soon_pct: number; min_photos: number; std_minutes: number;
+  notify: boolean; help_days: number; reward_on: boolean; reward_steel: number;
+};
+export type CertExamInput = { test_id: string; exam_at: string; place: string; std_minutes: number | null; note: string; takers: string[]; retry_of?: string | null };
+
+export const getCertMe = () => request<CertMe>("/cert/me", {}, BOARD_TIMEOUT);
+export const listCertTests = (all = false) => request<{ items: CertTest[]; need_sql?: boolean }>(`/cert/tests${all ? "?all=true" : ""}`);
+export const saveCertTest = (v: Partial<CertTest> & { test_no: string; position?: string }) => request<CertTest>("/cert/tests", json("POST", v));
+export const saveCertTests = (rows: CertTest[]) => request<{ ok: boolean; saved: number; new: number }>("/cert/tests/bulk", json("POST", { rows }), BOARD_TIMEOUT);
+export const deleteCertTest = (id: string) => request<{ ok: boolean; deleted: boolean }>(`/cert/tests/${id}`, { method: "DELETE" });
+export const getCertCourse = (cid: string) => request<CertCourse>(`/cert/courses/${cid}`, {}, BOARD_TIMEOUT);
+export const getCertSummary = (cid: string) => request<CertSummary>(`/cert/courses/${cid}/summary`, {}, BOARD_TIMEOUT);
+export const createCertExam = (cid: string, v: CertExamInput) => request<{ id: string }>(`/cert/courses/${cid}/exams`, json("POST", v));
+export const editCertExam = (eid: string, v: CertExamInput) => request<{ ok: boolean }>(`/cert/exams/${eid}`, json("PUT", v));
+export const deleteCertExam = (eid: string) => request<{ ok: boolean }>(`/cert/exams/${eid}`, { method: "DELETE" });
+export const getCertExam = (eid: string) => request<CertExamView>(`/cert/exams/${eid}`, {}, BOARD_TIMEOUT);
+export const certMock = (eid: string, action: "start" | "stop" | "reset") => request<{ ok: boolean }>(`/cert/exams/${eid}/mock`, json("POST", { action }));
+export const markCertMock = (eid: string, uid: string, position: string, teacher: "pass" | "fail" | null) =>
+  request<{ ok: boolean }>(`/cert/exams/${eid}/takers/${uid}/mock`, json("PUT", { position, teacher }));
+export const putCertResult = (eid: string, uid: string, v: { absent: boolean; positions: Record<string, CertPosResult>; note: string }) =>
+  request<{ ok: boolean; result: CertResult | null }>(`/cert/exams/${eid}/takers/${uid}/result`, json("PUT", v));
+export const passRestCert = (eid: string) => request<{ ok: boolean; n: number }>(`/cert/exams/${eid}/pass-rest`, { method: "POST" });
+export const getCertReportLinks = (cid: string) => request<{ links: ReportLink[]; expires_at: number }>(`/cert/courses/${cid}/report-links`, { method: "POST" });
+export const getCertSettings = () => request<CertSettings>("/cert/settings");
+export const saveCertSettings = (v: CertSettings) => request<CertSettings>("/cert/settings", json("PUT", v));
+/** 시험 종류 표 사진(여러 장) → AI 가 읽은 줄 (저장 안 함, 1~3분) */
+export async function extractCertTests(files: PickedFile[]): Promise<{ rows: CertTest[]; failed_files: number }> {
+  const form = new FormData();
+  for (const f of files) {
+    const type = f.mimeType || (/\.pdf$/i.test(f.name) ? "application/pdf" : "image/jpeg");
+    if (Platform.OS === "web") {
+      const blob = f.file ?? (await (await fetch(f.uri)).blob());
+      form.append("files", blob, f.name);
+    } else {
+      form.append("files", { uri: f.uri, name: f.name, type } as unknown as Blob);
+    }
+  }
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${API_URL}/cert/tests/extract`);
+    if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+    xhr.timeout = 300000;
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          resolve(JSON.parse(xhr.responseText));
+        } catch {
+          reject(new NetworkError("cert: bad response"));
+        }
+        return;
+      }
+      if (xhr.status === 401) onUnauthorized?.();
+      let detail: { code?: string } | null = null;
+      try {
+        const d = JSON.parse(xhr.responseText)?.detail;
+        if (d && typeof d === "object") detail = d;
+      } catch {
+        /* 본문이 JSON 이 아님 */
+      }
+      reject(new NetworkError(`cert: server ${xhr.status}`, xhr.status, detail));
+    };
+    xhr.onerror = () => reject(new NetworkError("cert: network"));
+    xhr.ontimeout = () => reject(new NetworkError("cert: timeout"));
+    xhr.send(form);
+  });
+}
+/** 선급 시험 오류 코드 → 번역 열쇠 */
+export function certErrorKey(e: unknown): string {
+  const code = e instanceof NetworkError ? String(e.detail?.code ?? "") : "";
+  if (code.startsWith("cert_")) return `ce_err_${code.slice(5)}`;
+  if (["ai_busy", "ai_failed", "ai_key_invalid", "ai_not_configured", "too_large", "bad_file"].includes(code)) return `auth_err_${code}`;
+  return "error_network";
 }

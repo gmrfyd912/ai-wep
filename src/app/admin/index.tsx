@@ -46,6 +46,7 @@ export default function AdminHome() {
       items: [
         { icon: "grid-outline", title: t("admin_boards"), desc: t("admin_boardsDesc"), href: "/boards" },
         { icon: "calendar-outline", title: t("at_bookTitle"), desc: t("at_bookDesc"), href: "/attendance" },
+        { icon: "ribbon-outline", title: t("ce_title"), desc: t("ce_manageDesc"), href: "/cert-course" },
         { icon: "podium-outline", title: t("sb_title"), desc: t("sb_desc"), href: "/study-board" },
         { icon: "images-outline", title: t("tab_community"), desc: t("admin_galleryDesc"), href: "/community" },
       ],
@@ -56,6 +57,7 @@ export default function AdminHome() {
       items: [
         { icon: "library-outline", title: t("admin_courses"), desc: t("admin_coursesDesc"), href: "/manage/courses" },
         { icon: "hand-right-outline", title: t("at_setTitle"), desc: t("at_setDesc"), href: "/manage/attendance" },
+        { icon: "ribbon-outline", title: t("ce_setTitle"), desc: t("ce_setDesc"), href: "/manage/cert" },
         { icon: "person-add-outline", title: t("admin_signupSettings"), desc: t("admin_signupSettingsDesc"), href: "/manage/signup-settings" },
         { icon: "shield-checkmark-outline", title: t("pva_title"), desc: t("pva_desc"), href: "/manage/privacy" },
         { icon: "phone-portrait-outline", title: t("av_title"), desc: t("av_desc"), href: "/manage/app-version" },

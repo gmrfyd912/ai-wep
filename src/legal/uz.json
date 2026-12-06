@@ -19,6 +19,7 @@
         ["Foydalanish davomida yaratiladi", "Payvand suratlari, chok tahlili natijalari, ballar, AI hisobotlari, nazariy test va savollarga javoblar, 'Weldy kemasozlik zavodi' o'yini yozuvlari", "Amaliy va nazariy baholash, o'quv yozuvlari, galereya va reyting", "O'quv xizmatini ko'rsatish"],
         ["Foydalanish davomida yaratiladi", "Weldy (AI yordamchi) bilan suhbatlar, 'Tushunmadim' belgilari, dars subtitri matni va xulosasi (o'qituvchi ovozi matnga aylantirilgan)", "Savollarga javob, dars subtitrlari, tarjima, takrorlash", "O'quv xizmatini ko'rsatish"],
         ["Foydalanish davomida yaratiladi", "Davomat yozuvlari (belgilangan vaqt; keldi, kechikdi, kelmadi, erta ketdi, sababli; o'qituvchi yozgan sabab)", "Davomatni boshqarish, davomat jurnali", "O'quv xizmatini ko'rsatish"],
+        ["Foydalanish davomida yaratiladi", "Klass imtihoni yozuvlari (tur va sana; holatlar bo'yicha o'tdi/o'tmadi; o'tmagan bosqich va nuqsonlar; o'qituvchi izohi)", "Klass imtihoniga tayyorgarlik va natijalar", "O'quv xizmatini ko'rsatish"],
         ["Avtomatik yig'iladi", "Kirish vaqti, qurilma ID si, bildirishnoma tokeni, ilova tili", "Tizimda qolish, bildirishnomalar, suiiste'molning oldini olish", "O'quv xizmatini ko'rsatish"],
         ["Ixtiyoriy rozilik", "Payvand suratlarimni AI o'qitishda ishlatish", "Chokni aniqlash aniqligini oshirish (ism qo'shilmaydi)", "Rozilik"]
       ],

@@ -19,13 +19,24 @@ import store
 router = APIRouter()
 KST = timezone(timedelta(hours=9))
 EXPO_URL = "https://exp.host/--/api/v2/push/send"
-KINDS = ("live_ox", "daily", "launch", "lesson_summary", "lesson_note", "purge_soon", "photo_done", "attend")
+KINDS = ("live_ox", "daily", "launch", "lesson_summary", "lesson_note", "purge_soon", "photo_done", "attend", "cert")
 SAME_SETTING = {"lesson_note": "lesson_summary"}   # 보충 설명 알림은 수업 요약 알림 설정을 따른다
-DEFAULT = {"live_ox": True, "daily": False, "launch": True, "lesson_summary": True, "photo_done": True, "attend": True, "daily_time": "08:50"}  # 시각은 예시. 매일 문제 알림은 기본 꺼짐(박사 확인 전)
+DEFAULT = {"live_ox": True, "daily": False, "launch": True, "lesson_summary": True, "photo_done": True, "attend": True, "cert": True, "daily_time": "08:50"}  # 시각은 예시. 매일 문제 알림은 기본 꺼짐(박사 확인 전)
 LANGS = ("ko", "en", "vi", "th", "fil", "uz", "id", "es")
 
 # 알림 문구 (8개 언어). {name} = 친구 이름
 TEXT = {
+    # 선급 시험 D-7·D-3·D-1 (응시자에게). {name} = "SB01 CS-FC-2G/3G · D-3"
+    "cert": {
+        "ko": ("선급 시험이 다가와요", "{name} 시험이 다가와요. 눌러서 준비 상태를 보세요."),
+        "en": ("Your class test is coming", "{name} test is coming. Tap to see how ready you are."),
+        "vi": ("Kỳ thi đăng kiểm sắp đến", "Kỳ thi {name} sắp đến. Chạm để xem mức độ sẵn sàng."),
+        "th": ("สอบสถาบันจัดชั้นใกล้แล้ว", "สอบ {name} ใกล้แล้ว แตะเพื่อดูความพร้อม"),
+        "fil": ("Malapit na ang class test", "Malapit na ang {name} test. I-tap para makita kung handa ka na."),
+        "uz": ("Klassifikatsiya imtihoni yaqin", "{name} imtihoni yaqin. Tayyorligingizni ko'rish uchun bosing."),
+        "id": ("Ujian kelas sudah dekat", "Ujian {name} sudah dekat. Ketuk untuk melihat kesiapanmu."),
+        "es": ("Se acerca tu examen de clasificación", "Se acerca el examen {name}. Toca para ver qué tan listo estás."),
+    },
     # 선생님이 [출석 받기]를 눌렀다 (그 반 교육생에게)
     "attend": {
         "ko": ("출석 체크", "선생님이 출석을 받고 있어요. 눌러서 칠판의 번호 4자리를 넣어요."),

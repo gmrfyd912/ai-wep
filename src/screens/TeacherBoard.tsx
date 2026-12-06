@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 
 import { Avatar } from "@/components/Avatar";
+import { CertBoardCard } from "@/components/Cert";
 import { MiniCard, Tile, TINT, type Tint } from "@/components/tiles";
 import { Card, EmptyView, ErrorRetry, LoadingView, SectionTitle } from "@/components/ui";
 import {
@@ -146,6 +147,9 @@ export function TeacherBoard({ courseId, quick = true }: { courseId: string; qui
           <AttendCard courseId={courseId} a={d.attendance} />
         </Spot>
       ) : null}
+
+      {/* 선급 시험 (관리자가 켰을 때만, 다가오는 시험·준비 상태) */}
+      <CertBoardCard courseId={courseId} />
 
       {/* 챙길 것 3가지 */}
       <Spot id="tb.care" style={{ gap: space.md }}>
