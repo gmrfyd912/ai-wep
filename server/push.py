@@ -19,13 +19,24 @@ import store
 router = APIRouter()
 KST = timezone(timedelta(hours=9))
 EXPO_URL = "https://exp.host/--/api/v2/push/send"
-KINDS = ("live_ox", "daily", "launch", "lesson_summary", "lesson_note", "purge_soon")
+KINDS = ("live_ox", "daily", "launch", "lesson_summary", "lesson_note", "purge_soon", "photo_done")
 SAME_SETTING = {"lesson_note": "lesson_summary"}   # 보충 설명 알림은 수업 요약 알림 설정을 따른다
-DEFAULT = {"live_ox": True, "daily": False, "launch": True, "lesson_summary": True, "daily_time": "08:50"}  # 시각은 예시. 매일 문제 알림은 기본 꺼짐(박사 확인 전)
+DEFAULT = {"live_ox": True, "daily": False, "launch": True, "lesson_summary": True, "photo_done": True, "daily_time": "08:50"}  # 시각은 예시. 매일 문제 알림은 기본 꺼짐(박사 확인 전)
 LANGS = ("ko", "en", "vi", "th", "fil", "uz", "id", "es")
 
 # 알림 문구 (8개 언어). {name} = 친구 이름
 TEXT = {
+    # 보낼 사진함(약한 와이파이 대비)에 보관했던 사진의 분석이 끝났다 (본인에게만)
+    "photo_done": {
+        "ko": ("사진 분석이 끝났어요", "보관했던 실습 사진을 올렸어요. 눌러서 결과를 보세요."),
+        "en": ("Photo analysis is done", "Your saved practice photo was uploaded. Tap to see the result."),
+        "vi": ("Đã phân tích xong ảnh", "Ảnh thực hành đã lưu đã được tải lên. Chạm để xem kết quả."),
+        "th": ("วิเคราะห์รูปเสร็จแล้ว", "อัปโหลดรูปฝึกที่เก็บไว้แล้ว แตะเพื่อดูผล"),
+        "fil": ("Tapos na ang pagsusuri ng larawan", "Na-upload na ang na-save mong larawan ng pagsasanay. I-tap para makita ang resulta."),
+        "uz": ("Rasm tahlili tugadi", "Saqlangan amaliyot rasmingiz yuklandi. Natijani ko'rish uchun bosing."),
+        "id": ("Analisis foto selesai", "Foto latihan yang disimpan sudah diunggah. Ketuk untuk melihat hasilnya."),
+        "es": ("El análisis de la foto terminó", "Tu foto de práctica guardada se subió. Toca para ver el resultado."),
+    },
     "live_ox": {
         "ko": ("돌발 OX!", "지금 문제가 나왔어요. 눌러서 바로 풀어요."),
         "en": ("Pop OX quiz!", "A question is live now. Tap to answer."),
@@ -140,6 +151,7 @@ class PushSettings(BaseModel):
     daily: bool = False
     launch: bool = True
     lesson_summary: bool = True
+    photo_done: bool = True
     daily_time: str = "08:50"
 
 

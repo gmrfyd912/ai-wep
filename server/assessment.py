@@ -10,7 +10,7 @@
 권한: 시스템관리자 = 모두, 교사 = 맡은 과정, 행정 관리자 = 평가표 보기만
 (과정 관리 권한이 있는 행정 관리자는 평가 항목·가중치도 고칠 수 있음).
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -35,7 +35,7 @@ REASONS = ("undercut", "overlap", "start_end", "spatter", "porosity", "crack", "
 EVAL_COLS = ("id,user_id,status,created_at,process,position,material,work_type,photo_path,thumb_path,check_thumb_path,"
              "width_min_mm:result->bead->width->min_mm,width_max_mm:result->bead->width->max_mm,straight_max_dev_mm,"
              "defect_types:result->defects,back_status:result->back->>status,"
-             "eval_id,specimen_no,eval_status,eval_ai_score,eval_score,eval_reasons,eval_note,eval_at")
+             "eval_id,specimen_no,eval_status,eval_ai_score,eval_score,eval_reasons,eval_note,eval_at,late_upload")
 
 
 def _err(status, code, **extra):
@@ -173,15 +173,33 @@ def assess_open(user=Depends(accounts.current_user)):
     return {"evals": open_evals_for(user)}
 
 
-def check_upload(user, eval_id, work_type, process, position, material, has_back):
-    """/analyze 에서 평가로 올릴 때 확인. 통과하면 평가 회차를 돌려준다."""
+LATE_DAYS = 7   # 보관했다 올린 평가 사진을 마감 뒤 며칠까지 받을지 (예시 값)
+
+
+def _late_ok(ev, taken_at, now=None):
+    """약한 와이파이 대비 (박사 승인 2026-12-06): 휴대폰 '보낼 사진함'에 보관했다 늦게 올린 평가 사진.
+    찍은 시각이 평가 기간 안이고, 마감 뒤 LATE_DAYS 일 안에 도착했으면 받는다."""
+    t = _parse_time(taken_at) if taken_at else None
+    if t is None or ev.get("closed_at"):
+        return False
+    now = now or _now()
+    s, e = _parse_time(ev.get("starts_at")), _parse_time(ev.get("ends_at"))
+    return (s is not None and e is not None and s <= t < e and t <= now + timedelta(minutes=5)
+            and now - e <= timedelta(days=LATE_DAYS))
+
+
+def check_upload(user, eval_id, work_type, process, position, material, has_back, taken_at=""):
+    """/analyze 에서 평가로 올릴 때 확인. 통과하면 평가 회차를 돌려준다.
+    taken_at: 보관했다 올린 사진의 찍은 시각 (마감 뒤 도착이면 ev['_late'] = True)."""
     if user["role"] != "student":
         _err(403, "eval_students_only")
     ev = _eval(eval_id)
     if ev["course_id"] not in manage.course_ids_of(user["id"]):
         _err(404, "not_found")
     if not is_open(ev):
-        _err(409, "eval_not_open")
+        if not _late_ok(ev, taken_at):
+            _err(409, "eval_not_open")
+        ev = {**ev, "_late": True}
     if (ev.get("work_type") or "plate") != work_type:
         _err(400, "eval_condition")
     for col, v in (("process", process), ("position", position), ("material", material)):
@@ -403,7 +421,7 @@ def eval_detail(eid: str, user=Depends(accounts.current_user)):
             "specimen_no": r.get("specimen_no"), "eval_status": r.get("eval_status") or "pending",
             "ai_score": r.get("eval_ai_score") if r.get("eval_ai_score") is not None else _ai_score(r, crit),
             "score": r.get("eval_score"), "reasons": r.get("eval_reasons") or [], "note": r.get("eval_note") or "",
-            "has_back": bool(r.get("back_status")),
+            "has_back": bool(r.get("back_status")), "late": bool(r.get("late_upload")),
             "photo_url": urls.get(r.get("thumb_path") or r.get("photo_path")),
             "photo_key": r.get("thumb_path") or r.get("photo_path")})
     rows = []

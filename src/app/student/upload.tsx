@@ -2,18 +2,22 @@ import { Image } from "expo-image";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
 
 import { PipeOdTable } from "@/components/PipeOdTable";
+import { OutboxBanner } from "@/components/OutboxBanner";
 import { ShotGuide, type ShotKind } from "@/components/ShotGuide";
 import { AppButton, Body, Card, Chips, Label, Screen } from "@/components/ui";
 import { Spot } from "@/components/Guide";
 import { useGuide } from "@/lib/guide";
-import { analyzePhoto, getOpenEvals, getProgress, NetworkError, newJobId, STAGES, STAGES_WITH_BACK, wakeServer, type PracticeEval, type Stage } from "@/lib/api";
+import { analyzePhoto, getOpenEvals, getProgress, isConnectionError, NetworkError, newJobId, STAGES, STAGES_WITH_BACK, wakeServer, type PracticeEval, type Stage } from "@/lib/api";
 import { assessErrorKey, evalCondition, untilTime } from "@/lib/assess";
+import { isOnline } from "@/lib/netStatus";
+import { addToOutbox } from "@/lib/outbox";
 import { useSession } from "@/state/session";
 import { PROCESSES, WORK_TYPES, getLastWeld, getLastWorkType, positionsOf, setLastWeld, setLastWorkType, type WorkType } from "@/lib/weld";
 import { colors, font, radius, space } from "@/theme";
@@ -38,6 +42,22 @@ async function shrink(p: Photo): Promise<Photo> {
   return { uri: out.uri, width: out.width, height: out.height };
 }
 
+/** 열린 평가 목록을 휴대폰에 받아 둔다 (인터넷이 끊겨도 평가로 찍어 보관할 수 있게) */
+const evalCacheKey = (uid?: string) => `open_evals:v1:${uid ?? "-"}`;
+async function saveEvalCache(uid: string | undefined, evals: PracticeEval[]) {
+  await AsyncStorage.setItem(evalCacheKey(uid), JSON.stringify(evals)).catch(() => null);
+}
+async function loadEvalCache(uid: string | undefined): Promise<PracticeEval[]> {
+  try {
+    const raw = await AsyncStorage.getItem(evalCacheKey(uid));
+    const list = raw ? (JSON.parse(raw) as PracticeEval[]) : [];
+    const now = Date.now();
+    return list.filter((e) => !e.ends_at || Date.parse(e.ends_at) > now);
+  } catch {
+    return [];
+  }
+}
+
 export default function UploadScreen() {
   const { t } = useTranslation();
   const { user } = useSession();
@@ -60,6 +80,9 @@ export default function UploadScreen() {
   // 이면(뒷면) 사진: 선택. 평판 맞대기(G 자세)만
   const [backPhoto, setBackPhoto] = useState<Photo | null>(null);
   const [backPicking, setBackPicking] = useState(false);
+  // 약한 와이파이 대비: 사진을 찍은(고른) 시각, 방금 보낼 사진함에 보관했다는 안내
+  const [photoAt, setPhotoAt] = useState<string>(() => new Date().toISOString());
+  const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stage, setStage] = useState<Stage>("wake");
@@ -84,13 +107,19 @@ export default function UploadScreen() {
       let alive = true;
       getOpenEvals()
         .then((r) => {
+          void saveEvalCache(user?.id, r.evals);
+          return r;
+        })
+        // 인터넷이 끊겼으면 마지막으로 받아 둔 평가 목록으로 (보관했다 올리면 서버가 찍은 시각으로 확인)
+        .catch(async () => ({ evals: await loadEvalCache(user?.id) }))
+        .then((r) => {
           if (!alive) return;
           setEvals(r.evals);
           // 홈에서 평가를 눌러 들어왔으면 그 평가로 시작
           if (params.eval && r.evals.some((e) => e.id === params.eval && (e.tries_left ?? 0) > 0)) pickEval(r.evals.find((e) => e.id === params.eval)!);
           else setEvalId((cur) => (cur && r.evals.some((e) => e.id === cur && (e.tries_left ?? 0) > 0) ? cur : null));
         })
-        .catch(() => alive && setEvals([]));
+        .catch(() => null);
       return () => {
         alive = false;
       };
@@ -164,8 +193,23 @@ export default function UploadScreen() {
     } else {
       setPhoto(p);
       setFromCam(fromCamera);
+      setPhotoAt(new Date().toISOString());
     }
     setConfirming(false);
+    setSaved(false);
+  }
+
+  /** 보냈거나 보관했으면 다음 시편을 바로 찍을 수 있게 비운다 (공정·자세·재질은 그대로) */
+  function clearForm() {
+    setPhoto(null);
+    setBackPhoto(null);
+    setBackPicking(false);
+    if (ev) {
+      setEvalId(null);
+      setSpecimen("");
+    }
+    setLastWorkType(work);
+    setLastWeld({ process: proc, position: pos, material: mat });
   }
 
   async function analyze() {
@@ -193,6 +237,7 @@ export default function UploadScreen() {
     setConfirming(false);
     setBusy(true);
     setError(null);
+    setSaved(false);
     // 분석 단계 목록이 보이도록 화면 맨 아래로 내린다
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 150);
     try {
@@ -211,46 +256,61 @@ export default function UploadScreen() {
           console.warn("[upload] 이면 사진 줄이기 실패, 원본으로 보냄:", e);
         }
       }
+      const info = {
+        process: proc,
+        position: pos,
+        material: mat,
+        work_type: work,
+        pipe_od_mm: od.replace(",", "."),
+        ...(ev ? { eval_id: ev.id, specimen_no: specimen.trim() } : {}),
+      };
+      const jobId = newJobId();
+      // 인터넷이 약해서 못 보내면: 휴대폰에 보관했다가 연결되면 자동으로 (보낼 사진함)
+      const keep = async () => {
+        try {
+          await addToOutbox({ id: jobId, takenAt: photoAt, uri: send.uri, backUri: sendBack?.uri ?? null, info, evalName: ev?.item_name ?? undefined });
+        } catch (e) {
+          console.warn("[upload] 보낼 사진함 보관 실패:", e);
+          return false;
+        }
+        clearForm();
+        setSaved(true);
+        setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: true }), 150);
+        return true;
+      };
+      // 바로 전에 끊김을 알았으면 기다리지 않고 바로 보관
+      if (!isOnline() && (await keep())) return;
       // 2) 서버 깨우기  3) 사진 올리기 → 서버 단계는 1초마다 조회
       setStage("wake");
       setUploadPct(0);
-      await wakeServer();
+      try {
+        await wakeServer();
+      } catch (e) {
+        if (await keep()) return;
+        throw e;
+      }
       setStage("upload");
-      const jobId = newJobId();
       poll.current = setInterval(async () => {
         const st = await getProgress(jobId);
         if (st && (stages as readonly string[]).includes(st)) {
           setStage((cur) => (stages.indexOf(st as Stage) > stages.indexOf(cur) ? (st as Stage) : cur));
         }
       }, 1000);
-      const res = await analyzePhoto(
-        send.uri,
-        {
-          process: proc,
-          position: pos,
-          material: mat,
-          work_type: work,
-          pipe_od_mm: od.replace(",", "."),
-          ...(ev ? { eval_id: ev.id, specimen_no: specimen.trim() } : {}),
-        },
-        {
+      let res;
+      try {
+        res = await analyzePhoto(send.uri, info, {
           jobId,
           backUri: sendBack?.uri ?? null,
           onUploadProgress: (r) => {
             setUploadPct(Math.round(r * 100));
             if (r >= 1) setStage((cur) => (cur === "upload" ? "save_photo" : cur));
           },
-        },
-      );
-      setPhoto(null);
-      setBackPhoto(null);
-      setBackPicking(false);
-      if (ev) {
-        setEvalId(null);
-        setSpecimen("");
+        });
+      } catch (e) {
+        if (isConnectionError(e) && (await keep())) return;
+        throw e;
       }
-      setLastWorkType(work);
-      setLastWeld({ process: proc, position: pos, material: mat });
+      clearForm();
       router.push(`/result/${res.id}`);
     } catch (e) {
       const code = e instanceof NetworkError ? e.code : `app: ${(e as Error)?.message ?? String(e)}`;
@@ -269,6 +329,16 @@ export default function UploadScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Screen scrollRef={scrollRef}>
+        {saved ? (
+          <Card style={{ ...styles.step, backgroundColor: colors.primaryDim, borderColor: colors.primary }}>
+            <View style={styles.stepHead}>
+              <Ionicons name="cloud-upload-outline" size={22} color={colors.primaryText} />
+              <Text style={[styles.stepTitle, { color: colors.primaryText, flex: 1 }]}>{t("ob_savedTitle")}</Text>
+            </View>
+            <Text style={styles.hint}>{t("ob_savedBody")}</Text>
+          </Card>
+        ) : null}
+        <OutboxBanner />
         {/* 평가로 올리기: 지금 열린 실습 평가가 있을 때만 */}
         {evals.length ? (
           <Spot id="upload.eval">

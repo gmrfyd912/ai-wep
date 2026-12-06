@@ -67,6 +67,7 @@ function openFor(data: unknown) {
   else if (kind === "daily") router.push("/daily");
   else if (kind === "launch") router.push("/game");
   else if (kind === "live_ox") router.navigate("/");
+  else if (kind === "photo_done" && id) router.push({ pathname: "/result/[id]", params: { id } });
 }
 
 /** 알림을 눌러 앱이 열렸을 때 화면 옮기기. 정리 함수를 돌려준다 */

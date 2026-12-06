@@ -267,11 +267,20 @@ async def analyze(
     pipe_od_mm: str = Form(""),
     eval_id: str = Form(""),
     specimen_no: str = Form(""),
+    queued: str = Form(""),
+    taken_at: str = Form(""),
     user=Depends(accounts.current_user),
 ):
     device_id = _device_or_none(device_id)
     if job_id and not DEVICE_RE.match(job_id):
         raise HTTPException(400, "bad_job_id")
+    # 약한 와이파이 대비: 같은 번호(job_id)로 다시 온 사진은 새로 만들지 않고 이미 만든 결과를 돌려준다
+    # (사진은 들어왔는데 대답만 끊긴 경우, 휴대폰이 다시 보내도 두 번 기록되지 않게)
+    if job_id:
+        dup = await run_in_threadpool(_by_job, user["id"], job_id)
+        if dup is not None and not await run_in_threadpool(_release_stuck, dup):
+            return await run_in_threadpool(_dup_reply, dup, user)
+    from_box = queued == "1"   # 휴대폰의 "보낼 사진함"에 보관했다가 올린 사진
     _set_progress(job_id, "save_photo")
     for v in (process, position, material):
         if v and not CODE_RE.match(v):
@@ -294,7 +303,7 @@ async def analyze(
     ev = None
     if eval_id:  # 평가로 올리기: 기간·조건·횟수 확인 (평가 E1)
         ev = await run_in_threadpool(assessment.check_upload, user, eval_id, work_type, process, position, material,
-                                     back_photo is not None)
+                                     back_photo is not None, taken_at if from_box else "")
     img = await _read_photo(photo)
     back_img = await _read_photo(back_photo) if back_photo is not None else None
 
@@ -311,7 +320,10 @@ async def analyze(
         "work_type": work_type, "pipe_od_mm": od,
         "status": "processing", "photo_path": photo_path,
         **({"eval_id": ev["id"], "eval_status": "pending", "eval_hide_until": ev["ends_at"],
-            "specimen_no": assessment.clean_specimen(specimen_no)} if ev else {}),
+            "specimen_no": assessment.clean_specimen(specimen_no),
+            **({"late_upload": True} if ev.get("_late") else {})} if ev else {}),
+        **({"job_id": job_id} if job_id else {}),
+        **({"taken_at": _taken_at(taken_at)} if from_box and _taken_at(taken_at) else {}),
     })
 
     # 정면 분석
@@ -368,7 +380,54 @@ async def analyze(
     _set_progress(job_id, "done")
     if user.get("role") == "student" and not ev:  # 교사의 "확인할 일": 우리 반 교육생이 실습 사진을 올렸다 (평가 제출은 평가 관리에서 본다)
         _inbox_photo(user, sid)
+    if from_box:  # 보관했다 올린 사진: 분석이 끝났다고 본인에게 알림 + 확인할 일
+        inbox.add([user["id"]], "photo_done", sid, "")
+        push.send([user["id"]], "photo_done", data={"id": sid})
     return out
+
+
+def _taken_at(v):
+    """휴대폰이 보낸 '찍은 시각'(ISO). 이상하면 None."""
+    try:
+        t = datetime.fromisoformat((v or "").replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if t.tzinfo is None:
+        return None
+    return t.astimezone(timezone.utc).isoformat()
+
+
+def _by_job(user_id, job_id):
+    """같은 사람이 같은 번호로 이미 올린 기록. 표에 job_id 칸이 아직 없으면(SQL 전) None."""
+    try:
+        rows = store.select("submissions", {"user_id": f"eq.{user_id}", "job_id": f"eq.{job_id}", "select": "*", "limit": "1"})
+    except Exception as e:  # noqa: BLE001
+        print("[analyze] job_id 조회 실패", str(e)[:150], flush=True)
+        return None
+    return rows[0] if rows else None
+
+
+JOB_STUCK_SEC = 300   # 이보다 오래 "분석 중"이면 그때 분석이 중간에 멈춘 것으로 보고 새로 분석한다
+
+
+def _release_stuck(row):
+    """멈춘 예전 기록에서 번호를 떼어 낸다. 떼어 냈으면 True (새로 분석)."""
+    if row.get("status") != "processing":
+        return False
+    try:
+        made = datetime.fromisoformat(str(row.get("created_at")).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if (datetime.now(timezone.utc) - made).total_seconds() < JOB_STUCK_SEC:
+        return False
+    store.patch("submissions", {"id": f"eq.{row['id']}"}, {"job_id": None})
+    return True
+
+
+def _dup_reply(row, user):
+    if row.get("status") == "processing":  # 처음 보낸 것이 아직 분석 중: 휴대폰은 조금 뒤 다시 보낸다
+        raise HTTPException(409, {"code": "still_processing"})
+    return _detail(row, user)
 
 
 def _inbox_photo(user, sid):

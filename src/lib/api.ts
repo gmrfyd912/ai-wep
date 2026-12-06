@@ -3,6 +3,7 @@ import Constants from "expo-constants";
 import { Platform } from "react-native";
 
 import { APP_BUILD } from "@/lib/appUpdate";
+import { setOnline } from "@/lib/netStatus";
 
 // 분석 서버 주소 (비밀 아님). app.json 의 expo.extra.apiUrl 에서 읽는다.
 export const API_URL: string =
@@ -278,10 +279,12 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 3000
         : `${step}: network ${secs}s ${msg}`;
     console.warn(`[api] ${init.method ?? "GET"} ${API_URL}${path} 실패:`, code);
     lastFail = code;
+    setOnline(false);
     throw new NetworkError(code);
   } finally {
     clearTimeout(timer);
   }
+  setOnline(true);
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     console.warn(`[api] ${path} 서버 오류 ${res.status}:`, body.slice(0, 300));
@@ -322,10 +325,20 @@ export async function analyzePhoto(
     eval_id?: string;
     specimen_no?: string;
   },
-  opts: { jobId?: string; onUploadProgress?: (ratio: number) => void; backUri?: string | null } = {},
+  opts: {
+    jobId?: string;
+    onUploadProgress?: (ratio: number) => void;
+    backUri?: string | null;
+    /** 보낼 사진함에서 올림: 찍은 시각(ISO)을 같이 보낸다 (마감 뒤 도착한 평가 사진 인정, 분석 끝 알림) */
+    queued?: { takenAt: string };
+  } = {},
 ): Promise<Submission> {
   const form = new FormData();
   if (opts.jobId) form.append("job_id", opts.jobId);
+  if (opts.queued) {
+    form.append("queued", "1");
+    form.append("taken_at", opts.queued.takenAt);
+  }
   form.append("device_id", await getDeviceId());
   form.append("process", info.process);
   form.append("position", info.position);
@@ -354,12 +367,40 @@ export async function analyzePhoto(
     xhr.open("POST", `${API_URL}/analyze`);
     if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
     xhr.timeout = opts.backUri ? 300000 : 180000;
-    if (opts.onUploadProgress && xhr.upload) {
+    // 약한 와이파이: 올라가는 숫자가 1분 넘게 멈추면 기다리지 않고 끊김으로 본다 (보낼 사진함으로)
+    let lastMove = Date.now();
+    let sent = false;
+    let stalled = false;
+    const watch = setInterval(() => {
+      if (!sent && Date.now() - lastMove > STALL_MS) {
+        stalled = true;
+        xhr.abort();
+      }
+    }, 5000);
+    const stop = () => clearInterval(watch);
+    if (xhr.upload) {
       xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable && e.total > 0) opts.onUploadProgress?.(e.loaded / e.total);
+        lastMove = Date.now();
+        if (e.lengthComputable && e.total > 0) {
+          if (e.loaded >= e.total) sent = true;
+          opts.onUploadProgress?.(e.loaded / e.total);
+        }
+      };
+      xhr.upload.onload = () => {
+        sent = true;
       };
     }
+    xhr.onreadystatechange = () => {
+      if (xhr.readyState >= 2) sent = true; // 서버가 대답을 시작함 = 사진은 다 올라감 (분석 중)
+    };
+    xhr.onabort = () => {
+      stop();
+      setOnline(false);
+      reject(new NetworkError(`analyze: ${stalled ? "stalled" : "aborted"} ${secs()}s`));
+    };
     xhr.onload = () => {
+      stop();
+      setOnline(true);
       if (xhr.status >= 200 && xhr.status < 300) {
         try {
           resolve(JSON.parse(xhr.responseText) as Submission);
@@ -383,12 +424,29 @@ export async function analyzePhoto(
       }
     };
     xhr.onerror = () => {
+      stop();
       console.warn("[api] analyze 연결 실패", secs(), "s");
+      setOnline(false);
       reject(new NetworkError(`analyze: network ${secs()}s`));
     };
-    xhr.ontimeout = () => reject(new NetworkError(`analyze: timeout ${secs()}s`));
+    xhr.ontimeout = () => {
+      stop();
+      reject(new NetworkError(`analyze: timeout ${secs()}s`));
+    };
     xhr.send(form);
   });
+}
+
+/** 사진이 올라가다 이만큼 멈추면 끊긴 것으로 본다 */
+const STALL_MS = 60000;
+
+/** 인터넷이 안 돼서(또는 서버가 잠깐 못 받아서) 실패한 것인지: 그렇다면 "보낼 사진함"에 보관했다 다시 보낸다.
+ * 서버가 분명한 이유(평가 마감·조건 다름 등)로 거절한 것은 false. */
+export function isConnectionError(e: unknown): boolean {
+  if (!(e instanceof NetworkError)) return false;
+  if (e.status === 0) return !/bad response/.test(e.code);
+  return e.status === 408 || e.status === 429 || e.status === 502 || e.status === 503 || e.status === 504 ||
+    (e.status === 409 && e.detail?.code === "still_processing");
 }
 
 /** 분석 진행 단계 순서 (앱 표시용). wake·upload 는 앱이, 나머지는 서버가 알려 준다. */
@@ -2450,6 +2508,8 @@ export type EvalSub = {
   reasons: string[];
   note: string;
   has_back: boolean;
+  /** 휴대폰에 보관했다가 마감 뒤에 도착한 사진 (찍은 시각은 마감 전) */
+  late?: boolean;
   photo_url: string | null;
   photo_key: string | null;
 };
@@ -2836,7 +2896,7 @@ export const getFinalLink = (cid: string, uid?: string) =>
 
 // ---- 설치용 앱 2단계: 휴대폰 알림 ----
 
-export type PushSettings = { live_ox: boolean; daily: boolean; launch: boolean; lesson_summary: boolean; daily_time: string; devices?: number };
+export type PushSettings = { live_ox: boolean; daily: boolean; launch: boolean; lesson_summary: boolean; photo_done?: boolean; daily_time: string; devices?: number };
 export const savePushToken = (token: string, platform: string, lang: string) =>
   request<{ ok: boolean }>("/push/token", jsonInit("POST", { token, platform, lang }), 15000);
 export const removePushToken = (token: string) =>
@@ -3153,7 +3213,7 @@ export const makeLessonWeekReport = (courseId: string) => request<LessonWeekRepo
 
 // ---- 홈 맨 위 "확인할 일" ----
 export type InboxKind =
-  | "lesson_summary" | "lesson_note" | "quiz_scored" | "quiz_pending" | "quiz_report" | "signup" | "tutor_report" | "practice_photo" | "ox_result" | "late_mark" | "backup_failed" | "purge_soon";
+  | "lesson_summary" | "lesson_note" | "quiz_scored" | "quiz_pending" | "quiz_report" | "signup" | "tutor_report" | "practice_photo" | "ox_result" | "late_mark" | "backup_failed" | "purge_soon" | "photo_done";
 export type InboxOxQ = { question: string; answer: number; explanation?: string; tr?: Record<string, { question?: string | null; explanation?: string | null }> };
 export type InboxItem = {
   id: string; kind: InboxKind; ref_id: string; name: string; created_at: string | null;

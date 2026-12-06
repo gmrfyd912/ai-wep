@@ -9,6 +9,7 @@ import { Avatar } from "@/components/Avatar";
 import { EvalHomeCard } from "@/components/EvalHomeCard";
 import { Spot } from "@/components/Guide";
 import { useGuide } from "@/lib/guide";
+import { OutboxBanner } from "@/components/OutboxBanner";
 import { ScoreSpark } from "@/components/ScoreSpark";
 import { AppButton, Card, ErrorRetry, LoadingView, Screen, type IconName } from "@/components/ui";
 import { useClassCaption } from "@/lib/classCaption";
@@ -58,6 +59,7 @@ export default function StudentHome() {
       </View>
 
       <InboxCard spot="home.inbox" />
+      <OutboxBanner />
       {failed ? <ErrorRetry onRetry={load} /> : !data ? <LoadingView /> : <HomeBody d={data} onChange={setData} />}
     </Screen>
   );
