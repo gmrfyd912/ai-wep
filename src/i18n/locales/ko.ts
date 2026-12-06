@@ -4237,7 +4237,7 @@ const ko = {
   sf_kind_windows: "창문 열기",
   sf_kind_open: "밸브·전원 열기",
   sf_kind_close: "닫기",
-  sf_kindHint_windows: "아침 출근하자마자(07:00~07:50) 실습장 창문을 모두 열고 사진 1장을 올려요.",
+  sf_kindHint_windows: "아침 출근하자마자(07:00~07:50) 실습장 창문을 모두 열고 사진을 올려요(여러 장 가능).",
   sf_kindHint_open: "실습장 투입 때 공기·산소·에틸렌 밸브를 열고(필요하면 알곤) 메인 전원을 켜요. 사진은 선택이에요.",
   sf_kindHint_close: "실습이 끝나면 창문을 모두 닫고, 밸브를 잠그고, 메인 전원을 내린 뒤 사진을 올려요 (1~3장).",
   sf_photoWhat_windows: "열린 창문이 보이게 찍어요.",

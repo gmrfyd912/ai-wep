@@ -4224,7 +4224,7 @@ const es: Translation = {
   sf_kind_windows: "Abrir ventanas",
   sf_kind_open: "Abrir válvulas y encender",
   sf_kind_close: "Cerrar",
-  sf_kindHint_windows: "Al llegar por la mañana (07:00–07:50), abre todas las ventanas del taller y sube 1 foto.",
+  sf_kindHint_windows: "Al llegar por la mañana (07:00–07:50), abre todas las ventanas del taller y sube fotos (puedes varias).",
   sf_kindHint_open: "Al entrar al taller, abre las válvulas de aire, oxígeno y etileno (argón si hace falta) y enciende la corriente principal. La foto es opcional.",
   sf_kindHint_close: "Al terminar, cierra todas las ventanas y válvulas, apaga la corriente principal y sube fotos (1–3).",
   sf_photoWhat_windows: "Que se vean las ventanas abiertas.",

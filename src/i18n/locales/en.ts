@@ -4224,7 +4224,7 @@ const en: Translation = {
   sf_kind_windows: "Open windows",
   sf_kind_open: "Valves & power on",
   sf_kind_close: "Close",
-  sf_kindHint_windows: "Right after arriving in the morning (07:00–07:50), open all workshop windows and upload 1 photo.",
+  sf_kindHint_windows: "Right after arriving in the morning (07:00–07:50), open all workshop windows and upload photos (several OK).",
   sf_kindHint_open: "When entering the workshop, open the air, oxygen and ethylene valves (argon if needed) and turn on the main power. Photo is optional.",
   sf_kindHint_close: "After practice, close all windows, shut the valves, turn off the main power and upload photos (1–3).",
   sf_photoWhat_windows: "Show the open windows in the photo.",

@@ -4224,7 +4224,7 @@ const id: Translation = {
   sf_kind_windows: "Buka jendela",
   sf_kind_open: "Buka katup & nyalakan listrik",
   sf_kind_close: "Tutup",
-  sf_kindHint_windows: "Begitu tiba pagi (07:00–07:50), buka semua jendela bengkel dan unggah 1 foto.",
+  sf_kindHint_windows: "Begitu tiba pagi (07:00–07:50), buka semua jendela bengkel dan unggah foto (boleh beberapa).",
   sf_kindHint_open: "Saat masuk bengkel, buka katup udara, oksigen, etilena (argon bila perlu) dan nyalakan listrik utama. Foto opsional.",
   sf_kindHint_close: "Setelah praktik, tutup semua jendela, tutup katup, matikan listrik utama lalu unggah foto (1–3).",
   sf_photoWhat_windows: "Foto harus menunjukkan jendela terbuka.",

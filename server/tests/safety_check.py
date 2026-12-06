@@ -115,7 +115,9 @@ def main():
     assert fac(S[0], "windows", ["windows_open"], 0).json()["detail"]["code"] == "safety_photo_needed"
     assert fac(S[3], "windows", ["windows_open"]).json()["detail"]["code"] == "safety_not_duty"
     assert fac(S[0], "windows", ["windows_open"], room="9층").json()["detail"]["code"] == "safety_bad_room"
-    ok = fac(S[0], "windows", ["windows_open"]).json()
+    ok = fac(S[0], "windows", ["windows_open"], 4).json()
+    assert ok["rooms"]["4층"]["windows"]["photos"] == 4, ok   # 여러 장
+    assert len(c.get(f"/safety/facility/{ok['rooms']['4층']['windows']['id']}/photos", headers=T1).json()["urls"]) == 4
     assert ok["ok"] and ok["rooms"]["4층"]["windows"] and ok["rooms"]["4층"]["used"] and not ok["rooms"]["4층"]["closed"]
     assert fac(S[1], "open", ["air_open", "oxygen_open"], 0).json()["detail"]["code"] == "safety_items_left"
     ok = fac(S[1], "open", ["air_open", "oxygen_open", "ethylene_open", "argon_open", "power_on"], 0).json()
