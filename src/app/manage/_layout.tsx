@@ -38,6 +38,7 @@ export default function ManageLayout() {
       <Stack.Screen name="app-version" options={{ title: t("av_title") }} />
       <Stack.Screen name="push" options={{ title: t("push_title") }} />
       <Stack.Screen name="lessons" options={{ title: t("ls_title") }} />
+      <Stack.Screen name="meetings" options={{ title: t("mt_title") }} />
       <Stack.Screen name="glossary" options={{ title: t("gl_title") }} />
     </Stack>
   );

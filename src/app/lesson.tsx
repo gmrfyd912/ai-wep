@@ -159,6 +159,16 @@ export default function LessonScreen() {
   const old = !busy && cfg.active ? cfg.active : null;
   const shown = st.lines.slice(-400);
 
+  if (busy && st.mode === "meeting")
+    return (
+      <Screen>
+        <Card style={styles.card}>
+          <Text style={styles.body}>{t("ls_meetingBusy")}</Text>
+          <AppButton label={t("ls_goMeeting")} icon="people-circle-outline" variant="secondary" onPress={() => router.push("/meeting")} />
+        </Card>
+      </Screen>
+    );
+
   return (
     <Screen>
       {busy ? (

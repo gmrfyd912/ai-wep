@@ -38,6 +38,7 @@ export default function AdminHome() {
       items: [
         { icon: "people-outline", title: t("admin_members"), desc: t("admin_membersDesc"), href: "/manage/members" },
         { icon: "flash-outline", title: t("lo_teacherTitle").replace("⚡", "").trim(), desc: t("lo_adminDesc"), href: "/live-ox" },
+        { icon: "people-circle-outline", title: t("mt_title"), desc: t("mt_cardDesc"), href: "/meeting" },
       ],
     },
     {
@@ -70,6 +71,7 @@ export default function AdminHome() {
         { icon: "share-social-outline", title: t("sl_title"), desc: t("sl_rowDesc"), href: "/share-links" },
         { icon: "notifications-outline", title: t("push_title"), desc: t("push_desc"), href: "/manage/push" },
         { icon: "mic-outline", title: t("ls_title"), desc: t("lset_desc"), href: "/manage/lessons" },
+        { icon: "people-circle-outline", title: t("mt_title"), desc: t("mt_setDesc"), href: "/manage/meetings" },
         { icon: "language-outline", title: t("gl_title"), desc: t("gl_desc"), href: "/manage/glossary" },
       ],
     },

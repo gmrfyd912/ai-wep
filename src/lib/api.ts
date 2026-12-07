@@ -2911,6 +2911,8 @@ export const testPush = () => request<{ sent: number }>("/manage/push/test", { m
 
 export type Lesson = {
   id: string;
+  /** 회의 듣기면 "meeting" */
+  kind?: "lesson" | "meeting";
   course_id: string;
   course_name: string;
   teacher_id: string | null;
@@ -3022,6 +3024,39 @@ export const getLesson = (id: string) => request<{ lesson: Lesson; lines: Lesson
 export const deleteLesson = (id: string) => request<{ ok: boolean }>(`/lessons/${id}`, { method: "DELETE" });
 export const getLessonSettings = () => request<LessonSettingsInfo>("/manage/lessons");
 export const saveLessonSettings = (v: LessonSettings) => request<LessonSettings>("/manage/lessons", jsonInit("PUT", v));
+
+// ---- 회의 듣기 모드: 받아쓰기는 수업 듣기와 같은 길, 끝나면 보고서 ----
+
+export type MeetingInfo = { title: string; place: string; attendees: string[] };
+export type Meeting = Lesson & MeetingInfo & { has_report: boolean; report_title: string };
+export type MeetingAction = { task: string; owner: string; due: string };
+export type MeetingReport = {
+  title: string;
+  purpose: string;
+  attendees: string[];
+  agenda: { title: string; points: string[] }[];
+  decisions: string[];
+  actions: MeetingAction[];
+  next: string;
+  pending: string[];
+  made_at?: string | null;
+};
+/** left_s = 이번 달 남은 회의 시간(초), null 이면 한도 없음 */
+export type MeetingConfig = { on: boolean; can: boolean; month_hours?: number; left_s?: number | null; active: Meeting | null };
+export type MeetingSettings = { on: boolean; month_hours: number };
+export const getMeetingConfig = () => request<MeetingConfig>("/meetings/config");
+export const startMeeting = (info: MeetingInfo, lang: string) =>
+  request<{ lesson: Meeting; stt: LessonStt }>("/meetings/start", jsonInit("POST", { ...info, lang }));
+export const saveMeetingInfo = (id: string, info: MeetingInfo) => request<Meeting>(`/meetings/${id}/info`, jsonInit("PUT", info));
+export const getMeetings = () => request<{ meetings: Meeting[] }>("/meetings");
+export const getMeeting = (id: string) => request<{ meeting: Meeting; lines: LessonLine[]; report: MeetingReport | null }>(`/meetings/${id}`);
+export const deleteMeeting = (id: string) => request<{ ok: boolean }>(`/meetings/${id}`, { method: "DELETE" });
+/** 보고서 만들기: 긴 회의는 몇 분 걸릴 수 있다 */
+export const makeMeetingReport = (id: string) => request<{ report: MeetingReport; meeting: Meeting }>(`/meetings/${id}/report`, { method: "POST" }, 300000);
+export const saveMeetingReport = (id: string, r: MeetingReport) => request<{ report: MeetingReport }>(`/meetings/${id}/report`, jsonInit("PUT", r));
+export const getMeetingPdfLink = (id: string) => request<{ path: string; expires_at: number }>(`/meetings/${id}/links`, { method: "POST" });
+export const getMeetingSettings = () => request<MeetingSettings & { month_used_s: number; month_meetings: number }>("/manage/meetings");
+export const saveMeetingSettings = (v: MeetingSettings) => request<MeetingSettings>("/manage/meetings", jsonInit("PUT", v));
 
 // ---- 수업 듣기 웰디 2번: 수업 요약과 보내기 ----
 

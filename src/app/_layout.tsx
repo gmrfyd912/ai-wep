@@ -123,6 +123,8 @@ function RootStack() {
       <Stack.Screen name="class-captions" options={{ title: t("cc_pastTitle") }} />
       <Stack.Screen name="class-caption-past" options={{ title: t("cc_pastTitle") }} />
       <Stack.Screen name="lesson-view" options={{ title: t("ls_viewTitle") }} />
+      <Stack.Screen name="meeting" options={{ title: t("mt_title") }} />
+      <Stack.Screen name="meeting-view" options={{ title: t("mt_viewTitle") }} />
       <Stack.Screen name="lesson-summary-edit" options={{ title: t("lsum_title") }} />
       <Stack.Screen name="lesson-summaries" options={{ title: t("lsum_title") }} />
       <Stack.Screen name="lesson-summary" options={{ title: t("lsum_title") }} />

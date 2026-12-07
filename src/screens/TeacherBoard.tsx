@@ -43,7 +43,7 @@ export function TeacherLine({ teachers, light }: { teachers: CourseTeacher[]; li
 function LessonCard() {
   const { t } = useTranslation();
   const st = useLesson();
-  const live = st.status !== "idle";
+  const live = st.status !== "idle" && st.mode === "lesson";
   return (
     <MiniCard
       icon="mic-outline"
@@ -51,6 +51,22 @@ function LessonCard() {
       title={t("ls_title")}
       desc={live ? t("ls_cardLive", { time: clock(st.seconds) }) : t("ls_cardDesc")}
       onPress={() => router.push("/lesson")}
+    />
+  );
+}
+
+/** 회의 듣기: 듣는 중이면 시간을 보여 준다 */
+function MeetingCard() {
+  const { t } = useTranslation();
+  const st = useLesson();
+  const live = st.status !== "idle" && st.mode === "meeting";
+  return (
+    <MiniCard
+      icon="people-circle-outline"
+      tint={live ? TINT.orange : TINT.blue}
+      title={t("mt_title")}
+      desc={live ? t("mt_cardLive", { time: clock(st.seconds) }) : t("mt_cardDesc")}
+      onPress={() => router.push("/meeting")}
     />
   );
 }
@@ -224,7 +240,10 @@ export function TeacherBoard({ courseId, quick = true }: { courseId: string; qui
 
       {quick ? (
         <Spot id="tb.lesson">
-          <LessonCard />
+          <View style={styles.pair}>
+            <LessonCard />
+            <MeetingCard />
+          </View>
         </Spot>
       ) : null}
 
