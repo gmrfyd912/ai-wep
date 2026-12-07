@@ -114,8 +114,9 @@ def terms(limit=6000):
 
 # ---- 받아쓰기 임시 열쇠 ----
 
-def _stt(lang="ko", tr="", tr_app=""):
-    """tr = 실시간 번역할 언어 (받아쓰기 서비스의 언어 이름, 교실 화면 자막용). 연결 하나에 언어 하나만 된다."""
+def _stt(lang="ko", tr="", tr_app="", row=None):
+    """tr = 실시간 번역할 언어 (받아쓰기 서비스의 언어 이름, 교실 화면 자막용). 연결 하나에 언어 하나만 된다.
+    row 가 회의면 회의에 맞는 설명과 참석자 이름을 받아쓰기 서비스에 알려 준다."""
     key = os.environ.get("SONIOX_API_KEY")
     if not key:
         _err(503, "lesson_no_key")
@@ -145,6 +146,10 @@ def _stt(lang="ko", tr="", tr_app=""):
             "context": {"general": [{"key": "domain", "value": "용접 이론·실습 수업 (조선소 기술교육원)"}], "terms": terms()},
         },
     }
+    if row and row.get("kind") == "meeting":
+        names = [n.strip()[:20] for n in re.split(r"[,\n]", row.get("attendees") or "") if n.strip()][:30]
+        out["config"]["context"] = {"general": [{"key": "domain", "value": "조선소 용접 기술교육원 교직원 회의"}],
+                                    "terms": [*names, *[t for t in terms(4000) if t not in names]]}
     if tr:
         import glossary
         out["config"]["translation"] = {"type": "one_way", "target_language": tr}
@@ -164,7 +169,7 @@ def _month_start(now=None):
 
 
 def _month_used(course_id):
-    rows = store.select("lessons", {"course_id": f"eq.{course_id}", "started_at": f"gte.{_month_start().isoformat()}",
+    rows = store.select("lessons", {"course_id": f"eq.{course_id}", "kind": "eq.lesson", "started_at": f"gte.{_month_start().isoformat()}",
                                     "select": "seconds"})
     return sum(int(r.get("seconds") or 0) for r in rows)
 
@@ -189,7 +194,7 @@ def _cleanup():
         _cleaned_day[0] = day
     keep = max(1, int(settings().get("keep_days") or DEFAULT["keep_days"]))
     try:
-        store.delete("lessons", {"started_at": f"lt.{(_now() - timedelta(days=keep)).isoformat()}"})
+        store.delete("lessons", {"kind": "eq.lesson", "started_at": f"lt.{(_now() - timedelta(days=keep)).isoformat()}"})
     except Exception:  # noqa: BLE001
         pass
 
@@ -203,13 +208,18 @@ def _get(lesson_id):
 
 def _mine(lesson_id, user):
     row = _get(lesson_id)
+    if row.get("kind") == "meeting":  # 회의는 연 사람만
+        if row.get("teacher_id") != user["id"]:
+            _err(403, "forbidden")
+        return row
     if not _can_teach(user, row["course_id"]):
         _err(403, "forbidden")
     return row
 
 
 def _out(row, names=None):
-    return {"id": row["id"], "course_id": row["course_id"], "course_name": (names or {}).get(row["course_id"], ""),
+    return {"id": row["id"], "kind": row.get("kind") or "lesson", "course_id": row.get("course_id"),
+            "course_name": (names or {}).get(row.get("course_id"), ""),
             "teacher_id": row.get("teacher_id"), "started_at": row.get("started_at"), "ended_at": row.get("ended_at"),
             "seconds": int(row.get("seconds") or 0), "lines": int(row.get("line_count") or 0),
             "live": _is_live(row)}
@@ -240,7 +250,7 @@ def config(user=Depends(accounts.current_user)):
     for c in courses:
         used = _month_used(c["id"])
         out.append({"id": c["id"], "name": c["name"], "used_s": used, "left_s": max(0, limit - used) if limit else None})
-    live = store.select("lessons", {"teacher_id": f"eq.{user['id']}", "status": "eq.live", "select": "*",
+    live = store.select("lessons", {"teacher_id": f"eq.{user['id']}", "status": "eq.live", "kind": "eq.lesson", "select": "*",
                                     "order": "started_at.desc", "limit": "1"})
     names = {c["id"]: c["name"] for c in courses}
     return {"on": bool(s["on"]), "can": True, "courses": out, "keep_days": int(s["keep_days"]),
@@ -292,6 +302,8 @@ def new_key(lesson_id: str, body: KeyBody, user=Depends(accounts.current_user)):
     import caption
     if body.tr and body.tr not in caption.RT_LANGS:
         _err(400, "caption_bad_lang")
+    if row.get("kind") == "meeting":
+        return {"stt": _stt(body.lang, row=row)}
     return {"stt": _stt(body.lang, caption.RT_LANGS.get(body.tr, ""), body.tr)}
 
 
@@ -329,6 +341,9 @@ def add_lines(lesson_id: str, body: LinesBody, user=Depends(accounts.current_use
     seconds = max(int(row.get("seconds") or 0), min(int(body.seconds or 0), 24 * 3600))
     store.patch("lessons", {"id": f"eq.{lesson_id}"},
                 {"last_at": _now().isoformat(), "seconds": seconds, "line_count": top})
+    if row.get("kind") == "meeting":
+        import meetings
+        return {"saved": len(rows), "over": meetings.over_limit(user["id"])}
     limit = int(settings().get("month_hours") or 0) * 3600
     over = bool(limit) and _month_used(row["course_id"]) >= limit
     return {"saved": len(rows), "over": over}
@@ -346,9 +361,10 @@ def end(lesson_id: str, body: EndBody, user=Depends(accounts.current_user)):
         now = _now().isoformat()
         store.patch("lessons", {"id": f"eq.{lesson_id}"}, {"status": "ended", "ended_at": now, "seconds": seconds})
         row = {**row, "status": "ended", "ended_at": now, "seconds": seconds}
-    import caption
-    caption.end_lesson(lesson_id)
-    return _out(row, _course_names([row["course_id"]]))
+    if row.get("kind") != "meeting":
+        import caption
+        caption.end_lesson(lesson_id)
+    return _out(row, _course_names([row.get("course_id")]))
 
 
 def _marks_of(rows):
@@ -373,7 +389,7 @@ def list_lessons(course_id: str = "", user=Depends(accounts.current_user)):
     """지난 수업 (맡은 반만, 새 것부터 50개)."""
     if user["role"] not in ("teacher", "admin"):
         _err(403, "forbidden")
-    params = {"select": "*", "order": "started_at.desc", "limit": "50"}
+    params = {"select": "*", "kind": "eq.lesson", "order": "started_at.desc", "limit": "50"}
     if course_id:
         if not _can_teach(user, course_id):
             _err(403, "forbidden")
@@ -408,7 +424,7 @@ def get_lesson(lesson_id: str, user=Depends(accounts.current_user)):
     row = _mine(lesson_id, user)
     lines = store.select_all("lesson_lines", {"lesson_id": f"eq.{lesson_id}", "select": "seq,at_s,speaker,text",
                                               "order": "seq.asc"})
-    return {"lesson": _out(row, _course_names([row["course_id"]])), "lines": lines}
+    return {"lesson": _out(row, _course_names([row.get("course_id")])), "lines": lines}
 
 
 @router.get("/lessons/{lesson_id}/lines")
@@ -453,7 +469,7 @@ def get_settings(user=Depends(_need_admin)):
     import lesson_quiz
     s = settings()
     since = _month_start().isoformat()
-    rows = store.select("lessons", {"started_at": f"gte.{since}", "select": "seconds"})
+    rows = store.select("lessons", {"started_at": f"gte.{since}", "kind": "eq.lesson", "select": "seconds"})
     return {"on": bool(s["on"]), "summary": bool(s.get("summary", True)), "keep_days": int(s["keep_days"]),
             "month_hours": int(s["month_hours"]),
             "caption": bool(s.get("caption", True)), "caption_rt": int(s.get("caption_rt", 5)),

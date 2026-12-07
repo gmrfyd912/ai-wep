@@ -13,7 +13,7 @@ export const WAKE_KEY = "aiwep.heyWeldy"; // "on" 이면 듣기 (기본 꺼짐)
 const listeners = new Set<(on: boolean) => void>();
 const hearingListeners = new Set<(on: boolean) => void>();
 /** 듣지 않는 화면: 웰디 화면(거기서 직접 들음), 시험, 게임(소리), 로그인 전 화면, 돌발 OX 출제 */
-const OFF = ["/tutor", "/exam-take", "/assess/exam/live", "/game", "/login", "/signup", "/pending", "/forgot", "/live-ox", "/lesson"];
+const OFF = ["/tutor", "/exam-take", "/assess/exam/live", "/game", "/login", "/signup", "/pending", "/forgot", "/live-ox", "/lesson", "/meeting", "/meeting-view"];
 
 export const CAN_WAKE = canListenInline();
 

@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Platform, ScrollView, Share, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
+import { Platform, ScrollView, Share, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { LessonReportCard } from "@/components/LessonReportCard";
@@ -54,6 +54,22 @@ export default function LessonScreen() {
   };
   const [done, setDone] = useState<Lesson | null>(null);
   const box = useRef<ScrollViewInstance | null>(null);
+  // 받아쓰는 중에도 손가락으로 올려 지난 말을 볼 수 있게: 올려 보는 동안엔 맨 아래로 끌어내리지 않는다
+  const [back, setBack] = useState(false);
+  const backRef = useRef(false);
+  const onBoxScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+    const b = contentOffset.y + layoutMeasurement.height < contentSize.height - 48;
+    if (b !== backRef.current) {
+      backRef.current = b;
+      setBack(b);
+    }
+  };
+  const toLatest = () => {
+    backRef.current = false;
+    setBack(false);
+    box.current?.scrollToEnd({ animated: true });
+  };
   const lang = (VOICE[i18n.language] ?? i18n.language).slice(0, 2);
 
   const load = useCallback(() => {
@@ -141,7 +157,17 @@ export default function LessonScreen() {
   const busy = st.status !== "idle";
   const pick = cfg.courses.find((c) => c.id === course);
   const old = !busy && cfg.active ? cfg.active : null;
-  const shown = st.lines.slice(-40);
+  const shown = st.lines.slice(-400);
+
+  if (busy && st.mode === "meeting")
+    return (
+      <Screen>
+        <Card style={styles.card}>
+          <Text style={styles.body}>{t("ls_meetingBusy")}</Text>
+          <AppButton label={t("ls_goMeeting")} icon="people-circle-outline" variant="secondary" onPress={() => router.push("/meeting")} />
+        </Card>
+      </Screen>
+    );
 
   return (
     <Screen>
@@ -195,13 +221,21 @@ export default function LessonScreen() {
           ) : null}
 
           <Card style={styles.card}>
-            <ScrollView ref={box} style={styles.box} nestedScrollEnabled onContentSizeChange={() => box.current?.scrollToEnd({ animated: true })}>
+            <ScrollView
+              ref={box}
+              style={[styles.box, back && styles.boxBack]}
+              nestedScrollEnabled
+              onScroll={onBoxScroll}
+              scrollEventThrottle={100}
+              onContentSizeChange={() => !backRef.current && box.current?.scrollToEnd({ animated: false })}
+            >
               {shown.length === 0 && !st.partial ? <Text style={styles.meta}>{t("ls_waiting")}</Text> : null}
               {shown.map((l) => (
                 <Text key={l.seq} style={styles.line}>{l.text}</Text>
               ))}
               {st.partial ? <Text style={[styles.line, { color: colors.faint }]}>{st.partial}</Text> : null}
             </ScrollView>
+            {back ? <AppButton label={t("ls_toLatest")} icon="arrow-down-outline" variant="secondary" onPress={toLatest} /> : null}
           </Card>
 
           {st.cmd ? (
@@ -346,6 +380,7 @@ const styles = StyleSheet.create({
   meta: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   body: { color: colors.text, fontSize: 15, lineHeight: 22 },
   box: { height: 260 },
+  boxBack: { borderWidth: 2, borderColor: colors.warning, borderRadius: radius.md },
   capCode: { fontSize: 24, fontWeight: "800", letterSpacing: 2, color: colors.text },
   levelTrack: { flex: 1, height: 10, borderRadius: 5, backgroundColor: colors.cardAlt, overflow: "hidden" },
   levelFill: { height: 10, borderRadius: 5 },

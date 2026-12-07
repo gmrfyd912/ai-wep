@@ -112,6 +112,8 @@ def insert_rows(table, rows, returning=True):
             r.setdefault("must_change_password", False)
         if table == "courses":
             r.setdefault("active", True)
+        if table == "lessons":
+            r.setdefault("kind", "lesson")
         if table == "submissions":
             r.setdefault("hidden", False)
             r.setdefault("work_type", "plate")

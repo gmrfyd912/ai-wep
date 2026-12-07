@@ -25,6 +25,8 @@ import {
   sendLessonLines,
   sendLessonOx,
   startLesson,
+  startMeeting,
+  type MeetingInfo,
   type Lesson,
   type LessonLine,
   type LessonStt,
@@ -33,6 +35,8 @@ import {
 export type LessonStatus = "idle" | "starting" | "live" | "paused" | "reconnecting" | "ending";
 export type LessonState = {
   status: LessonStatus;
+  /** 수업 듣기인가 회의 듣기인가 (회의는 자막·돌발 OX 없음) */
+  mode: "lesson" | "meeting";
   lesson: Lesson | null;
   /** 받아쓴 문장 (화면에는 끝쪽만 보여 준다) */
   lines: LessonLine[];
@@ -84,7 +88,7 @@ const QUIET_MS = 20000; // 소리를 보내는데 이만큼 답이 없으면 다
 const ZERO_MS = 5000; // 이만큼 0만 들어오면 마이크가 막힌 것
 const HOLD_FILE = "lesson-hold";
 
-let state: LessonState = { status: "idle", lesson: null, lines: [], partial: "", seconds: 0, error: null, bg: "off", unsent: 0, level: 0, cmd: null, ox: "", oxText: "", oxCount: 0, caption: null };
+let state: LessonState = { status: "idle", mode: "lesson", lesson: null, lines: [], partial: "", seconds: 0, error: null, bg: "off", unsent: 0, level: 0, cmd: null, ox: "", oxText: "", oxCount: 0, caption: null };
 const subs = new Set<() => void>();
 const set = (p: Partial<LessonState>) => {
   state = { ...state, ...p };
@@ -523,7 +527,7 @@ export function lessonCommand(text: string): "ox" | "pause" | "end" | null {
   if (!m) return null;
   const rest = m[1];
   if (/멈춰|멈추|멈춤|정지|스톱/.test(rest)) return "pause";
-  if (/(수업|듣기)\s*(끝|종료|마쳐|마치|그만)|^(끝|종료|그만)/.test(rest)) return "end";
+  if (/(수업|회의|듣기)\s*(끝|종료|마쳐|마치|그만)|^(끝|종료|그만)/.test(rest)) return "end";
   if (/돌발|오\s?엑스|o\s?x|퀴즈|문제|가즈아|가자|시작/i.test(rest)) return "ox";
   return null;
 }
@@ -537,7 +541,7 @@ export function lessonOxCount(text: string): number {
   return Number.isFinite(n) ? Math.max(1, Math.min(5, n)) : 1;
 }
 
-function speak(key: "ls_say_ox" | "ls_say_end" | "ls_say_pause" | "ls_say_sent" | "ls_say_fail") {
+function speak(key: "ls_say_ox" | "ls_say_end" | "ls_say_pause" | "ls_say_sent" | "ls_say_fail" | "mt_say_end") {
   try {
     Speech.speak(i18n.t(key), { language: voiceLang(i18n.language), rate: 1.05 });
   } catch {
@@ -548,14 +552,14 @@ function speak(key: "ls_say_ox" | "ls_say_end" | "ls_say_pause" | "ls_say_sent" 
 function hear(text: string) {
   if (state.status !== "live" || state.cmd || state.ox === "making") return;
   const kind = lessonCommand(text);
-  if (!kind) return;
+  if (!kind || (kind === "ox" && state.mode === "meeting")) return;
   if (kind === "pause") {
     speak("ls_say_pause");
     // 문장을 다 적은 뒤에 멈춘다
     setTimeout(pauseLesson, 0);
     return;
   }
-  speak(kind === "ox" ? "ls_say_ox" : "ls_say_end");
+  speak(kind === "ox" ? "ls_say_ox" : state.mode === "meeting" ? "mt_say_end" : "ls_say_end");
   state = { ...state, cmd: { kind, until: Date.now() + CMD_WAIT_MS, count: kind === "ox" ? lessonOxCount(text) : 1 } };
   cmdTimer = setTimeout(() => {
     cmdTimer = null;
@@ -789,14 +793,14 @@ function begin(lesson: Lesson, stt: LessonStt) {
   countOn();
   timersOn();
   connect(stt);
-  capOn(lesson.id);
+  if (state.mode === "lesson") capOn(lesson.id);
 }
 
 /** 수업 듣기 시작. 실패하면 까닭(서버 오류 이름 또는 mic·network)을 돌려준다. */
 export async function startLessonListen(courseId: string, language: string, resume?: Lesson): Promise<string | null> {
   if (state.status !== "idle") return null;
   lang = language;
-  set({ status: "starting", error: null, lesson: null, lines: [], partial: "", seconds: 0 });
+  set({ status: "starting", mode: "lesson", error: null, lesson: null, lines: [], partial: "", seconds: 0 });
   if (!(await micOn())) {
     await teardown();
     set({ status: "idle" });
@@ -816,6 +820,37 @@ export async function startLessonListen(courseId: string, language: string, resu
     set({ status: "idle" });
     return (e instanceof NetworkError ? e.detail?.code : undefined) ?? "network";
   }
+}
+
+/** 회의 듣기 시작 (수업 듣기와 같은 길, 자막·돌발 OX 없음). 실패하면 까닭을 돌려준다. */
+export async function startMeetingListen(info: MeetingInfo, language: string, resume?: Lesson): Promise<string | null> {
+  if (state.status !== "idle") return null;
+  lang = language;
+  set({ status: "starting", mode: "meeting", error: null, lesson: null, lines: [], partial: "", seconds: 0 });
+  if (!(await micOn())) {
+    await teardown();
+    set({ status: "idle" });
+    return "mic";
+  }
+  try {
+    if (resume) {
+      const r = await getLessonKey(resume.id, language);
+      begin(resume, r.stt);
+    } else {
+      const r = await startMeeting(info, language);
+      begin(r.lesson, r.stt);
+    }
+    return null;
+  } catch (e) {
+    await teardown();
+    set({ status: "idle" });
+    return (e instanceof NetworkError ? e.detail?.code : undefined) ?? "network";
+  }
+}
+
+/** 듣는 중인 회의의 제목·장소·참석자를 바꿨을 때 화면에 바로 반영 */
+export function setMeetingInfo(l: Lesson) {
+  if (state.lesson?.id === l.id) set({ lesson: { ...state.lesson, ...l } });
 }
 
 /** 잠깐 멈춤: 마이크를 끄고 연결을 닫는다 (서버에는 '듣는 중' 신호만 계속 보낸다) */
