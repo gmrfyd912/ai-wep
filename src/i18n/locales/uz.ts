@@ -3050,6 +3050,7 @@ const uz: Translation = {
   ls_bgOff: "Bu telefonda tinglash uchun ekran yoniq turishi kerak. Dars tugaguncha ekranni yoniq saqlaymiz.",
   ls_unsent: "{{n}} ta gap hali saqlanmagan. Internet qaytganda avtomatik saqlanadi.",
   ls_waiting: "Nutq kutilmoqda…",
+  ls_toLatest: "Eng so‘nggisiga o‘tish",
   ls_endAsk: "Darsni tinglash tugatilsinmi?",
   ls_endYes: "Tugatish va saqlash",
   ls_endNo: "Tinglashda davom etish",

@@ -3050,6 +3050,7 @@ const en: Translation = {
   ls_bgOff: "On this phone the screen must stay on to listen. We will keep it on until the class ends.",
   ls_unsent: "{{n}} sentences not saved yet. They are saved automatically when the internet is back.",
   ls_waiting: "Waiting for speech…",
+  ls_toLatest: "Jump to latest",
   ls_endAsk: "End class listening?",
   ls_endYes: "End and save",
   ls_endNo: "Keep listening",

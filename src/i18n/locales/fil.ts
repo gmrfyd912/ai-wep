@@ -3050,6 +3050,7 @@ const fil: Translation = {
   ls_bgOff: "Sa teleponong ito, kailangang bukas ang screen para makinig. Pananatilihin naming bukas ito hanggang matapos ang klase.",
   ls_unsent: "{{n}} pangungusap ang hindi pa nase-save. Awtomatikong ise-save kapag bumalik ang internet.",
   ls_waiting: "Naghihintay ng nagsasalita…",
+  ls_toLatest: "Pumunta sa pinakabago",
   ls_endAsk: "Tapusin ang pakikinig sa klase?",
   ls_endYes: "Tapusin at i-save",
   ls_endNo: "Ituloy ang pakikinig",

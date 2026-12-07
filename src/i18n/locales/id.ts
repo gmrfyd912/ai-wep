@@ -3050,6 +3050,7 @@ const id: Translation = {
   ls_bgOff: "Di ponsel ini layar harus tetap menyala untuk mendengarkan. Layar akan dijaga tetap menyala sampai kelas selesai.",
   ls_unsent: "{{n}} kalimat belum tersimpan. Akan tersimpan otomatis saat internet kembali.",
   ls_waiting: "Menunggu suara…",
+  ls_toLatest: "Ke isi terbaru",
   ls_endAsk: "Akhiri mendengarkan kelas?",
   ls_endYes: "Akhiri dan simpan",
   ls_endNo: "Lanjut mendengarkan",

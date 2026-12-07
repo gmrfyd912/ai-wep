@@ -3050,6 +3050,7 @@ const es: Translation = {
   ls_bgOff: "En este teléfono la pantalla debe estar encendida para escuchar. La mantendremos encendida hasta que termine la clase.",
   ls_unsent: "{{n}} frases sin guardar. Se guardan automáticamente cuando vuelva internet.",
   ls_waiting: "Esperando voz…",
+  ls_toLatest: "Ir a lo más reciente",
   ls_endAsk: "¿Terminar de escuchar la clase?",
   ls_endYes: "Terminar y guardar",
   ls_endNo: "Seguir escuchando",

@@ -3050,6 +3050,7 @@ const vi: Translation = {
   ls_bgOff: "Trên điện thoại này phải để màn hình bật mới nghe được. Màn hình sẽ được giữ bật đến hết buổi học.",
   ls_unsent: "Còn {{n}} câu chưa lưu. Sẽ tự lưu khi có mạng trở lại.",
   ls_waiting: "Đang chờ tiếng nói…",
+  ls_toLatest: "Xem nội dung mới nhất",
   ls_endAsk: "Kết thúc nghe giảng?",
   ls_endYes: "Kết thúc và lưu",
   ls_endNo: "Tiếp tục nghe",
