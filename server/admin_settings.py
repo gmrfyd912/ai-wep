@@ -345,9 +345,10 @@ def build_zip(ids, start, path):
             images.append({"id": img_id, "file_name": name, "width": r.get("img_w"), "height": r.get("img_h")})
             for b in boxes:
                 cid = cats.setdefault(b["class"], len(cats) + 1)
+                pts = b.get("points") if isinstance(b.get("points"), list) and len(b["points"]) >= 6 else None
                 anns.append({"id": len(anns) + 1, "image_id": img_id, "category_id": cid,
                              "bbox": [b["x"], b["y"], b["w"], b["h"]], "area": round(b["w"] * b["h"], 1),
-                             "iscrowd": 0, "segmentation": []})
+                             "iscrowd": 0, "segmentation": [pts] if pts else []})
         coco = {"info": {"description": "AI W.E.P training photos", "date_created": datetime.now(KST).isoformat()},
                 "images": images, "annotations": anns,
                 "categories": [{"id": i, "name": c, "supercategory": "weld"} for c, i in cats.items()]}
@@ -360,6 +361,8 @@ def build_zip(ids, start, path):
 README = """AI W.E.P 학습용 사진
 
 labeled/   AI가 찾은 위치 라벨이 있는 사진 + _annotations.coco.json (COCO 형식)
+           2026-12-08 이후 분석한 사진은 AI 윤곽(비드·결함 테두리)도 들어 있어 고치기만 하면 됩니다.
+           그 전 사진은 상자(네모)만 있습니다.
            -> Roboflow 프로젝트 Upload 에 labeled 폴더를 통째로 끌어다 놓으면 라벨과 함께 올라갑니다.
            라벨은 AI가 찾은 결과라 틀린 곳이 있을 수 있으니 Roboflow 에서 확인·수정한 뒤 학습하세요.
 unlabeled/ 라벨 기록이 없는 예전 사진 (사진만)

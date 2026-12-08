@@ -52,10 +52,22 @@ def _predict_crop(img, corners, cfg):
     return out
 
 
-def _box_of(p):
+def _box_of(p, max_points=120):
+    """AI가 찾은 것 하나 (원본 px). 학습용 사진 받기에서 라벨로 쓴다.
+    points: AI 윤곽 [x0, y0, x1, y1, ...] (COCO 모양). 꼭짓점이 많으면 0.5px 단위로 줄인다."""
     x0, y0, x1, y1 = p["box"]
-    return {"class": p["class"], "confidence": round(float(p.get("confidence", 0.0)), 3),
-            "x": round(x0, 1), "y": round(y0, 1), "w": round(x1 - x0, 1), "h": round(y1 - y0, 1)}
+    out = {"class": p["class"], "confidence": round(float(p.get("confidence", 0.0)), 3),
+           "x": round(x0, 1), "y": round(y0, 1), "w": round(x1 - x0, 1), "h": round(y1 - y0, 1)}
+    poly = p.get("polygon")
+    if poly is not None and len(poly) >= 3:
+        pts = np.asarray(poly, np.float32).reshape(-1, 1, 2)
+        eps = 0.5
+        while len(pts) > max_points:
+            pts = cv2.approxPolyDP(np.asarray(poly, np.float32).reshape(-1, 1, 2), eps, True)
+            eps *= 1.5
+        if len(pts) >= 3:
+            out["points"] = [round(float(v), 1) for v in pts.reshape(-1)]
+    return out
 
 
 def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=None, extras=None, tilted_ok=False):

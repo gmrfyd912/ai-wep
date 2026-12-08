@@ -52,7 +52,8 @@ def main():
         "result": {"image": {"width": 800, "height": 600},
                    "bead": {"width": {"min_mm": 7, "max_mm": 9}, "straightness": {"max_dev_mm": 1.0}},
                    "defects": [{"type": "Porosity"}],
-                   "detections": {"boxes": [{"class": "Bead", "confidence": 0.9, "x": 10, "y": 20, "w": 300, "h": 40},
+                   "detections": {"boxes": [{"class": "Bead", "confidence": 0.9, "x": 10, "y": 20, "w": 300, "h": 40,
+                                             "points": [10, 20, 310, 20, 310, 60, 10, 60]},
                                             {"class": "Porosity", "confidence": 0.7, "x": 50, "y": 25, "w": 8, "h": 8}]}}})[0]["id"]
     before = c.get(f"/submissions/{sid}", headers=S1).json()["score"]["score"]
 
@@ -118,6 +119,8 @@ def main():
     coco = json.loads(z.read("labeled/_annotations.coco.json"))
     assert coco["images"] == [{"id": 1, "file_name": "000001.jpg", "width": 800, "height": 600}]
     assert [a["bbox"] for a in coco["annotations"]] == [[10, 20, 300, 40], [50, 25, 8, 8]]
+    # AI 윤곽이 있으면 COCO 테두리로, 없으면(예전 기록) 빈 칸
+    assert [a["segmentation"] for a in coco["annotations"]] == [[[10, 20, 310, 20, 310, 60, 10, 60]], []]
     assert sorted(x["name"] for x in coco["categories"]) == ["Bead", "Porosity"]
     listing = z.read("list.csv").decode("utf-8-sig")
     assert "s1" not in listing and "뉴딜3기" in listing  # 이름은 넣지 않음
