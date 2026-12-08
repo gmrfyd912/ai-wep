@@ -174,9 +174,14 @@ export type OutlineReview = {
   where?: "none" | "start" | "middle" | "end" | "whole";
 };
 
+/** 사진 검사 (서버 engine/photo_check.py): 측정이 틀리기 쉬운 사진이면 다시 찍기 이유 */
+export type PhotoIssue = "marker_small" | "tilted" | "blurry" | "glare";
+export type PhotoCheck = { issues: PhotoIssue[]; metrics?: Record<string, number> };
+
 export type EngineResult = {
   status: Status;
   warnings?: string[];
+  photo_check?: PhotoCheck;
   outline_review?: OutlineReview;
   check_layout?: CheckLayout | null;
   bead?: {

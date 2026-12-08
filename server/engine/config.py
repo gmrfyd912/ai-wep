@@ -45,6 +45,11 @@ class Config:
     width_trim_percent: float = 10.0
     # 보정 이미지에서 관심 영역 바깥 여백(mm)
     crop_margin_mm: float = 10.0
+    # 사진 검사 (engine/photo_check.py, 2026-12-08 시험으로 정한 기준): 넘으면 '다시 찍기' 안내
+    check_min_px_per_mm_ai: float = 1.6   # AI가 보는 크기(긴 변 640칸)에서 1mm가 이 칸 수보다 작으면 너무 멀리서 찍음
+    check_max_side_ratio: float = 1.15    # 마커 네 변 길이 비율이 이보다 크면 많이 기울어짐
+    check_min_sharpness: float = 2.4      # 마커 가장자리 날카로움이 이보다 작으면 흔들림
+    check_max_glare_percent: float = 10.0  # 비드 안 하얗게 날아간 부분(%)이 이보다 크면 반사
 
 
 def roboflow_key():
