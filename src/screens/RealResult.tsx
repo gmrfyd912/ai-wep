@@ -10,7 +10,7 @@ import { ClassJudgmentCard } from "@/components/ClassJudgmentCard";
 import { Spot } from "@/components/Guide";
 import { AppButton, Body, Card, Chips, Screen, SectionTitle } from "@/components/ui";
 import { ZoomImage } from "@/components/ZoomImage";
-import { getSubmission, listStudentSubmissions, listSubmissions, statusKey, type ScoreInfo, type Submission, type SubmissionListItem } from "@/lib/api";
+import { getSubmission, listStudentSubmissions, listSubmissions, statusKey, type PhotoCheck, type ScoreInfo, type Submission, type SubmissionListItem } from "@/lib/api";
 import { defectName } from "@/lib/defects";
 import { AiReport } from "@/screens/AiReport";
 import { Cumulative, RecordLegend, RecordRow, groupOf } from "@/screens/Cumulative";
@@ -113,6 +113,10 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
       : v == null
         ? undefined
         : t("result_atPos", { mm: v.toFixed(0) });
+  // 다시 찍기: 내 실습 사진일 때만 (교사가 학생 결과를 볼 때·예시·평가 사진은 빼고)
+  const canRetake = !data.owner_name && !sample && !data.eval;
+  const retake = () => router.replace(user?.role === "teacher" ? "/teacher/upload" : "/student/upload");
+  const hasCrack = !!res?.defects?.some((d) => d.type.toLowerCase().includes("crack"));
 
   return (
     <Screen scrollRef={scrollRef}>
@@ -209,6 +213,7 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
           <Card>
             <Text style={styles.error}>{t(statusKey(view.status))}</Text>
           </Card>
+          <PhotoCheckCard check={res?.photo_check} />
           {view.photo_url ? <Image source={{ uri: view.photo_url }} style={styles.image} contentFit="contain" /> : null}
           {!data.owner_name ? (
             <AppButton
@@ -227,6 +232,7 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
               {data.position?.endsWith("F") ? <Text style={styles.pipeWarn}>{t("pipe_filletTemp")}</Text> : null}
             </Card>
           ) : null}
+          <PhotoCheckCard check={res?.photo_check} onRetake={canRetake ? retake : undefined} />
           {res?.outline_review?.status === "check" ? (
             <Card style={styles.outlineCard}>
               <Text style={styles.outlineTitle}>{t("outline_checkTitle")}</Text>
@@ -280,6 +286,13 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
           />
           </Card>
           </Spot>
+          {hasCrack ? (
+            <Card style={styles.crackCard}>
+              <Text style={styles.crackTitle}>{t("crack_checkTitle")}</Text>
+              <Body>{t("crack_checkText")}</Body>
+            </Card>
+          ) : null}
+          <Text style={styles.note}>{t("result_defectNote")}</Text>
           {view.class_judgment ? <ClassJudgmentCard cj={view.class_judgment} /> : null}
           {res?.warnings?.length ? (
             <Card>
@@ -442,6 +455,22 @@ function ScoreSummary({ sc }: { sc?: ScoreInfo | null }) {
   );
 }
 
+/** 사진 검사 결과: 멀리서·기울여·흔들려·반사된 사진이면 이유와 고치는 법, 다시 찍기 단추 */
+function PhotoCheckCard({ check, onRetake }: { check?: PhotoCheck; onRetake?: () => void }) {
+  const { t } = useTranslation();
+  const issues = check?.issues ?? [];
+  if (!issues.length) return null;
+  return (
+    <Card style={styles.outlineCard}>
+      <Text style={styles.outlineTitle}>{t("photo_checkTitle")}</Text>
+      {issues.map((k) => (
+        <Body key={k}>• {t(`photo_issue_${k}`, { defaultValue: k })}</Body>
+      ))}
+      {onRetake ? <AppButton label={t("result_tryAgain")} icon="camera-outline" variant="secondary" onPress={onRetake} /> : null}
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
   sampleCard: { gap: space.sm, backgroundColor: "#EAF7F0", borderColor: "#2F9E6B", borderWidth: 1 },
   sampleTitle: { color: "#1F7A50", fontSize: 16, fontWeight: "800" },
@@ -483,6 +512,8 @@ const styles = StyleSheet.create({
   warnTitle: { color: colors.warning, fontWeight: "700" },
   outlineCard: { borderColor: colors.warning, borderWidth: 1 },
   outlineTitle: { color: colors.warning, fontWeight: "800", fontSize: 15 },
+  crackCard: { borderColor: colors.danger, borderWidth: 1 },
+  crackTitle: { color: colors.danger, fontWeight: "800", fontSize: 15 },
   note: { color: colors.faint, fontSize: 13, textAlign: "center" },
   metric: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md, paddingVertical: space.md },
   metricLine: { borderTopWidth: 1, borderTopColor: colors.border },

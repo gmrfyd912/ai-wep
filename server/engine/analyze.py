@@ -5,10 +5,10 @@ import cv2
 import numpy as np
 
 from . import marker as mk
-from . import edges, measure, rectify, review_image, roboflow_client, visualize
+from . import edges, measure, photo_check, rectify, review_image, roboflow_client, visualize
 from .config import Config
 
-ENGINE_VERSION = "0.3.2"
+ENGINE_VERSION = "0.4.0"
 
 
 def _is_bead(cls, cfg):
@@ -58,11 +58,12 @@ def _box_of(p):
             "x": round(x0, 1), "y": round(y0, 1), "w": round(x1 - x0, 1), "h": round(y1 - y0, 1)}
 
 
-def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=None, extras=None):
+def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=None, extras=None, tilted_ok=False):
     """img: BGR 배열 또는 파일 경로. predictions: 테스트용(주면 Roboflow 호출 생략).
     progress: 단계 이름을 받는 함수 (marker → roboflow → measure). 앱 진행 표시용.
     pipe_od_mm: 배관 외경. 있으면 배관 방식(가운데 ±45°만 검사, 곡선 기준선).
     extras: dict 를 주면 extras["review_img"] 에 윤곽 2차 검토용 그림(BGR)을 넣어 준다.
+    tilted_ok: 필렛처럼 일부러 기울여 찍는 사진이면 True (사진 검사에서 '기울어짐'을 빼고 본다).
     반환: (result dict, 확인용 그림, 보정 이미지)"""
     cfg = cfg or Config()
     t0 = time.time()
@@ -81,6 +82,10 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
     except mk.MarkerNotFound as e:
         return _error("marker_not_found", str(e)), None, None
     res["marker"].update(mk.marker_quality(corners))
+    # 사진 검사 (반사는 비드를 찾은 뒤에 더한다). 결과는 막지 않고 '다시 찍기' 안내로만 쓴다
+    res["photo_check"] = photo_check.check(gray, corners, cfg, res["marker"]["side_ratio"])
+    if tilted_ok:
+        res["photo_check"]["issues"] = [i for i in res["photo_check"]["issues"] if i != "tilted"]
     H = rectify.marker_homography(corners, cfg)  # 원본 px -> 보정 px (1px=0.1mm)
     k = cfg.px_per_mm
 
@@ -124,6 +129,10 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
         if len(beads) > 1:
             res["warnings"].append("multiple_beads")
         bead_mm = to_mm(_pred_points(best))
+        g = photo_check.glare_percent(gray, _pred_points(best))
+        res["photo_check"]["metrics"]["glare_percent"] = round(g, 2)
+        if g > cfg.check_max_glare_percent:
+            res["photo_check"]["issues"].append("glare")
         try:
             refine = None
             if cfg.edge_refine and not pipe_od_mm:  # 평판만 (배관은 아직 실측 검증 전)

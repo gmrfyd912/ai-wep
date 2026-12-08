@@ -245,10 +245,11 @@ def _jpg(img, quality):
     return cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, quality])[1].tobytes()
 
 
-async def _analyze_side(img, od, on_stage):
-    """한 면(정면 또는 이면) 분석 + 윤곽 2차 검토. (결과, 확인 그림) 을 돌려준다."""
+async def _analyze_side(img, od, on_stage, fillet=False):
+    """한 면(정면 또는 이면) 분석 + 윤곽 2차 검토. (결과, 확인 그림) 을 돌려준다.
+    fillet: 필렛 자세(F)면 일부러 기울여 찍으므로 사진 검사의 '기울어짐'을 보지 않는다."""
     extras = {}
-    res, vis, _ = await _step("analyze", analyze_image, img, Config(), None, on_stage, od, extras)
+    res, vis, _ = await _step("analyze", analyze_image, img, Config(), None, on_stage, od, extras, fillet)
     # 윤곽 2차 검토 (Claude 비전): 측정에 쓴 가장자리가 비드 끝을 따라가는지. 실패해도 결과는 그대로 저장
     if res.get("status") == "ok" and res.get("bead") and admin_settings.outline_mode() != "off":
         try:
@@ -345,7 +346,8 @@ async def analyze(
     })
 
     # 정면 분석
-    res, vis = await _analyze_side(img, od, lambda name: _set_progress(job_id, name))
+    fillet = (position or "").upper().endswith("F")
+    res, vis = await _analyze_side(img, od, lambda name: _set_progress(job_id, name), fillet)
 
     # 이면 분석 (올렸을 때만). 결과는 정면 기록의 result.back 안에 함께 둔다 (따로 기록을 만들지 않음)
     if back_img is not None:

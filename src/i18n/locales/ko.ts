@@ -184,6 +184,14 @@ const ko = {
   outline_where_middle: "가운데",
   outline_where_end: "끝 쪽",
   outline_where_whole: "전체",
+  photo_checkTitle: "사진 때문에 값이 정확하지 않을 수 있어요",
+  photo_issue_marker_small: "너무 멀리서 찍었어요. 비드와 마커가 화면을 채우게 더 가까이(20~30cm) 찍어 주세요.",
+  photo_issue_tilted: "휴대폰이 많이 기울었어요. 비드 바로 위에서 휴대폰을 판과 나란하게 들고 찍어 주세요.",
+  photo_issue_blurry: "사진이 흔들렸거나 초점이 안 맞았어요. 화면에서 비드를 눌러 초점을 맞추고, 휴대폰을 멈춘 채 찍어 주세요.",
+  photo_issue_glare: "비드에 빛이 반사돼 하얗게 보여요. 그늘로 옮기거나 몸으로 빛을 가리고 찍어 주세요.",
+  crack_checkTitle: "균열 의심: 교사 확인 필요",
+  crack_checkText: "AI가 균열로 본 곳이 있어요. AI가 잘못 볼 수 있으니 교사가 시편을 직접 확인해 주세요.",
+  result_defectNote: "결함은 AI가 찾은 것만 보여요. 작은 기공·언더컷은 놓칠 수 있으니 교사가 직접 확인해 주세요.",
 
   // 교사 보드
   teacher_title: "교사 보드",
