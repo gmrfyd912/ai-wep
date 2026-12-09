@@ -30,7 +30,14 @@ const NUM_KEYS = [
   "report_daily_limit",
   "tutor_daily_limit",
   "password_min_length",
+  "height.points",
+  "height.block_mm",
+  "height.limit_a",
+  "height.limit_b",
+  "height.limit_max",
 ] as const;
+
+const HEIGHT_DEFAULT = { enabled: false, points: 25, block_mm: 5.8, limit_a: 1, limit_b: 0.15, limit_max: 7 };
 
 function get(o: AdminSettings, key: string): number {
   const [a, b] = key.split(".");
@@ -40,13 +47,14 @@ function get(o: AdminSettings, key: string): number {
 
 function toForm(s: AdminSettings): Form {
   const f = {} as Form;
+  s = { ...s, height: s.height ?? HEIGHT_DEFAULT };
   NUM_KEYS.forEach((k) => (f[k] = String(get(s, k) ?? (k === "tutor_daily_limit" ? 50 : ""))));
   return f;
 }
 
 const n = (v: string) => Number(String(v).replace(",", "."));
 
-function fromForm(f: Form, crack: boolean, outline: OutlineMode, aiMark: boolean, finalAi: boolean, examTr: boolean): AdminSettings | null {
+function fromForm(f: Form, crack: boolean, outline: OutlineMode, aiMark: boolean, finalAi: boolean, examTr: boolean, heightOn: boolean): AdminSettings | null {
   if (NUM_KEYS.some((k) => f[k].trim() === "" || !Number.isFinite(n(f[k])))) return null;
   return {
     pass_score: Math.round(n(f.pass_score)),
@@ -69,6 +77,14 @@ function fromForm(f: Form, crack: boolean, outline: OutlineMode, aiMark: boolean
     final_ai: finalAi,
     exam_translate: examTr,
     password_min_length: Math.round(n(f.password_min_length)),
+    height: {
+      enabled: heightOn,
+      points: n(f["height.points"]),
+      block_mm: n(f["height.block_mm"]),
+      limit_a: n(f["height.limit_a"]),
+      limit_b: n(f["height.limit_b"]),
+      limit_max: n(f["height.limit_max"]),
+    },
   };
 }
 
@@ -83,6 +99,7 @@ export default function CriteriaScreen() {
   const [aiMark, setAiMark] = useState(false);
   const [finalAi, setFinalAi] = useState(false);
   const [examTr, setExamTr] = useState(false);
+  const [heightOn, setHeightOn] = useState(false);
   const [meta, setMeta] = useState<{ at?: string | null; by?: string | null }>({});
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
@@ -95,6 +112,7 @@ export default function CriteriaScreen() {
     setAiMark(!!s.exam_ai_mark);
     setFinalAi(!!s.final_ai);
     setExamTr(!!s.exam_translate);
+    setHeightOn(!!s.height?.enabled);
     setMeta({ at: s.updated_at, by: s.updated_by });
   };
 
@@ -127,11 +145,12 @@ export default function CriteriaScreen() {
       <Text style={styles.unit}>{unit ?? ""}</Text>
     </View>
   );
-  const total = n(form["width.points"]) + n(form["straight.points"]) + n(form["defects.points"]);
+  const total =
+    n(form["width.points"]) + n(form["straight.points"]) + n(form["defects.points"]) + (heightOn ? n(form["height.points"]) : 0);
   const totalOk = Math.abs(total - 100) < 0.01;
 
   const doSave = async () => {
-    const body = fromForm(form, crack, outline, aiMark, finalAi, examTr);
+    const body = fromForm(form, crack, outline, aiMark, finalAi, examTr, heightOn);
     if (!body) return setError(t("crit_errNumbers"));
     setBusy(true);
     setError("");
@@ -190,6 +209,23 @@ export default function CriteriaScreen() {
         {num("straight.full_mm", t("crit_full"), "mm")}
         {num("straight.zero_mm", t("crit_zero"), "mm")}
       </Block>
+      <Card>
+        <View style={styles.switchRow}>
+          <Text style={[styles.blockTitle, { flex: 1 }]}>{t("crit_height")}</Text>
+          <Switch value={heightOn} onValueChange={(v) => (setMsg(""), setHeightOn(v))} trackColor={{ true: colors.primary, false: colors.border }} />
+        </View>
+        <Text style={styles.hint}>{t("crit_heightHint")}</Text>
+        {heightOn ? (
+          <>
+            {num("height.points", t("crit_points"), t("crit_unitPoint"))}
+            {num("height.block_mm", t("crit_heightBlock"), "mm")}
+            {num("height.limit_a", t("crit_heightA"), "mm")}
+            {num("height.limit_b", t("crit_heightB"), "")}
+            {num("height.limit_max", t("crit_heightMax"), "mm")}
+            <Text style={styles.hint}>{t("crit_heightLimitHint")}</Text>
+          </>
+        ) : null}
+      </Card>
       <Block title={t("crit_defects")} hint={t("crit_defectsHint")}>
         {num("defects.points", t("crit_points"), t("crit_unitPoint"))}
         {num("defects.porosity", t("defect_porosity"), t("crit_unitMinus"))}

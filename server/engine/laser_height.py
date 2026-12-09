@@ -1,0 +1,382 @@
+"""레이저로 비드 높이 재기 (2026-12-09 박사 승인, 시험: bead-height/레이저시험2).
+
+원리
+- 레이저를 비스듬히 비추면 높은 곳에 닿은 선은 레이저 쪽으로 밀려 보인다. 밀린 양 = 높이 × k.
+- k 는 사진마다 다르다 (레이저 각도·휴대폰 높이). 그래서 높이를 아는 기준 쇳조각(또는 계단형 마커판의 계단)
+  위를 지나는 선이 밀린 양 ÷ 쇳조각 두께로 그 사진의 k 를 구한다.
+- 용접하면 판이 V자로 휜다. 그래서 선마다 비드 왼쪽 판과 오른쪽 판을 따로 직선으로 맞추고,
+  두 토우를 이은 선에서 비드 꼭대기까지를 높이로 잰다 ("실제 높이").
+  게이지 방식 값 = 한쪽 판을 비드 쪽으로 쭉 이은 선에서 잰 값 (게이지 몸체가 휜 판을 따라 기울기 때문), 양쪽 평균.
+- 여러 줄 레이저는 줄마다 k 가 거의 같다(시험 1.30 vs 1.34) → 쇳조각에 걸린 줄의 k 를 모든 줄에 쓴다.
+
+좌표: 비드 좌표 그림(bead frame). 가로 X = 비드 폭 방향(o, mm), 세로 Y = 비드 길이 방향(s, 시작에서 mm).
+레이저 선은 비드와 직각이라 이 그림에서 거의 가로선으로 보인다 → 열(X)마다 선의 세로 위치 Y 를 찾는다.
+"""
+import cv2
+import numpy as np
+
+S = 10.0          # 비드 좌표 그림 해상도 (px/mm)
+OW = 110.0        # 비드 중심에서 양쪽으로 볼 폭 (mm)
+PAD = 15.0        # 비드 앞뒤 여유 (mm)
+
+
+def _greenness(img):
+    """레이저 선 가운데(밝게 포화된 초록·청록)만 강하게. 선 아래 번진 초록은 약하게."""
+    b, g, r = [img[..., i].astype(np.int16) for i in range(3)]
+    s = np.clip(g - 190, 0, None) * 3 * ((g - r) > 50)
+    return cv2.GaussianBlur(np.clip(s, 0, 255).astype(np.float32), (5, 5), 0)
+
+
+def _col_peaks(G, x, y0, y1, minv=50, rel=0.6):
+    """열 x 에서 선 후보들의 가운데 위치(mm)와 세기."""
+    col = G[y0:y1, x]
+    if len(col) < 3:
+        return []
+    lm = np.flatnonzero((col[1:-1] >= col[:-2]) & (col[1:-1] > col[2:]) & (col[1:-1] > minv)) + 1
+    pk = []
+    for i in lm:
+        m = col[i]
+        a = b = i
+        while a > 0 and col[a - 1] >= rel * m:
+            a -= 1
+        while b < len(col) - 1 and col[b + 1] >= rel * m:
+            b += 1
+        w = col[a:b + 1] - rel * m * 0.9
+        pk.append(((y0 + (np.arange(a, b + 1) * w).sum() / w.sum()) / S, float(m)))
+    pk.sort()
+    out = []
+    for p in pk:
+        if out and p[0] - out[-1][0] < 0.6:
+            if p[1] > out[-1][1]:
+                out[-1] = p
+        else:
+            out.append(p)
+    return out
+
+
+def _track(G, xs, seed, h, maxstep=0.25, maxgap=25, cache=None):
+    """한 줄을 열을 따라 이어 간다. {열: 위치(mm)}"""
+    res, cur, gap = {}, seed, 0
+    for x in xs:
+        pk = cache[x] if cache is not None and x in cache else _col_peaks(G, x, 0, h)
+        if cache is not None:
+            cache[x] = pk
+        if pk:
+            d = [abs(p[0] - cur) for p in pk]
+            i = int(np.argmin(d))
+            if d[i] <= maxstep * (1 + gap / 5):
+                cur = pk[i][0]
+                res[x] = cur
+                gap = 0
+                continue
+        gap += 1
+        if gap > maxgap:
+            break
+    return res
+
+
+def _robust_line(x, y, it=5, c=0.3):
+    m = np.isfinite(y)
+    x, y = x[m], y[m]
+    if len(x) < 10:
+        return None
+    w = np.ones_like(x)
+    p = None
+    for _ in range(it):
+        A = np.vstack([x, np.ones_like(x)]).T * w[:, None]
+        p = np.linalg.lstsq(A, y * w, rcond=None)[0]
+        r = y - (p[0] * x + p[1])
+        s = max(np.median(np.abs(r)) * 1.5, 0.05)
+        w = 1 / np.maximum(1, np.abs(r) / (c + s))
+    return p
+
+
+def _fit(track, x0, x1, skip=None):
+    xs = np.array([k for k in track if x0 * S <= k <= x1 * S and not (skip and skip[0] * S <= k <= skip[1] * S)], float)
+    if len(xs) < 30:
+        return None
+    ys = np.array([track[int(k)] for k in xs])
+    return _robust_line(xs / S, ys)
+
+
+def _frame(img, H, geom, k):
+    """원본 사진 → 비드 좌표 그림. 반환 (그림, 비드 좌표(mm)로 바꾸는 함수)."""
+    c = np.asarray(geom["origin"], float)
+    u = np.asarray(geom["u"], float)
+    n = np.asarray(geom["n"], float)
+    xmin = float(geom["xmin"])
+    length = float(geom["length"])
+    A = np.array([
+        [n[0] / S, u[0] / S, c[0] + (xmin - PAD) * u[0] - OW * n[0]],
+        [n[1] / S, u[1] / S, c[1] + (xmin - PAD) * u[1] - OW * n[1]],
+        [0, 0, 1]])
+    K = np.diag([k, k, 1.0])
+    M = np.linalg.inv(H) @ K @ A  # 비드 좌표 그림 px → 원본 px
+    w, h = int(2 * OW * S), int((length + 2 * PAD) * S)
+    fr = cv2.warpPerspective(img, M, (w, h), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)
+
+    def to_frame_mm(p_mm):  # 보정 평면 mm → (X mm, Y mm) 그림 좌표
+        p = np.asarray(p_mm, float) - c
+        return np.stack([p @ n + OW, p @ u - xmin + PAD], -1)
+    return fr, to_frame_mm
+
+
+def has_laser(img):
+    """사진에 녹색 레이저 선이 있는지 (밝게 포화된 초록 픽셀이 가로·세로로 길게 이어져 있으면)."""
+    small = cv2.resize(img, None, fx=0.25, fy=0.25, interpolation=cv2.INTER_AREA)
+    b, g, r = [small[..., i].astype(np.int16) for i in range(3)]
+    m = ((g > 190) & (g - r > 50)).astype(np.uint8)
+    if m.sum() < 150:
+        return False
+    n, _, stats, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
+    longest = max([max(s[2], s[3]) for s in stats[1:]] or [0])
+    return longest >= 0.15 * max(small.shape[:2])
+
+
+def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
+    """레이저 높이 측정. 반환 dict (status: ok / no_laser / no_block / unclear)."""
+    p = {"trim_mm": 10.0, "min_cover": 0.6, "block_len": (17.0, 36.0)}
+    p.update(params or {})
+    out = {"block_mm": round(float(block_mm), 2)}
+    if not has_laser(img):
+        return {**out, "status": "no_laser"}
+    fr, to_f = _frame(img, H, geom, k)
+    G = _greenness(fr)
+    h, w = G.shape
+    length = float(geom["length"])
+
+    # 비드 가장자리 (그림 각 행의 왼쪽·오른쪽 끝)
+    poly = np.round(to_f(bead_mm) * S).astype(np.int32)
+    mask = np.zeros((h, w), np.uint8)
+    cv2.fillPoly(mask, [poly], 1)
+
+    def edges_at(y_mm):
+        r = np.flatnonzero(mask[min(h - 1, max(0, int(round(y_mm * S))))])
+        return (r[0] / S, r[-1] / S) if len(r) else None
+    ys_b = np.linspace(PAD + 10, PAD + length - 10, 15)
+    es = [edges_at(y) for y in ys_b]
+    es = [e for e in es if e]
+    if not es:
+        return {**out, "status": "unclear"}
+    xLm = float(np.median([e[0] for e in es]))
+    xRm = float(np.median([e[1] for e in es]))
+    # 마커 자리는 빼고 본다 (흰 종이·금속판 가장자리가 선처럼 보일 수 있음)
+    mk = to_f(marker_mm)
+    mk_box = (mk[:, 0].min() - 3, mk[:, 0].max() + 3, mk[:, 1].min() - 3, mk[:, 1].max() + 3)
+
+    def in_marker(xmm, ymm):
+        return mk_box[0] <= xmm <= mk_box[1] and mk_box[2] <= ymm <= mk_box[3]
+
+    cache = {}
+
+    def side_tracks(xseed, outward, inward):
+        res = []
+        for pk in _col_peaks(G, xseed, 0, h):
+            if pk[1] < 50 or in_marker(xseed / S, pk[0]):
+                continue
+            t = {}
+            for rng in (outward, inward):
+                t.update(_track(G, rng, pk[0], h, cache=cache))
+            if len(t) > 60:
+                res.append(t)
+        return res
+
+    xsR = int((xRm + 10) * S)
+    xsL = int((xLm - 10) * S)
+    R_tr = side_tracks(xsR, range(xsR, min(w, int((xRm + 100) * S))), range(xsR, int((xRm + 0.5) * S), -1))
+    L_tr = side_tracks(xsL, range(xsL, max(0, int((xLm - 100) * S)), -1), range(xsL, int((xLm - 0.5) * S)))
+    if not R_tr and not L_tr:
+        return {**out, "status": "unclear"}
+
+    # 기준 쇳조각: 어느 줄에도 속하지 않는, 길이 15~36mm 의 평평한 선 조각 (양쪽 판 모두 찾음)
+    tracks = L_tr + R_tr
+    pts = []
+    for xx in list(range(max(0, int((xLm - 100) * S)), int((xLm - 6) * S), 2)) + \
+            list(range(int((xRm + 6) * S), min(w, int((xRm + 100) * S)), 2)):
+        for pk in cache.get(xx) or _col_peaks(G, xx, 0, h):
+            if pk[1] < 50 or in_marker(xx / S, pk[0]):
+                continue
+            if all(abs(t.get(xx, -99) - pk[0]) > 0.8 for t in tracks):
+                pts.append((xx / S, pk[0]))
+    segs = []
+    if pts:
+        # 열 순서로 이어 붙여 선 조각 만들기 (세로 0.5mm 안, 가로 2mm 안이면 같은 조각)
+        P = np.array(sorted(pts))
+        open_, done = [], []
+        for xm, ym in P:
+            best = None
+            for sg in open_:
+                if 0 < xm - sg[-1][0] <= 2.0 and abs(ym - sg[-1][1]) < 0.5 and (best is None or abs(ym - sg[-1][1]) < abs(ym - best[-1][1])):
+                    best = sg
+            if best is None:
+                open_.append([(xm, ym)])
+            else:
+                best.append((xm, ym))
+            still = []
+            for sg in open_:
+                (still if xm - sg[-1][0] <= 2.0 else done).append(sg)
+            open_ = still
+        for sg in done + open_:
+            a = np.array(sg)
+            L = a[-1, 0] - a[0, 0]
+            if p["block_len"][0] <= L <= p["block_len"][1] and len(a) >= 25:
+                segs.append((float(a[0, 0]), float(a[-1, 0]), float(np.median(a[:, 1]))))
+
+    # 왼쪽·오른쪽 줄을 짝짓기 → 줄마다 높이
+    lines, used, ks = [], set(), []
+    for tr in R_tr:
+        pr0 = _fit(tr, xRm + 1, xRm + 25)
+        if pr0 is None:
+            continue
+        e = edges_at(pr0[0] * xRm + pr0[1])
+        if not e:
+            continue
+        xL, xR = e
+        best = None
+        for j, tl in enumerate(L_tr):
+            pl = _fit(tl, xL - 25, xL - 1.5, skip=None)
+            if pl is None:
+                continue
+            yL = pl[0] * xL + pl[1]
+            pr = _fit(tr, xR + 1.5, xR + 25)
+            if pr is None:
+                continue
+            yR = pr[0] * xR + pr[1]
+            if abs(yL - yR) < 4 and (best is None or abs(yL - yR) < best[0]) and j not in used:
+                best = (abs(yL - yR), j, pl, pr, yL, yR)
+        if best is None:
+            continue
+        _, j, pl, pr, yL, yR = best
+        used.add(j)
+        tl = L_tr[j]
+        ys = np.full(w, np.nan)
+        for d in (tr, tl):
+            for kx, v in d.items():
+                ys[kx] = v
+        # 비드 위: 왼쪽 토우에서 시작해 이어지는 선만
+        cur, gap = yL, 0
+        for xx in range(int(xL * S), int(xR * S) + 1):
+            base = yL + (yR - yL) * (xx / S - xL) / max(xR - xL, 1e-6)
+            pk = [q for q in _col_peaks(G, xx, max(0, int((base - 12) * S)), min(h, int((base + 12) * S))) if q[1] > 30]
+            ys[xx] = np.nan
+            if pk:
+                dd = [abs(q[0] - cur) for q in pk]
+                i = int(np.argmin(dd))
+                if dd[i] < 0.5 * (1 + gap / 3):
+                    ys[xx] = pk[i][0]
+                    cur = pk[i][0]
+                    gap = 0
+                    continue
+            gap += 1
+        x = np.arange(w) / S
+        inb = (x >= xL) & (x <= xR)
+        cover = float(np.isfinite(ys[inb]).mean()) if inb.any() else 0.0
+        base = yL + (yR - yL) * (x - xL) / max(xR - xL, 1e-6)
+        line = {"y": float((yL + yR) / 2), "xL": xL, "xR": xR, "cover": cover, "pl": pl, "pr": pr, "ys": ys,
+                "base": base, "inb": inb}
+        # 이 줄에 걸린 쇳조각: 조각 양 끝 바로 바깥에 판 위 선이 있고, 양쪽이 같은 높이로 '계단'처럼 떨어져야 한다
+        for a, b, yb in segs:
+            near = (xL - 100 < b < xL) or (xR < a < xR + 100)
+            if not near:
+                continue
+            side_fit = pl if b < xL else pr
+            ends = []
+            for x0, x1 in ((a - 12, a - 1.5), (b + 1.5, b + 12)):
+                ends.append([(xx / S, q[0]) for xx in range(int(x0 * S), int(x1 * S), 3) if 0 <= xx < w
+                             for q in _col_peaks(G, xx, 0, h)
+                             if q[1] >= 50 and abs(q[0] - (side_fit[0] * xx / S + side_fit[1])) < 2.0])
+            if min(len(e) for e in ends) < 5:
+                continue
+            E = np.array(ends[0] + ends[1])
+            pe = _robust_line(E[:, 0], E[:, 1])
+            if pe is None:
+                continue
+            ref = pe[0] * (a + b) / 2 + pe[1]
+            d = ref - yb
+            if not 2.5 < abs(d) < 14:
+                continue
+            line.setdefault("cand_segs", []).append((float(d), (a, b, yb)))
+        lines.append(line)
+
+    if not lines:
+        return {**out, "status": "unclear"}
+    # 같은 줄을 두 번 찾은 경우 하나만 (덮인 비율이 높은 쪽)
+    lines.sort(key=lambda L: -L["cover"])
+    uniq = []
+    for L in lines:
+        same = [U for U in uniq if abs(L["y"] - U["y"]) <= 3]
+        if same:
+            same[0].setdefault("cand_segs", []).extend(L.get("cand_segs", []))
+        else:
+            uniq.append(L)
+    lines = sorted(uniq, key=lambda L: L["y"])
+    # 어떤 줄의 판 높이와 같은 조각은 쇳조각이 아니라 끊긴 판 위 선
+    def plate_piece(a, b, yb):
+        for L in lines:
+            f = L["pl"] if b < L["xL"] else L["pr"]
+            if abs(f[0] * (a + b) / 2 + f[1] - yb) < 1.5:
+                return True
+        return False
+    bad = {(a, b, yb) for a, b, yb in segs if plate_piece(a, b, yb)}
+    for L in lines:
+        L["cands"] = [d for d, sg in L.get("cand_segs", []) if sg not in bad]
+    # 레이저가 어느 쪽에서 오는지: 비드는 늘 판보다 높으니 비드 위 선이 밀린 방향 = 높은 쪽
+    bulk = []
+    for L in lines:
+        ii = np.flatnonzero(L["inb"])
+        mid = ii[len(ii) // 5: len(ii) - len(ii) // 5] if len(ii) >= 5 else ii
+        v = (L["base"] - L["ys"])[mid]
+        if np.isfinite(v).sum() >= 5:
+            bulk.append(float(np.nanmedian(v)))
+    if not bulk:
+        return {**out, "status": "unclear"}
+    sign = 1.0 if np.median(bulk) >= 0 else -1.0
+    # 쇳조각: 비드와 같은 방향으로 밀린 조각만. 한 줄에 여러 개면 가장 많이 밀린(두꺼운) 것
+    for L in lines:
+        good = [d for d in L.get("cands", []) if np.sign(d) == sign]
+        if good:
+            ks.append(max(abs(d) for d in good) / float(block_mm))
+    if not ks:
+        return {**out, "status": "no_block"}
+    kk = float(np.median(ks))
+    out["k"] = round(kk, 3)
+
+    res_lines, warp_l, warp_r = [], [], []
+    st = np.asarray(geom["stations"])
+    x = np.arange(w) / S
+    for L in lines:
+        pos = L["y"] - PAD
+        if not (p["trim_mm"] <= pos <= length - p["trim_mm"]) or L["cover"] < p["min_cover"]:
+            continue
+        ys, inb, base = L["ys"], L["inb"], L["base"]
+        dev = np.where(inb, sign * (base - ys), np.nan)
+        ii = np.flatnonzero(inb)
+        med = [np.nanmedian(dev[i - 7:i + 8]) if np.isfinite(dev[i - 7:i + 8]).sum() >= 8 else np.nan for i in ii]
+        if not np.isfinite(med).any():
+            continue
+        crest = float(np.nanmax(med))
+        sides = []
+        for pf in (L["pl"], L["pr"]):
+            d1 = np.where(inb, sign * ((pf[0] * x + pf[1]) - ys), np.nan)
+            m1 = [np.nanmedian(d1[i - 7:i + 8]) if np.isfinite(d1[i - 7:i + 8]).sum() >= 8 else np.nan for i in ii]
+            sides.append(float(np.nanmax(m1)))
+        width = float(st[np.argmin(np.abs(st[:, 0] - pos)), 1]) if len(st) else float(L["xR"] - L["xL"])
+        res_lines.append({"pos_mm": round(pos, 1), "h_mm": round(crest / kk, 2),
+                          "gauge_mm": round(float(np.mean(sides)) / kk, 2), "width_mm": round(width, 2)})
+        # 판 기울기 (바깥쪽으로 올라가면 +): 높이 기울기 = 선 기울기 × sign / k
+        warp_l.append(np.degrees(np.arctan(sign * L["pl"][0] / kk)))
+        warp_r.append(np.degrees(np.arctan(-sign * L["pr"][0] / kk)))
+    if not res_lines:
+        return {**out, "status": "unclear"}
+    res_lines.sort(key=lambda r: r["pos_mm"])
+    hs = np.array([r["h_mm"] for r in res_lines])
+    out.update({
+        "status": "ok",
+        "lines": res_lines,
+        "mean_mm": round(float(hs.mean()), 2), "max_mm": round(float(hs.max()), 2), "min_mm": round(float(hs.min()), 2),
+        "gauge_mean_mm": round(float(np.mean([r["gauge_mm"] for r in res_lines])), 2),
+        "warp_deg": {"left": round(float(np.median(warp_l)), 1), "right": round(float(np.median(warp_r)), 1)},
+        # 점수 계산용 요약 (목록 화면에서도 꺼내 쓰기 좋게 작게): [높이, 그 자리 폭] 목록
+        "summary": {"hw": [[r["h_mm"], r["width_mm"]] for r in res_lines]},
+    })
+    return out

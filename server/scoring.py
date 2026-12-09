@@ -28,6 +28,19 @@ DEFAULT_CRITERIA = {
         "deduct": {"porosity": 10, "undercut": 10, "overlap": 10, "spatter": 0},
         "deduct_default": 10,
     },
+    # 비드 높이 (레이저 사진, 박사 결정 2026-12-09). 켜면 폭·직진도·결함 점수와 합쳐 100점이 되게 관리자가 배점을 맞춘다
+    # (박사 결정: 폭 25 · 직진도 25 · 높이 25 · 결함 25). 높이를 못 잰 사진은 나머지 세 항목을 100점으로 환산한다.
+    "height": {
+        "enabled": False,
+        "points": 25,
+        "block_mm": 5.8,          # 기준 쇳조각 두께 기본값 (교육생 화면의 처음 값)
+        "limit_a": 1.0,           # 허용 높이 = limit_a + limit_b × 그 자리 비드 폭, 최대 limit_max (선급 기준과 같은 식)
+        "limit_b": 0.15,
+        "limit_max": 7.0,
+        "range_share": 0.6,       # 높이 점수 중 '허용 범위 안에 든 줄 비율' 몫 (나머지는 높이 고르기)
+        "spread_full_mm": 0.5,    # 줄끼리 높이 차이가 이 이하면 고르기 만점
+        "spread_zero_mm": 2.0,    # 이 이상이면 0점
+    },
     "fail_types": ["crack"],
     "fail_score_cap": 59,
     # 이 점수 미만이면 불합격
@@ -88,9 +101,38 @@ def _is(kind, name):
     return kind.lower() in (name or "").lower()
 
 
-def score(width_min, width_max, straight_max_dev, defect_types, crit=None):
+def height_limit(width_mm, hc):
+    """그 자리 비드 폭으로 계산한 허용 높이 (mm)."""
+    return min(float(hc["limit_a"]) + float(hc["limit_b"]) * float(width_mm), float(hc["limit_max"]))
+
+
+def height_part(height, hc):
+    """레이저 높이 요약({"hw": [[높이, 폭], ...]}) → 높이 점수 부분. 높이를 못 쟀거나 꺼져 있으면 None."""
+    if not hc.get("enabled") or not isinstance(height, dict):
+        return None
+    hw = [x for x in (height.get("hw") or []) if isinstance(x, (list, tuple)) and len(x) == 2]
+    if not hw:
+        return None
+    pts = float(hc["points"])
+    hs = [float(h) for h, _ in hw]
+    ok = [0 < float(h) <= height_limit(w, hc) for h, w in hw]
+    ratio = sum(ok) / len(ok)
+    spread = max(hs) - min(hs)
+    if len(hw) >= 2:
+        share = float(hc.get("range_share", 0.6))
+        even = _linear(spread, {"points": 1.0, "full_mm": hc["spread_full_mm"], "zero_mm": hc["spread_zero_mm"]})
+        got = pts * share * ratio + pts * (1 - share) * even
+    else:  # 1줄 레이저: 고르기는 볼 수 없어 범위 안이면 만점
+        got = pts * ratio
+    return {"points": round(got, 1), "max": pts, "lines": len(hw), "lines_ok": int(sum(ok)),
+            "spread_mm": round(spread, 2), "mean_mm": round(sum(hs) / len(hs), 2),
+            "limits_mm": [round(height_limit(w, hc), 2) for _, w in hw]}
+
+
+def score(width_min, width_max, straight_max_dev, defect_types, crit=None, height=None):
     """측정값 → {score, verdict, parts, fail_reasons}. 값이 없으면 None.
-    defect_types = 검사구간 결함 이름 목록 (끝 구간 결함은 이미 빠져 있음)."""
+    defect_types = 검사구간 결함 이름 목록 (끝 구간 결함은 이미 빠져 있음).
+    height = 레이저 높이 요약 (result.height.summary). 없으면 폭·직진도·결함을 100점으로 환산."""
     if width_min is None or width_max is None or straight_max_dev is None:
         return None
     c = crit or criteria()
@@ -110,7 +152,11 @@ def score(width_min, width_max, straight_max_dev, defect_types, crit=None):
     d_pts = max(0.0, d["points"] - sum(i["minus"] for i in items))
 
     fail_reasons = sorted({t for t in types if any(_is(f, t) for f in c["fail_types"])})
-    total = round(w_pts + s_pts + d_pts)
+    hc = _merge(DEFAULT_CRITERIA["height"], c.get("height") if isinstance(c.get("height"), dict) else None)
+    hp = height_part(height, hc)
+    got = w_pts + s_pts + d_pts + (hp["points"] if hp else 0.0)
+    full = float(c["width"]["points"]) + float(c["straight"]["points"]) + float(d["points"]) + (hp["max"] if hp else 0.0)
+    total = round(got * 100.0 / full) if full > 0 else 0
     if fail_reasons:
         total = min(total, int(c["fail_score_cap"]))
     pass_score = int(c.get("pass_score", 80))
@@ -125,7 +171,10 @@ def score(width_min, width_max, straight_max_dev, defect_types, crit=None):
             "width": {"points": round(w_pts, 1), "max": c["width"]["points"], "value_mm": round(wr, 2)},
             "straight": {"points": round(s_pts, 1), "max": c["straight"]["points"], "value_mm": round(sd, 2)},
             "defects": {"points": round(d_pts, 1), "max": d["points"], "items": items},
+            # 높이: 잰 사진만. 못 쟀으면 measured=False (나머지 세 항목을 100점으로 환산했다는 뜻)
+            "height": hp if hp else {"measured": False, "enabled": bool(hc.get("enabled"))},
         },
+        "scaled": bool(abs(full - 100.0) > 0.01),
     }
 
 
@@ -139,7 +188,10 @@ def score_of_row(row, crit=None):
         w = bead.get("width") or {}
         st = bead.get("straightness") or {}
         types = [x.get("type") for x in (res.get("defects") or []) if isinstance(x, dict)]
-        return score(w.get("min_mm"), w.get("max_mm"), st.get("max_dev_mm"), types, crit)
+        h = res.get("height") if isinstance(res.get("height"), dict) else {}
+        return score(w.get("min_mm"), w.get("max_mm"), st.get("max_dev_mm"), types, crit,
+                     h.get("summary") if h.get("status") == "ok" else None)
     types = row.get("defect_types") or []
     types = [x.get("type") if isinstance(x, dict) else x for x in types]
-    return score(row.get("width_min_mm"), row.get("width_max_mm"), row.get("straight_max_dev_mm"), types, crit)
+    return score(row.get("width_min_mm"), row.get("width_max_mm"), row.get("straight_max_dev_mm"), types, crit,
+                 row.get("height_summary"))

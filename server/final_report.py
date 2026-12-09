@@ -53,6 +53,17 @@ _ALIAS = {"요약": "summary", "한줄요약": "summary", "총평": "summary", "
           "진로방향": "career", "진로": "career"}
 
 
+def _score_rule():
+    c = scoring.criteria()
+    h = c.get("height") or {}
+    rule = (f"photo score 100 = width uniformity {c['width']['points']:g} + straightness {c['straight']['points']:g}"
+            + (f" + bead height (laser) {h['points']:g}" if h.get("enabled") else "")
+            + f" + defects {c['defects']['points']:g}")
+    if h.get("enabled"):
+        rule += "; photos without laser height are rescaled to 100 from the other parts"
+    return rule
+
+
 def compose_opinion(parts):
     """AI 가 준 칸별 줄 → 저장할 글 ("[강점]\n• …" 모양)."""
     out = []
@@ -311,7 +322,7 @@ def _facts(d):
                            "first5_avg": p["first_avg"], "last5_avg": p["last_avg"], "by_process_position": p["by_kind"]},
         "daily_quiz": d["daily"], "live_ox": d["live"], "tutor_questions": d["tutor"]["n"],
         "weak_units": d["weak"], "active_days": d["active_days"],
-        "score_rule": "photo score 100 = width uniformity 40 + straightness 30 + defects 30",
+        "score_rule": _score_rule(),
     }
 
 

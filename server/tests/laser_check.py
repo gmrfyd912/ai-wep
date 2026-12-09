@@ -1,0 +1,119 @@
+"""레이저 비드 높이(engine/laser_height.py)와 높이 점수(scoring) 시험.
+합성 평판에 비드(꼭대기 높이 정답)와 기준 쇳조각을 놓고, 초록 레이저 선을 높이 × k 만큼 밀어 그린다.
+실행: python -m tests.laser_check"""
+import cv2
+import numpy as np
+
+import scoring
+from engine.analyze import analyze_image
+from engine.config import Config
+from tests.synthetic_check import S, camera, make_plane
+
+CREST = 2.0      # 비드 꼭대기 높이 정답 (mm)
+BLOCK = 5.8      # 쇳조각 두께 (mm)
+K = 0.9          # 높이 1mm 당 선이 밀리는 양 (평면 mm)
+
+
+def _bead_h(y, yc, w):
+    u = (y - yc) / (w / 2)
+    return np.where(np.abs(u) < 1, CREST * (1 - u ** 2), 0.0)
+
+
+def draw_laser(plane, lines_x, yc, w, block=None, warp=0.0):
+    """lines_x: 선의 x(mm, 판 높이 0 기준). block: (x0, x1, y0, y1) 쇳조각 자리. warp: 판 V자 휨(°)."""
+    if block:
+        x0, x1, y0, y1 = block
+        cv2.rectangle(plane, (int(x0 * S), int(y0 * S)), (int(x1 * S), int(y1 * S)), (120, 125, 130), -1)
+    ys = np.arange(25.0, 135.0, 0.05)
+    for lx in lines_x:
+        h = _bead_h(ys, yc, w) + np.tan(np.radians(warp)) * np.abs(ys - yc)
+        if block and block[0] - 3 <= lx <= block[1] + 3:
+            on = (ys >= block[2]) & (ys <= block[3])
+            h = h + np.where(on, BLOCK, 0.0)
+        pts = np.stack([lx + K * h, ys], 1)
+        for a, b in zip(pts[:-1], pts[1:]):
+            if abs(a[0] - b[0]) > 1.0:  # 쇳조각 모서리에서 선이 끊긴다
+                continue
+            cv2.line(plane, tuple(np.round(a * S).astype(int)), tuple(np.round(b * S).astype(int)),
+                     (90, 255, 140), 12, cv2.LINE_AA)
+    return plane
+
+
+def case(name, lines_x, block=True, warp=0.0, tilt=0.0, block_mm=BLOCK):
+    cfg = Config()
+    rng = np.random.default_rng(5)
+    plane, poly, (t, w, yc) = make_plane(cfg, rng, lambda t: 8.0 + 0 * t, lambda t: 0 * t)
+    yc0, w0 = float(yc[0]), 8.0
+    bk = (min(lines_x) - 11.5, min(lines_x) + 11.5, 45.0, 68.0) if block else None
+    draw_laser(plane, lines_x, yc0, w0, bk, warp)
+    img, pts = camera(plane, poly, rng, tilt, 0.0, 1.0, 0.5)
+    preds = [{"class": "Weld_Bead", "confidence": 0.9, "polygon": pts, "box": (*pts.min(0), *pts.max(0))}]
+    res, _, _ = analyze_image(img, cfg, predictions=preds, laser={"block_mm": block_mm})
+    h = res.get("height") or {}
+    print(f"{name:14s} {h.get('status')} 평균 {h.get('mean_mm')} 게이지식 {h.get('gauge_mean_mm')} "
+          f"k {h.get('k')} 줄 {len(h.get('lines') or [])}")
+    return res
+
+
+def scoring_check():
+    hc = dict(scoring.DEFAULT_CRITERIA["height"], enabled=True)
+    crit = scoring._merge(scoring.DEFAULT_CRITERIA, {
+        "width": {"points": 25}, "straight": {"points": 25}, "defects": {"points": 25}, "height": hc})
+    # 허용 높이: 폭 10mm → 1 + 1.5 = 2.5mm
+    assert abs(scoring.height_limit(10, hc) - 2.5) < 1e-9 and scoring.height_limit(60, hc) == 7.0
+    good = scoring.score(10, 10, 0, [], crit, {"hw": [[2.0, 10], [2.2, 10], [2.1, 10]]})
+    assert good["score"] == 100 and good["parts"]["height"]["points"] == 25, good
+    # 너무 높은 줄 1개 (3줄 중) + 높이 차이 1.25mm → 범위 15×2/3 = 10, 고르기 10×0.5 = 5
+    bad = scoring.score(10, 10, 0, [], crit, {"hw": [[2.0, 10], [3.25, 10], [2.1, 10]]})
+    assert bad["parts"]["height"]["points"] == 15.0, bad["parts"]["height"]
+    assert bad["score"] == 90, bad
+    # 높이를 못 잰 사진: 폭·직진도·결함 75점 → 100점 환산
+    none = scoring.score(10, 10, 0, ["porosity"], crit, None)
+    assert none["parts"]["height"]["measured"] is False and none["scaled"] is True
+    assert none["score"] == round((75 - 10) * 100 / 75), none
+    # 1줄 레이저: 범위만
+    one = scoring.score(10, 10, 0, [], crit, {"hw": [[3.0, 10]]})
+    assert one["parts"]["height"]["points"] == 0 and one["score"] == 75
+    # 높이 꺼짐(기본): 예전 그대로 (40·30·30)
+    off = scoring.score(10, 10, 0, [], scoring._merge(scoring.DEFAULT_CRITERIA, None), {"hw": [[9.0, 10]]})
+    assert off["score"] == 100 and off["parts"]["height"]["measured"] is False and not off["scaled"]
+    print("높이 점수 시험 통과")
+
+
+def run():
+    scoring_check()
+    ok = True
+    r = case("1줄", [130.0])
+    h = r["height"]
+    ok &= h["status"] == "ok" and abs(h["mean_mm"] - CREST) <= 0.3 and abs(h["k"] / (K * 1.0) - 1) < 0.5
+    r = case("여러줄", [100.0, 130.0, 160.0])
+    h = r["height"]
+    ok &= h["status"] == "ok" and len(h["lines"]) >= 2 and abs(h["mean_mm"] - CREST) <= 0.3
+    # 휜 판: 토우를 이은 선 기준 정답 = 꼭대기 − 토우 자리 휨 (2.0 − tan3° × 4 = 1.79)
+    r = case("휜 판 3°", [100.0, 130.0, 160.0], warp=3.0)
+    h = r["height"]
+    ok &= h["status"] == "ok" and abs(h["mean_mm"] - (CREST - np.tan(np.radians(3)) * 4)) <= 0.3 and h["gauge_mean_mm"] > h["mean_mm"]
+    r = case("기울기20", [100.0, 130.0, 160.0], tilt=20.0)
+    ok &= r["height"]["status"] == "ok" and abs(r["height"]["mean_mm"] - CREST) <= 0.4
+    r = case("쇳조각 없음", [130.0], block=False)
+    ok &= r["height"]["status"] == "no_block"
+    # 쇳조각 두께를 2배로 적으면 높이도 2배
+    r = case("두께 2배", [130.0], block_mm=BLOCK * 2)
+    ok &= r["height"]["status"] == "ok" and abs(r["height"]["mean_mm"] - 2 * CREST) <= 0.6
+    # 레이저 없는 사진
+    cfg = Config()
+    rng = np.random.default_rng(5)
+    plane, poly, _ = make_plane(cfg, rng, lambda t: 8.0 + 0 * t, lambda t: 0 * t)
+    img, pts = camera(plane, poly, rng, 0, 0, 1.0, 0.5)
+    preds = [{"class": "Weld_Bead", "confidence": 0.9, "polygon": pts, "box": (*pts.min(0), *pts.max(0))}]
+    res, _, _ = analyze_image(img, cfg, predictions=preds, laser={"block_mm": BLOCK})
+    print("레이저 없음", res["height"]["status"])
+    ok &= res["height"]["status"] == "no_laser"
+    res2, _, _ = analyze_image(img, cfg, predictions=preds)
+    ok &= "height" not in res2
+    assert ok, "레이저 높이 시험 실패"
+    print("laser_check OK")
+
+
+if __name__ == "__main__":
+    run()

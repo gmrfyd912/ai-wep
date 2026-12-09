@@ -7,10 +7,11 @@ import { useTranslation } from "react-i18next";
 
 import { Avatar } from "@/components/Avatar";
 import { ClassJudgmentCard } from "@/components/ClassJudgmentCard";
+import { HeightCard } from "@/components/HeightCard";
 import { Spot } from "@/components/Guide";
 import { AppButton, Body, Card, Chips, Screen, SectionTitle } from "@/components/ui";
 import { ZoomImage } from "@/components/ZoomImage";
-import { getSubmission, listStudentSubmissions, listSubmissions, statusKey, type PhotoCheck, type ScoreInfo, type Submission, type SubmissionListItem } from "@/lib/api";
+import { getSubmission, heightMeasured, listStudentSubmissions, listSubmissions, statusKey, type PhotoCheck, type ScoreInfo, type Submission, type SubmissionListItem } from "@/lib/api";
 import { defectName } from "@/lib/defects";
 import { AiReport } from "@/screens/AiReport";
 import { Cumulative, RecordLegend, RecordRow, groupOf } from "@/screens/Cumulative";
@@ -212,6 +213,7 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
         <>
           <Card>
             <Text style={styles.error}>{t(statusKey(view.status))}</Text>
+            {res?.hint === "laser_on_marker" ? <Body>{t("laser_onMarker")}</Body> : null}
           </Card>
           <PhotoCheckCard check={res?.photo_check} />
           {view.photo_url ? <Image source={{ uri: view.photo_url }} style={styles.image} contentFit="contain" /> : null}
@@ -233,6 +235,7 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
             </Card>
           ) : null}
           <PhotoCheckCard check={res?.photo_check} onRetake={canRetake ? retake : undefined} />
+          <HeightCard height={res?.height} score={side === "back" && back ? back.score : data.score} />
           {res?.outline_review?.status === "check" ? (
             <Card style={styles.outlineCard}>
               <Text style={styles.outlineTitle}>{t("outline_checkTitle")}</Text>
@@ -423,8 +426,10 @@ function ScoreSummary({ sc }: { sc?: ScoreInfo | null }) {
   const parts = [
     { k: "width", label: t("dot_width"), p: sc.parts.width },
     { k: "straight", label: t("dot_straight"), p: sc.parts.straight },
+    ...(sc.parts.height && heightMeasured(sc.parts.height) ? [{ k: "height", label: t("laser_part"), p: sc.parts.height }] : []),
     { k: "defects", label: t("dot_defects"), p: sc.parts.defects },
   ];
+  const noHeight = !!sc.parts.height && !heightMeasured(sc.parts.height) && sc.parts.height.enabled;
   return (
     <Card style={styles.sumCard}>
       <View style={styles.sumTop}>
@@ -449,7 +454,14 @@ function ScoreSummary({ sc }: { sc?: ScoreInfo | null }) {
             <Text style={styles.sumLabel}>{label}</Text>
           </View>
         ))}
+        {noHeight ? (
+          <View style={styles.sumPart}>
+            <Text style={[styles.sumPartVal, { fontSize: 15, color: colors.muted }]}>—</Text>
+            <Text style={styles.sumLabel}>{t("laser_notMeasured")}</Text>
+          </View>
+        ) : null}
       </View>
+      {noHeight ? <Text style={styles.sumNote}>{t("laser_scaledNote")}</Text> : null}
       <Text style={styles.sumNote}>{t("result_scoreTabHint", { tab: t("result_tabReport") })}</Text>
     </Card>
   );

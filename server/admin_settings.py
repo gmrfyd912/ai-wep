@@ -83,6 +83,7 @@ def _view():
                     "porosity": d.get("porosity", 10), "undercut": d.get("undercut", 10),
                     "overlap": d.get("overlap", 10), "spatter": d.get("spatter", 0),
                     "other": c["defects"].get("deduct_default", 10)},
+        "height": {k: c["height"][k] for k in ("enabled", "points", "block_mm", "limit_a", "limit_b", "limit_max")},
         "crack_fail": "crack" in [x.lower() for x in c.get("fail_types") or []],
         "fail_score_cap": int(c.get("fail_score_cap", 59)),
         "report_daily_limit": int(c.get("report_daily_limit", 5)),
@@ -112,11 +113,21 @@ class Defects(BaseModel):
     other: float
 
 
+class Height(BaseModel):
+    enabled: bool = False
+    points: float = 25
+    block_mm: float = 5.8
+    limit_a: float = 1.0
+    limit_b: float = 0.15
+    limit_max: float = 7.0
+
+
 class SettingsBody(BaseModel):
     pass_score: int
     width: Rule
     straight: Rule
     defects: Defects
+    height: Height | None = None  # 예전 앱은 보내지 않음 → 그대로 둔다
     crack_fail: bool = True
     fail_score_cap: int = 59
     report_daily_limit: int
@@ -136,7 +147,10 @@ def get_settings(user=Depends(need_admin)):
 
 @router.put("/admin/settings")
 def put_settings(body: SettingsBody, user=Depends(need_admin)):
-    total = body.width.points + body.straight.points + body.defects.points
+    h = body.height
+    if h is None:  # 예전 앱: 지금 높이 설정 그대로
+        h = Height(**{k: scoring.criteria()["height"][k] for k in Height.model_fields})
+    total = body.width.points + body.straight.points + body.defects.points + (h.points if h.enabled else 0)
     if abs(total - 100) > 0.01:
         _err(400, "points_sum", total=round(total, 1))
     for r in (body.width, body.straight):
@@ -144,6 +158,9 @@ def put_settings(body: SettingsBody, user=Depends(need_admin)):
             _err(400, "bad_range")
     d = body.defects
     if d.points < 0 or any(v < 0 or v > 100 for v in (d.porosity, d.undercut, d.overlap, d.spatter, d.other)):
+        _err(400, "bad_value")
+    if (h.points < 0 or not 1 <= h.block_mm <= 20 or not 0 <= h.limit_a <= 10
+            or not 0 <= h.limit_b <= 1 or not 0.5 <= h.limit_max <= 20):
         _err(400, "bad_value")
     if not 0 <= body.pass_score <= 100 or not 0 <= body.fail_score_cap <= 100:
         _err(400, "bad_value")
@@ -171,6 +188,7 @@ def put_settings(body: SettingsBody, user=Depends(need_admin)):
         "width": body.width.model_dump(),
         "straight": body.straight.model_dump(),
         "defects": {"points": d.points, "deduct": deduct, "deduct_default": d.other},
+        "height": {**(cur.get("height") if isinstance(cur.get("height"), dict) else {}), **h.model_dump()},
         "fail_types": fail_types,
         "fail_score_cap": body.fail_score_cap,
         "report_daily_limit": body.report_daily_limit,
@@ -345,9 +363,10 @@ def build_zip(ids, start, path):
             images.append({"id": img_id, "file_name": name, "width": r.get("img_w"), "height": r.get("img_h")})
             for b in boxes:
                 cid = cats.setdefault(b["class"], len(cats) + 1)
+                pts = b.get("points") if isinstance(b.get("points"), list) and len(b["points"]) >= 6 else None
                 anns.append({"id": len(anns) + 1, "image_id": img_id, "category_id": cid,
                              "bbox": [b["x"], b["y"], b["w"], b["h"]], "area": round(b["w"] * b["h"], 1),
-                             "iscrowd": 0, "segmentation": []})
+                             "iscrowd": 0, "segmentation": [pts] if pts else []})
         coco = {"info": {"description": "AI W.E.P training photos", "date_created": datetime.now(KST).isoformat()},
                 "images": images, "annotations": anns,
                 "categories": [{"id": i, "name": c, "supercategory": "weld"} for c, i in cats.items()]}
@@ -360,6 +379,8 @@ def build_zip(ids, start, path):
 README = """AI W.E.P 학습용 사진
 
 labeled/   AI가 찾은 위치 라벨이 있는 사진 + _annotations.coco.json (COCO 형식)
+           2026-12-08 이후 분석한 사진은 AI 윤곽(비드·결함 테두리)도 들어 있어 고치기만 하면 됩니다.
+           그 전 사진은 상자(네모)만 있습니다.
            -> Roboflow 프로젝트 Upload 에 labeled 폴더를 통째로 끌어다 놓으면 라벨과 함께 올라갑니다.
            라벨은 AI가 찾은 결과라 틀린 곳이 있을 수 있으니 Roboflow 에서 확인·수정한 뒤 학습하세요.
 unlabeled/ 라벨 기록이 없는 예전 사진 (사진만)

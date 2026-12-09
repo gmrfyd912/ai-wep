@@ -4,11 +4,11 @@ import time
 import cv2
 import numpy as np
 
-from . import marker as mk
+from . import laser_height, marker as mk
 from . import edges, measure, photo_check, rectify, review_image, roboflow_client, visualize
 from .config import Config
 
-ENGINE_VERSION = "0.4.0"
+ENGINE_VERSION = "0.5.0"
 
 
 def _is_bead(cls, cfg):
@@ -52,18 +52,32 @@ def _predict_crop(img, corners, cfg):
     return out
 
 
-def _box_of(p):
+def _box_of(p, max_points=120):
+    """AI가 찾은 것 하나 (원본 px). 학습용 사진 받기에서 라벨로 쓴다.
+    points: AI 윤곽 [x0, y0, x1, y1, ...] (COCO 모양). 꼭짓점이 많으면 0.5px 단위로 줄인다."""
     x0, y0, x1, y1 = p["box"]
-    return {"class": p["class"], "confidence": round(float(p.get("confidence", 0.0)), 3),
-            "x": round(x0, 1), "y": round(y0, 1), "w": round(x1 - x0, 1), "h": round(y1 - y0, 1)}
+    out = {"class": p["class"], "confidence": round(float(p.get("confidence", 0.0)), 3),
+           "x": round(x0, 1), "y": round(y0, 1), "w": round(x1 - x0, 1), "h": round(y1 - y0, 1)}
+    poly = p.get("polygon")
+    if poly is not None and len(poly) >= 3:
+        pts = np.asarray(poly, np.float32).reshape(-1, 1, 2)
+        eps = 0.5
+        while len(pts) > max_points:
+            pts = cv2.approxPolyDP(np.asarray(poly, np.float32).reshape(-1, 1, 2), eps, True)
+            eps *= 1.5
+        if len(pts) >= 3:
+            out["points"] = [round(float(v), 1) for v in pts.reshape(-1)]
+    return out
 
 
-def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=None, extras=None, tilted_ok=False):
+def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=None, extras=None, tilted_ok=False,
+                  laser=None):
     """img: BGR 배열 또는 파일 경로. predictions: 테스트용(주면 Roboflow 호출 생략).
     progress: 단계 이름을 받는 함수 (marker → roboflow → measure). 앱 진행 표시용.
     pipe_od_mm: 배관 외경. 있으면 배관 방식(가운데 ±45°만 검사, 곡선 기준선).
     extras: dict 를 주면 extras["review_img"] 에 윤곽 2차 검토용 그림(BGR)을 넣어 준다.
     tilted_ok: 필렛처럼 일부러 기울여 찍는 사진이면 True (사진 검사에서 '기울어짐'을 빼고 본다).
+    laser: {"block_mm": 기준 쇳조각 두께} 를 주면 레이저 선으로 비드 높이도 잰다 (평판 맞대기만, result.height).
     반환: (result dict, 확인용 그림, 보정 이미지)"""
     cfg = cfg or Config()
     t0 = time.time()
@@ -80,7 +94,10 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
     try:
         corners = mk.detect_marker(gray, cfg)
     except mk.MarkerNotFound as e:
-        return _error("marker_not_found", str(e)), None, None
+        err = _error("marker_not_found", str(e))
+        if laser_height.has_laser(img):  # 레이저 선이 마커를 덮으면 마커를 못 찾는다 → 다시 찍기 안내
+            err["hint"] = "laser_on_marker"
+        return err, None, None
     res["marker"].update(mk.marker_quality(corners))
     # 사진 검사 (반사는 비드를 찾은 뒤에 더한다). 결과는 막지 않고 '다시 찍기' 안내로만 쓴다
     res["photo_check"] = photo_check.check(gray, corners, cfg, res["marker"]["side_ratio"])
@@ -143,6 +160,12 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
             res["bead"]["confidence"] = round(best["confidence"], 3)
         except ValueError as e:
             res["status"] = str(e)
+        if laser is not None and geom is not None and not pipe_od_mm:
+            try:
+                res["height"] = laser_height.measure(img, H, k, geom, bead_mm, marker_mm, float(laser["block_mm"]))
+            except Exception as e:  # noqa: BLE001 (높이를 못 재도 폭·직진도·결함 결과는 그대로)
+                print("[laser_height] 실패", type(e).__name__, str(e)[:200], flush=True)
+                res["height"] = {"status": "unclear", "block_mm": laser.get("block_mm")}
 
     defects = []
     for p in others:

@@ -52,7 +52,8 @@ def main():
         "result": {"image": {"width": 800, "height": 600},
                    "bead": {"width": {"min_mm": 7, "max_mm": 9}, "straightness": {"max_dev_mm": 1.0}},
                    "defects": [{"type": "Porosity"}],
-                   "detections": {"boxes": [{"class": "Bead", "confidence": 0.9, "x": 10, "y": 20, "w": 300, "h": 40},
+                   "detections": {"boxes": [{"class": "Bead", "confidence": 0.9, "x": 10, "y": 20, "w": 300, "h": 40,
+                                             "points": [10, 20, 310, 20, 310, 60, 10, 60]},
                                             {"class": "Porosity", "confidence": 0.7, "x": 50, "y": 25, "w": 8, "h": 8}]}}})[0]["id"]
     before = c.get(f"/submissions/{sid}", headers=S1).json()["score"]["score"]
 
@@ -87,6 +88,29 @@ def main():
     pw = c.post(f"/manage/members/{s1}/reset-password", headers=A).json()["password"]
     assert len(pw) == 4 and pw.isdigit()
 
+    # ---- 비드 높이(레이저): 켜면 높이 배점까지 합쳐 100점 (박사 결정 25·25·25·25) ----
+    assert v["height"]["enabled"] is False and v["height"]["block_mm"] == 5.8
+    hb = json.loads(json.dumps(good))
+    hb["height"] = {"enabled": True, "points": 25, "block_mm": 5.8, "limit_a": 1, "limit_b": 0.15, "limit_max": 7}
+    r = c.put("/admin/settings", headers=A, json=hb)
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "points_sum", r.json()
+    hb["width"]["points"], hb["straight"]["points"], hb["defects"]["points"] = 25, 25, 25
+    hb["height"]["block_mm"] = 0.5
+    assert c.put("/admin/settings", headers=A, json=hb).json()["detail"]["code"] == "bad_value"
+    hb["height"]["block_mm"] = 6.0
+    out = c.put("/admin/settings", headers=A, json=hb).json()
+    assert out["height"]["enabled"] is True and out["height"]["block_mm"] == 6.0 and out["width"]["points"] == 25
+    # 예전 앱(높이 칸 없음)이 저장해도 높이 설정은 그대로, 합계 검사는 켜진 높이까지 센다
+    old = json.loads(json.dumps(hb))
+    old.pop("height")
+    assert c.put("/admin/settings", headers=A, json=old).json()["height"]["enabled"] is True
+    # 지난 분석(높이 없음)은 폭·직진도·결함 75점 → 100점 환산
+    sc = scoring.score_of_row(next(x for x in db.TABLES["submissions"] if x["id"] == sid))
+    assert sc["parts"]["height"]["measured"] is False and sc["scaled"] is True
+    hb["height"]["enabled"] = False
+    hb["width"]["points"], hb["straight"]["points"], hb["defects"]["points"] = 40, 30, 30
+    assert c.put("/admin/settings", headers=A, json=hb).json()["height"]["enabled"] is False
+
     # ---- 학습용 사진 받기 ----
     sid2 = db.insert_rows("submissions", {  # 예전 사진 (라벨 없음), 다른 반
         "user_id": s2, "device_id": "-", "status": "ok", "created_at": "2026-11-15T01:00:00+00:00",
@@ -118,6 +142,8 @@ def main():
     coco = json.loads(z.read("labeled/_annotations.coco.json"))
     assert coco["images"] == [{"id": 1, "file_name": "000001.jpg", "width": 800, "height": 600}]
     assert [a["bbox"] for a in coco["annotations"]] == [[10, 20, 300, 40], [50, 25, 8, 8]]
+    # AI 윤곽이 있으면 COCO 테두리로, 없으면(예전 기록) 빈 칸
+    assert [a["segmentation"] for a in coco["annotations"]] == [[[10, 20, 310, 20, 310, 60, 10, 60]], []]
     assert sorted(x["name"] for x in coco["categories"]) == ["Bead", "Porosity"]
     listing = z.read("list.csv").decode("utf-8-sig")
     assert "s1" not in listing and "뉴딜3기" in listing  # 이름은 넣지 않음

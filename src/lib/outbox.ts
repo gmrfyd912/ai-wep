@@ -22,6 +22,8 @@ export type OutboxInfo = {
   pipe_od_mm?: string;
   eval_id?: string;
   specimen_no?: string;
+  /** 레이저 비드 높이: 기준 쇳조각 두께 (mm) */
+  block_mm?: string;
 };
 
 export type OutboxState = "wait" | "sending" | "done" | "problem";
