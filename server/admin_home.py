@@ -66,7 +66,17 @@ def backup_status():
         "failed_at": last["created_at"] if state == "failed" else None,
         "verify_at": check and check["created_at"],
         "verify_ok": check and bool(check.get("ok")),
+        "originals": _originals(),
     }
+
+
+def _originals():
+    """사진 원본 구글 드라이브 보관 (2026-12-09): 마지막 옮기기·세어 보기 결과 한 줄. 아직 없으면 None."""
+    try:
+        r = _last("originals")
+    except Exception:  # noqa: BLE001
+        return None
+    return r and {"at": r["created_at"], "ok": bool(r.get("ok")), "message": r.get("message") or ""}
 
 
 @router.get("/admin/overview")

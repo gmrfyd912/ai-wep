@@ -3477,6 +3477,7 @@ const th: Translation = {
   ib_late_mark: "มีเครื่องหมาย \"ไม่เข้าใจ\" ใหม่ในคาบเรียนที่ผ่านมา: {{name}}",
   bk_title: "สำรองข้อมูล",
   bk_help: "บันทึกลง Google Drive อัตโนมัติทุกวันเวลา 03:00",
+  bk_originals: "รูปต้นฉบับ (Google Drive) · {{when}}",
   bk_ok: "สำรองสำเร็จ {{when}}",
   bk_detail: "{{rows}} รายการ · รูปใหม่ {{photos}} รูป · Drive เหลือ {{free}}",
   bk_failed: "สำรองไม่สำเร็จ {{when}}",

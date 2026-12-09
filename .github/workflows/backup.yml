@@ -12,7 +12,9 @@ on:
   workflow_dispatch:
     inputs:
       what:
-        description: "backup(백업) 또는 verify(되살리기 시험)"
+        description: "backup(백업) / verify(되살리기 시험) / originals-count(사진 세어 보기) / originals-move(사진 옮기기)"
+        type: choice
+        options: [backup, verify, originals-count, originals-move]
         default: backup
 
 permissions:
@@ -25,7 +27,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -33,7 +35,7 @@ jobs:
           python-version: "3.12"
       - name: 준비 (rclone·7z)
         run: |
-          pip install -q requests
+          pip install -q requests pillow
           sudo apt-get update -q > /dev/null
           sudo apt-get install -y -q rclone p7zip-full > /dev/null
       - name: 구글 드라이브 연결 설정

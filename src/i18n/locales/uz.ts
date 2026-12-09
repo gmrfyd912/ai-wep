@@ -3477,6 +3477,7 @@ const uz: Translation = {
   ib_late_mark: "O'tgan darsda yangi \"Tushunmadim\" belgisi paydo bo'ldi: {{name}}",
   bk_title: "Ma'lumotlar zaxirasi",
   bk_help: "Har kuni soat 3:00 da Google Drive'ga avtomatik saqlanadi",
+  bk_originals: "Asl rasmlar (Google Drive) · {{when}}",
   bk_ok: "Zaxiralandi {{when}}",
   bk_detail: "{{rows}} yozuv · {{photos}} yangi rasm · Drive'da bo'sh joy {{free}}",
   bk_failed: "Zaxiralash muvaffaqiyatsiz {{when}}",

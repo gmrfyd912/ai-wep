@@ -3,6 +3,7 @@
 GitHub Actions(.github/workflows/backup.yml)가 매일 새벽 3시(한국)에 실행한다.
   python tools/backup/backup.py backup   # 백업 (표 전부 + 새 사진)
   python tools/backup/backup.py verify   # 되살리기 시험: 드라이브의 가장 최근 백업을 내려받아 열어 보고 줄 수 확인
+  python tools/backup/backup.py originals-count / originals-move   # 사진 원본을 드라이브로 (photo_move.py 참고)
 필요한 환경 변수(GitHub › Settings › Secrets): SUPABASE_URL, SUPABASE_SECRET_KEY, BACKUP_PASSWORD, RCLONE_CONF.
 필요한 프로그램: 7z(압축·잠금), rclone(구글 드라이브).
 
@@ -251,6 +252,8 @@ def backup():
         new = []
         for b in buckets():
             for p in list_bucket(b):
+                if b == "photos" and p.startswith("originals/"):
+                    continue    # 원본 대기 폴더: 원본은 구글 드라이브 AI-WEP-원본사진 에 따로 보관 (photo_move.py)
                 key = f"{b}/{p}"
                 if key not in manifest:
                     download_object(b, p, pdir / b / p)
@@ -330,4 +333,11 @@ def verify():
 
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "backup"
+    if what.startswith("originals"):
+        import photo_move   # 사진 원본을 구글 드라이브로 (2026-12-09)
+        sys.exit({"originals": photo_move.move_waiting, "originals-count": photo_move.count,
+                  "originals-move": photo_move.migrate}[what]())
+    if what == "backup":
+        import photo_move
+        photo_move.move_waiting()   # 대기 폴더에 남은 원본을 먼저 드라이브로 (실패해도 백업은 계속)
     sys.exit(backup() if what == "backup" else verify())

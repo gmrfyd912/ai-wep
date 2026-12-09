@@ -197,6 +197,13 @@ function BackupLine({ b }: { b: BackupStatus }) {
             {t(b.verify_ok ? "bk_verifyOk" : "bk_verifyBad", { when: when(b.verify_at) })}
           </Text>
         ) : null}
+        {b.originals ? (
+          <Text style={[styles.statLabel, !b.originals.ok && { color: colors.danger }]}>
+            {t("bk_originals", { when: when(b.originals.at) })}
+            {"\n"}
+            {b.originals.message}
+          </Text>
+        ) : null}
         <Text style={styles.statLabel}>{t("bk_help")}</Text>
       </View>
     </View>

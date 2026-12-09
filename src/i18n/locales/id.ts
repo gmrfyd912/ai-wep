@@ -3477,6 +3477,7 @@ const id: Translation = {
   ib_late_mark: "Ada tanda \"Saya tidak mengerti\" baru di kelas sebelumnya: {{name}}",
   bk_title: "Cadangan data",
   bk_help: "Disimpan otomatis ke Google Drive setiap hari pukul 03.00",
+  bk_originals: "Foto asli (Google Drive) · {{when}}",
   bk_ok: "Dicadangkan {{when}}",
   bk_detail: "{{rows}} catatan · {{photos}} foto baru · Sisa Drive {{free}}",
   bk_failed: "Pencadangan gagal {{when}}",

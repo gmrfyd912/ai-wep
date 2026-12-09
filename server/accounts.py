@@ -581,8 +581,10 @@ def save_consent(user, c):
 def remove_user(user):
     """계정과 사진·분석 기록·리포트·로그인 기록을 모두 지운다 (계정 삭제, 수료 1년 뒤 자동 삭제)."""
     rows = store.select("submissions", {"user_id": f"eq.{user['id']}",
-                                        "select": "photo_path,thumb_path,check_path,check_thumb_path,"
+                                        "select": "photo_path,original_path,thumb_path,check_path,check_thumb_path,"
                                                   "back_photo:result->back->>photo_path,back_check:result->back->>check_path"})
+    import originals   # 원본(대기 폴더·구글 드라이브)도 함께 지운다
+    originals.remove_for(rows)
     store.remove_files("photos", [r.get("photo_path") for r in rows] + [r.get("thumb_path") for r in rows]
                        + [r.get("back_photo") for r in rows] + [user.get("avatar_path")])
     store.remove_files("results", [r.get("check_path") for r in rows] + [r.get("check_thumb_path") for r in rows]

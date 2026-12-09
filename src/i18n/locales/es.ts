@@ -3477,6 +3477,7 @@ const es: Translation = {
   ib_late_mark: "Hay nuevas marcas de \"No entiendo\" en una clase anterior: {{name}}",
   bk_title: "Copia de seguridad",
   bk_help: "Se guarda en Google Drive cada día a las 3:00",
+  bk_originals: "Fotos originales (Google Drive) · {{when}}",
   bk_ok: "Copia hecha {{when}}",
   bk_detail: "{{rows}} registros · {{photos}} fotos nuevas · Libre en Drive {{free}}",
   bk_failed: "La copia falló {{when}}",

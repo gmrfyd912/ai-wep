@@ -3477,6 +3477,7 @@ const vi: Translation = {
   ib_late_mark: "Có đánh dấu \"Tôi không hiểu\" mới ở buổi học trước: {{name}}",
   bk_title: "Sao lưu dữ liệu",
   bk_help: "Tự động lưu vào Google Drive lúc 3 giờ sáng mỗi ngày",
+  bk_originals: "Ảnh gốc (Google Drive) · {{when}}",
   bk_ok: "Đã sao lưu {{when}}",
   bk_detail: "{{rows}} bản ghi · {{photos}} ảnh mới · Drive còn trống {{free}}",
   bk_failed: "Sao lưu thất bại {{when}}",
