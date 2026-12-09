@@ -243,6 +243,8 @@ const th: Translation = {
   settings_privacy: "นโยบายความเป็นส่วนตัว",
   settings_deleteAccount: "ลบบัญชี",
   settings_logout: "ออกจากระบบ",
+  logout_busy: "กำลังออกจากระบบ…",
+  logout_failed: "ออกจากระบบไม่สำเร็จ กรุณากดอีกครั้ง",
   settings_currentRole: "บทบาทปัจจุบัน",
   settings_display: "การแสดงผล",
   settings_account: "บัญชี",

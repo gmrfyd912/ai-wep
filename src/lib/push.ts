@@ -10,7 +10,7 @@ import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
 import { Platform } from "react-native";
 
-import { removePushToken, savePushToken } from "@/lib/api";
+import { savePushToken } from "@/lib/api";
 import { IS_INSTALLED } from "@/lib/appUpdate";
 
 const TOKEN_KEY = "aiwep.pushToken";
@@ -48,13 +48,16 @@ export async function registerPush(lang: string): Promise<void> {
   }
 }
 
-/** 로그아웃 전에 부른다 (다른 사람 알림이 이 휴대폰에 오지 않게) */
-export async function unregisterPush(): Promise<void> {
-  if (!IS_INSTALLED) return;
+/**
+ * 로그아웃할 때 부른다: 휴대폰에 기억한 알림 주소를 꺼내고 지운다(두 번 부르지 않게).
+ * 서버에서 지우는 일은 뒤에서 한다(logoutQueue) — 서버가 잠들어 있어도 로그아웃을 기다리게 하지 않으려고.
+ */
+export async function takePushToken(): Promise<string | null> {
+  if (!IS_INSTALLED) return null;
   const token = await AsyncStorage.getItem(TOKEN_KEY).catch(() => null);
-  if (!token) return;
-  await AsyncStorage.removeItem(TOKEN_KEY).catch(() => null); // 먼저 지워서 두 번 부르지 않게
-  await removePushToken(token).catch(() => null);
+  if (!token) return null;
+  await AsyncStorage.removeItem(TOKEN_KEY).catch(() => null);
+  return token;
 }
 
 function openFor(data: unknown) {

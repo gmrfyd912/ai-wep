@@ -243,6 +243,8 @@ const en: Translation = {
   settings_privacy: "Privacy policy",
   settings_deleteAccount: "Delete account",
   settings_logout: "Log out",
+  logout_busy: "Logging out…",
+  logout_failed: "Couldn't log out. Please tap again.",
   settings_currentRole: "Current role",
   settings_display: "Display",
   settings_account: "Account",

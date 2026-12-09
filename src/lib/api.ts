@@ -622,8 +622,35 @@ export async function getMe(): Promise<Me> {
   return request<Me>("/me", {}, AUTH_TIMEOUT);
 }
 
-export async function logout(): Promise<void> {
-  await request("/auth/logout", { method: "POST" }, 15000);
+/** 지금 휴대폰에 저장된 로그인 토큰 (로그아웃할 때 뒤에서 서버를 정리하려고 미리 받아 둔다) */
+export function currentToken(): string | null {
+  return token;
+}
+
+/**
+ * 로그아웃 뒤 서버 정리 (박사 2026-12-10: 로그아웃이 느리고 화면 변화가 없음).
+ * 휴대폰에서는 이미 로그아웃된 뒤에 뒤에서 부른다. 이 휴대폰 알림 주소 지우기 → 서버 로그인 끊기.
+ * 다른 사람이 이미 다시 로그인했을 수 있으므로 401이 와도 "다시 로그인" 처리를 하지 않는다(그냥 끝난 것으로 본다).
+ * 서버에 닿았으면 true, 못 닿았으면(잠듦·인터넷 끊김) false → 나중에 다시 한다.
+ */
+export async function cleanupAfterLogout(authToken: string, pushToken: string | null, timeoutMs = 20000): Promise<boolean> {
+  const call = async (path: string, body?: unknown) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const headers: Record<string, string> = { Authorization: `Bearer ${authToken}` };
+      if (APP_BUILD) headers["X-App-Build"] = String(APP_BUILD);
+      if (body) headers["Content-Type"] = "application/json";
+      const res = await fetch(`${API_URL}${path}`, { method: "POST", headers, body: body ? JSON.stringify(body) : undefined, signal: ctrl.signal });
+      return res.ok || res.status === 401 || res.status === 400; // 401 = 이미 끊긴 로그인
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  if (pushToken && !(await call("/push/token/remove", { token: pushToken }))) return false;
+  return call("/auth/logout");
 }
 
 export async function changePassword(current: string, next: string): Promise<Me> {

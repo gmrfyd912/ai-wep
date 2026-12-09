@@ -7,12 +7,11 @@ import { useTranslation } from "react-i18next";
 
 import { Avatar } from "@/components/Avatar";
 import { Spot } from "@/components/Guide";
-import { Card, ListRow, Screen } from "@/components/ui";
+import { BusyOverlay, Card, ListRow, Screen } from "@/components/ui";
 import { LANGUAGES } from "@/i18n";
-import { logout as serverLogout } from "@/lib/api";
 import { useRoleGuide } from "@/lib/guide";
 import { applyNow, checkAndFetch, IS_INSTALLED, isPreview, setPreview, updateDebugLine, verLabel, type CheckResult } from "@/lib/appUpdate";
-import { useSession } from "@/state/session";
+import { useLogout, useSession } from "@/state/session";
 import { FLOAT_KEY, setFloatWeldy } from "@/components/FloatingWeldy";
 import { CAN_WAKE, setWake, WAKE_KEY } from "@/components/WakeListener";
 import { MIC_DIAG_KEY } from "@/lib/listen";
@@ -21,7 +20,8 @@ import { colors, font, radius, space } from "@/theme";
 
 export default function SettingsScreen() {
   const { t, i18n } = useTranslation();
-  const { user, signOut } = useSession();
+  const { user } = useSession();
+  const { busy: loggingOut, failed: logoutFailed, logout } = useLogout();
   useRoleGuide("settings", true);
   const langName = LANGUAGES.find((l) => l.code === i18n.language)?.nativeName;
   const [big, setBig] = useState(isBigText());
@@ -62,12 +62,6 @@ export default function SettingsScreen() {
     if (Platform.OS !== "web") setTimeout(() => router.push("/settings"), 300);
   };
 
-  const logout = async () => {
-    await serverLogout().catch(() => null); // 서버가 잠들어 있어도 휴대폰에서는 바로 로그아웃
-    await signOut();
-    if (router.canDismiss()) router.dismissAll();
-    router.replace("/login");
-  };
 
   return (
     <Screen>
@@ -187,7 +181,14 @@ export default function SettingsScreen() {
       <Text style={styles.section}>{t("settings_account")}</Text>
       <ListRow icon="key-outline" title={t("pw_title")} onPress={() => router.push("/change-password")} />
       <ListRow icon="shield-outline" title={t("settings_privacy")} desc={t("pv_rowDesc")} onPress={() => router.push("/settings/privacy")} />
-      <ListRow icon="log-out-outline" title={t("settings_logout")} onPress={logout} danger />
+      <ListRow
+        icon="log-out-outline"
+        title={t("settings_logout")}
+        desc={logoutFailed ? t("logout_failed") : undefined}
+        onPress={loggingOut ? undefined : logout}
+        danger
+      />
+      <BusyOverlay visible={loggingOut} label={t("logout_busy")} />
       <Text style={styles.section}>{t("settings_app")}</Text>
       <Spot id="set.update">
         <ListRow

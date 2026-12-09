@@ -1,19 +1,19 @@
-import { router } from "expo-router";
 import { useCallback, useState } from "react";
 import { StyleSheet, Text } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { ConsentChecks } from "@/components/Legal";
-import { AppButton, Body, Card, Screen } from "@/components/ui";
+import { AppButton, Body, BusyOverlay, Card, Screen } from "@/components/ui";
 import { goAfterLogin } from "@/lib/afterLogin";
-import { authErrorKey, giveConsent, logout as serverLogout, type ConsentForm } from "@/lib/api";
-import { useSession } from "@/state/session";
+import { authErrorKey, giveConsent, type ConsentForm } from "@/lib/api";
+import { useLogout, useSession } from "@/state/session";
 import { colors, space } from "@/theme";
 
 /** 이미 가입한 사람: 개인정보처리방침·이용약관 동의 (처음 한 번, 방침이 크게 바뀌면 다시). 동의 전에는 다른 화면으로 못 간다 */
 export default function ConsentScreen() {
   const { t } = useTranslation();
-  const { user, setUser, signOut } = useSession();
+  const { user, setUser } = useSession();
+  const { busy: loggingOut, failed: logoutFailed, logout } = useLogout();
   const [form, setForm] = useState<ConsentForm | null>(null);
   const [error, setError] = useState("");
   const onChange = useCallback((f: ConsentForm | null) => setForm(f), []);
@@ -33,11 +33,6 @@ export default function ConsentScreen() {
       setError(t(key as "error_network", values));
     }
   };
-  const logout = async () => {
-    await serverLogout().catch(() => null);
-    await signOut();
-    router.replace("/login");
-  };
 
   return (
     <Screen>
@@ -48,7 +43,9 @@ export default function ConsentScreen() {
       </Card>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <AppButton label={t("cs_submit")} onPress={submit} disabled={!form} />
-      <AppButton label={t("settings_logout")} variant="secondary" onPress={logout} />
+      {logoutFailed ? <Text style={styles.error}>{t("logout_failed")}</Text> : null}
+      <AppButton label={t("settings_logout")} variant="secondary" onPress={logout} disabled={loggingOut} />
+      <BusyOverlay visible={loggingOut} label={t("logout_busy")} />
     </Screen>
   );
 }

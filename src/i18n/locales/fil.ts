@@ -243,6 +243,8 @@ const fil: Translation = {
   settings_privacy: "Patakaran sa privacy",
   settings_deleteAccount: "Burahin ang account",
   settings_logout: "Mag-log out",
+  logout_busy: "Nagla-log out…",
+  logout_failed: "Hindi naka-log out. Pindutin muli.",
   settings_currentRole: "Kasalukuyang tungkulin",
   settings_display: "Display",
   settings_account: "Account",

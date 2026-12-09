@@ -257,6 +257,8 @@ const ko = {
   settings_privacy: "개인정보처리방침",
   settings_deleteAccount: "계정 삭제",
   settings_logout: "로그아웃",
+  logout_busy: "로그아웃하는 중…",
+  logout_failed: "로그아웃하지 못했어요. 다시 눌러 주세요.",
   settings_currentRole: "현재 역할",
   settings_display: "화면",
   settings_account: "계정",

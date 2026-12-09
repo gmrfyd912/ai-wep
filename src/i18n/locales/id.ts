@@ -243,6 +243,8 @@ const id: Translation = {
   settings_privacy: "Kebijakan privasi",
   settings_deleteAccount: "Hapus akun",
   settings_logout: "Keluar",
+  logout_busy: "Sedang keluar…",
+  logout_failed: "Gagal keluar. Silakan ketuk lagi.",
   settings_currentRole: "Peran saat ini",
   settings_display: "Tampilan",
   settings_account: "Akun",

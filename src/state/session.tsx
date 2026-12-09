@@ -4,8 +4,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { AppState } from "react-native";
 
 import i18n, { LANGUAGES, setLanguage, type LangCode } from "@/i18n";
-import { getMe, loadToken, saveMyLang, saveToken, setUnauthorizedHandler, type Me, type Role } from "@/lib/api";
-import { unregisterPush } from "@/lib/push";
+import { currentToken, getMe, loadToken, saveMyLang, saveToken, setUnauthorizedHandler, type Me, type Role } from "@/lib/api";
+import { flushLogouts, queueLogout } from "@/lib/logoutQueue";
+import { takePushToken } from "@/lib/push";
 
 export type { Role };
 
@@ -72,11 +73,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [setUser],
   );
 
+  // 로그아웃은 휴대폰에서 바로 끝낸다 (박사 2026-12-10: 서버가 잠들어 있으면 예전엔 최대 수십 초 화면이 그대로였음).
+  // 서버에 알리는 일(이 휴대폰 알림 끊기·로그인 끊기)은 줄에 넣어 뒤에서, 못 하면 앱을 다시 열 때 다시 한다.
   const signOut = useCallback(async () => {
-    await unregisterPush().catch(() => null); // 이 휴대폰으로 오던 내 알림 끊기
+    const tok = currentToken();
+    const push = await takePushToken().catch(() => null);
+    if (tok) await queueLogout(tok, push).catch(() => null);
     await saveToken(null);
     await AsyncStorage.removeItem(USER_KEY).catch(() => null);
     setUserState(null);
+    flushLogouts().catch(() => null);
   }, []);
 
   // 서버가 로그인을 끊었으면(역할·반·권한 변경, 비밀번호 초기화, 사용 중지 등) 안내와 함께 로그인 화면으로
@@ -112,6 +118,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [setUser]);
 
   useEffect(() => {
+    flushLogouts().catch(() => null); // 지난번 로그아웃 때 서버에 못 알린 것이 있으면 지금
     (async () => {
       let token = await loadToken().catch(() => null);
       const [[, lastId], [, relogin]] = await AsyncStorage.multiGet([LAST_ID_KEY, RELOGIN_KEY]).catch(
@@ -167,4 +174,34 @@ export function useSession() {
   const ctx = useContext(SessionContext);
   if (!ctx) throw new Error("useSession must be used inside SessionProvider");
   return ctx;
+}
+
+/**
+ * 로그아웃 단추용 (설정·동의 화면): 누르면 바로 "로그아웃하는 중" 동그라미, 두 번 눌러도 한 번만,
+ * 끝나면 로그인 화면으로. 휴대폰 안에서 실패하면(드묾) failed 로 안내를 띄운다.
+ */
+export function useLogout() {
+  const { signOut } = useSession();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const going = useRef(false);
+  const logout = useCallback(async () => {
+    if (going.current) return;
+    going.current = true;
+    setBusy(true);
+    setFailed(false);
+    try {
+      // 동그라미가 그려질 틈을 준 뒤 시작 (너무 빨라도 한 번은 보이게)
+      await new Promise((r) => setTimeout(r, 300));
+      await signOut();
+      if (router.canDismiss()) router.dismissAll();
+      router.replace("/login");
+    } catch (e) {
+      console.warn("[logout] 실패", String(e).slice(0, 200));
+      setFailed(true);
+      setBusy(false);
+      going.current = false;
+    }
+  }, [signOut]);
+  return { busy, failed, logout };
 }

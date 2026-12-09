@@ -243,6 +243,8 @@ const uz: Translation = {
   settings_privacy: "Maxfiylik siyosati",
   settings_deleteAccount: "Hisobni o'chirish",
   settings_logout: "Chiqish",
+  logout_busy: "Chiqilmoqda…",
+  logout_failed: "Chiqib bo'lmadi. Qayta bosing.",
   settings_currentRole: "Joriy rol",
   settings_display: "Ekran",
   settings_account: "Hisob",
