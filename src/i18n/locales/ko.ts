@@ -3490,6 +3490,7 @@ const ko = {
   ib_late_mark: "지난 수업 자막에 \"모르겠어요\" 표시가 새로 생겼어요: {{name}}",
   bk_title: "자료 백업",
   bk_help: "매일 새벽 3시 구글 드라이브에 자동 보관",
+  bk_originals: "원본 사진(구글 드라이브) · {{when}}",
   bk_ok: "{{when}} 백업 성공",
   bk_detail: "기록 {{rows}}줄 · 새 사진 {{photos}}장 · 드라이브 남은 공간 {{free}}",
   bk_failed: "{{when}} 백업이 실패했어요",

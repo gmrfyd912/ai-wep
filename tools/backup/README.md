@@ -41,3 +41,27 @@ Claude에게 "○월 ○일 백업으로 되살려줘"라고 하면 됩니다. �
 - 이 저장소는 공개라 Actions 실행 기록을 누구나 볼 수 있어, 스크립트는 **숫자만** 찍습니다.
 - GitHub는 저장소에 60일 동안 아무 변화가 없으면 예약 실행을 멈춥니다. 관리자 칸에 "백업이 멈췄어요"가 뜨면 Actions › backup › Enable workflow.
 - 구글 연결이 풀리면(비밀번호 변경 등) 2번만 다시 하고 `RCLONE_CONF`를 새 값으로 바꾸면 됩니다.
+
+## 사진 원본 구글 드라이브 보관 (2026-12-09, 저장 공간 아끼기)
+
+Supabase 무료 저장 공간(1GB)을 아끼려고, 사진 원본은 박사 구글 드라이브 `AI-WEP-원본사진/YYYY-MM/`에 두고
+Supabase 사진 자리에는 화면용 사진(긴 변 1600px)만 둡니다. 확대해서 보는 결과 그림과 작은 사진은 그대로입니다.
+분석은 지금처럼 올라온 원본으로 하고, 관리자 "학습용 사진 받기" ZIP은 드라이브의 원본으로 만듭니다.
+
+- 새로 올린 사진: 서버가 원본을 대기 폴더(`photos/originals/`)에 두었다가 바로 드라이브로 옮깁니다.
+  못 옮긴 것은 매일 03:00 백업 전에 이 작업이 대신 옮깁니다.
+- 결과는 관리자 첫 화면 "자료 백업" 칸의 "원본 사진(구글 드라이브)" 줄에 보입니다.
+
+### 처음 한 번 설정 (박사)
+1. **SQL 실행**: Supabase › SQL Editor에 `server/supabase/step51-photo-original.sql`을 붙여넣고 Run.
+2. **Render에 드라이브 연결 값 넣기**: Render › ai-wep-server › Environment › Add Environment Variable
+   - Key: `GDRIVE_RCLONE_CONF`
+   - Value: GitHub 비밀 값 `RCLONE_CONF`에 넣었던 글과 같은 것 (`[gdrive]`부터 `token = {...}` 줄 끝까지).
+     GitHub 비밀 값은 다시 볼 수 없으니, PC에서 rclone 폴더를 열고 `rclone config show gdrive`로 다시 복사합니다.
+   - Save Changes → 서버가 다시 켜집니다.
+
+### 이미 올라간 사진 옮기기 (한 번)
+1. https://github.com/gmrfyd912/ai-wep/actions/workflows/backup.yml › Run workflow › `originals-count` › 초록 단추.
+   몇 분 뒤 관리자 "자료 백업" 칸에 옮길 사진 수·옮긴 뒤 예상 용량·드라이브 남은 공간이 보입니다 (아무것도 바꾸지 않음).
+2. 숫자가 괜찮으면 같은 곳에서 `originals-move`. 원본을 드라이브에 올리고 확인한 사진만 화면용으로 바꿉니다.
+   중간에 끊겨도 다시 돌리면 이어서 하고, 드라이브에 이미 있는 원본은 덮어쓰지 않습니다.

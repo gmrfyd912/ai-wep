@@ -9,7 +9,6 @@ import os
 import tempfile
 import time
 import zipfile
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -19,6 +18,7 @@ from starlette.background import BackgroundTask
 
 import accounts
 import scoring
+import originals
 import store
 
 router = APIRouter()
@@ -27,7 +27,6 @@ AUTH_DEFAULT = {"password_min_length": 4}
 OUTLINE_MODES = ("off", "staff", "all")  # 윤곽 2차 검토: 끔 / 교사·관리자만 보임 / 모두 보임
 PART_SIZE = 200  # ZIP 하나에 넣는 사진 수
 LINK_SECONDS = 3600  # 다운로드 링크 유효 시간
-_pool = ThreadPoolExecutor(8)
 
 
 def _err(status, code, **extra):
@@ -327,26 +326,21 @@ def _courses_by_user(user_ids):
 
 def build_zip(ids, start, path):
     """사진(번호 파일명) + COCO 라벨 + 목록표를 path 에 ZIP 으로 쓴다. 넣은 행들을 돌려준다."""
-    sel = ("id,user_id,created_at,work_type,pipe_od_mm,process,position,material,photo_path,"
+    sel = ("id,user_id,created_at,work_type,pipe_od_mm,process,position,material,photo_path,original_path,"
            "boxes:result->detections->boxes,img_w:result->image->width,img_h:result->image->height")
     got = {r["id"]: r for r in store.select("submissions", {"id": f"in.({','.join(ids)})", "select": sel})}
     rows = [got[i] for i in ids if i in got]
     courses = _courses_by_user(list({r["user_id"] for r in rows}))
-
-    def fetch(r):
-        try:
-            return store.download("photos", r["photo_path"])
-        except Exception as e:  # noqa: BLE001 - 지워진 사진은 건너뛴다
-            print("[export] 사진 받기 실패", r["id"], str(e)[:120], flush=True)
-            return None
 
     images, anns, cats = [], [], {}
     table = io.StringIO()
     w = csv.writer(table)
     w.writerow(["number", "file", "labeled", "date_kst", "work_type", "pipe_od_mm", "process", "position", "material", "course"])
     with zipfile.ZipFile(path, "w", zipfile.ZIP_STORED) as z:
-        for n, (r, data) in enumerate(zip(rows, _pool.map(fetch, rows)), start=start):
-            if data is None:
+        # 원본으로 (구글 드라이브·대기 폴더·예전 기록). Supabase 사진 자리는 화면용으로 줄인 것이라 쓰지 않는다
+        for n, (r, data) in enumerate(originals.iter_originals(rows), start=start):
+            if data is None:   # 원본을 못 찾은 사진: 빼고 목록표에만 남긴다
+                w.writerow([n, "(no original)", "no", "", r.get("work_type") or "plate", "", "", "", "", ""])
                 continue
             boxes = r.get("boxes")
             labeled = isinstance(boxes, list)
@@ -385,6 +379,7 @@ labeled/   AI가 찾은 위치 라벨이 있는 사진 + _annotations.coco.json 
            라벨은 AI가 찾은 결과라 틀린 곳이 있을 수 있으니 Roboflow 에서 확인·수정한 뒤 학습하세요.
 unlabeled/ 라벨 기록이 없는 예전 사진 (사진만)
 list.csv   번호별 날짜·용접법·자세·재질·반 (이름은 넣지 않음)
+           사진은 모두 원본(분석한 크기 그대로)입니다. 원본을 못 찾은 사진은 "(no original)"로 표시하고 뺍니다.
 """
 
 

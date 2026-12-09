@@ -106,6 +106,11 @@ def main():
     assert row["result"]["back"]["photo_path"].endswith("_back.jpg")
     assert f"photos/{row['result']['back']['photo_path']}" in db.FILES
     assert f"results/{row['result']['back']['check_path']}" in db.FILES
+    # 저장 공간 아끼기: 원본은 대기 폴더(드라이브 연결 값이 없으면 03:00 백업이 옮김), 사진 자리는 화면용(긴 변 1600 이하)
+    for p_ in (row["photo_path"], row["result"]["back"]["photo_path"]):
+        orig = cv2.imdecode(np.frombuffer(db.FILES[f"photos/originals/{p_}"], np.uint8), cv2.IMREAD_COLOR)
+        shown = cv2.imdecode(np.frombuffer(db.FILES[f"photos/{p_}"], np.uint8), cv2.IMREAD_COLOR)
+        assert max(shown.shape[:2]) <= 1600 and orig.shape[1] == (row["result"]["image"]["width"] if p_ == row["photo_path"] else orig.shape[1])
     # 정면 점수는 정면 숫자로만 (랭킹·누적 분석은 정면)
     assert abs(row["width_mean_mm"] - 8.0) < 0.5
     lst = c.get("/submissions", headers=H).json()

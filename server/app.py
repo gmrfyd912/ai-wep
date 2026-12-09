@@ -35,6 +35,7 @@ import admin_settings
 import mail
 import manage
 import media
+import originals
 import outline_review
 import social
 import report
@@ -344,11 +345,17 @@ async def analyze(
 
     sid = str(uuid.uuid4())
     photo_path = f"{user['id']}/{sid}.jpg"
-    await _step("save_photo", store.upload, "photos", photo_path, _jpg(img, 92))
-    back_photo_path = None
+    # 저장 공간 아끼기 (2026-12-09): 원본은 대기 폴더 → 뒤에서 구글 드라이브로, 사진 자리에는 화면용(긴 변 1600px).
+    # 분석은 아래에서 지금처럼 메모리의 원본(img)으로 한다.
+    orig = originals.jpg(img, originals.ORIGINAL_QUALITY)
+    await _step("save_photo", originals.keep, photo_path, orig)
+    await _step("save_photo", store.upload, "photos", photo_path, originals.display_bytes(img))
+    back_photo_path = back_orig = None
     if back_img is not None:
         back_photo_path = f"{user['id']}/{sid}_back.jpg"
-        await _step("save_photo", store.upload, "photos", back_photo_path, _jpg(back_img, 92))
+        back_orig = originals.jpg(back_img, originals.ORIGINAL_QUALITY)
+        await _step("save_photo", originals.keep, back_photo_path, back_orig)
+        await _step("save_photo", store.upload, "photos", back_photo_path, originals.display_bytes(back_img))
     await _step("save_record", store.insert, {
         "id": sid, "user_id": user["id"], "device_id": device_id or "-", "process": process or None,
         "position": position or None, "material": material or None,
@@ -360,6 +367,11 @@ async def analyze(
         **({"job_id": job_id} if job_id else {}),
         **({"taken_at": _taken_at(taken_at)} if from_box and _taken_at(taken_at) else {}),
     })
+
+    originals.queue_move(sid, photo_path, orig)
+    if back_orig is not None:
+        originals.queue_move(sid, back_photo_path, back_orig, back=True)
+    del orig, back_orig
 
     # 정면 분석
     fillet = (position or "").upper().endswith("F")

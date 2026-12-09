@@ -3477,6 +3477,7 @@ const en: Translation = {
   ib_late_mark: "New \"I don't understand\" marks on a past class: {{name}}",
   bk_title: "Data backup",
   bk_help: "Saved to Google Drive every day at 3 AM",
+  bk_originals: "Original photos (Google Drive) · {{when}}",
   bk_ok: "Backed up {{when}}",
   bk_detail: "{{rows}} records · {{photos}} new photos · Drive free {{free}}",
   bk_failed: "Backup failed {{when}}",

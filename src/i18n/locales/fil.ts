@@ -3477,6 +3477,7 @@ const fil: Translation = {
   ib_late_mark: "May bagong markang \"Hindi ko maintindihan\" sa nakaraang klase: {{name}}",
   bk_title: "Backup ng datos",
   bk_help: "Awtomatikong sine-save sa Google Drive tuwing 3 AM",
+  bk_originals: "Orihinal na larawan (Google Drive) · {{when}}",
   bk_ok: "Na-backup {{when}}",
   bk_detail: "{{rows}} tala · {{photos}} bagong larawan · Bakante sa Drive {{free}}",
   bk_failed: "Pumalya ang backup {{when}}",

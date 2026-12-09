@@ -2470,6 +2470,8 @@ export type BackupStatus = {
   failed_at: string | null;
   verify_at: string | null;
   verify_ok: boolean | null;
+  /** 사진 원본 구글 드라이브 보관: 마지막 옮기기·세어 보기 결과 (2026-12-09) */
+  originals?: { at: string; ok: boolean; message: string } | null;
 };
 export type AdminOverview = {
   pending: number | null;
