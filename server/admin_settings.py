@@ -83,6 +83,7 @@ def _view():
                     "porosity": d.get("porosity", 10), "undercut": d.get("undercut", 10),
                     "overlap": d.get("overlap", 10), "spatter": d.get("spatter", 0),
                     "other": c["defects"].get("deduct_default", 10)},
+        "height": {k: c["height"][k] for k in ("enabled", "points", "block_mm", "limit_a", "limit_b", "limit_max")},
         "crack_fail": "crack" in [x.lower() for x in c.get("fail_types") or []],
         "fail_score_cap": int(c.get("fail_score_cap", 59)),
         "report_daily_limit": int(c.get("report_daily_limit", 5)),
@@ -112,11 +113,21 @@ class Defects(BaseModel):
     other: float
 
 
+class Height(BaseModel):
+    enabled: bool = False
+    points: float = 25
+    block_mm: float = 5.8
+    limit_a: float = 1.0
+    limit_b: float = 0.15
+    limit_max: float = 7.0
+
+
 class SettingsBody(BaseModel):
     pass_score: int
     width: Rule
     straight: Rule
     defects: Defects
+    height: Height | None = None  # 예전 앱은 보내지 않음 → 그대로 둔다
     crack_fail: bool = True
     fail_score_cap: int = 59
     report_daily_limit: int
@@ -136,7 +147,10 @@ def get_settings(user=Depends(need_admin)):
 
 @router.put("/admin/settings")
 def put_settings(body: SettingsBody, user=Depends(need_admin)):
-    total = body.width.points + body.straight.points + body.defects.points
+    h = body.height
+    if h is None:  # 예전 앱: 지금 높이 설정 그대로
+        h = Height(**{k: scoring.criteria()["height"][k] for k in Height.model_fields})
+    total = body.width.points + body.straight.points + body.defects.points + (h.points if h.enabled else 0)
     if abs(total - 100) > 0.01:
         _err(400, "points_sum", total=round(total, 1))
     for r in (body.width, body.straight):
@@ -144,6 +158,9 @@ def put_settings(body: SettingsBody, user=Depends(need_admin)):
             _err(400, "bad_range")
     d = body.defects
     if d.points < 0 or any(v < 0 or v > 100 for v in (d.porosity, d.undercut, d.overlap, d.spatter, d.other)):
+        _err(400, "bad_value")
+    if (h.points < 0 or not 1 <= h.block_mm <= 20 or not 0 <= h.limit_a <= 10
+            or not 0 <= h.limit_b <= 1 or not 0.5 <= h.limit_max <= 20):
         _err(400, "bad_value")
     if not 0 <= body.pass_score <= 100 or not 0 <= body.fail_score_cap <= 100:
         _err(400, "bad_value")
@@ -171,6 +188,7 @@ def put_settings(body: SettingsBody, user=Depends(need_admin)):
         "width": body.width.model_dump(),
         "straight": body.straight.model_dump(),
         "defects": {"points": d.points, "deduct": deduct, "deduct_default": d.other},
+        "height": {**(cur.get("height") if isinstance(cur.get("height"), dict) else {}), **h.model_dump()},
         "fail_types": fail_types,
         "fail_score_cap": body.fail_score_cap,
         "report_daily_limit": body.report_daily_limit,

@@ -40,6 +40,7 @@ Rules:
 - comparison: compare with the trainee's earlier records of the same work type (plate/pipe), process and position (oldest to newest). Say what improved or got worse with numbers. If there is no earlier record, say this is the first record and it will be the baseline.
 - back_side (only when present): the trainee also photographed the back (root) side of the same plate, and it was measured the same way (width, straightness, surface defects) with its own score and verdict. Call the photographed top side "front" and the root side "back" (translated into the report language). Cover both sides: mention back-side numbers and defects in strengths/improvements (say which side), and give root-pass drills (gap, root face, keyhole control, travel speed, current) when the back numbers call for it. The score and verdict at the top level are for the front side; do not merge or recalculate them. earlier_records are front-side only.
 - summary: one sentence overall comment.
+- bead_height_laser (only when present): bead height (reinforcement) measured with a laser line and a reference block, from the line joining the two toes (the plate warps after welding). gauge_style_mean_mm is what a weld gauge resting on the warped plate would read. If the height part of the score lost points, explain whether the bead is too high for its width or uneven along its length, and give drills (travel speed, weaving, current, electrode angle). Do not mention height at all when it is absent.
 - class_rule_judgment (only when present): a separate preliminary check against the institute's classification society rule set. If an item failed, mention it in improvements with the measured value and the limit (and the rule name). Do not change that verdict either, and do not mix it with the 100-point score. Items in its "teacher_check" list could not be judged from the photo: do not judge them; you may remind the trainee that the teacher checks them (with the limit for this bead when "teacher_check_limits_for_this_bead" gives one). verdict "review" means nothing failed but something seen in the photo (for example an undercut, whose depth limit cannot be measured from a photo) needs the teacher's check: say so plainly, it is not a fail."""
 
 SCHEMA = {
@@ -121,6 +122,18 @@ def _class_block(cj):
     return out
 
 
+def _height_block(res):
+    """레이저로 잰 비드 높이 (잰 사진만)."""
+    h = res.get("height") if isinstance(res.get("height"), dict) else {}
+    if h.get("status") != "ok":
+        return {}
+    return {"bead_height_laser": {
+        "mean_mm": _num(h.get("mean_mm")), "max_mm": _num(h.get("max_mm")), "min_mm": _num(h.get("min_mm")),
+        "gauge_style_mean_mm": _num(h.get("gauge_mean_mm")),
+        "along_bead": [{"pos_mm": _num(x.get("pos_mm"), 0), "height_mm": _num(x.get("h_mm"))} for x in h.get("lines") or []],
+    }}
+
+
 def build_input(row, score, history, class_judgment=None, back=None):
     """AI에 보낼 숫자 묶음. history = 같은 용접법·자세의 이전 기록(오래된 → 최근, 최대 10개, 이번 제외).
     back = 이면 사진도 올렸을 때 {"result", "score", "class_judgment"}."""
@@ -153,6 +166,7 @@ def build_input(row, score, history, class_judgment=None, back=None):
                            f"against a curved baseline; positions are measured along the bead as seen in the photo")
         if pipe else "bead excluding first and last 10 mm",
         **_measures(res),
+        **_height_block(res),
         "score_and_verdict_fixed_by_rules": score,
         "earlier_records_same_process_position": hist,
     }

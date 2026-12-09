@@ -88,6 +88,29 @@ def main():
     pw = c.post(f"/manage/members/{s1}/reset-password", headers=A).json()["password"]
     assert len(pw) == 4 and pw.isdigit()
 
+    # ---- 비드 높이(레이저): 켜면 높이 배점까지 합쳐 100점 (박사 결정 25·25·25·25) ----
+    assert v["height"]["enabled"] is False and v["height"]["block_mm"] == 5.8
+    hb = json.loads(json.dumps(good))
+    hb["height"] = {"enabled": True, "points": 25, "block_mm": 5.8, "limit_a": 1, "limit_b": 0.15, "limit_max": 7}
+    r = c.put("/admin/settings", headers=A, json=hb)
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "points_sum", r.json()
+    hb["width"]["points"], hb["straight"]["points"], hb["defects"]["points"] = 25, 25, 25
+    hb["height"]["block_mm"] = 0.5
+    assert c.put("/admin/settings", headers=A, json=hb).json()["detail"]["code"] == "bad_value"
+    hb["height"]["block_mm"] = 6.0
+    out = c.put("/admin/settings", headers=A, json=hb).json()
+    assert out["height"]["enabled"] is True and out["height"]["block_mm"] == 6.0 and out["width"]["points"] == 25
+    # 예전 앱(높이 칸 없음)이 저장해도 높이 설정은 그대로, 합계 검사는 켜진 높이까지 센다
+    old = json.loads(json.dumps(hb))
+    old.pop("height")
+    assert c.put("/admin/settings", headers=A, json=old).json()["height"]["enabled"] is True
+    # 지난 분석(높이 없음)은 폭·직진도·결함 75점 → 100점 환산
+    sc = scoring.score_of_row(next(x for x in db.TABLES["submissions"] if x["id"] == sid))
+    assert sc["parts"]["height"]["measured"] is False and sc["scaled"] is True
+    hb["height"]["enabled"] = False
+    hb["width"]["points"], hb["straight"]["points"], hb["defects"]["points"] = 40, 30, 30
+    assert c.put("/admin/settings", headers=A, json=hb).json()["height"]["enabled"] is False
+
     # ---- 학습용 사진 받기 ----
     sid2 = db.insert_rows("submissions", {  # 예전 사진 (라벨 없음), 다른 반
         "user_id": s2, "device_id": "-", "status": "ok", "created_at": "2026-11-15T01:00:00+00:00",

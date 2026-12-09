@@ -14,10 +14,11 @@ import { ShotGuide, type ShotKind } from "@/components/ShotGuide";
 import { AppButton, Body, Card, Chips, Label, Screen } from "@/components/ui";
 import { Spot } from "@/components/Guide";
 import { useGuide } from "@/lib/guide";
-import { analyzePhoto, getOpenEvals, getSafetyMe, getProgress, isConnectionError, NetworkError, newJobId, STAGES, STAGES_WITH_BACK, wakeServer, type PracticeEval, type Stage } from "@/lib/api";
+import { analyzePhoto, getAnalyzeOptions, getOpenEvals, getSafetyMe, getProgress, isConnectionError, NetworkError, newJobId, STAGES, STAGES_WITH_BACK, wakeServer, type PracticeEval, type Stage } from "@/lib/api";
 import { assessErrorKey, evalCondition, untilTime } from "@/lib/assess";
 import { isOnline } from "@/lib/netStatus";
 import { addToOutbox } from "@/lib/outbox";
+import { getBlockMm, parseBlockMm, setBlockMm } from "@/lib/laser";
 import { useSession } from "@/state/session";
 import { PROCESSES, WORK_TYPES, getLastWeld, getLastWorkType, positionsOf, setLastWeld, setLastWorkType, type WorkType } from "@/lib/weld";
 import { colors, font, radius, space } from "@/theme";
@@ -25,6 +26,8 @@ import { colors, font, radius, space } from "@/theme";
 // 공정·자세·재질 값은 영어 코드로 저장한다. 화면 표시는 국제 표준 약어(언어와 무관).
 
 const MATERIALS = ["CS", "SS", "AL"] as const;
+// 레이저 비드 높이를 관리자가 켰는지 (인터넷이 끊겼을 때 쓰려고 마지막 값을 기억)
+const LASER_ON_KEY = "laser_on:v1";
 
 // 긴 변을 이 크기로 줄여 보낸다: 측정에 필요한 선명도는 남기고 전송만 빠르게.
 const SEND_LONG_SIDE = 3000;
@@ -91,6 +94,40 @@ export default function UploadScreen() {
   // 안전 점검 (관리자가 '점검 안 하면 실습 사진 막기'를 켰을 때): 오늘 보호구 점검을 안 했으면 먼저 점검
   const [safetyGate, setSafetyGate] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
+  // 레이저 비드 높이 (관리자가 켰을 때만): 기준 쇳조각 두께는 이 휴대폰에 기억 (바꾸기 전까지 그대로)
+  const [laserOn, setLaserOn] = useState(false);
+  const [blockMm, setBlockMmState] = useState(5.8);
+  const [blockEdit, setBlockEdit] = useState<string | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      Promise.all([getAnalyzeOptions().catch(() => null), getBlockMm(), AsyncStorage.getItem(LASER_ON_KEY).catch(() => null)]).then(
+        ([o, mine, cached]) => {
+          if (!alive) return;
+          // 인터넷이 끊겼으면 마지막으로 받은 켜짐/꺼짐으로
+          const on = o ? o.height.enabled : cached === "1";
+          setLaserOn(on);
+          if (o) void AsyncStorage.setItem(LASER_ON_KEY, on ? "1" : "0").catch(() => null);
+          setBlockMmState(mine ?? o?.height.block_mm ?? 5.8);
+        },
+      );
+      return () => {
+        alive = false;
+      };
+    }, []),
+  );
+  const saveBlock = () => {
+    const v = parseBlockMm(blockEdit ?? "");
+    if (v == null) {
+      setError(t("laser_blockBad"));
+      return;
+    }
+    setError(null);
+    setBlockMmState(v);
+    void setBlockMm(v);
+    setBlockEdit(null);
+  };
 
   // 지난번 고른 종류·공정·자세·재질로 시작
   useEffect(() => {
@@ -181,6 +218,8 @@ export default function UploadScreen() {
   };
   // 필렛은 이면이 없고, 배관은 안쪽을 찍기 어려워서 평판 맞대기만
   const canBack = work === "plate" && !pos.endsWith("F");
+  // 레이저 비드 높이: 평판 맞대기만 (배관·필렛은 아직 못 잼)
+  const laser = laserOn && canBack;
   const back = canBack ? backPhoto : null;
   const stages: readonly Stage[] = back ? STAGES_WITH_BACK : STAGES;
   const odNum = Number(od.replace(",", "."));
@@ -276,6 +315,7 @@ export default function UploadScreen() {
         material: mat,
         work_type: work,
         pipe_od_mm: od.replace(",", "."),
+        ...(laser ? { block_mm: String(blockMm) } : {}),
         ...(ev ? { eval_id: ev.id, specimen_no: specimen.trim() } : {}),
       };
       const jobId = newJobId();
@@ -425,6 +465,56 @@ export default function UploadScreen() {
           <Spot id="upload.shot">
             <ShotGuide current={shot} onPick={pickShot} />
           </Spot>
+          {laser ? (
+            <View style={styles.backBox}>
+              <View style={styles.stepHead}>
+                <Ionicons name="flashlight-outline" size={20} color={colors.primary} />
+                <Text style={[styles.backTitle, { flex: 1 }]}>{t("laser_guideTitle")}</Text>
+              </View>
+              {(["laser_guide1", "laser_guide2", "laser_guide3", "laser_guide4"] as const).map((k) => (
+                <Text key={k} style={styles.hint}>
+                  • {t(k)}
+                </Text>
+              ))}
+              <View style={styles.odRow}>
+                <Text style={styles.odLabel}>{t("laser_block")}</Text>
+                {blockEdit != null ? (
+                  <>
+                    <TextInput
+                      style={styles.odInput}
+                      value={blockEdit}
+                      onChangeText={setBlockEdit}
+                      keyboardType="decimal-pad"
+                      placeholder="5.8"
+                      placeholderTextColor={colors.faint}
+                      accessibilityLabel={t("laser_block")}
+                      maxLength={5}
+                      autoFocus
+                      selectTextOnFocus
+                    />
+                    <Text style={styles.odUnit}>mm</Text>
+                    <Pressable onPress={saveBlock} style={styles.blockBtn} accessibilityRole="button" hitSlop={6}>
+                      <Text style={styles.blockBtnText}>{t("common_save")}</Text>
+                    </Pressable>
+                  </>
+                ) : (
+                  <>
+                    <Text style={styles.blockVal}>{blockMm} mm</Text>
+                    <Pressable
+                      onPress={() => !busy && setBlockEdit(String(blockMm))}
+                      disabled={busy}
+                      style={styles.blockBtn}
+                      accessibilityRole="button"
+                      hitSlop={6}
+                    >
+                      <Text style={styles.blockBtnText}>{t("laser_blockChange")}</Text>
+                    </Pressable>
+                  </>
+                )}
+              </View>
+              <Text style={styles.hint}>{t("laser_blockHint")}</Text>
+            </View>
+          ) : null}
 
           {photo && back ? (
             <View style={styles.pairRow}>
@@ -706,6 +796,9 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   odUnit: { color: colors.muted, fontSize: 14 },
+  blockVal: { color: colors.text, fontSize: 16, fontWeight: "800" },
+  blockBtn: { paddingHorizontal: space.md, paddingVertical: 8, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.primary },
+  blockBtnText: { color: colors.primaryText, fontSize: 14, fontWeight: "800" },
   evalCard: { borderWidth: 1.5, borderColor: colors.primary },
   evalRow: {
     flexDirection: "row",

@@ -143,8 +143,23 @@ export type ScoreInfo = {
     width: { points: number; max: number; value_mm: number };
     straight: { points: number; max: number; value_mm: number };
     defects: { points: number; max: number; items: { type: string; minus: number }[] };
+    /** 비드 높이 (레이저 사진, 관리자가 켰을 때). 못 쟀으면 measured=false (나머지 세 항목을 100점으로 환산) */
+    height?: HeightPart | { measured: false; enabled: boolean };
   };
+  /** 높이를 못 재서 나머지 항목을 100점으로 환산했는지 */
+  scaled?: boolean;
 };
+export type HeightPart = {
+  points: number;
+  max: number;
+  lines: number;
+  lines_ok: number;
+  spread_mm: number;
+  mean_mm: number;
+  /** 줄마다 허용 높이 (그 자리 비드 폭으로 계산) */
+  limits_mm?: number[];
+};
+export const heightMeasured = (h: ScoreInfo["parts"]["height"]): h is HeightPart => !!h && "points" in h;
 
 /** AI 종합리포트 (선택한 언어로 작성됨) */
 export type AiReport = {
@@ -178,8 +193,26 @@ export type OutlineReview = {
 export type PhotoIssue = "marker_small" | "tilted" | "blurry" | "glare";
 export type PhotoCheck = { issues: PhotoIssue[]; metrics?: Record<string, number> };
 
+/** 레이저로 잰 비드 높이 (서버 engine/laser_height.py). 관리자가 켜고 평판 맞대기일 때만 */
+export type LaserHeight = {
+  status: "ok" | "no_laser" | "no_block" | "unclear";
+  block_mm: number;
+  k?: number;
+  /** 줄마다: 비드 시작에서 거리, 토우를 이은 선 기준 높이, 게이지 방식 값, 그 자리 비드 폭 */
+  lines?: { pos_mm: number; h_mm: number; gauge_mm: number; width_mm: number }[];
+  mean_mm?: number;
+  max_mm?: number;
+  min_mm?: number;
+  gauge_mean_mm?: number;
+  /** 판이 휜 각도 (°) */
+  warp_deg?: { left: number | null; right: number | null };
+};
+
 export type EngineResult = {
   status: Status;
+  height?: LaserHeight;
+  /** 마커를 못 찾았을 때 이유 힌트: laser_on_marker = 레이저가 마커 위를 지나감 */
+  hint?: "laser_on_marker";
   warnings?: string[];
   photo_check?: PhotoCheck;
   outline_review?: OutlineReview;
@@ -308,6 +341,10 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 3000
   return (await res.json()) as T;
 }
 
+/** 사진 올리기 화면 설정: 레이저 비드 높이를 켰는지, 기준 쇳조각 기본 두께 */
+export type AnalyzeOptions = { height: { enabled: boolean; block_mm: number } };
+export const getAnalyzeOptions = () => request<AnalyzeOptions>("/analyze/options", {}, 20000);
+
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** 서버가 잠들어 있으면 깨운다 (무료 서버는 15분 쉬면 잠들고, 깨는 데 1분쯤 걸림). */
@@ -329,6 +366,8 @@ export async function analyzePhoto(
     /** 평가로 올리기 (평가 E1) */
     eval_id?: string;
     specimen_no?: string;
+    /** 레이저 비드 높이: 기준 쇳조각 두께 (mm) */
+    block_mm?: string;
   },
   opts: {
     jobId?: string;
@@ -350,6 +389,7 @@ export async function analyzePhoto(
   form.append("material", info.material);
   form.append("work_type", info.work_type);
   if (info.work_type === "pipe") form.append("pipe_od_mm", info.pipe_od_mm ?? "");
+  if (info.block_mm) form.append("block_mm", info.block_mm);
   if (info.eval_id) {
     form.append("eval_id", info.eval_id);
     form.append("specimen_no", info.specimen_no ?? "");
@@ -925,6 +965,8 @@ export type AdminSettings = {
   /** 과정 종합 평가표 AI 최종 의견 (비용, 기본 끔) */
   final_ai?: boolean;
   exam_translate?: boolean;
+  /** 비드 높이 (레이저): 켜기, 배점, 기준 쇳조각 기본 두께, 허용 높이 = a + b × 비드 폭 (최대 max) */
+  height?: { enabled: boolean; points: number; block_mm: number; limit_a: number; limit_b: number; limit_max: number };
 };
 export type OutlineMode = "off" | "staff" | "all";
 export const getAdminSettings = () => request<AdminSettings>("/admin/settings", {}, BOARD_TIMEOUT);

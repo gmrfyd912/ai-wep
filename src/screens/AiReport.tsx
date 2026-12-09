@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { ClassJudgmentCard } from "@/components/ClassJudgmentCard";
 import { AppButton, Card, SectionTitle } from "@/components/ui";
-import { NetworkError, getReport, type ClassJudgment, type ReportResponse, type ScoreInfo } from "@/lib/api";
+import { NetworkError, getReport, heightMeasured, type ClassJudgment, type ReportResponse, type ScoreInfo } from "@/lib/api";
 import { defectName } from "@/lib/defects";
 import { colors, radius, space } from "@/theme";
 
@@ -169,7 +169,18 @@ function ScoreCard({ sc }: { sc: ScoreInfo }) {
         points={sc.parts.straight.points}
         max={sc.parts.straight.max}
       />
+      {sc.parts.height && heightMeasured(sc.parts.height) ? (
+        <Part
+          label={t("laser_part")}
+          sub={t("laser_partSub", { mm: sc.parts.height.mean_mm.toFixed(1), ok: sc.parts.height.lines_ok, n: sc.parts.height.lines })}
+          points={sc.parts.height.points}
+          max={sc.parts.height.max}
+        />
+      ) : null}
       <Part label={t("report_partDefects")} sub={defectText} points={d.points} max={d.max} />
+      {sc.parts.height && !heightMeasured(sc.parts.height) && sc.parts.height.enabled ? (
+        <Text style={styles.note}>{t("laser_scaledNote")}</Text>
+      ) : null}
       <Text style={styles.note}>{t("report_scoreNote", { pass: sc.pass_score ?? 80 })}</Text>
     </Card>
   );

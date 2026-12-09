@@ -34,7 +34,7 @@ SPECIMEN_MAX = 20
 REASONS = ("undercut", "overlap", "start_end", "spatter", "porosity", "crack", "bead_shape", "measure_error", "other")
 EVAL_COLS = ("id,user_id,status,created_at,process,position,material,work_type,photo_path,thumb_path,check_thumb_path,"
              "width_min_mm:result->bead->width->min_mm,width_max_mm:result->bead->width->max_mm,straight_max_dev_mm,"
-             "defect_types:result->defects,back_status:result->back->>status,"
+             "defect_types:result->defects,back_status:result->back->>status,height_summary:result->height->summary,"
              "eval_id,specimen_no,eval_status,eval_ai_score,eval_score,eval_reasons,eval_note,eval_at,late_upload")
 
 

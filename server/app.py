@@ -217,7 +217,7 @@ def _list_item(row, show_outline=False):
     st = row.get("outline_status") or (((row.get("result") or {}).get("outline_review") or {}).get("status"))
     if show_outline and st == "check":
         out["outline_check"] = True
-    for k in ("width_std_mm", "width_min_mm", "width_max_mm"):
+    for k in ("width_std_mm", "width_min_mm", "width_max_mm", "height_summary"):
         out[k] = row.get(k)
     out["defect_types"] = [d.get("type") for d in (row.get("defect_types") or []) if isinstance(d, dict)]
     sc = scoring.score_of_row(out | {"status": row.get("status")})
@@ -245,11 +245,12 @@ def _jpg(img, quality):
     return cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, quality])[1].tobytes()
 
 
-async def _analyze_side(img, od, on_stage, fillet=False):
+async def _analyze_side(img, od, on_stage, fillet=False, laser=None):
     """한 면(정면 또는 이면) 분석 + 윤곽 2차 검토. (결과, 확인 그림) 을 돌려준다.
-    fillet: 필렛 자세(F)면 일부러 기울여 찍으므로 사진 검사의 '기울어짐'을 보지 않는다."""
+    fillet: 필렛 자세(F)면 일부러 기울여 찍으므로 사진 검사의 '기울어짐'을 보지 않는다.
+    laser: {"block_mm": 기준 쇳조각 두께} 면 레이저 선으로 비드 높이도 잰다 (평판 맞대기 정면만)."""
     extras = {}
-    res, vis, _ = await _step("analyze", analyze_image, img, Config(), None, on_stage, od, extras, fillet)
+    res, vis, _ = await _step("analyze", analyze_image, img, Config(), None, on_stage, od, extras, fillet, laser)
     # 윤곽 2차 검토 (Claude 비전): 측정에 쓴 가장자리가 비드 끝을 따라가는지. 실패해도 결과는 그대로 저장
     if res.get("status") == "ok" and res.get("bead") and admin_settings.outline_mode() != "off":
         try:
@@ -258,6 +259,20 @@ async def _analyze_side(img, od, on_stage, fillet=False):
             print("[analyze] 윤곽 검토 실패", str(e)[:200], flush=True)
             res["outline_review"] = {"status": "failed", "error": "exception"}
     return res, vis
+
+
+def _laser_opts(work_type, fillet, block_mm):
+    """레이저 비드 높이: 관리자가 켰고 평판 맞대기일 때만. 쇳조각 두께는 휴대폰이 보낸 값(없거나 이상하면 기본값)."""
+    hc = scoring.criteria().get("height") or {}
+    if not hc.get("enabled") or work_type != "plate" or fillet:
+        return None
+    try:
+        b = float(block_mm)
+    except (TypeError, ValueError):
+        b = 0.0
+    if not 1.0 <= b <= 20.0:
+        b = float(hc.get("block_mm", 5.8))
+    return {"block_mm": round(b, 2)}
 
 
 def _status_of(res):
@@ -285,6 +300,7 @@ async def analyze(
     specimen_no: str = Form(""),
     queued: str = Form(""),
     taken_at: str = Form(""),
+    block_mm: str = Form(""),
     user=Depends(accounts.current_user),
 ):
     device_id = _device_or_none(device_id)
@@ -347,7 +363,8 @@ async def analyze(
 
     # 정면 분석
     fillet = (position or "").upper().endswith("F")
-    res, vis = await _analyze_side(img, od, lambda name: _set_progress(job_id, name), fillet)
+    laser = _laser_opts(work_type, fillet, block_mm)
+    res, vis = await _analyze_side(img, od, lambda name: _set_progress(job_id, name), fillet, laser)
 
     # 이면 분석 (올렸을 때만). 결과는 정면 기록의 result.back 안에 함께 둔다 (따로 기록을 만들지 않음)
     if back_img is not None:
@@ -526,6 +543,13 @@ def list_items(rows, bg: BackgroundTasks | None = None, user=None):
     if bg is not None and media.needs_backfill(rows):
         bg.add_task(media.backfill, rows)
     return items
+
+
+@app.get("/analyze/options")
+def analyze_options(user=Depends(accounts.current_user)):
+    """사진 올리기 화면용: 레이저 비드 높이를 켰는지와 기준 쇳조각 기본 두께 (관리자 설정)."""
+    hc = scoring.criteria().get("height") or {}
+    return {"height": {"enabled": bool(hc.get("enabled")), "block_mm": float(hc.get("block_mm", 5.8))}}
 
 
 @app.get("/home")

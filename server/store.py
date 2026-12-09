@@ -106,7 +106,7 @@ LIST_SELECT = ("id,user_id,device_id,status,hidden,work_type,pipe_od_mm,process,
                "photo_path,thumb_path,check_path,check_thumb_path,"
                "check_w:result->check_layout->width,check_h:result->check_layout->height,"
                "outline_status:result->outline_review->>status,back_status:result->back->>status,"
-               "eval_id,eval_status,eval_score,eval_hide_until,specimen_no")
+               "eval_id,eval_status,eval_score,eval_hide_until,specimen_no,height_summary:result->height->summary")
 
 
 def _list_submissions(col, value, limit):
