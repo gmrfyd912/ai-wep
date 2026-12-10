@@ -111,7 +111,7 @@ export default function TutorScreen() {
   const lang = i18n.language;
   const { user } = useSession();
   const attendWait = useRef(false); // 웰디가 출석 번호를 물어보고 기다리는 중
-  const params = useLocalSearchParams<{ page?: string; ask?: string }>();
+  const params = useLocalSearchParams<{ page?: string; ask?: string; book?: string }>();
   const ctxPage = params.page ? Number(params.page) || undefined : undefined;
 
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -197,15 +197,17 @@ export default function TutorScreen() {
 
   // 예시 말의 쪽 번호: 지금 교재 쪽수 안의 숫자로 (점검 방6). 교재를 못 받으면 12·25쪽
   const [examplePages, setExamplePages] = useState({ p1: 12, p2: 25 });
+  const [multiBook, setMultiBook] = useState(false); // 교재가 여러 권이면 쪽 단추에 교재 이름도
   useEffect(() => {
-    getMyTextbook()
+    getMyTextbook(params.book)
       .then((r) => {
+        setMultiBook((r.books?.length ?? 0) > 1);
         if (!r.book) return;
         const n = Math.max(1, r.book.pages - r.book.page_offset);
         setExamplePages({ p1: Math.max(1, Math.round(n * 0.3)), p2: Math.max(1, Math.round(n * 0.7)) });
       })
       .catch(() => null);
-  }, []);
+  }, [params.book]);
 
   const [reviewUnits, setReviewUnits] = useState<ReviewUnit[]>([]);
   useEffect(() => {
@@ -597,6 +599,15 @@ export default function TutorScreen() {
     return null;
   };
 
+  /** 교재가 여러 권일 때 이어서 물을 교재: 바로 전 대답의 교재, 없으면 보던 교재 */
+  const lastBook = (): string | null => {
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      const r = msgs[i].res;
+      if (msgs[i].who === "buddy" && r?.book_id) return r.book_id;
+    }
+    return params.book ?? null;
+  };
+
   const replyText = (r: TutorReply) => r.reply || t(r.key ?? "tutor_aiFailed", { ...examplePages, ...r.params });
 
   const send = async (raw: string) => {
@@ -723,7 +734,7 @@ export default function TutorScreen() {
         pending.current += ev.text;
         takeSentences(false);
         if (!speaking.current && queue.current.length) pump(); // 첫 문장이 오면 바로 말하기 시작
-      }, seen.current);
+      }, seen.current, undefined, lastBook());
       setMaking(false);
       if (r.left !== null) setLeft(r.left);
       const s = replyText(r);
@@ -956,7 +967,7 @@ export default function TutorScreen() {
                 {(m.res?.pages ?? []).map((p) => (
                   <Pressable key={p.page} style={styles.chip} onPress={() => openPage(m.res!.book_id, p.page)}>
                     <Ionicons name="book-outline" size={13} color={colors.primary} />
-                    <Text style={styles.chipText}>p.{p.printed}</Text>
+                    <Text style={styles.chipText}>{m.res?.book_title && multiBook ? `${m.res.book_title} ` : ""}p.{p.printed}</Text>
                   </Pressable>
                 ))}
                 {m.res?.open ? (

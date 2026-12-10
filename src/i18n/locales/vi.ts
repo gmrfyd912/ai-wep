@@ -4806,6 +4806,14 @@ const vi: Translation = {
   ot_reasonQuiz: "Trang câu hỏi hoặc đáp án",
   ot_reasonManual: "Trang bạn đã bỏ ra",
   auth_err_qb_bad_pages: "Hãy kiểm tra lại số trang (vd: 45, 120-125).",
+  theory_pickBook: "Chọn giáo trình (của lớp này)",
+  cb_title: "Giáo trình của lớp này",
+  cb_hint: "Chọn giáo trình học viên lớp này sẽ xem. Nếu chọn nhiều, có thể đổi trong màn hình giáo trình, câu hỏi hằng ngày được trộn đều từ các giáo trình đó. Nếu không chọn, dùng giáo trình mặc định ★.",
+  cb_noBooks: "Chưa có giáo trình nào sẵn sàng. Hãy tải lên trong quản lý giáo trình trước.",
+  cb_usingDefault: "Hiện tại: dùng giáo trình mặc định ★ ({{title}})",
+  cb_usingPicked: "Hiện tại: dùng {{n}} giáo trình đã chọn (số = thứ tự hiển thị)",
+  auth_err_tb_bad_book: "Có giáo trình không chọn được. Chỉ chọn được giáo trình đã sẵn sàng.",
+  auth_err_tb_need_sql: "Máy chủ chưa sẵn sàng. Hãy chạy SQL step52 trong Supabase trước.",
 };
 
 export default vi;

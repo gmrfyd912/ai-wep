@@ -4806,6 +4806,14 @@ const es: Translation = {
   ot_reasonQuiz: "Página de preguntas o respuestas",
   ot_reasonManual: "Página excluida por ti",
   auth_err_qb_bad_pages: "Revisa los números de página (ej.: 45, 120-125).",
+  theory_pickBook: "Elegir libro (de este curso)",
+  cb_title: "Libros de este curso",
+  cb_hint: "Elige los libros que verán los aprendices de este curso. Si eliges varios, se pueden cambiar en la vista del libro y las preguntas diarias se mezclan por igual entre ellos. Si no eliges ninguno, se usa el libro principal ★.",
+  cb_noBooks: "No hay libros listos. Sube uno primero en la gestión de libros.",
+  cb_usingDefault: "Ahora: se usa el libro principal ★ ({{title}})",
+  cb_usingPicked: "Ahora: se usan {{n}} libros elegidos (número = orden en pantalla)",
+  auth_err_tb_bad_book: "Hay libros que no se pueden elegir. Solo se pueden elegir libros listos.",
+  auth_err_tb_need_sql: "El servidor aún no está listo. Ejecuta primero el SQL step52 en Supabase.",
 };
 
 export default es;

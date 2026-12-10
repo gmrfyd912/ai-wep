@@ -1191,10 +1191,13 @@ export type TocPart = {
   total?: number;
 };
 export type TextbookInfo = { id: string; title: string; pages: number; page_offset: number };
+/** 볼 수 있는 교재 (과정별 교재: 여러 권이면 위에서 바꿔 봄) */
+export type BookBrief = { id: string; title: string; is_current: boolean };
 export type MyTextbook =
-  | { book: null }
+  | { book: null; books?: BookBrief[] }
   | {
       book: TextbookInfo;
+      books?: BookBrief[];
       can_view: boolean;
       last_page: number | null;
       done_count: number;
@@ -1204,7 +1207,8 @@ export type MyTextbook =
     };
 export type TextbookPage = { page: number; url: string | null; key: string; width: number; height: number };
 
-export const getMyTextbook = () => request<MyTextbook>("/textbook", {}, BOARD_TIMEOUT);
+export const getMyTextbook = (bookId?: string) =>
+  request<MyTextbook>(bookId ? `/textbook?book_id=${encodeURIComponent(bookId)}` : "/textbook", {}, BOARD_TIMEOUT);
 export const getTextbookPages = (bookId: string, start: number, end: number) =>
   request<{ items: TextbookPage[] }>(`/textbook/pages?book_id=${bookId}&start=${start}&end=${end}`, {}, BOARD_TIMEOUT);
 /** 다 본 쪽(넘긴 쪽)과 마지막으로 보던 쪽 */
@@ -1215,10 +1219,15 @@ export const saveTextbookProgress = (bookId: string, done: number[], last: numbe
   return p;
 };
 /** 진도 저장이 끝난 뒤에 내 교재 정보를 받는다 (교재 보기에서 막 돌아왔을 때 진도가 늦게 보이지 않게) */
-export const getMyTextbookAfterSave = async () => {
+export const getMyTextbookAfterSave = async (bookId?: string) => {
   await progressSaving;
-  return getMyTextbook();
+  return getMyTextbook(bookId);
 };
+/** 과정별 교재: picked 가 비면 ★ 기본 교재를 씀 */
+export type CourseBooks = { picked: string[]; books: BookBrief[] };
+export const getCourseBooks = (courseId: string) => request<CourseBooks>(`/manage/courses/${courseId}/textbooks`, {}, BOARD_TIMEOUT);
+export const saveCourseBooks = (courseId: string, bookIds: string[]) =>
+  request<CourseBooks>(`/manage/courses/${courseId}/textbooks`, json("PUT", { book_ids: bookIds }), BOARD_TIMEOUT);
 
 export type AdminTextbook = {
   id: string;
@@ -1474,6 +1483,8 @@ export type TutorReply = {
   /** 대화 중 문제 (OX·객관식·단답형) */
   quiz: DailyItem | null;
   book_id: string | null;
+  /** 찾은 교재 이름 (교재가 여러 권일 때 쪽 앞에 붙여 보여 줌) */
+  book_title?: string;
   /** 오늘 남은 질문 수 (교육생만) */
   left: number | null;
   /** 전에 누가 한 같은 질문의 저장된 답 (AI 안 씀) */
@@ -1490,10 +1501,11 @@ export const askTutor = (
   page?: number,
   lastPages: number[] | null = null,
   seenPage: number | null = null,
+  bookId: string | null = null,
 ) =>
   request<TutorReply>(
     "/tutor/ask",
-    json("POST", { text, lang, history, page: page ?? null, last_pages: lastPages, seen_page: seenPage }),
+    json("POST", { text, lang, history, page: page ?? null, last_pages: lastPages, seen_page: seenPage, book_id: bookId }),
     AI_TIMEOUT,
   );
 export type TutorEvent = { t: "delta"; text: string } | { t: "status"; key: string };
@@ -1508,6 +1520,7 @@ export async function askTutorStream(
   onEvent: (e: TutorEvent) => void,
   seenPage: number | null = null,
   ctrl: AbortController = new AbortController(),
+  bookId: string | null = null,
 ): Promise<TutorReply> {
   const started = Date.now();
   let timer = setTimeout(() => ctrl.abort(), AI_TIMEOUT);
@@ -1520,7 +1533,7 @@ export async function askTutorStream(
     res = await fetch(`${API_URL}/tutor/ask/stream`, {
       method: "POST",
       headers: { ...authHeaders(), "Content-Type": "application/json", Accept: "text/event-stream" },
-      body: JSON.stringify({ text, lang, history, page: page ?? null, last_pages: lastPages, seen_page: seenPage }),
+      body: JSON.stringify({ text, lang, history, page: page ?? null, last_pages: lastPages, seen_page: seenPage, book_id: bookId }),
       signal: ctrl.signal,
     });
   } catch (e) {
@@ -1534,7 +1547,7 @@ export async function askTutorStream(
   }
   if (res.status === 404 || res.status === 405) {
     clearTimeout(timer);
-    return askTutor(text, lang, history, page, lastPages, seenPage); // 아직 예전 서버
+    return askTutor(text, lang, history, page, lastPages, seenPage, bookId); // 아직 예전 서버
   }
   if (!res.ok) {
     clearTimeout(timer);

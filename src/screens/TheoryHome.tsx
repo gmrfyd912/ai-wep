@@ -9,7 +9,7 @@ import { Spot } from "@/components/Guide";
 import { StudyBuddy } from "@/components/StudyBuddy";
 import { useGuide } from "@/lib/guide";
 import { MiniCard, Tile, TINT } from "@/components/tiles";
-import { AppButton, Body, Card, ListRow, Screen, SectionTitle } from "@/components/ui";
+import { AppButton, Body, Card, Chips, ListRow, Screen, SectionTitle } from "@/components/ui";
 import { getLastWeek, getMyDaily, getMyTextbookAfterSave, type LastWeek, type MyDaily, type MyTextbook, type TocPart } from "@/lib/api";
 import { ProgressBar, textbookError } from "@/screens/TextbookParts";
 import { useSession } from "@/state/session";
@@ -26,10 +26,12 @@ export function TheoryHome() {
   const [greeted, setGreeted] = useState("");
   // 월요일이면 인사말로 지난주 결산 (실패하면 보통 인사말)
   const [recap, setRecap] = useState<LastWeek | null | "none">(null);
+  // 과정별 교재가 여러 권이면 고른 교재 (처음엔 서버가 마지막으로 보던 교재를 줌)
+  const [bookId, setBookId] = useState<string | undefined>(undefined);
 
   useFocusEffect(
     useCallback(() => {
-      getMyTextbookAfterSave()
+      getMyTextbookAfterSave(bookId)
         .then((d) => {
           setData(d);
           setError("");
@@ -41,7 +43,7 @@ export function TheoryHome() {
       getLastWeek()
         .then((r) => setRecap((old) => old ?? (r.monday ? r : "none")))
         .catch(() => setRecap((old) => old ?? "none"));
-    }, [t, i18n.language]),
+    }, [t, i18n.language, bookId]),
   );
 
   const book = data?.book ? data : null;
@@ -82,7 +84,7 @@ export function TheoryHome() {
         <ActivityIndicator color={colors.primary} />
       )}
       {book && book.can_view ? (
-        <Pressable style={styles.askRow} onPress={() => router.push("/tutor")} accessibilityRole="button">
+        <Pressable style={styles.askRow} onPress={() => router.push(data?.books && data.books.length > 1 && book ? `/tutor?book=${book.book.id}` : "/tutor")} accessibilityRole="button">
           <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.primary} />
           <Text style={styles.askText}>{t("tutor_talk")}</Text>
           <Ionicons name="chevron-forward" size={16} color={colors.primary} />
@@ -124,6 +126,18 @@ export function TheoryHome() {
 
       {data && !data.book ? <Body muted>{t("theory_noBook")}</Body> : null}
       {book && !book.can_view ? <Body muted>{t("theory_hidden")}</Body> : null}
+
+      {/* 과정별 교재: 여러 권이면 바꿔 보기 */}
+      {data?.books && data.books.length > 1 ? (
+        <View style={{ gap: space.xs }}>
+          <Text style={styles.small}>{t("theory_pickBook")}</Text>
+          <Chips<string>
+            options={data.books.map((b) => ({ value: b.id, label: b.title }))}
+            value={data.book?.id ?? ""}
+            onChange={setBookId}
+          />
+        </View>
+      ) : null}
 
       {/* ② 이어서 보기 */}
       {book && book.can_view ? (

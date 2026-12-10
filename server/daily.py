@@ -546,6 +546,40 @@ def pick_questions(user_id, book, day, rng=random, counts=None, exclude=(), focu
     return picked
 
 
+def _as_books(book):
+    return [b for b in (book if isinstance(book, list) else [book]) if b]
+
+
+def pick_multi(user_id, books, day, counts=None, exclude=()):
+    """교재 여러 권(과정별 교재)에서 고르게 섞어 고르기 (박사 결정 2026-12-10).
+    종류별 개수를 교재마다 돌아가며 나누고(날마다 시작 교재를 바꿔 홀수 개도 고르게), 문제가 모자란 교재 몫은 다른 교재에서."""
+    books = _as_books(books)
+    if len(books) <= 1:
+        return pick_questions(user_id, books[0], day, counts=counts, exclude=exclude) if books else []
+    st = counts or settings()
+    n = len(books)
+    start = day.toordinal() % n
+    share = [{k: 0 for k in KINDS} for _ in books]
+    for k in KINDS:
+        for j in range(st.get(k, 0)):
+            share[(start + j) % n][k] += 1
+    got = [pick_questions(user_id, b, day, counts=share[i], exclude=exclude) for i, b in enumerate(books)]
+    ids = [i for g in got for i in g]
+    kinds = {q["id"]: q["kind"] for q in store.select("quiz_questions", {"id": f"in.({','.join(ids)})", "select": "id,kind"})} if ids else {}
+    short = {k: st.get(k, 0) - sum(1 for i in ids if kinds.get(i) == k) for k in KINDS}
+    if any(v > 0 for v in short.values()):  # 문제가 모자란 교재 몫은 다른 교재에서 더
+        for b in books:
+            need = {k: max(v, 0) for k, v in short.items()}
+            if not any(need.values()):
+                break
+            more = pick_questions(user_id, b, day, counts=need, exclude=list(exclude) + ids)
+            for q in store.select("quiz_questions", {"id": f"in.({','.join(more)})", "select": "id,kind"}) if more else []:
+                kinds[q["id"]] = q["kind"]
+                short[q["kind"]] -= 1
+            ids += more
+    return [i for k in KINDS for i in ids if kinds.get(i) == k]
+
+
 def fit_set(user, book, day, row):
     """관리자가 매일 문제 개수를 바꾸면 오늘 문제에도 바로 맞춘다: 이미 푼 문제는 그대로 두고,
     안 푼 문제를 종류별 새 개수에 맞게 빼거나 새로 골라 더한다."""
@@ -564,7 +598,7 @@ def fit_set(user, book, day, row):
         n = max(st[k] - len(done), 0)
         keep[k] = done + left[:n]
         need[k] = n - len(left[:n])
-    extra = pick_questions(user["id"], book, day, counts=need, exclude=ids + review) if any(need.values()) else []
+    extra = pick_multi(user["id"], book, day, counts=need, exclude=ids + review) if any(need.values()) else []
     extra_kinds = {q["id"]: q["kind"] for q in store.select("quiz_questions", {"id": f"in.({','.join(extra)})", "select": "id,kind"})} if extra else {}
     new = []
     for k in KINDS:
@@ -578,16 +612,23 @@ def fit_set(user, book, day, row):
 
 
 def get_or_make_set(user, book, day):
+    """오늘 문제 묶음 (없으면 만든다). book = 교재 하나 또는 과정별 교재 목록."""
+    books = _as_books(book)
+    if not books:
+        return None
     rows = store.select("daily_sets", {"user_id": f"eq.{user['id']}", "day": f"eq.{day.isoformat()}", "select": "*"})
     if rows:
-        return fit_set(user, book, day, rows[0])
+        return fit_set(user, books, day, rows[0])
     # T5: 반 정답률이 낮았던 돌발 OX 를 맨 앞에 더한다 (맞힌 사람은 빼고, 최근 30일 안에 매일 문제로 받은 것도 빼고)
     import live
-    review = live.review_for(user["id"], book["id"], exclude=_recent_ids(user["id"], day))
-    ids = pick_questions(user["id"], book, day, exclude=review)
+    recent = _recent_ids(user["id"], day)
+    review = []
+    for b in books:
+        review += [i for i in live.review_for(user["id"], b["id"], exclude=recent) if i not in review]
+    ids = pick_multi(user["id"], books, day, exclude=review)
     if not ids and not review:
         return None
-    row = {"user_id": user["id"], "day": day.isoformat(), "book_id": book["id"], "question_ids": ids}
+    row = {"user_id": user["id"], "day": day.isoformat(), "book_id": books[0]["id"], "question_ids": ids}
     if review:
         try:
             store.upsert("daily_sets", [{**row, "question_ids": review + ids, "review_ids": review}],
@@ -599,6 +640,15 @@ def get_or_make_set(user, book, day):
         store.upsert("daily_sets", [row], on_conflict="user_id,day", ignore=True)
     rows = store.select("daily_sets", {"user_id": f"eq.{user['id']}", "day": f"eq.{day.isoformat()}", "select": "*"})
     return rows[0] if rows else row
+
+
+def offsets_of(qs):
+    """문제들의 교재 → 쪽 번호 차이 (교재가 여러 권이면 문제마다 다름)."""
+    ids = sorted({q.get("book_id") for q in qs if q.get("book_id")})
+    if not ids:
+        return {}
+    return {b["id"]: b.get("page_offset") or 0 for b in store.select("textbooks", {"id": f"in.({','.join(ids)})",
+                                                                                 "select": "id,page_offset"})}
 
 
 def _questions(ids):
@@ -655,22 +705,26 @@ def _lang(lang):
 def my_daily(lang: str = "ko", user=Depends(accounts.current_user)):
     """오늘의 문제. 교재나 문제 은행이 없으면 ready=false."""
     lang = _lang(lang)
-    book = textbook.current_book()
+    books = textbook.books_for(user)
+    book = books[0] if books else None
     day = today()
     st = settings()
     if not book:
         return {"ready": False, "reason": "no_book", "day": day.isoformat()}
-    s = get_or_make_set(user, book, day)
+    s = get_or_make_set(user, books, day)
     if not s:
         return {"ready": False, "reason": "no_questions", "day": day.isoformat()}
     qs = _questions(s["question_ids"])
     ordered = [qs[i] for i in s["question_ids"] if i in qs]
     ensure_translations(ordered, lang)
     answers = _answers(user["id"], day)
-    items = [_public(q, answers.get(q["id"]), lang, book.get("page_offset") or 0) for q in ordered]
+    offs = offsets_of(ordered)
+    items = [_public(q, answers.get(q["id"]), lang, offs.get(q["book_id"], 0)) for q in ordered]
     review = set(s.get("review_ids") or [])
     import exam_review
-    focus = exam_review.focus_for(user["id"], book["id"])
+    focus = set()
+    for b in books:
+        focus |= set(exam_review.focus_for(user["id"], b["id"]) or ())
     for i, q in zip(items, ordered):
         i["review"] = i["id"] in review  # 수업 중 돌발 OX 다시 풀기
         i["exam_review"] = not i["review"] and q.get("unit_key") in focus  # 시험에서 반이 많이 틀린 장
@@ -692,7 +746,6 @@ class AnswerBody(BaseModel):
 @router.post("/daily/answer")
 def answer(body: AnswerBody, user=Depends(accounts.current_user)):
     lang = _lang(body.lang)
-    book = textbook.current_book()
     day = today()
     rows = store.select("daily_sets", {"user_id": f"eq.{user['id']}", "day": f"eq.{day.isoformat()}", "select": "*"})
     if not rows or body.question_id not in (rows[0].get("question_ids") or []):
@@ -726,7 +779,7 @@ def answer(body: AnswerBody, user=Depends(accounts.current_user)):
                 "book_id": q["book_id"], "created_at": _now()})
     store.upsert("daily_answers", [row], on_conflict="user_id,day,question_id", ignore=True)
     ensure_translations([q], lang)
-    return _public(q, row, lang, (book or {}).get("page_offset") or 0)
+    return _public(q, row, lang, offsets_of([q]).get(q["book_id"], 0))
 
 
 @router.get("/daily/history")
@@ -743,7 +796,7 @@ def history(days: int = Query(14, ge=1, le=60), lang: str = "ko", user=Depends(a
     answers = {}
     for r in store.select("daily_answers", {"user_id": f"eq.{user['id']}", "day": f"gte.{since}", "select": "*"}):
         answers[(r["day"], r["question_id"])] = r
-    book = textbook.current_book() or {}
+    offs = offsets_of(list(qs.values()))
     out = []
     for s in sets:
         items = []
@@ -753,7 +806,7 @@ def history(days: int = Query(14, ge=1, le=60), lang: str = "ko", user=Depends(a
                 continue
             a = answers.get((s["day"], i))
             item = _public(q, a or {"answer": None, "correct": None, "score": None, "graded_by": "missed"}, lang,
-                           book.get("page_offset") or 0)
+                           offs.get(q["book_id"], 0))
             items.append(item)
         out.append({"day": s["day"], "items": items, "done": sum(1 for i in items if i["result"]["graded_by"] != "missed")})
     return {"days": out}
@@ -1102,15 +1155,22 @@ def board_daily(cid: str, day: str = "", user=Depends(accounts.current_user)):
         _err(400, "auth_err_bad_date")
     students, _ = manage._students_of(cid)
     students = [s for s in students if s["status"] == "active"]
-    book = textbook.current_book() or {}
-    titles = {k: t for k, t, *_ in book_units(book)} if book else {}
+    books = textbook.books_for_courses([cid])
+    multi = len(books) > 1
+    titles = {}
+    for b in books:  # 장 이름 (교재가 여러 권이면 앞에 교재 이름)
+        for k, t, *_ in book_units(b):
+            titles[(b["id"], k)] = f'{b.get("title") or ""} › {t}' if multi else t
     cards = []
     class_wrong = {}
     for s in students:
         sets = store.select("daily_sets", {"user_id": f"eq.{s['id']}", "day": f"eq.{d.isoformat()}", "select": "question_ids"})
         total = len(sets[0]["question_ids"]) if sets else daily_total()
         ans = list(_answers(s["id"], d).values())
-        wrong = _wrong_units(s["id"], book.get("id"))
+        wrong = {}
+        for b in books:
+            for k, n in _wrong_units(s["id"], b["id"]).items():
+                wrong[(b["id"], k)] = wrong.get((b["id"], k), 0) + n
         for k, n in wrong.items():
             class_wrong[k] = class_wrong.get(k, 0) + n
         weak = sorted(wrong.items(), key=lambda kv: -kv[1])[:2]
@@ -1119,14 +1179,14 @@ def board_daily(cid: str, day: str = "", user=Depends(accounts.current_user)):
             "score": sum(a.get("score") or 0 for a in ans), "max_score": 10 * total,
             "pending": sum(1 for a in ans if a.get("graded_by") == "pending"),
             "streak": streak_of(s["id"], d, total),
-            "weak": [titles.get(k, k) for k, _ in weak],
+            "weak": [titles.get(k, k[1]) for k, _ in weak],
         })
     cards.sort(key=lambda c: (c["done"] >= c["total"], c["name"]))
     weak_class = sorted(class_wrong.items(), key=lambda kv: -kv[1])[:5]
     return {
         "day": d.isoformat(), "students": cards,
         "summary": {"count": len(cards), "finished": sum(1 for c in cards if c["done"] >= c["total"])},
-        "weak_units": [{"title": titles.get(k, k), "wrong": n} for k, n in weak_class],
+        "weak_units": [{"title": titles.get(k, k[1]), "wrong": n} for k, n in weak_class],
     }
 
 
@@ -1144,13 +1204,13 @@ def student_daily(uid: str, day: str = "", user=Depends(accounts.current_user)):
     ids = sets[0]["question_ids"] if sets else []
     qs = _questions(ids)
     ans = _answers(uid, d)
-    book = textbook.current_book() or {}
+    offs = offsets_of(list(qs.values()))
     items = []
     for i in ids:
         if i in qs:
             a = ans.get(i)
             items.append(_public(qs[i], a or {"answer": None, "correct": None, "score": None, "graded_by": "missed"}, "ko",
-                                 book.get("page_offset") or 0))
+                                 offs.get(qs[i]["book_id"], 0)))
     return {"day": d.isoformat(), "items": items}
 
 

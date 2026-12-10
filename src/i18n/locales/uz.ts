@@ -4806,6 +4806,14 @@ const uz: Translation = {
   ot_reasonQuiz: "Savol yoki javob beti",
   ot_reasonManual: "Siz chiqargan bet",
   auth_err_qb_bad_pages: "Bet raqamlarini tekshiring (masalan: 45, 120-125).",
+  theory_pickBook: "Darslikni tanlash (shu kurs)",
+  cb_title: "Shu kurs darsliklari",
+  cb_hint: "Shu kurs o‘quvchilari ko‘radigan darsliklarni tanlang. Bir nechta tanlansa, darslik ekranida almashtirish mumkin, kunlik savollar ulardan teng aralashtiriladi. Hech biri tanlanmasa, ★ asosiy darslik ishlatiladi.",
+  cb_noBooks: "Tayyor darslik yo‘q. Avval darsliklarni boshqarishda yuklang.",
+  cb_usingDefault: "Hozir: ★ asosiy darslik ({{title}}) ishlatilmoqda",
+  cb_usingPicked: "Hozir: tanlangan {{n}} ta darslik ishlatilmoqda (raqam = ko‘rinish tartibi)",
+  auth_err_tb_bad_book: "Tanlab bo‘lmaydigan darslik bor. Faqat tayyor darsliklarni tanlash mumkin.",
+  auth_err_tb_need_sql: "Server hali tayyor emas. Avval Supabase’da step52 SQL’ni ishga tushiring.",
 };
 
 export default uz;

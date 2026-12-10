@@ -121,7 +121,36 @@ QUIZ_PAGE_RE = re.compile(r"(?:설명|논|기술|서술|비교|쓰|답)\s*하\s*
 BM25_K, BM25_B = 1.2, 0.75
 
 
-def find_pages(book, query, near=None, k=PICK_PAGES, ranked=False, boost=1.3):
+def best_score(book, query):
+    """질문이 이 교재와 얼마나 잘 맞나 (가장 잘 맞는 쪽의 점수, 교재 여러 권 중 고르기용)."""
+    return find_pages(book, query, with_score=True)
+
+
+def pick_book(user, text, book_id=None, page=None):
+    """웰디가 찾을 교재: 보던 교재(book_id)가 있으면 그것, 교재가 한 권이면 그것,
+    여러 권이면 질문 낱말이 가장 잘 맞는 교재 (못 정하면 마지막으로 보던 교재)."""
+    books = textbook.books_for(user)
+    if not books:
+        return None
+    if book_id:
+        hit = next((b for b in books if b["id"] == book_id), None)
+        if hit:
+            return hit
+    if len(books) == 1:
+        return books[0]
+    scored = []
+    for b in books:
+        try:
+            scored.append((best_score(b, korean_query(text)), b))
+        except Exception:  # noqa: BLE001
+            pass
+    scored = [x for x in scored if x[0] > 0]
+    if scored:
+        return max(scored, key=lambda x: x[0])[1]
+    return textbook.book_for(user, books=books)[0]
+
+
+def find_pages(book, query, near=None, k=PICK_PAGES, ranked=False, boost=1.3, with_score=False):
     """질문과 낱말이 많이 겹치는 쪽 → [PDF 쪽]. near=(시작, 끝) 이면 그 장 쪽을 boost 배 쳐준다. ranked 면 잘 맞는 순.
     긴 쪽이 낱말 수로 이기지 않게 쪽 길이로 나누고(BM25), 문제 쪽은 본문 뒤로 (절반 점수)."""
     texts, idx = _index(book)
@@ -145,6 +174,8 @@ def find_pages(book, query, near=None, k=PICK_PAGES, ranked=False, boost=1.3):
         if s:
             scores.append((s, p))
     scores.sort(reverse=True)
+    if with_score:
+        return scores[0][0] if scores else 0.0
     if not scores:
         return []
     best = scores[0][0]
@@ -895,6 +926,7 @@ class AskBody(BaseModel):
     history: list[Turn] = []
     last_pages: list[int] | None = None  # 바로 전 대답의 확인된 쪽 (PDF) — "그 페이지 펼쳐줘". 앱이 대화를 처음 열면 None
     seen_page: int | None = None     # 웰디 대화에서 열어 본 교재 쪽 (PDF)
+    book_id: str | None = None       # 교재가 여러 권일 때: 보던 교재·바로 전 대답의 교재 (이어서 묻기)
 
 
 def _used_today(user):
@@ -947,10 +979,10 @@ def run(body: AskBody, user):
     """대화 한 번 → {"t": "delta", "text"} 조각들 … 마지막에 {"t": "done", 대답}."""
     lang = daily._lang(body.lang)
     text = body.text.strip()[:500]
-    book = textbook.current_book()
+    book = pick_book(user, text, body.book_id)
     base = {"id": None, "reply": "", "key": None, "params": {}, "pages": [], "outside": False, "open": None,
             "quiz": None, "book_id": book["id"] if book else None, "left": None, "cached": False, "made": False,
-            "go": None}
+            "go": None, "book_title": (book.get("title") or "") if book else ""}
     extra = notice.weldy_context(user, text, lang)   # "내일 일정 뭐야?"·"새 공지 읽어 줘": 진짜 일정·공지로 대답
     if extra:
         yield from run_app(text, lang, body.history, user, base, extra)
@@ -1207,7 +1239,7 @@ class QuizAnswer(BaseModel):
 @router.get("/tutor/review")
 def tutor_review(user=Depends(accounts.current_user)):
     """웰디 화면 추천 질문: 시험에서 반이 많이 틀린 장 (틀린 개념 복습, 시험 결과가 들어온 뒤 7일)."""
-    book = textbook.current_book()
+    book, _ = textbook.book_for(user)
     if not book or user.get("role") != "student":
         return {"units": []}
     import exam_review
@@ -1253,9 +1285,8 @@ def quiz_answer(body: QuizAnswer, user=Depends(accounts.current_user)):
             store.insert_rows("tutor_answers", {**rec, "answer": None})
         except Exception:  # noqa: BLE001
             print("[tutor] 문제 기록 실패", str(e)[:160], flush=True)
-    book = textbook.current_book()
     daily.ensure_translations([q], lang)
-    return daily._public(q, a, lang, (book or {}).get("page_offset") or 0)
+    return daily._public(q, a, lang, daily.offsets_of([q]).get(q["book_id"], 0))
 
 
 class ReportBody(BaseModel):

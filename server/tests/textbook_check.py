@@ -96,7 +96,7 @@ def main():
     t1, T1 = user("t1", "teacher")
     ad, A = user("ad", "admin")
 
-    assert c.get("/textbook", headers=S1).json() == {"book": None}
+    assert c.get("/textbook", headers=S1).json()["book"] is None
     for h in (S1, T1):
         assert c.get("/admin/textbooks", headers=h).status_code == 403
         assert c.post("/admin/textbooks/upload", files={"file": ("a.pdf", b"%PDF-1", "application/pdf")}, headers=h).status_code == 403
@@ -122,7 +122,7 @@ def main():
     assert r.json()["detail"]["code"] == "tb_different_pdf"
 
     # 아직 지금 쓰는 교재가 아니면 교육생에게 안 보임
-    assert c.get("/textbook", headers=S1).json() == {"book": None}
+    assert c.get("/textbook", headers=S1).json()["book"] is None
     toc = [{"title": "Part 1", "page": 4, "chapters": [{"title": "Chapter 1 Basics", "page": 4, "sections": [{"title": "1. Intro", "page": 4}]},
                                                        {"title": "Chapter 2 Gas", "page": 6, "sections": []}]}]
     r = c.put(f"/admin/textbooks/{bid}", json={"toc": toc, "is_current": True, "title": "임시 교재"}, headers=A)

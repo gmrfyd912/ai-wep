@@ -14,6 +14,7 @@ import {
   type ManagedCourse,
   type Member,
 } from "@/lib/api";
+import { CourseBooksCard } from "@/screens/CourseBooks";
 import { colors, space } from "@/theme";
 
 type Pick = CourseRole | "none";
@@ -119,6 +120,8 @@ export default function ManageCourse() {
         disabled={busy}
       />
       <Body muted>{t("manage_endHint")}</Body>
+
+      <CourseBooksCard courseId={course.id} />
 
       <SectionTitle>{t("manage_teachers")}</SectionTitle>
       <Body muted>{t("manage_teachersHint")}</Body>

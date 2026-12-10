@@ -4806,6 +4806,14 @@ const en: Translation = {
   ot_reasonQuiz: "Question or answer page",
   ot_reasonManual: "Page left out by you",
   auth_err_qb_bad_pages: "Check the page numbers (e.g. 45, 120-125).",
+  theory_pickBook: "Choose textbook (this course)",
+  cb_title: "Textbooks for this course",
+  cb_hint: "Choose the textbooks trainees in this course will see. With several, they can switch in the textbook view, and daily questions are mixed evenly from them. If none is chosen, the ★ default textbook is used.",
+  cb_noBooks: "No textbooks are ready. Upload one in textbook management first.",
+  cb_usingDefault: "Now: using the ★ default textbook ({{title}})",
+  cb_usingPicked: "Now: using {{n}} chosen textbooks (number = display order)",
+  auth_err_tb_bad_book: "Some textbooks can't be chosen. Only ready textbooks can be chosen.",
+  auth_err_tb_need_sql: "The server isn't ready yet. Run the step52 SQL in Supabase first.",
 };
 
 export default en;
