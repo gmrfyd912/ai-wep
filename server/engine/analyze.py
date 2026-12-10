@@ -8,7 +8,7 @@ from . import laser_height, marker as mk
 from . import edges, measure, photo_check, rectify, review_image, roboflow_client, visualize
 from .config import Config
 
-ENGINE_VERSION = "0.5.3"
+ENGINE_VERSION = "0.5.4"
 
 
 def _is_bead(cls, cfg):
@@ -97,20 +97,17 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
     except mk.MarkerNotFound as e:
         corners = None
         if laser_height.has_laser(img):
-            # 레이저 선이 마커를 덮으면 마커를 못 찾는다 → 선을 좁게 지운 흑백 사진으로 한 번 더 (가로 선, 세로 선 순서)
+            # 레이저 선이 마커를 덮으면 마커를 못 찾는다 → 선을 좁게 지운 흑백 사진으로 한 번 더 (모서리·테두리 확인 포함)
             marker_laser = "not_found"
-            for vertical in (True, False):
-                try:
-                    g2 = laser_height.fill_laser_gray(img, vertical)
-                    c2 = mk.detect_marker(g2, cfg)
-                    if not laser_height.marker_border_ok(g2, c2):
-                        continue  # 지운 자리 때문에 테두리를 안쪽으로 잘못 잡음 → 크기가 틀리니 쓰지 않는다
-                    corners, gray, marker_laser = c2, g2, "found"
-                    break
-                except mk.MarkerNotFound:
-                    continue
-                except Exception:  # noqa: BLE001 — 다시 찾기가 실패해도 원래 안내로
-                    marker_laser = "failed"
+            try:
+                found = laser_height.find_marker_under_laser(img, lambda g: mk.detect_marker(g, cfg))
+                if found is not None:
+                    corners, gray = found
+                    marker_laser = "found"
+            except mk.MarkerNotFound:
+                pass
+            except Exception:  # noqa: BLE001 — 다시 찾기가 실패해도 원래 안내로
+                marker_laser = "failed"
         if corners is None:
             err = _error("marker_not_found", str(e))
             if marker_laser:  # 그래도 못 찾으면 다시 찍기 안내
