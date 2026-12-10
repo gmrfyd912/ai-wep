@@ -156,6 +156,14 @@ A4에 '실제 크기(100%)'로 인쇄하고 100mm 눈금선으로 인쇄 크기�
 - 다시 풀기: 최근 3일 안에 낸 돌발 OX 중 반 정답률 60% 미만(3명 이상 답함)인 문제는, 그 반 교육생이 다음에 매일 문제를 열 때 맨 앞에 "⚡ 수업 중 돌발 OX 다시 풀기"로 더해짐(하루 최대 2개, 그 문제를 맞힌 사람·최근 30일 안에 매일 문제로 받은 사람은 빼고). 매일 문제 개수와 따로 세고 연속 일수 기준에도 안 들어감(`daily_sets.review_ids`, `supabase/step14-live-review.sql`, 실행 전에는 그냥 안 더함).
 - 흐름 시험: `python -m tests.live_check`
 
+## 문제 만들 본문 쪽·엉뚱한 문제 정리·한 바퀴 (quiz_scope.py, 2026-12-10)
+
+- AI 문제는 이론 본문 쪽에서만 만든다(매일 문제 은행·돌발 OX 새로 만들기·웰디 문제·이론 시험 출제 모두). 자동으로 빼는 쪽: 첫 장 앞(표지·머리말·차례), 제목이 부록·기출·과년도·모의고사·정답·찾아보기·머리말 같은 장, 쪽 대부분이 문제 쪽인 장, 장 안의 문제 쪽("~하시오" 여러 개·①②③④ 보기 많음), 책 정보 쪽(ISBN·발행인·지은이). AI가 책 자체(누가 만든 책인지 등)나 시험 안내를 묻는 문제를 주면 버린다.
+- 관리자 조정(SQL 없음, `app_settings.quiz_scope`): `PUT /admin/textbooks/{id}/quiz-scope` {units: {장: true/false}, skip: "45, 120-125", keep: "63"} (쪽은 인쇄 번호). `GET /admin/textbooks/{id}/quiz`의 `units[].body/auto_body/reason/body_pages`, `scope`.
+- 엉뚱한 기존 문제: `GET /admin/textbooks/{id}/off-topic`(이유: meta·unit·front·info·quiz·manual, 시험에서 보낸 문제·직접 친 돌발 OX는 제외) → `POST …/off-topic/cleanup` {ids}: 백업 JSON을 저장 공간 `photos/backups/quiz-cleanup/`에 먼저 저장, 아무도 안 푼 문제는 지우고 푼 문제는 숨김(지난 점수 보존) → `POST …/off-topic/undo`로 방금 정리한 것 되살리기.
+- 한 바퀴: 매일 문제는 받은 적 있는 문제를 은행을 다 돌 때까지 다시 안 내고(글이 같은 문제는 하나로 봄), 다 돌면 가장 오래전에 받은 문제부터. 웰디 대화 문제는 웰디·매일 문제로 받은 적 없는 문제 먼저, 돌발 OX 은행 고르기는 그 반에 낸 적 없는 문제 먼저(다 냈으면 가장 오래전 것).
+- 흐름 시험: `python -m tests.quizscope_check`
+
 ## 디자인 3단계: 교육생 홈 (home.py)
 
 - `GET /home`: 교육생 홈에 필요한 값을 한 번에 돌려준다. 칸마다 따로(동시에) 계산하고, 한 칸이 실패해도 나머지는 보여 준다(그 칸은 `null`).

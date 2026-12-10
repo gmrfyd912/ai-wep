@@ -10,7 +10,9 @@ import {
   getDailySettings,
   getQuizInfo,
   saveDailySettings,
+  saveQuizScope,
   startQuiz,
+  undoOffTopic,
   type DailySettings,
   type KindCounts,
   type QuizInfo,
@@ -71,18 +73,20 @@ export function QuizBankSection({ bookId, ready }: { bookId: string; ready: bool
   const pf = Number(from);
   const pt = Number(to);
   const pagesOk = mode === "pages" && from.trim() !== "" && to.trim() !== "" && pf > 0 && pt > 0;
+  const bodyUnits = info.units.filter((u) => u.body && u.body_pages > 0);
   const nUnits =
     mode === "units"
-      ? picked.size
+      ? bodyUnits.filter((u) => picked.has(u.key)).length
       : pagesOk
-        ? info.units.filter((u) => u.printed_start <= Math.max(pf, pt) && u.printed_end >= Math.min(pf, pt)).length
+        ? bodyUnits.filter((u) => u.printed_start <= Math.max(pf, pt) && u.printed_end >= Math.min(pf, pt)).length
         : 0;
   const canMake = ready && !info.running && per > 0 && nUnits > 0;
 
   const start = async (replace: boolean) => {
     setError("");
     try {
-      const range = mode === "units" ? { units: [...picked] } : { page_from: pf, page_to: pt };
+      const keys = new Set(bodyUnits.map((u) => u.key));
+      const range = mode === "units" ? { units: [...picked].filter((k) => keys.has(k)) } : { page_from: pf, page_to: pt };
       setInfo(await startQuiz(bookId, { ...range, counts, replace }));
     } catch (e) {
       setError(textbookError(t, e));
@@ -97,6 +101,17 @@ export function QuizBankSection({ bookId, ready }: { bookId: string; ready: bool
     });
   const first = info.units[0];
   const last = info.units[info.units.length - 1];
+  // 장을 본문으로 넣기/빼기 (자동 판별과 다르게)
+  const setBody = async (key: string, body: boolean) => {
+    setError("");
+    try {
+      const units = Object.fromEntries(info.units.map((u) => [u.key, u.key === key ? body : u.body]));
+      setInfo(await saveQuizScope(bookId, { units }));
+      if (!body) setPicked((old) => new Set([...old].filter((k) => k !== key)));
+    } catch (e) {
+      setError(textbookError(t, e));
+    }
+  };
 
   return (
     <>
@@ -118,6 +133,9 @@ export function QuizBankSection({ bookId, ready }: { bookId: string; ready: bool
           disabled={total === 0 && !info.hidden}
         />
       </Card>
+
+      <ScopeCard bookId={bookId} info={info} onInfo={setInfo} />
+      <CleanupCard bookId={bookId} info={info} onDone={load} />
 
       <SectionTitle>{t("qb_makeTitle")}</SectionTitle>
       <Card style={{ gap: space.md }}>
@@ -143,7 +161,7 @@ export function QuizBankSection({ bookId, ready }: { bookId: string; ready: bool
               <View style={{ gap: space.xs }}>
                 <Text style={styles.small}>{t("qb_unitLegend")}</Text>
                 <View style={styles.row}>
-                  <Pressable onPress={() => setPicked(new Set(info.units.map((u) => u.key)))} hitSlop={6}>
+                  <Pressable onPress={() => setPicked(new Set(bodyUnits.map((u) => u.key)))} hitSlop={6}>
                     <Text style={styles.link}>{t("qb_selectAll")}</Text>
                   </Pressable>
                   <Pressable onPress={() => setPicked(new Set())} hitSlop={6}>
@@ -151,19 +169,42 @@ export function QuizBankSection({ bookId, ready }: { bookId: string; ready: bool
                   </Pressable>
                 </View>
                 {info.units.map((u) => {
-                  const on = picked.has(u.key);
+                  const usable = u.body && u.body_pages > 0;
+                  const on = usable && picked.has(u.key);
                   return (
-                    <Pressable key={u.key} onPress={() => toggle(u.key)} style={({ pressed }) => [styles.unitRow, pressed && { opacity: 0.6 }]}>
-                      <Ionicons name={on ? "checkbox" : "square-outline"} size={22} color={on ? colors.primary : colors.faint} />
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <Text style={styles.unitTitle} numberOfLines={2}>
-                          {u.title}
-                        </Text>
-                        <Text style={styles.small}>
-                          {t("qb_unitPages", { from: u.printed_start, to: u.printed_end })} · {t("qb_unitCounts", u.counts)}
-                        </Text>
-                      </View>
-                    </Pressable>
+                    <View key={u.key} style={styles.unitRow}>
+                      <Pressable
+                        onPress={() => usable && toggle(u.key)}
+                        disabled={!usable}
+                        style={({ pressed }) => [styles.unitMain, pressed && { opacity: 0.6 }, !usable && { opacity: 0.45 }]}
+                      >
+                        <Ionicons
+                          name={!usable ? "remove-circle-outline" : on ? "checkbox" : "square-outline"}
+                          size={22}
+                          color={on ? colors.primary : colors.faint}
+                        />
+                        <View style={{ flex: 1, gap: 2 }}>
+                          <Text style={styles.unitTitle} numberOfLines={2}>
+                            {u.title}
+                          </Text>
+                          <Text style={styles.small}>
+                            {t("qb_unitPages", { from: u.printed_start, to: u.printed_end })} · {t("qb_unitCounts", u.counts)}
+                          </Text>
+                          <Text style={[styles.small, !u.body && { color: colors.warning }]}>
+                            {u.body
+                              ? t("qb_unitBody", { n: u.body_pages })
+                              : u.auto_body
+                                ? t("qb_unitOffManual")
+                                : u.reason === "quiz"
+                                  ? t("qb_unitOffQuiz")
+                                  : t("qb_unitOffTitle")}
+                          </Text>
+                        </View>
+                      </Pressable>
+                      <Pressable onPress={() => setBody(u.key, !u.body)} hitSlop={6} disabled={info.running}>
+                        <Text style={styles.link}>{u.body ? t("qb_unitExclude") : t("qb_unitInclude")}</Text>
+                      </Pressable>
+                    </View>
                   );
                 })}
               </View>
@@ -196,6 +237,104 @@ export function QuizBankSection({ bookId, ready }: { bookId: string; ready: bool
           </>
         )}
         {error ? <Text style={styles.error}>{error}</Text> : null}
+      </Card>
+    </>
+  );
+}
+
+const SKIP_KEY = { quiz: "qb_skipQuiz", info: "qb_skipInfo", manual: "qb_skipManual" } as const;
+
+/** 문제 만들 본문 쪽: 자동으로 뺀 쪽 보기, 더 뺄 쪽·다시 넣을 쪽 적기 (쪽은 책에 인쇄된 번호) */
+function ScopeCard({ bookId, info, onInfo }: { bookId: string; info: QuizInfo; onInfo: (v: QuizInfo) => void }) {
+  const { t } = useTranslation();
+  const sc = info.scope;
+  const [skip, setSkip] = useState(sc?.skip ?? "");
+  const [keep, setKeep] = useState(sc?.keep ?? "");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  useEffect(() => {
+    setSkip(sc?.skip ?? "");
+    setKeep(sc?.keep ?? "");
+  }, [sc?.skip, sc?.keep]);
+  if (!sc || info.units.length === 0) return null;
+  const offUnits = info.units.filter((u) => !u.body);
+  const shown = sc.skipped.slice(0, 40);
+  const changed = skip !== sc.skip || keep !== sc.keep;
+  const save = async () => {
+    setBusy(true);
+    setMsg("");
+    try {
+      onInfo(await saveQuizScope(bookId, { skip, keep }));
+      setMsg(t("qb_scopeSaved"));
+    } catch (e) {
+      setMsg(textbookError(t, e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <SectionTitle>{t("qb_scopeTitle")}</SectionTitle>
+      <Card style={{ gap: space.sm }}>
+        <Text style={styles.label}>{t("qb_scopeBody", { n: sc.body_count })}</Text>
+        <Text style={styles.small}>{t("qb_scopeHow")}</Text>
+        {sc.front_end ? <Text style={styles.small}>• {t("qb_scopeFront", { to: sc.front_end })}</Text> : null}
+        <Text style={styles.small}>• {t("qb_scopeUnits", { n: offUnits.length, names: offUnits.map((u) => u.title).slice(0, 6).join(", ") || "-" })}</Text>
+        <Text style={styles.small}>
+          • {t("qb_scopeSkipped", { n: sc.skipped.length })}
+          {shown.length ? " " + shown.map((x) => `p.${x.page}(${t(SKIP_KEY[x.reason])})`).join(", ") : ""}
+          {sc.skipped.length > shown.length ? " " + t("qb_scopeMore", { n: sc.skipped.length - shown.length }) : ""}
+        </Text>
+        <Text style={styles.label}>{t("qb_scopeSkipLabel")}</Text>
+        <TextInput value={skip} onChangeText={setSkip} style={styles.textInput} placeholder="45, 120-125" placeholderTextColor={colors.faint} maxLength={500} />
+        <Text style={styles.label}>{t("qb_scopeKeepLabel")}</Text>
+        <TextInput value={keep} onChangeText={setKeep} style={styles.textInput} placeholder="63" placeholderTextColor={colors.faint} maxLength={500} />
+        <Text style={styles.small}>{t("qb_scopePagesHint")}</Text>
+        <AppButton label={t("common_save")} icon="save-outline" variant="secondary" onPress={save} disabled={busy || !changed || info.running} />
+        {msg ? <Text style={styles.small}>{msg}</Text> : null}
+      </Card>
+    </>
+  );
+}
+
+/** 본문과 상관없는 기존 문제 찾기·정리 (목록 화면으로) + 방금 정리한 것 되돌리기 */
+function CleanupCard({ bookId, info, onDone }: { bookId: string; info: QuizInfo; onDone: () => void }) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const last = info.last_cleanup;
+  const undo = async () => {
+    setBusy(true);
+    setMsg("");
+    try {
+      const r = await undoOffTopic(bookId);
+      setMsg(t("qb_undoDone", { n: r.restored + r.shown }));
+      onDone();
+    } catch (e) {
+      setMsg(textbookError(t, e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <SectionTitle>{t("qb_cleanTitle")}</SectionTitle>
+      <Card style={{ gap: space.sm }}>
+        <Text style={styles.small}>{t("qb_cleanIntro")}</Text>
+        <AppButton label={t("qb_cleanFind")} icon="search-outline" variant="secondary" onPress={() => router.push(`/manage/off-topic/${bookId}`)} />
+        {last ? (
+          <>
+            <Text style={styles.small}>{t("qb_cleanLast", { deleted: last.deleted, hidden: last.hidden, at: last.at ? new Date(last.at).toLocaleString() : "" })}</Text>
+            <Pressable
+              onPress={() => confirm(t("qb_undoTitle"), t("qb_undoConfirm"), t("qb_undoBtn"), t("common_cancel"), undo)}
+              disabled={busy}
+              hitSlop={8}
+            >
+              <Text style={styles.link}>{t("qb_undoBtn")}</Text>
+            </Pressable>
+          </>
+        ) : null}
+        {msg ? <Text style={styles.small}>{msg}</Text> : null}
       </Card>
     </>
   );
@@ -275,6 +414,8 @@ const styles = StyleSheet.create({
   link: { color: colors.primaryText, fontSize: 13, fontWeight: "600" },
   row: { flexDirection: "row", alignItems: "center", gap: space.md },
   unitRow: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: 6 },
+  unitMain: { flex: 1, flexDirection: "row", alignItems: "center", gap: space.sm },
+  textInput: { color: colors.text, backgroundColor: colors.cardAlt, borderRadius: radius.sm, padding: space.sm, fontSize: 15 },
   unitTitle: { color: colors.text, fontSize: 14 },
   pageInput: {
     color: colors.text,

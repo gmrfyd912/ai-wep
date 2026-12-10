@@ -1357,12 +1357,39 @@ export type QuizInfo = {
   running: boolean;
   hidden: number;
   reported: number;
-  /** 장마다 지금 있는 문제 수 (숨긴 문제 빼고) */
-  units: { key: string; title: string; start: number; end: number; printed_start: number; printed_end: number; counts: KindCounts }[];
+  /** 장마다 지금 있는 문제 수 (숨긴 문제 빼고). body = 문제 만들 본문 장인지, auto_body = 자동 판별, reason = 뺀 까닭 */
+  units: {
+    key: string;
+    title: string;
+    start: number;
+    end: number;
+    printed_start: number;
+    printed_end: number;
+    counts: KindCounts;
+    body: boolean;
+    auto_body: boolean;
+    reason: "" | "title" | "quiz";
+    /** 이 장에서 문제를 만들 본문 쪽 수 */
+    body_pages: number;
+  }[];
   offset: number;
   per_unit_default: KindCounts;
   per_unit_max: KindCounts;
+  /** 문제 만들 본문 쪽 (쪽 번호는 책에 인쇄된 번호) */
+  scope: QuizScope | null;
+  last_cleanup: { at: string; deleted: number; hidden: number } | null;
 } & KindCounts;
+export type QuizScope = {
+  /** 앞쪽(표지·머리말·차례) 끝 쪽 */
+  front_end: number | null;
+  body_count: number;
+  /** 본문 장 안에서 건너뛰는 쪽: quiz = 문제·정답 쪽, info = 책 정보 쪽, manual = 직접 뺀 쪽 */
+  skipped: { page: number; reason: "quiz" | "info" | "manual" }[];
+  skip: string;
+  keep: string;
+};
+export type OffTopicReason = "meta" | "unit" | "front" | "info" | "quiz" | "manual";
+export type OffTopicItem = { id: string; kind: QuizKind; question: string; unit_title: string; printed_page: number | null; status: string; reason: OffTopicReason };
 /** 만들 범위: 고른 장, 또는 쪽 범위(책에 인쇄된 쪽). counts = 장마다 종류별 개수 */
 export type QuizStartBody = { units?: string[]; page_from?: number; page_to?: number; counts: KindCounts; replace: boolean };
 export type BankQuestion = {
@@ -1388,6 +1415,14 @@ export type QuestionEdit = Partial<Pick<BankQuestion, "question" | "choices" | "
 export const getQuizInfo = (bookId: string) => request<QuizInfo>(`/admin/textbooks/${bookId}/quiz`, {}, BOARD_TIMEOUT);
 export const startQuiz = (bookId: string, body: QuizStartBody) =>
   request<QuizInfo>(`/admin/textbooks/${bookId}/quiz`, json("POST", body), BOARD_TIMEOUT);
+export const saveQuizScope = (bookId: string, v: { units?: Record<string, boolean>; skip?: string; keep?: string }) =>
+  request<QuizInfo>(`/admin/textbooks/${bookId}/quiz-scope`, json("PUT", v), BOARD_TIMEOUT);
+export const findOffTopic = (bookId: string) =>
+  request<{ items: OffTopicItem[]; total: number; counts: Record<OffTopicReason, number> }>(`/admin/textbooks/${bookId}/off-topic`, {}, BOARD_TIMEOUT);
+export const cleanupOffTopic = (bookId: string, ids: string[]) =>
+  request<{ deleted: number; hidden: number; backup: string | null }>(`/admin/textbooks/${bookId}/off-topic/cleanup`, json("POST", { ids }), 120000);
+export const undoOffTopic = (bookId: string) =>
+  request<{ restored: number; shown: number }>(`/admin/textbooks/${bookId}/off-topic/undo`, json("POST", {}), 120000);
 export const listBankQuestions = (bookId: string, filter: "all" | "reported" | "hidden" | "tutor", kind: QuizKind | "" = "") =>
   request<{ items: BankQuestion[]; offset: number }>(`/admin/textbooks/${bookId}/questions?filter=${filter}&kind=${kind}`, {}, BOARD_TIMEOUT);
 export const editBankQuestion = (id: string, v: QuestionEdit) =>
