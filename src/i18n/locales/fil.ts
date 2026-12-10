@@ -4834,6 +4834,7 @@ const fil: Translation = {
   line_height: "Taas sa bawat linya (mm) · numero sa ibaba = layo mula simula ng bead",
   notice_title: "Paalala",
   notice_laser_retry: "Natakpan ng laser ang bead noong una kaya hinanap ulit sa kopyang inalis ang laser. Ang taas ay sinukat sa orihinal na litrato.",
+  notice_marker_laser: "Dumaan ang laser sa marker kaya hinanap ang marker sa kopyang inalis ang linya. Sa susunod, iwasang tamaan ng laser ang marker para mas sigurado.",
   notice_crop_retry: "Maliit ang bead noong una kaya hinanap ulit sa pag-crop sa paligid ng marker.",
   stat_widthMore: "Haba {{len}} mm · std. dev. ng lapad {{std}} mm",
   bar_widthGreen: "Nasa ±1 mm ng karaniwan",

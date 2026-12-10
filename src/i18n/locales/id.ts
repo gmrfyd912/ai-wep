@@ -4834,6 +4834,7 @@ const id: Translation = {
   line_height: "Tinggi tiap garis (mm) · angka di bawah = jarak dari awal bead",
   notice_title: "Catatan",
   notice_laser_retry: "Garis laser membuat bead tidak langsung ditemukan, jadi dicari lagi pada salinan tanpa garis laser. Tinggi tetap diukur dari foto asli.",
+  notice_marker_laser: "Garis laser melewati marker, jadi marker dicari pada salinan tanpa garis itu. Lain kali jauhkan laser dari marker agar lebih pasti.",
   notice_crop_retry: "Bead tampak kecil, jadi dicari lagi dengan memotong sekitar marker.",
   stat_widthMore: "Panjang {{len}} mm · simpangan baku lebar {{std}} mm",
   bar_widthGreen: "Dalam ±1 mm dari rata-rata",

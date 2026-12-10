@@ -4834,6 +4834,7 @@ const vi: Translation = {
   line_height: "Chiều cao tại mỗi tia (mm) · số bên dưới = khoảng cách từ đầu mối hàn",
   notice_title: "Lưu ý",
   notice_laser_retry: "Tia laser làm khó tìm mối hàn nên đã tìm lại trên ảnh đã xóa tia laser. Chiều cao vẫn đo trên ảnh gốc.",
+  notice_marker_laser: "Tia laser đi qua marker nên marker được tìm trên ảnh đã xóa tia. Lần sau hãy để tia laser tránh marker để chắc chắn hơn.",
   notice_crop_retry: "Mối hàn trông nhỏ nên đã cắt quanh marker để tìm lại.",
   stat_widthMore: "Chiều dài {{len}} mm · độ lệch chuẩn bề rộng {{std}} mm",
   bar_widthGreen: "Trong ±1 mm so với trung bình",

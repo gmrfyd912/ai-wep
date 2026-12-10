@@ -4847,6 +4847,7 @@ const ko = {
   line_height: "줄마다 높이를 이은 선 (mm) · 아래 숫자 = 비드 시작에서 거리",
   notice_title: "특이사항",
   notice_laser_retry: "레이저 선 때문에 비드를 바로 못 찾아서, 레이저 선을 지운 사진으로 다시 찾았어요. 높이는 원래 사진으로 쟀어요.",
+  notice_marker_laser: "레이저 선이 마커를 지나가서, 선을 지운 사진으로 마커를 찾았어요. 다음에는 레이저가 마커를 피하게 찍으면 더 확실해요.",
   notice_crop_retry: "비드가 작게 찍혀 바로 못 찾아서, 마커 주변을 잘라 다시 찾았어요.",
   stat_widthMore: "비드 길이 {{len}} mm · 폭 표준편차 {{std}} mm",
   bar_widthGreen: "평균 폭 ±1mm 안",

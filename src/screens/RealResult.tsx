@@ -213,9 +213,10 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
             </Card>
           ) : null}
           <PhotoCheckCard check={res?.photo_check} onRetake={canRetake ? retake : undefined} />
-          {res?.detections?.laser_retry === "found" || res?.detections?.crop_retry === "found" ? (
+          {res?.detections?.laser_retry === "found" || res?.detections?.crop_retry === "found" || res?.detections?.marker_laser === "found" ? (
             <Card style={styles.noticeCard}>
               <Text style={styles.noticeTitle}>{t("notice_title")}</Text>
+              {res.detections.marker_laser === "found" ? <Body>{t("notice_marker_laser")}</Body> : null}
               {res.detections.laser_retry === "found" ? <Body>{t("notice_laser_retry")}</Body> : null}
               {res.detections.crop_retry === "found" ? <Body>{t("notice_crop_retry")}</Body> : null}
             </Card>

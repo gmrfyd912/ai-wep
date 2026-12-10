@@ -401,3 +401,59 @@ def remove_laser(img):
     o[..., 1] = g * (1 - tint) + (r + 6) * tint
     o[..., 0] = b * (1 - tint) + np.minimum(b, r + 14) * tint
     return np.clip(o, 0, 255).astype(np.uint8)
+
+
+def laser_mask_narrow(img):
+    """진한 초록 선만 좁게 (마커 위 레이저용). 번진 초록빛까지 넓게 잡으면 마커 칸 한 줄이 같이 지워진다.
+    선 가운데 하얗게 포화된 부분은 위·아래 초록 사이에 끼어 있으므로 선 방향과 수직으로 닫아서 함께 잡는다."""
+    b, g, r = [img[..., i].astype(np.int16) for i in range(3)]
+    m = ((g - r > 90) & (g - b > 45)).astype(np.uint8) * 255
+    return m
+
+
+def fill_laser_gray(img, vertical=True):
+    """레이저 선 자리를 바로 위·아래(vertical=True, 가로로 지나가는 선) 또는 왼쪽·오른쪽(False, 세로 선)
+    가까운 쪽 밝기로 채운 흑백 사진 (마커 다시 찾기용). 마커 칸 경계가 흐려지지 않게 섞지 않고 가까운 값을 그대로 쓴다."""
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    m = laser_mask_narrow(img)
+    if not vertical:
+        gray, m = gray.T.copy(), m.T.copy()
+    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((31, 3), np.uint8))
+    m = cv2.dilate(m, np.ones((5, 5), np.uint8)) > 0
+    h = gray.shape[0]
+    rows = np.arange(h)[:, None]
+    up = np.maximum.accumulate(np.where(~m, rows, -1), axis=0)                 # 위쪽 가장 가까운 선 밖 줄
+    down = np.minimum.accumulate(np.where(~m, rows, h)[::-1], axis=0)[::-1]    # 아래쪽 가장 가까운 선 밖 줄
+    use_up = (rows - up <= down - rows) & (up >= 0) | (down >= h)
+    src = np.clip(np.where(use_up, up, down), 0, h - 1)
+    cols = np.broadcast_to(np.arange(gray.shape[1])[None, :], gray.shape)
+    out = np.where(m, gray[src, cols], gray)
+    return out if vertical else out.T.copy()
+
+
+def marker_border_ok(gray, corners, off=0.02, min_diff=40):
+    """레이저를 지우고 찾은 마커 꼭짓점이 진짜 바깥 테두리인지 확인 (지운 자리 때문에 안쪽으로 잘못 잡으면 크기가 틀린다).
+    네 변마다 변 길이의 2% 바깥(흰 테두리)과 안쪽(검은 테두리) 밝기를 비교한다. 금속 마커판 흰 테두리 1.5mm = 변의 5%."""
+    c = np.asarray(corners, np.float64)
+    center = c.mean(0)
+    h, w = gray.shape[:2]
+    for i in range(4):
+        a, b = c[i], c[(i + 1) % 4]
+        d = b - a
+        L = float(np.linalg.norm(d))
+        if L < 10:
+            return False
+        n = np.array([d[1], -d[0]]) / L
+        if np.dot((a + b) / 2 - center, n) < 0:
+            n = -n  # 바깥쪽
+        ts = np.linspace(0.15, 0.85, 15)[:, None]
+        pts = a + ts * d
+        out = np.round(pts + n * off * L).astype(int)
+        inn = np.round(pts - n * off * L).astype(int)
+        if (out < 0).any() or (out[:, 0] >= w).any() or (out[:, 1] >= h).any():
+            return False
+        vo = np.median(gray[out[:, 1], out[:, 0]])
+        vi = np.median(gray[inn[:, 1], inn[:, 0]])
+        if vo - vi < min_diff:
+            return False
+    return True

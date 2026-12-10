@@ -8,7 +8,7 @@ from . import laser_height, marker as mk
 from . import edges, measure, photo_check, rectify, review_image, roboflow_client, visualize
 from .config import Config
 
-ENGINE_VERSION = "0.5.2"
+ENGINE_VERSION = "0.5.3"
 
 
 def _is_bead(cls, cfg):
@@ -91,13 +91,31 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
     step = progress or (lambda name: None)
     step("marker")
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    marker_laser = None  # 레이저 선이 마커를 덮어 못 찾았을 때 선을 지우고 다시 찾은 기록
     try:
         corners = mk.detect_marker(gray, cfg)
     except mk.MarkerNotFound as e:
-        err = _error("marker_not_found", str(e))
-        if laser_height.has_laser(img):  # 레이저 선이 마커를 덮으면 마커를 못 찾는다 → 다시 찍기 안내
-            err["hint"] = "laser_on_marker"
-        return err, None, None
+        corners = None
+        if laser_height.has_laser(img):
+            # 레이저 선이 마커를 덮으면 마커를 못 찾는다 → 선을 좁게 지운 흑백 사진으로 한 번 더 (가로 선, 세로 선 순서)
+            marker_laser = "not_found"
+            for vertical in (True, False):
+                try:
+                    g2 = laser_height.fill_laser_gray(img, vertical)
+                    c2 = mk.detect_marker(g2, cfg)
+                    if not laser_height.marker_border_ok(g2, c2):
+                        continue  # 지운 자리 때문에 테두리를 안쪽으로 잘못 잡음 → 크기가 틀리니 쓰지 않는다
+                    corners, gray, marker_laser = c2, g2, "found"
+                    break
+                except mk.MarkerNotFound:
+                    continue
+                except Exception:  # noqa: BLE001 — 다시 찾기가 실패해도 원래 안내로
+                    marker_laser = "failed"
+        if corners is None:
+            err = _error("marker_not_found", str(e))
+            if marker_laser:  # 그래도 못 찾으면 다시 찍기 안내
+                err["hint"] = "laser_on_marker"
+            return err, None, None
     res["marker"].update(mk.marker_quality(corners))
     # 사진 검사 (반사는 비드를 찾은 뒤에 더한다). 결과는 막지 않고 '다시 찍기' 안내로만 쓴다
     res["photo_check"] = photo_check.check(gray, corners, cfg, res["marker"]["side_ratio"])
@@ -146,7 +164,7 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
     else:
         laser_retry = None
     step("measure")
-    res["detections"] = {"crop_retry": crop_retry, "laser_retry": laser_retry, "classes": sorted({p["class"] for p in predictions}),
+    res["detections"] = {"crop_retry": crop_retry, "laser_retry": laser_retry, "marker_laser": marker_laser, "classes": sorted({p["class"] for p in predictions}),
                          # AI가 찾은 상자 (원본 px, 왼쪽 위 x·y + 폭·높이): 학습용 사진 받기의 라벨
                          "boxes": [_box_of(p) for p in predictions]}
     predictions = [p for p in predictions if not any(k in p["class"].lower() for k in cfg.ignore_class_keywords)]
