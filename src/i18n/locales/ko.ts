@@ -3631,7 +3631,7 @@ const ko = {
   gd_sres_hello: "분석 결과 화면이에요. 위에서부터 차례로 보면 돼요.",
   gd_sres_score: "AI가 매긴 예비 점수예요. 100점은 폭 균일 40점, 직진도 30점, 결함 30점을 더한 거예요. 색이 초록이면 좋고, 빨강이면 더 연습이 필요해요.",
   gd_sres_tabs: "[측정값]과 [AI 리포트]를 바꿔 볼 수 있어요. AI 리포트는 잘한 점과 고칠 점을 글로 알려 줘요.",
-  gd_sres_chart: "비드 폭이 길이를 따라 어떻게 변하는지 그래프와 그림으로 보여 줘요. 그림을 누르면 크게 볼 수 있어요.",
+  gd_sres_chart: "폭·직진도·높이 탭을 누르면 숫자, 막대그래프, 선그래프, 사진이 그 항목으로 바뀌어요. 사진을 누르면 크게 볼 수 있어요.",
   gd_sres_metrics: "평균 폭, 가장 좁은 곳·넓은 곳, 직진도, 길이, 결함을 숫자로 보여 줘요. 옆의 색 점은 그림의 같은 색 선이에요.",
   gd_sres_legend: "그림의 색 선이 무엇을 뜻하는지 알려 주는 범례예요. 모를 때 여기를 보세요.",
   gd_sres_social: "다른 사람들의 반응과 댓글이 여기에 보여요. 아래로 내리면 지난 분석과 비교할 수 있어요.",
@@ -4843,6 +4843,17 @@ const ko = {
   notice_title: "특이사항",
   notice_laser_retry: "레이저 선 때문에 비드를 바로 못 찾아서, 레이저 선을 지운 사진으로 다시 찾았어요. 높이는 원래 사진으로 쟀어요.",
   notice_crop_retry: "비드가 작게 찍혀 바로 못 찾아서, 마커 주변을 잘라 다시 찾았어요.",
+  stat_widthMore: "비드 길이 {{len}} mm · 폭 표준편차 {{std}} mm",
+  bar_widthGreen: "평균 폭 ±1mm 안",
+  bar_widthYellow: "±2mm 안",
+  bar_widthRed: "±2mm 넘음",
+  stat_devIn: "±{{mm}}mm 안 비율",
+  bar_straightGreen: "{{mm}}mm 이하",
+  bar_straightYellow: "{{mm}}mm 이하",
+  bar_straightRed: "{{mm}}mm 넘음",
+  laser_markerSkip: "마커 근처의 레이저 줄은 마커 판 때문에 빼고 재요.",
+  signal_height: "비드 높이",
+  signal_heightRule: "허용 높이 안에 든 줄이 90% 이상이면 초록, 60% 이상이면 노랑",
 } as const;
 
 export default ko;

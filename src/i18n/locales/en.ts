@@ -3618,7 +3618,7 @@ const en: Translation = {
   gd_sres_hello: "This is the result screen. Read it from top to bottom.",
   gd_sres_score: "This is the AI's preliminary score. 100 points = width uniformity 40 + straightness 30 + defects 30. Green is good; red means more practice.",
   gd_sres_tabs: "Switch between [Measurements] and [AI report]. The AI report tells you what you did well and what to fix.",
-  gd_sres_chart: "Shows how the bead width changes along its length, as a graph and a picture. Tap the picture to zoom.",
+  gd_sres_chart: "Tap Width, Straightness or Height to switch the numbers, bar chart, line chart and photo to that item. Tap the photo to enlarge it.",
   gd_sres_metrics: "Average width, narrowest and widest spots, straightness, length and defects as numbers. The color dots match the lines in the picture.",
   gd_sres_legend: "The legend explains what each colored line in the picture means.",
   gd_sres_social: "Reactions and comments from others appear here. Scroll down to compare with your past analyses.",
@@ -4830,6 +4830,17 @@ const en: Translation = {
   notice_title: "Notes",
   notice_laser_retry: "The laser lines hid the bead at first, so it was found again in a copy with the laser lines removed. Height was measured on the original photo.",
   notice_crop_retry: "The bead looked small at first, so it was found again by cropping around the marker.",
+  stat_widthMore: "Bead length {{len}} mm · width std. dev. {{std}} mm",
+  bar_widthGreen: "Within ±1 mm of average",
+  bar_widthYellow: "Within ±2 mm",
+  bar_widthRed: "Over ±2 mm",
+  stat_devIn: "Share within ±{{mm}} mm",
+  bar_straightGreen: "Up to {{mm}} mm",
+  bar_straightYellow: "Up to {{mm}} mm",
+  bar_straightRed: "Over {{mm}} mm",
+  laser_markerSkip: "Laser lines near the marker are left out because of the marker plate.",
+  signal_height: "Bead height",
+  signal_heightRule: "Green if 90%+ of lines are within allowed height, yellow if 60%+",
 };
 
 export default en;

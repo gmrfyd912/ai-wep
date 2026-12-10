@@ -3618,7 +3618,7 @@ const vi: Translation = {
   gd_sres_hello: "Đây là màn hình kết quả. Hãy xem từ trên xuống.",
   gd_sres_score: "Đây là điểm sơ bộ của AI. 100 điểm = độ đều 40 + độ thẳng 30 + khuyết tật 30. Xanh là tốt, đỏ là cần luyện thêm.",
   gd_sres_tabs: "Chuyển giữa [Số đo] và [Báo cáo AI]. Báo cáo AI cho biết điểm tốt và điều cần sửa.",
-  gd_sres_chart: "Cho thấy bề rộng đường hàn thay đổi theo chiều dài bằng biểu đồ và hình. Chạm vào hình để phóng to.",
+  gd_sres_chart: "Bấm Rộng, Độ thẳng hoặc Cao để đổi số, biểu đồ cột, biểu đồ đường và ảnh sang mục đó. Bấm ảnh để phóng to.",
   gd_sres_metrics: "Bề rộng trung bình, chỗ hẹp nhất và rộng nhất, độ thẳng, chiều dài và khuyết tật bằng số. Chấm màu trùng với đường màu trong hình.",
   gd_sres_legend: "Chú thích giải thích ý nghĩa từng đường màu trong hình.",
   gd_sres_social: "Phản hồi và bình luận của người khác hiện ở đây. Kéo xuống để so sánh với các lần trước.",
@@ -4830,6 +4830,17 @@ const vi: Translation = {
   notice_title: "Lưu ý",
   notice_laser_retry: "Tia laser làm khó tìm mối hàn nên đã tìm lại trên ảnh đã xóa tia laser. Chiều cao vẫn đo trên ảnh gốc.",
   notice_crop_retry: "Mối hàn trông nhỏ nên đã cắt quanh marker để tìm lại.",
+  stat_widthMore: "Chiều dài {{len}} mm · độ lệch chuẩn bề rộng {{std}} mm",
+  bar_widthGreen: "Trong ±1 mm so với trung bình",
+  bar_widthYellow: "Trong ±2 mm",
+  bar_widthRed: "Quá ±2 mm",
+  stat_devIn: "Tỉ lệ trong ±{{mm}} mm",
+  bar_straightGreen: "Đến {{mm}} mm",
+  bar_straightYellow: "Đến {{mm}} mm",
+  bar_straightRed: "Quá {{mm}} mm",
+  laser_markerSkip: "Tia laser gần marker được bỏ qua vì tấm marker.",
+  signal_height: "Chiều cao mối hàn",
+  signal_heightRule: "Xanh nếu ≥90% tia trong giới hạn, vàng nếu ≥60%",
 };
 
 export default vi;

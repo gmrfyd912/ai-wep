@@ -114,7 +114,7 @@ export const TOURS: Tour[] = [
   // ---- 교육생 나머지 화면 (박사 승인 2026-12-05) ----
   {
     id: "student.result",
-    ver: 1,
+    ver: 2,
     roles: ["student"],
     titleKey: "gd_t_result",
     route: "/result/sample",
@@ -123,8 +123,6 @@ export const TOURS: Tour[] = [
       { key: "gd_sres_score", spot: "result.score" },
       { key: "gd_sres_tabs", spot: "result.tabs" },
       { key: "gd_sres_chart", spot: "result.chart" },
-      { key: "gd_sres_metrics", spot: "result.metrics" },
-      { key: "gd_sres_legend", spot: "result.legend" },
       { key: "gd_sres_social", spot: "result.social" },
       { key: "gd_sres_end" },
     ],

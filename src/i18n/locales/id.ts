@@ -3618,7 +3618,7 @@ const id: Translation = {
   gd_sres_hello: "Ini layar hasil. Baca dari atas ke bawah.",
   gd_sres_score: "Ini skor awal dari AI. 100 = keseragaman lebar 40 + kelurusan 30 + cacat 30. Hijau bagus; merah berarti perlu latihan lagi.",
   gd_sres_tabs: "Ganti antara [Ukuran] dan [Laporan AI]. Laporan AI menjelaskan yang sudah baik dan yang perlu diperbaiki.",
-  gd_sres_chart: "Menunjukkan perubahan lebar manik sepanjang las, dengan grafik dan gambar. Ketuk gambar untuk memperbesar.",
+  gd_sres_chart: "Ketuk Lebar, Kelurusan, atau Tinggi untuk mengganti angka, grafik batang, grafik garis, dan foto. Ketuk foto untuk memperbesar.",
   gd_sres_metrics: "Lebar rata-rata, titik tersempit dan terlebar, kelurusan, panjang, dan cacat dalam angka. Titik warna sama dengan garis di gambar.",
   gd_sres_legend: "Keterangan menjelaskan arti tiap garis berwarna di gambar.",
   gd_sres_social: "Reaksi dan komentar orang lain muncul di sini. Gulir ke bawah untuk membandingkan dengan analisis sebelumnya.",
@@ -4830,6 +4830,17 @@ const id: Translation = {
   notice_title: "Catatan",
   notice_laser_retry: "Garis laser membuat bead tidak langsung ditemukan, jadi dicari lagi pada salinan tanpa garis laser. Tinggi tetap diukur dari foto asli.",
   notice_crop_retry: "Bead tampak kecil, jadi dicari lagi dengan memotong sekitar marker.",
+  stat_widthMore: "Panjang {{len}} mm · simpangan baku lebar {{std}} mm",
+  bar_widthGreen: "Dalam ±1 mm dari rata-rata",
+  bar_widthYellow: "Dalam ±2 mm",
+  bar_widthRed: "Lebih dari ±2 mm",
+  stat_devIn: "Porsi dalam ±{{mm}} mm",
+  bar_straightGreen: "Sampai {{mm}} mm",
+  bar_straightYellow: "Sampai {{mm}} mm",
+  bar_straightRed: "Lebih dari {{mm}} mm",
+  laser_markerSkip: "Garis laser dekat marker tidak dihitung karena pelat marker.",
+  signal_height: "Tinggi bead",
+  signal_heightRule: "Hijau jika ≥90% garis dalam batas, kuning jika ≥60%",
 };
 
 export default id;

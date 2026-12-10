@@ -3618,7 +3618,7 @@ const uz: Translation = {
   gd_sres_hello: "Bu natija ekrani. Yuqoridan pastga o'qing.",
   gd_sres_score: "Bu AI ning dastlabki bali. 100 = kenglik bir xilligi 40 + to'g'rilik 30 + nuqson 30. Yashil yaxshi, qizil ko'proq mashq kerak.",
   gd_sres_tabs: "[O'lchovlar] va [AI hisoboti] orasida almashtiring. AI hisoboti yaxshi joylar va tuzatish kerak bo'lganini aytadi.",
-  gd_sres_chart: "Chok kengligi uzunlik bo'ylab qanday o'zgarishini grafik va rasmda ko'rsatadi. Kattalashtirish uchun rasmni bosing.",
+  gd_sres_chart: "Kenglik, To'g'rilik yoki Balandlikni bosing: raqamlar, ustunli va chiziqli grafik hamda surat o'sha bandga o'zgaradi. Suratni bosib kattalashtiring.",
   gd_sres_metrics: "O'rtacha kenglik, eng tor va eng keng joy, to'g'rilik, uzunlik va nuqsonlar raqamda. Rangli nuqtalar rasmdagi chiziqlarga mos.",
   gd_sres_legend: "Izoh rasmdagi har bir rangli chiziq ma'nosini tushuntiradi.",
   gd_sres_social: "Boshqalarning reaksiya va izohlari shu yerda. Pastga tushib oldingi tahlillar bilan solishtiring.",
@@ -4830,6 +4830,17 @@ const uz: Translation = {
   notice_title: "Eslatma",
   notice_laser_retry: "Lazer chiziqlari tufayli chok darhol topilmadi, lazer chiziqlari o'chirilgan nusxada qayta topildi. Balandlik asl suratda o'lchandi.",
   notice_crop_retry: "Chok kichik ko'rindi, marker atrofi kesilib qayta topildi.",
+  stat_widthMore: "Chok uzunligi {{len}} mm · kenglik std. og'ishi {{std}} mm",
+  bar_widthGreen: "O'rtachadan ±1 mm ichida",
+  bar_widthYellow: "±2 mm ichida",
+  bar_widthRed: "±2 mm dan ortiq",
+  stat_devIn: "±{{mm}} mm ichidagi ulush",
+  bar_straightGreen: "{{mm}} mm gacha",
+  bar_straightYellow: "{{mm}} mm gacha",
+  bar_straightRed: "{{mm}} mm dan ortiq",
+  laser_markerSkip: "Marker yonidagi lazer chiziqlari marker plitasi tufayli hisobga olinmaydi.",
+  signal_height: "Chok balandligi",
+  signal_heightRule: "Chiziqlarning 90%+ me'yorda bo'lsa yashil, 60%+ bo'lsa sariq",
 };
 
 export default uz;
