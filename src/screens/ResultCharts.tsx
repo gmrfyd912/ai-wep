@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { ColumnChart, LineChart, PAD, type VLine } from "@/components/charts";
 import { ZoomImage } from "@/components/ZoomImage";
 import { Card, Chips } from "@/components/ui";
-import { heightMeasured, type CheckLayout, type EngineResult, type ScoreInfo } from "@/lib/api";
+import { heightMeasured, type CheckLayout, type EngineResult, type HeightPart, type ScoreInfo } from "@/lib/api";
 import { defectName } from "@/lib/defects";
 import {
   SIGNAL_COLORS,
@@ -24,6 +24,8 @@ type Tab = "width" | "straight" | "height" | "signal";
 // 확인 그림과 같은 색
 const C = { width: "#3CDC3C", mean: "#FF8A1F", min: "#FF0000", max: "#FF00FF", center: "#FFE600", base: "#0078FF", dev: "#FFFFFF", height: "#4FC3F7", limit: "#F5A524" };
 const GRAY = "rgba(120,120,120,0.25)";
+// 확인 사진 위 색 (서버 engine/visualize.py 와 같은 색)
+const IMG = { outline: "#3CDC3C", center: "#FFE600", baseline: "#0078FF", maxDev: "#FFFFFF", min: "#FF0000", max: "#FF00FF", defect: "#FF8C00", excluded: "#2A2A2A" };
 const BIN = 10; // 막대그래프 구간 (mm)
 const f1 = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? "—" : v.toFixed(1));
 
@@ -72,6 +74,8 @@ export function ResultCharts({ result, checkUrl, score }: { result: EngineResult
         ]
       : [];
   const mmLabel = (x: number) => String(Math.round(x));
+  const at = (v?: number, arc?: number) =>
+    pipe && arc != null ? t("pipe_atArc", { mm: arc.toFixed(0) }) : v == null ? undefined : t("result_atPos", { mm: v.toFixed(0) });
   const parts = score?.parts;
   const hp = parts?.height && heightMeasured(parts.height) ? parts.height : null;
 
@@ -90,13 +94,11 @@ export function ResultCharts({ result, checkUrl, score }: { result: EngineResult
   let body: ReactNode = null;
   if (cur === "width") {
     const prof = bead.width.profile ?? [];
+    // 막대 = 10mm 구간 평균 폭. 색은 전체 평균과의 차이 (한 점짜리 최소·최대는 선그래프·사진의 점으로만)
+    const wm = bead.width.mean_mm;
     const cols = bins(prof, z0, z1, mean).map((c) => ({
       ...c,
-      color: bead.width.min_pos_mm != null && bead.width.min_pos_mm >= c.x0 && bead.width.min_pos_mm < c.x1
-        ? C.min
-        : bead.width.max_pos_mm != null && bead.width.max_pos_mm >= c.x0 && bead.width.max_pos_mm < c.x1
-          ? C.max
-          : C.width,
+      color: Math.abs(c.y - wm) <= 1 ? SIGNAL_COLORS.green : Math.abs(c.y - wm) <= 2 ? SIGNAL_COLORS.yellow : SIGNAL_COLORS.red,
       label: f1(c.y),
     }));
     body = (
@@ -104,15 +106,23 @@ export function ResultCharts({ result, checkUrl, score }: { result: EngineResult
         <Stats
           items={[
             [t("result_widthMean"), bead.width.mean_mm],
-            [t("stat_widthMax"), bead.width.max_mm, C.max],
-            [t("stat_widthMin"), bead.width.min_mm, C.min],
+            [t("stat_widthMax"), bead.width.max_mm, C.max, at(bead.width.max_pos_mm, bead.width.max_pos_arc_mm)],
+            [t("stat_widthMin"), bead.width.min_mm, C.min, at(bead.width.min_pos_mm, bead.width.min_pos_arc_mm)],
           ]}
           points={parts?.width}
         />
+        <Text style={styles.note}>{t("stat_widthMore", { len: f1(bead.length_mm), std: f1(bead.width.std_mm) })}</Text>
         {prof.length ? (
           <>
             <Text style={styles.axis}>{t("bar_width")}</Text>
             <ColumnChart cols={cols} {...xr} xLabel={mmLabel} />
+            <Legend
+              items={[
+                [SIGNAL_COLORS.green, t("bar_widthGreen"), "box"],
+                [SIGNAL_COLORS.yellow, t("bar_widthYellow"), "box"],
+                [SIGNAL_COLORS.red, t("bar_widthRed"), "box"],
+              ]}
+            />
             <Text style={styles.axis}>{t("chart_widthY")}</Text>
             <LineChart
               {...xr}
@@ -151,8 +161,8 @@ export function ResultCharts({ result, checkUrl, score }: { result: EngineResult
         <Stats
           items={[
             [t("stat_devMean"), devIn.length ? mean(devIn) : null],
-            [t("stat_devMax"), bead.straightness.max_dev_mm, C.dev],
-            [t("stat_devMin"), devIn.length ? Math.min(...devIn) : null],
+            [t("stat_devMax"), bead.straightness.max_dev_mm, C.dev, at(bead.straightness.max_dev_pos_mm, bead.straightness.max_dev_pos_arc_mm)],
+            [t("stat_devIn", { mm: SIGNAL_RULES.straight.green }), devIn.length ? (devIn.filter((v) => v <= SIGNAL_RULES.straight.green).length * 100) / devIn.length : null, undefined, undefined, "%"],
           ]}
           points={parts?.straight}
         />
@@ -160,6 +170,13 @@ export function ResultCharts({ result, checkUrl, score }: { result: EngineResult
           <>
             <Text style={styles.axis}>{t("bar_straight")}</Text>
             <ColumnChart cols={cols} {...xr} xLabel={mmLabel} />
+            <Legend
+              items={[
+                [SIGNAL_COLORS.green, t("bar_straightGreen", { mm: SIGNAL_RULES.straight.green }), "box"],
+                [SIGNAL_COLORS.yellow, t("bar_straightYellow", { mm: SIGNAL_RULES.straight.yellow }), "box"],
+                [SIGNAL_COLORS.red, t("bar_straightRed", { mm: SIGNAL_RULES.straight.yellow }), "box"],
+              ]}
+            />
             <Text style={styles.axis}>{t("chart_devY")}</Text>
             <LineChart
               {...xr}
@@ -252,27 +269,47 @@ export function ResultCharts({ result, checkUrl, score }: { result: EngineResult
             ]}
           />
           {hp ? <Text style={styles.note}>{t("laser_scoreNote", { ok: hp.lines_ok, n: hp.lines, spread: f1(hp.spread_mm) })}</Text> : null}
+          <Text style={styles.note}>{t("laser_markerSkip")}</Text>
           <Text style={styles.note}>{t("laser_gauge", { mm: f1(height.gauge_mean_mm) })}</Text>
-          {warp && (warp.left != null || warp.right != null) ? <Text style={styles.note}>{t("laser_warp", { l: f1(warp.left), r: f1(warp.right) })}</Text> : null}
+          {warp && (warp.left != null || warp.right != null) ? (
+            <Text style={styles.note}>{t("laser_warp", { l: f1(warp.left == null ? null : Math.abs(warp.left)), r: f1(warp.right == null ? null : Math.abs(warp.right)) })}</Text>
+          ) : null}
           <Text style={styles.note}>{t("laser_blockUsed", { mm: height.block_mm })}</Text>
         </>
       );
     }
   } else {
-    body = <SignalPanel result={result} />;
+    body = <SignalPanel result={result} height={hp} />;
   }
 
   return (
     <Card>
       <Chips<Tab> options={tabs} value={cur} onChange={setTab} />
       {body}
-      {layout && checkUrl && cur !== "signal" ? <AlignedImage uri={checkUrl} layout={layout} guides={cur === "height" ? [] : guides} /> : null}
+      {layout && checkUrl && cur !== "signal" ? (
+        <>
+          <AlignedImage uri={checkUrl} layout={layout} guides={cur === "height" ? [] : guides} />
+          {/* 사진 색 설명: 이 탭에 필요한 색만 (따로 있던 '그림 색 설명' 칸 대신) */}
+          <Legend
+            items={[
+              [IMG.outline, t("legend_outline")],
+              ...((cur === "width"
+                ? [[IMG.min, t("legend_minPos")], [IMG.max, t("legend_maxPos")]]
+                : cur === "straight"
+                  ? [[IMG.center, t("legend_center")], [IMG.baseline, t(pipe ? "legend_baselineCurve" : "legend_baseline")], [IMG.maxDev, t("legend_maxDev")]]
+                  : []) as LegendItem[]),
+              ...((result.defects?.length ? [[IMG.defect, t("legend_defect")]] : []) as LegendItem[]),
+              [IMG.excluded, t(pipe ? "legend_excludedPipe" : "legend_excluded"), "box"],
+            ]}
+          />
+        </>
+      ) : null}
     </Card>
   );
 }
 
 /** 숫자 3칸 (평균·가장 큰·가장 작은) + 오른쪽 위 점수 */
-function Stats({ items, points }: { items: [string, number | null | undefined, string?][]; points?: { points: number; max: number } }) {
+function Stats({ items, points }: { items: [string, number | null | undefined, string?, string?, string?][]; points?: { points: number; max: number } }) {
   const { t } = useTranslation();
   return (
     <View style={{ gap: 6 }}>
@@ -283,16 +320,17 @@ function Stats({ items, points }: { items: [string, number | null | undefined, s
         </Text>
       ) : null}
       <View style={styles.stats}>
-        {items.map(([label, v, color], i) => (
+        {items.map(([label, v, color, sub, unit], i) => (
           <View key={label} style={styles.stat}>
             <View style={styles.statHead}>
               {color ? <View style={[styles.swatch, { backgroundColor: color }]} /> : null}
               <Text style={styles.statLabel} numberOfLines={2}>{label}</Text>
             </View>
             <Text style={[styles.statVal, i === 0 && { fontSize: 20 }]}>
-              {f1(v)}
-              <Text style={styles.statUnit}> mm</Text>
+              {unit === "%" ? (v == null ? "—" : Math.round(v)) : f1(v)}
+              <Text style={styles.statUnit}> {unit ?? "mm"}</Text>
             </Text>
+            {sub ? <Text style={styles.statSub}>{sub}</Text> : null}
           </View>
         ))}
       </View>
@@ -333,7 +371,7 @@ function AlignedImage({ uri, layout, guides }: { uri: string; layout: CheckLayou
   );
 }
 
-function SignalPanel({ result }: { result: EngineResult }) {
+function SignalPanel({ result, height }: { result: EngineResult; height?: HeightPart | null }) {
   const { t } = useTranslation();
   const b = result.bead!;
   const defects = result.defects ?? [];
@@ -353,6 +391,15 @@ function SignalPanel({ result }: { result: EngineResult }) {
         value={`${b.straightness.max_dev_mm.toFixed(1)} mm`}
         rule={t("signal_straightRule", { g: R.straight.green, y: R.straight.yellow })}
       />
+      {height ? (
+        <SignalRow
+          signal={height.lines_ok / height.lines >= 0.9 ? "green" : height.lines_ok / height.lines >= 0.6 ? "yellow" : "red"}
+          title={t("signal_height")}
+          value={`${height.mean_mm.toFixed(1)} mm`}
+          detail={t("laser_partSub", { mm: height.mean_mm.toFixed(1), ok: height.lines_ok, n: height.lines })}
+          rule={t("signal_heightRule")}
+        />
+      ) : null}
       <SignalRow
         signal={defectSignal(defects.map((d) => d.type))}
         title={t("signal_defects")}
@@ -443,7 +490,7 @@ const styles = StyleSheet.create({
   note: { color: colors.faint, fontSize: 13 },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 4 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 4 },
-  swatch: { width: 10, height: 10, borderRadius: 5 },
+  swatch: { width: 10, height: 10, borderRadius: 5, borderWidth: 1, borderColor: "#555" },
   legendText: { color: colors.muted, fontSize: 13 },
   sigRow: { flexDirection: "row", gap: space.md, alignItems: "flex-start" },
   sigHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: space.sm },
@@ -461,4 +508,5 @@ const styles = StyleSheet.create({
   statLabel: { color: colors.muted, fontSize: 12, flexShrink: 1 },
   statVal: { color: colors.text, fontSize: 17, fontWeight: "800" },
   statUnit: { color: colors.muted, fontSize: 12, fontWeight: "600" },
+  statSub: { color: colors.faint, fontSize: 11 },
 });

@@ -3618,7 +3618,7 @@ const es: Translation = {
   gd_sres_hello: "Esta es la pantalla de resultados. Léela de arriba abajo.",
   gd_sres_score: "Es la puntuación preliminar de la IA. 100 = uniformidad 40 + rectitud 30 + defectos 30. Verde es bueno; rojo, hay que practicar más.",
   gd_sres_tabs: "Cambia entre [Medidas] e [Informe IA]. El informe dice qué hiciste bien y qué mejorar.",
-  gd_sres_chart: "Muestra cómo cambia el ancho del cordón a lo largo, con gráfico e imagen. Toca la imagen para ampliarla.",
+  gd_sres_chart: "Toca Ancho, Rectitud o Altura para cambiar los números, el gráfico de barras, la línea y la foto a ese punto. Toca la foto para ampliarla.",
   gd_sres_metrics: "Ancho medio, puntos más estrecho y más ancho, rectitud, longitud y defectos en números. Los puntos de color coinciden con las líneas de la imagen.",
   gd_sres_legend: "La leyenda explica qué significa cada línea de color.",
   gd_sres_social: "Aquí aparecen reacciones y comentarios. Baja para comparar con análisis anteriores.",
@@ -4830,6 +4830,17 @@ const es: Translation = {
   notice_title: "Observaciones",
   notice_laser_retry: "Las líneas láser ocultaron el cordón al principio, así que se buscó de nuevo en una copia sin líneas láser. La altura se midió en la foto original.",
   notice_crop_retry: "El cordón se veía pequeño, así que se buscó de nuevo recortando alrededor del marcador.",
+  stat_widthMore: "Longitud {{len}} mm · desv. estándar del ancho {{std}} mm",
+  bar_widthGreen: "Dentro de ±1 mm de la media",
+  bar_widthYellow: "Dentro de ±2 mm",
+  bar_widthRed: "Más de ±2 mm",
+  stat_devIn: "Proporción dentro de ±{{mm}} mm",
+  bar_straightGreen: "Hasta {{mm}} mm",
+  bar_straightYellow: "Hasta {{mm}} mm",
+  bar_straightRed: "Más de {{mm}} mm",
+  laser_markerSkip: "Las líneas láser cerca del marcador no se usan por la placa del marcador.",
+  signal_height: "Altura del cordón",
+  signal_heightRule: "Verde si 90%+ de las líneas están dentro, amarillo si 60%+",
 };
 
 export default es;

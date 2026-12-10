@@ -11,7 +11,6 @@ import { Spot } from "@/components/Guide";
 import { AppButton, Body, Card, Chips, Screen, SectionTitle } from "@/components/ui";
 import { ZoomImage } from "@/components/ZoomImage";
 import { getSubmission, heightMeasured, listStudentSubmissions, listSubmissions, statusKey, type PhotoCheck, type ScoreInfo, type Submission, type SubmissionListItem } from "@/lib/api";
-import { defectName } from "@/lib/defects";
 import { AiReport } from "@/screens/AiReport";
 import { Cumulative, RecordLegend, RecordRow, groupOf } from "@/screens/Cumulative";
 import { ResultCharts } from "@/screens/ResultCharts";
@@ -22,20 +21,6 @@ import { colors, radius, scoreColor, space } from "@/theme";
 
 type Tab = "metrics" | "report";
 type Side = "front" | "back";
-
-const mm = (v: number | null | undefined) => (v == null ? "—" : `${v.toFixed(1)} mm`);
-
-// 확인 그림의 색 (서버 engine/visualize.py 와 같은 색)
-const C = {
-  outline: "#3CDC3C",
-  center: "#FFE600",
-  baseline: "#0078FF",
-  maxDev: "#FFFFFF",
-  min: "#FF0000",
-  max: "#FF00FF",
-  defect: "#FF8C00",
-  excluded: "#2A2A2A",
-};
 
 export function RealResult({ id, focus }: { id: string; focus?: string }) {
   const { t, i18n } = useTranslation();
@@ -107,12 +92,6 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
   ]
     .filter(Boolean)
     .join(" · ");
-  const at = (v: number | undefined, arc?: number) =>
-    pipe && arc != null
-      ? t("pipe_atArc", { mm: arc.toFixed(0) }) // 배관: 검사 구간 왼쪽 끝(45°)에서 원둘레 거리
-      : v == null
-        ? undefined
-        : t("result_atPos", { mm: v.toFixed(0) });
   // 다시 찍기: 내 실습 사진일 때만 (교사가 학생 결과를 볼 때·예시·평가 사진은 빼고)
   const canRetake = !data.owner_name && !sample && !data.eval;
   const retake = () => router.replace(user?.role === "teacher" ? "/teacher/upload" : "/student/upload");
@@ -270,30 +249,6 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
               <ZoomImage uri={view.check_url} visible={zoom} onClose={() => setZoom(false)} />
             </>
           ) : null}
-          <Spot id="result.metrics">
-          <Card style={styles.metricCard}>
-          <Metric label={t("result_widthMean")} value={mm(bead?.width.mean_mm)} big first />
-          <Metric label={t("result_widthMin")} value={mm(bead?.width.min_mm)} sub={at(bead?.width.min_pos_mm, bead?.width.min_pos_arc_mm)} colors={[C.min]} />
-          <Metric label={t("result_widthMax")} value={mm(bead?.width.max_mm)} sub={at(bead?.width.max_pos_mm, bead?.width.max_pos_arc_mm)} colors={[C.max]} />
-          <Metric label={t("result_widthStd")} value={mm(bead?.width.std_mm)} />
-          <Metric
-            label={t("result_straightMax")}
-            value={mm(bead?.straightness.max_dev_mm)}
-            sub={at(bead?.straightness.max_dev_pos_mm, bead?.straightness.max_dev_pos_arc_mm)}
-            colors={[C.center, C.baseline, C.maxDev]}
-          />
-          <Metric label={t("result_length")} value={mm(bead?.length_mm)} colors={[C.outline]} />
-          <Metric
-            label={t("result_defects")}
-            colors={[C.defect]}
-            value={
-              res?.defects?.length
-                ? res.defects.map((d) => defectName(d.type)).join(", ")
-                : t("defect_none")
-            }
-          />
-          </Card>
-          </Spot>
           {hasCrack ? (
             <Card style={styles.crackCard}>
               <Text style={styles.crackTitle}>{t("crack_checkTitle")}</Text>
@@ -310,28 +265,6 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
               ))}
             </Card>
           ) : null}
-          <Spot id="result.legend">
-          <Card>
-            <Text style={styles.legendTitle}>{t("legend_title")}</Text>
-            {(
-              [
-                [C.outline, "legend_outline"],
-                [C.center, "legend_center"],
-                [C.baseline, pipe ? "legend_baselineCurve" : "legend_baseline"],
-                [C.maxDev, "legend_maxDev"],
-                [C.min, "legend_minPos"],
-                [C.max, "legend_maxPos"],
-                [C.defect, "legend_defect"],
-                [C.excluded, pipe ? "legend_excludedPipe" : "legend_excluded"],
-              ] as const
-            ).map(([c, k]) => (
-              <View key={k} style={styles.legendRow}>
-                <Dot color={c} />
-                <Text style={styles.legendText}>{t(k)}</Text>
-              </View>
-            ))}
-          </Card>
-          </Spot>
           <Text style={styles.note}>{t("result_measureNote")}</Text>
           <Text style={styles.note}>{t("result_betaNote")}</Text>
         </>
@@ -383,42 +316,6 @@ function History({ data, history }: { data: Submission; history: SubmissionListI
         </>
       ) : null}
     </>
-  );
-}
-
-function Dot({ color }: { color: string }) {
-  return <View style={[styles.dot, { backgroundColor: color }]} />;
-}
-
-/** 측정값 한 줄 (모두 한 카드 안에, 줄 사이 가는 선) */
-function Metric({
-  label,
-  value,
-  big,
-  sub,
-  first,
-  colors: dots = [],
-}: {
-  label: string;
-  value: string;
-  big?: boolean;
-  sub?: string;
-  first?: boolean;
-  colors?: string[];
-}) {
-  return (
-    <View style={[styles.metric, !first && styles.metricLine]}>
-      <View style={{ flex: 1, gap: 2 }}>
-        <View style={styles.labelRow}>
-          {dots.map((c) => (
-            <Dot key={c} color={c} />
-          ))}
-          <Text style={styles.metricLabel}>{label}</Text>
-        </View>
-        {sub ? <Text style={styles.sub}>{sub}</Text> : null}
-      </View>
-      <Text style={[styles.metricValue, big && { fontSize: 20 }]}>{value}</Text>
-    </View>
   );
 }
 

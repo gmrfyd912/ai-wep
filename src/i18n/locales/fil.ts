@@ -3618,7 +3618,7 @@ const fil: Translation = {
   gd_sres_hello: "Ito ang screen ng resulta. Basahin mula itaas pababa.",
   gd_sres_score: "Ito ang paunang score ng AI. 100 = pantay na lapad 40 + tuwid 30 + depekto 30. Berde ay mabuti; pula ay kailangan pang magsanay.",
   gd_sres_tabs: "Magpalit sa [Sukat] at [Ulat ng AI]. Sinasabi ng ulat ng AI ang magaling at ang aayusin.",
-  gd_sres_chart: "Ipinapakita kung paano nagbabago ang lapad ng bead sa haba nito, sa graph at larawan. I-tap ang larawan para palakihin.",
+  gd_sres_chart: "Pindutin ang Lapad, Pagkatuwid o Taas para palitan ang mga numero, bar chart, line chart at litrato. Pindutin ang litrato para palakihin.",
   gd_sres_metrics: "Average na lapad, pinakamakitid at pinakamalapad, pagkatuwid, haba at depekto bilang numero. Tugma ang kulay ng tuldok sa linya sa larawan.",
   gd_sres_legend: "Ipinapaliwanag ng legend ang bawat kulay ng linya.",
   gd_sres_social: "Dito lumalabas ang reaksyon at komento ng iba. Mag-scroll pababa para ihambing sa mga dati.",
@@ -4830,6 +4830,17 @@ const fil: Translation = {
   notice_title: "Paalala",
   notice_laser_retry: "Natakpan ng laser ang bead noong una kaya hinanap ulit sa kopyang inalis ang laser. Ang taas ay sinukat sa orihinal na litrato.",
   notice_crop_retry: "Maliit ang bead noong una kaya hinanap ulit sa pag-crop sa paligid ng marker.",
+  stat_widthMore: "Haba {{len}} mm · std. dev. ng lapad {{std}} mm",
+  bar_widthGreen: "Nasa ±1 mm ng karaniwan",
+  bar_widthYellow: "Nasa ±2 mm",
+  bar_widthRed: "Lampas ±2 mm",
+  stat_devIn: "Bahaging nasa ±{{mm}} mm",
+  bar_straightGreen: "Hanggang {{mm}} mm",
+  bar_straightYellow: "Hanggang {{mm}} mm",
+  bar_straightRed: "Lampas {{mm}} mm",
+  laser_markerSkip: "Hindi isinasama ang mga linya ng laser malapit sa marker dahil sa plato ng marker.",
+  signal_height: "Taas ng bead",
+  signal_heightRule: "Berde kung 90%+ ng linya ay pasok, dilaw kung 60%+",
 };
 
 export default fil;
