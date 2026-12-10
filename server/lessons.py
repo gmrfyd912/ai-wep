@@ -84,13 +84,13 @@ def clean_text(s):
 # ---- 용접 용어 사전 ----
 
 def _book_terms():
-    """지금 쓰는 교재의 목차 제목 (편·장 이름)."""
+    """준비된 교재들의 목차 제목 (편·장 이름, ★ 기본 교재 먼저)."""
     try:
-        rows = store.select("textbooks", {"is_current": "eq.true", "status": "eq.ready", "select": "toc", "limit": "1"})
+        rows = store.select("textbooks", {"status": "eq.ready", "select": "toc,is_current", "order": "is_current.desc,created_at.asc"})
     except Exception:  # noqa: BLE001
         return []
     out = []
-    for part in (rows[0].get("toc") or []) if rows else []:
+    for part in [p for r in rows for p in (r.get("toc") or [])]:
         for item in [part, *(part.get("chapters") or [])]:
             t = re.sub(r"^\s*(제?\s*\d+\s*[편장절.]?|[IVX]+\.)\s*", "", str(item.get("title") or "")).strip()
             if 2 <= len(t) <= 30:
@@ -794,7 +794,7 @@ def lesson_ox(lesson_id: str, body: OxBody, user=Depends(accounts.current_user))
         _err(502, "lesson_ai_failed")
     if not qs:
         _err(502, "lesson_ai_failed")
-    book = textbook.current_book()
+    book = (textbook.books_for_courses([row["course_id"]]) or [None])[0]  # 이 반 첫 교재
     out = []
     for q in qs:
         q = {**q, "page": None}

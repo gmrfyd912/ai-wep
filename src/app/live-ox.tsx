@@ -33,6 +33,8 @@ export default function LiveOxScreen() {
   const [setup, setSetup] = useState<LiveSetup | null>(null);
   const [error, setError] = useState("");
   const [courseId, setCourseId] = useState("");
+  /** 반 교재가 여러 권일 때 고른 교재 ("" = 반 첫 교재) */
+  const [bookId, setBookId] = useState("");
   const [mode, setMode] = useState<Mode>("bank");
   const [unitKey, setUnitKey] = useState("");
   const [cand, setCand] = useState<LiveBankItem | null>(null);
@@ -69,6 +71,18 @@ export default function LiveOxScreen() {
       .catch((e) => setError(errText(e)));
   }, [errText]);
 
+  // 반·교재를 바꾸면 그 반 교재·장 목록을 다시 받는다
+  const loaded = !!setup;
+  useEffect(() => {
+    if (!loaded || !courseId) return;
+    getLiveSetup(courseId, bookId)
+      .then((s) => {
+        setSetup(s);
+        if (!s.book) setMode("type");
+      })
+      .catch(() => null);
+  }, [loaded, courseId, bookId]);
+
   const loadHistory = useCallback(() => {
     if (courseId) getLiveHistory(courseId).then((r) => setHistory(r.items)).catch(() => null);
   }, [courseId]);
@@ -96,7 +110,7 @@ export default function LiveOxScreen() {
       setBusy(true);
       setError("");
       try {
-        const r = await pickLive({ course_id: courseId, unit_key: unitKey, exclude: used.current, make });
+        const r = await pickLive({ course_id: courseId, book_id: setup?.book?.id, unit_key: unitKey, exclude: used.current, make });
         setCand(r.question);
         setCanMake(!!r.can_make);
         if (r.question) used.current = [...used.current, r.question.id];
@@ -107,14 +121,14 @@ export default function LiveOxScreen() {
         setBusy(false);
       }
     },
-    [courseId, unitKey, errText],
+    [courseId, unitKey, errText, setup?.book?.id],
   );
 
   useEffect(() => {
     if (mode === "bank" && courseId && setup?.book) pick();
     if (mode === "list" && setup?.book) {
       setList(null);
-      getLiveBank(unitKey).then((r) => setList(r.items)).catch((e) => setError(errText(e)));
+      getLiveBank(unitKey, courseId, setup.book.id).then((r) => setList(r.items)).catch((e) => setError(errText(e)));
     }
     // 장·방식이 바뀔 때만
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -126,8 +140,8 @@ export default function LiveOxScreen() {
     try {
       const body =
         mode === "type"
-          ? { course_id: courseId, text, answer: Number(typedAnswer), seconds }
-          : { course_id: courseId, question_id: cand!.id, seconds };
+          ? { course_id: courseId, book_id: setup?.book?.id, text, answer: Number(typedAnswer), seconds }
+          : { course_id: courseId, book_id: setup?.book?.id, question_id: cand!.id, seconds };
       const r = await startLive(body);
       setQuiz(r.quiz);
       if (mode === "type") {
@@ -177,6 +191,8 @@ export default function LiveOxScreen() {
           onChange={(v) => {
             if (quiz && quiz.phase !== "ended") return;
             setCourseId(v);
+            setBookId("");
+            setUnitKey("");
             setQuiz(null);
             AsyncStorage.setItem(COURSE_KEY, v).catch(() => null);
           }}
@@ -195,6 +211,20 @@ export default function LiveOxScreen() {
         <>
           <Spot id="lo.pick">
           <Card style={{ gap: space.sm }}>
+            {(setup.books?.length ?? 0) > 1 ? (
+              <>
+                <Label>{t("theory_pickBook")}</Label>
+                <Chips
+                  options={setup.books!.map((b) => ({ value: b.id, label: b.title }))}
+                  value={setup.book?.id ?? ""}
+                  onChange={(v) => {
+                    setBookId(v);
+                    setUnitKey("");
+                    setCand(null);
+                  }}
+                />
+              </>
+            ) : null}
             <Label>{t("lo_how")}</Label>
             <Chips
               options={[

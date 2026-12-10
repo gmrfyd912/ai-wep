@@ -663,6 +663,14 @@ def books_for(user):
     return books_for_courses(sorted(manage.course_ids_of(user["id"])))
 
 
+def main_book(uid):
+    """이 사람의 '대표 교재' 하나: 자기 과정 교재 맨 앞 (과정·교재가 없으면 ★ 기본 교재).
+    '웰디의 조선소'처럼 장 진도를 한 교재로 세는 곳에서 쓴다."""
+    import manage
+    books = books_for_courses(sorted(manage.course_ids_of(uid))) if uid else []
+    return books[0] if books else current_book()
+
+
 def book_for(user, book_id=None, books=None):
     """보여 줄 교재 하나 → (교재 또는 None, 교재 목록). book_id 를 주면 그 교재(볼 수 있을 때만),
     아니면 마지막으로 보던 교재, 그것도 없으면 목록 맨 앞."""

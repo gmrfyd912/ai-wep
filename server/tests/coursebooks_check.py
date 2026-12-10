@@ -1,5 +1,5 @@
 """과정별 교재 시험 (박사 요청 2026-12-10): 과정마다 교재 여러 권, 고르지 않은 과정은 ★ 기본 교재,
-교재 보기·쪽 그림 권한, 매일 문제 고르게 섞기, 웰디 교재 고르기.
+교재 보기·쪽 그림 권한, 매일 문제 고르게 섞기, 웰디 교재 고르기, 돌발 OX·학습 보드·조선소·시험 교재.
 실행: python -m tests.coursebooks_check"""
 from datetime import date, timedelta
 
@@ -104,6 +104,29 @@ def main():
     assert tutor.pick_book(u1, "피복 아크 용접 전류")["id"] == BA
     assert tutor.pick_book(u1, "아무 말", book_id=BA)["id"] == BA
     assert tutor.pick_book({"id": s2, "role": "student"}, "늑골")["id"] == D
+
+    # 돌발 OX: 반 교재 중에서 고르기 (교사 = 과정 1 → A·B)
+    db.insert_rows("quiz_questions", {"book_id": BB, "unit_key": "0-0", "unit_title": "1장", "kind": "ox",
+                                      "question": "갑판은 배 위 바닥이다", "answer": 1, "page": 2, "status": "active", "translations": {}})
+    r = c.get(f"/live/setup?course_id={c1}", headers=T1).json()
+    assert [b["id"] for b in r["books"]] == [BA, BB] and r["book"]["id"] == BA, r
+    r = c.get(f"/live/setup?course_id={c1}&book_id={BB}", headers=T1).json()
+    assert r["book"]["id"] == BB and r["units"][0]["ox"] == 1, r
+    assert c.get(f"/live/setup?course_id={c1}&book_id={D}", headers=T1).json()["book"]["id"] == BA  # 반 교재 아님
+    r = c.post("/live/pick", json={"course_id": c1, "book_id": BB}, headers=T1).json()
+    assert r["question"]["question"] == "갑판은 배 위 바닥이다", r
+    assert c.get(f"/live/bank?course_id={c1}&book_id={BB}", headers=T1).json()["items"][0]["page"] == 2
+    assert c.get(f"/live/bank?course_id={c2}&book_id={BB}", headers=T1).status_code == 404  # 안 맡은 반
+    # 학습 보드: 교재 목록, 반 고르면 그 반 첫 교재
+    r = c.get("/study-board", headers=S1).json()
+    assert [b["id"] for b in r["books"]] == [BA, BB], r["books"]
+    assert c.get(f"/study-board?book_id={BA}", headers=S1).json()["book"]["id"] == BA
+    assert c.get(f"/study-board?course={c1}", headers=A).json()["book"]["id"] == BA
+    # '웰디의 조선소'·이론 시험 기본 교재 = 그 반 첫 교재
+    assert textbook.main_book(s1)["id"] == BA and textbook.main_book(s2)["id"] == D
+    import exam
+    assert exam._default_row(c1, "용접이론", None, ad)["book_id"] == BA
+    assert exam._default_row(c2, "용접이론", None, ad)["book_id"] == D
 
     # 과정 교재를 비우면 다시 기본 교재
     c.put(f"/manage/courses/{c1}/textbooks", json={"book_ids": []}, headers=A)

@@ -419,16 +419,30 @@ def tag_topics(book_id):
 
 # ---- API ----
 
+def _board_book(user, course="all", book_id=""):
+    """학습 보드 교재 → (교재, 볼 수 있는 교재 목록). 반을 골랐으면 그 반 첫 교재가 기본."""
+    books = textbook.books_for(user)
+    try:
+        course = str(uuid.UUID(course))
+    except ValueError:
+        course = ""
+    if not book_id and course:
+        mine = textbook.books_for_courses([course])
+        book_id = next((b["id"] for b in mine if any(x["id"] == b["id"] for x in books)), "")
+    book, books = textbook.book_for(user, book_id or None, books)
+    return book, books
+
+
 @router.get("/study-board")
 def study_board(bg: BackgroundTasks, course: str = "all", period: str = "week", sort: str = "solved",
-                lang: str = "ko", user=Depends(accounts.current_user)):
+                lang: str = "ko", book_id: str = "", user=Depends(accounts.current_user)):
     if period not in social.PERIODS:
         _err(400, "bad_period")
     if sort not in SORTS:
         _err(400, "bad_sort")
     lang = daily._lang(lang)
-    book = textbook.current_book()
-    base = {"book": None, "period": period, "course": course, "sort": sort, "rows": [], "me": None, "total": 0,
+    book, books = _board_book(user, course, book_id)
+    base = {"book": None, "books": textbook.books_brief(books), "period": period, "course": course, "sort": sort, "rows": [], "me": None, "total": 0,
             "topics": [], "tagging": 0, "wrong": [], "units": [], "min_rate_solved": MIN_RATE_SOLVED,
             "min_wrong_users": MIN_WRONG_USERS, "growth": [], "min_growth": MIN_GROWTH, "courses": [], "staff": None}
     if not book:
@@ -529,7 +543,7 @@ def study_board(bg: BackgroundTasks, course: str = "all", period: str = "week", 
 
 
 @router.get("/study-board/user/{uid}")
-def user_units(uid: str, period: str = "week", user=Depends(accounts.current_user)):
+def user_units(uid: str, period: str = "week", book_id: str = "", user=Depends(accounts.current_user)):
     """순위에서 사람을 누르면: 그 사람의 장별 정답률 (같은 기간)."""
     if period not in social.PERIODS:
         _err(400, "bad_period")
@@ -537,7 +551,7 @@ def user_units(uid: str, period: str = "week", user=Depends(accounts.current_use
         uid = str(uuid.UUID(uid))
     except ValueError:
         _err(404, "not_found")
-    book = textbook.current_book()
+    book, _ = textbook.book_for(user, book_id or None)
     if not book or not textbook.can_view(user, book):
         return {"units": []}
     data = _gather(book, period)
@@ -600,7 +614,7 @@ def last_week_recap(book, user):
 
 @router.get("/study-board/last-week")
 def last_week(user=Depends(accounts.current_user)):
-    book = textbook.current_book()
+    book, _ = textbook.book_for(user)
     if not book or not textbook.can_view(user, book):
         return {"monday": daily.today().weekday() == 0, "me": None, "courses": [], "top": None}
     return last_week_recap(book, user)

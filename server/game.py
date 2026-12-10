@@ -602,7 +602,7 @@ def daily_done_days(uid):
 
 def unit_progress(uid, st):
     """지금 교재 장마다 {key,title,pdf_page,pages,seen,correct,done}."""
-    book = textbook.current_book()
+    book = textbook.main_book(uid)
     if not book:
         return None, []
     units = daily.book_units(book)
@@ -2394,7 +2394,7 @@ def hq_exam_start(body: ExamStartBody, user=Depends(need_player)):
     rows = ledger(uid)
     if exam_passed(rows, target):
         _err(400, "already")
-    book = textbook.current_book()
+    book = textbook.main_book(uid)
     if not book:
         _err(400, "no_questions")
     spec = exam_spec(st)
@@ -2641,7 +2641,7 @@ def supply_start(body: ExamStartBody, user=Depends(need_player)):
     done = supply_today(rows)
     if spec["day_max"] and done >= spec["day_max"]:
         _err(400, "supply_day_max", n=spec["day_max"])
-    book = textbook.current_book()
+    book = textbook.main_book(uid)
     if not book:
         _err(400, "no_questions")
     now = _now()

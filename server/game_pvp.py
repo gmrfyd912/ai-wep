@@ -289,7 +289,7 @@ class LangBody(BaseModel):
 def morale_start(body: LangBody, user=Depends(need_player)):
     uid = user["id"]
     lang = daily._lang(body.lang)
-    book = textbook.current_book()
+    book = textbook.main_book(uid)
     if not book:
         _err(400, "no_questions")
     rows = game.ledger(uid)

@@ -1736,6 +1736,8 @@ export type BoardWrong = {
 };
 export type StudyBoard = {
   book: { id: string; title: string } | null;
+  /** 볼 수 있는 교재 (두 권 이상이면 고르기) */
+  books?: BookBrief[];
   hidden?: boolean;
   rows: BoardRow[];
   me: BoardRow | null;
@@ -1774,10 +1776,10 @@ export type BoardStaff = {
   /** 기간 안 돌발 OX 를 놓친 교육생 (놓친 수 / 낸 수) */
   live_missed?: { user_id: string; name: string; missed: number; total: number }[];
 };
-export const getStudyBoard = (q: { course: string; period: RankPeriod; sort: BoardSort; lang: string }) =>
+export const getStudyBoard = (q: { course: string; period: RankPeriod; sort: BoardSort; lang: string; book_id?: string }) =>
   request<StudyBoard>(`/study-board?${new URLSearchParams(q).toString()}`, {}, BOARD_TIMEOUT);
-export const getStudyBoardUser = (userId: string, period: RankPeriod) =>
-  request<{ units: BoardUnit[] }>(`/study-board/user/${userId}?period=${period}`, {}, BOARD_TIMEOUT);
+export const getStudyBoardUser = (userId: string, period: RankPeriod, bookId = "") =>
+  request<{ units: BoardUnit[] }>(`/study-board/user/${userId}?period=${period}&book_id=${bookId}`, {}, BOARD_TIMEOUT);
 
 
 // ---- 월요일 인사말: 지난주 결산 ----
@@ -1895,6 +1897,10 @@ export type LiveBankItem = {
 };
 export type LiveSetup = {
   courses: Course[];
+  /** 고른 반 (반 교재·장 목록의 기준) */
+  course_id?: string;
+  /** 그 반 교재 목록 (두 권 이상이면 고르기) */
+  books?: BookBrief[];
   book: { id: string; title: string } | null;
   units: { unit_key: string; title: string; ox: number }[];
   seconds: number[];
@@ -1917,11 +1923,13 @@ export type LiveHistoryItem = {
 };
 const post = <T>(path: string, body: unknown = {}, timeout = 30000) =>
   request<T>(path, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(body) }, timeout);
-export const getLiveSetup = () => request<LiveSetup>("/live/setup");
-export const pickLive = (body: { course_id: string; unit_key: string; exclude: string[]; make?: boolean }) =>
+export const getLiveSetup = (courseId = "", bookId = "") =>
+  request<LiveSetup>(`/live/setup?${new URLSearchParams({ course_id: courseId, book_id: bookId }).toString()}`);
+export const pickLive = (body: { course_id: string; book_id?: string; unit_key: string; exclude: string[]; make?: boolean }) =>
   post<{ question: LiveBankItem | null; left?: number; made?: boolean; can_make?: boolean }>("/live/pick", body, 90000);
-export const getLiveBank = (unitKey: string) => request<{ items: LiveBankItem[] }>(`/live/bank?unit_key=${encodeURIComponent(unitKey)}`);
-export const startLive = (body: { course_id: string; question_id?: string; text?: string; answer?: number; seconds: number }) =>
+export const getLiveBank = (unitKey: string, courseId = "", bookId = "") =>
+  request<{ items: LiveBankItem[] }>(`/live/bank?${new URLSearchParams({ unit_key: unitKey, course_id: courseId, book_id: bookId }).toString()}`);
+export const startLive = (body: { course_id: string; book_id?: string; question_id?: string; text?: string; answer?: number; seconds: number }) =>
   post<{ quiz: LiveTeacher }>("/live/start", body);
 export const getLiveStatus = (id: string) => request<{ quiz: LiveTeacher }>(`/live/status/${id}`, {}, 8000);
 export const endLive = (id: string) => post<{ quiz: LiveTeacher }>(`/live/end/${id}`);
