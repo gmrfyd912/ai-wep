@@ -8,7 +8,7 @@ from . import laser_height, marker as mk
 from . import edges, measure, photo_check, rectify, review_image, roboflow_client, visualize
 from .config import Config
 
-ENGINE_VERSION = "0.5.0"
+ENGINE_VERSION = "0.5.1"
 
 
 def _is_bead(cls, cfg):
@@ -127,8 +127,24 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
                 retry, crop_retry = None, "failed"
             if crop_retry == "found":
                 predictions = retry
+        laser_retry = None  # None: 안 함, found / not_found / failed
+        if not _has_bead(predictions, cfg) and laser_height.has_laser(img):
+            # 레이저 사진: AI가 레이저 비친 비드를 배운 적이 없어 놓칠 수 있다 → 초록 선을 지운 사진으로 한 번 더
+            # (윤곽만 이 사진에서 받고, 높이는 아래에서 원래 사진으로 잰다)
+            try:
+                clean = laser_height.remove_laser(img)
+                retry = roboflow_client.predict(clean, cfg)
+                if not _has_bead(retry, cfg) and cfg.crop_retry:
+                    retry = _predict_crop(clean, corners, cfg) or retry
+                laser_retry = "found" if _has_bead(retry, cfg) else "not_found"
+                if laser_retry == "found":
+                    predictions = retry
+            except Exception:  # noqa: BLE001 (다시 묻기 실패는 원래 결과 유지)
+                laser_retry = "failed"
+    else:
+        laser_retry = None
     step("measure")
-    res["detections"] = {"crop_retry": crop_retry, "classes": sorted({p["class"] for p in predictions}),
+    res["detections"] = {"crop_retry": crop_retry, "laser_retry": laser_retry, "classes": sorted({p["class"] for p in predictions}),
                          # AI가 찾은 상자 (원본 px, 왼쪽 위 x·y + 폭·높이): 학습용 사진 받기의 라벨
                          "boxes": [_box_of(p) for p in predictions]}
     predictions = [p for p in predictions if not any(k in p["class"].lower() for k in cfg.ignore_class_keywords)]
