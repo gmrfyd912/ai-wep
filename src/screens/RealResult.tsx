@@ -12,7 +12,7 @@ import { AppButton, Body, Card, Chips, Screen, SectionTitle } from "@/components
 import { ZoomImage } from "@/components/ZoomImage";
 import { getSubmission, heightMeasured, listStudentSubmissions, listSubmissions, statusKey, type PhotoCheck, type ScoreInfo, type Submission, type SubmissionListItem } from "@/lib/api";
 import { AiReport } from "@/screens/AiReport";
-import { Cumulative, RecordLegend, RecordRow, groupOf } from "@/screens/Cumulative";
+import { Cumulative, RecordLegend, RecordRow } from "@/screens/Cumulative";
 import { ResultCharts } from "@/screens/ResultCharts";
 import { ResultSocial } from "@/screens/ResultSocial";
 import { useGuide } from "@/lib/guide";
@@ -292,26 +292,50 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
   );
 }
 
-/** 결과 화면 아래: 같은 용접법·자세의 누적 분석 + 지난 분석 목록 (첫 업로드부터 지금까지) */
+/** 결과 화면 아래: 누적 분석 + 지난 분석 목록. 기본은 올린 분석 전체, 공정·자세로 좁혀 볼 수 있음 */
 function History({ data, history }: { data: Submission; history: SubmissionListItem[] | null }) {
   const { t } = useTranslation();
+  const [proc, setProc] = useState("");
+  const [pos, setPos] = useState("");
   if (history == null) return <ActivityIndicator color={colors.primary} />;
-  const group = groupOf(data, t("work_pipe"));
-  const same = history
-    .filter((r) => groupOf(r, t("work_pipe")) === group)
-    .sort((a, b) => a.created_at.localeCompare(b.created_at));
-  const ok = same.filter((r) => r.status === "ok");
+  const all = [...history].sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const uniq = (f: (r: SubmissionListItem) => string | null) =>
+    [...new Set(all.map(f).filter((v): v is string => !!v))].sort();
+  const procs = uniq((r) => r.process);
+  const poss = uniq((r) => r.position);
+  const shown = all.filter((r) => (!proc || r.process === proc) && (!pos || r.position === pos));
+  const ok = shown.filter((r) => r.status === "ok");
+  const group = [proc, pos].filter(Boolean).join(" · ") || t("cum_all");
+  const filtered = !!(proc || pos);
+  const chipRow = (label: string, values: string[], value: string, set: (v: string) => void) =>
+    values.length > 1 || value ? (
+      <View style={{ gap: 4 }}>
+        <Text style={styles.filterLabel}>{label}</Text>
+        <Chips<string>
+          options={[{ value: "", label: t("cum_all") }, ...values.map((v) => ({ value: v, label: v }))]}
+          value={value}
+          onChange={set}
+        />
+      </View>
+    ) : null;
+  const filter =
+    procs.length > 1 || poss.length > 1 || filtered ? (
+      <View style={{ gap: space.sm, marginBottom: space.sm }}>
+        {chipRow(t("cum_filterProcess"), procs, proc, setProc)}
+        {chipRow(t("cum_filterPosition"), poss, pos, setPos)}
+      </View>
+    ) : null;
+  const showCum = ok.length > 0 || filtered;
   return (
     <>
-      {data.status === "ok" && ok.some((r) => r.id === data.id) ? (
-        <Cumulative rows={ok} currentId={data.id} group={group} />
-      ) : null}
-      {same.length ? (
+      {showCum ? <Cumulative rows={ok} currentId={data.id} group={group} filter={filter} /> : null}
+      {shown.length ? (
         <>
           <SectionTitle>{t("cum_pastTitle", { group })}</SectionTitle>
+          {!showCum && filter ? <Card>{filter}</Card> : null}
           <RecordLegend />
-          {[...same].reverse().map((r) => (
-            <RecordRow key={r.id} r={r} current={r.id === data.id} showInfo={false} />
+          {[...shown].reverse().map((r) => (
+            <RecordRow key={r.id} r={r} current={r.id === data.id} showInfo />
           ))}
         </>
       ) : null}
@@ -386,6 +410,7 @@ function PhotoCheckCard({ check, onRetake }: { check?: PhotoCheck; onRetake?: ()
 }
 
 const styles = StyleSheet.create({
+  filterLabel: { color: colors.muted, fontSize: 13, fontWeight: "700" },
   sampleCard: { gap: space.sm, backgroundColor: "#EAF7F0", borderColor: "#2F9E6B", borderWidth: 1 },
   sampleTitle: { color: "#1F7A50", fontSize: 16, fontWeight: "800" },
   evalBox: {
