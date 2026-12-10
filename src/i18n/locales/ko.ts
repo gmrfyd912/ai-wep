@@ -4819,6 +4819,14 @@ const ko = {
   ot_reasonQuiz: "문제·정답 쪽",
   ot_reasonManual: "직접 뺀 쪽",
   auth_err_qb_bad_pages: "쪽 번호를 다시 확인해 주세요 (예: 45, 120-125).",
+  theory_pickBook: "교재 고르기 (이 과정 교재)",
+  cb_title: "이 과정 교재",
+  cb_hint: "이 과정 교육생이 볼 교재를 고르세요. 여러 권 고르면 교재 보기에서 바꿔 볼 수 있고, 매일 문제는 고른 교재들에서 고르게 섞여 나와요. 아무것도 안 고르면 ★ 기본 교재를 써요.",
+  cb_noBooks: "준비된 교재가 없어요. 교재 관리에서 먼저 올려 주세요.",
+  cb_usingDefault: "지금: ★ 기본 교재({{title}})를 써요",
+  cb_usingPicked: "지금: 고른 교재 {{n}}권을 써요 (숫자 = 보이는 순서)",
+  auth_err_tb_bad_book: "고를 수 없는 교재가 있어요. 준비가 끝난 교재만 고를 수 있어요.",
+  auth_err_tb_need_sql: "서버 준비가 아직이에요. Supabase에서 step52 SQL을 먼저 실행해 주세요.",
 } as const;
 
 export default ko;

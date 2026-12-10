@@ -164,6 +164,15 @@ A4에 '실제 크기(100%)'로 인쇄하고 100mm 눈금선으로 인쇄 크기�
 - 한 바퀴: 매일 문제는 받은 적 있는 문제를 은행을 다 돌 때까지 다시 안 내고(글이 같은 문제는 하나로 봄), 다 돌면 가장 오래전에 받은 문제부터. 웰디 대화 문제는 웰디·매일 문제로 받은 적 없는 문제 먼저, 돌발 OX 은행 고르기는 그 반에 낸 적 없는 문제 먼저(다 냈으면 가장 오래전 것).
 - 흐름 시험: `python -m tests.quizscope_check`
 
+## 과정별 교재 (textbook.py, 2026-12-10)
+
+- 과정마다 교재를 여러 권 고른다(`course_textbooks`, `supabase/step52-course-textbooks.sql`). 고르지 않은 과정은 ★ 기본 교재(`is_current`). SQL 전에는 모두 기본 교재.
+- 볼 교재: 교육생·교사 = 자기 과정 교재 합집합(고르지 않은 과정이 있으면 기본 교재도), 관리자·행정 = 준비된 교재 모두. `textbook.books_for(user)`, `book_for(user, book_id)`(마지막으로 보던 교재), `books_for_courses(ids)`.
+- `GET /textbook?book_id=` → 그 교재 + `books`(볼 수 있는 교재 목록). 쪽 그림은 볼 수 있는 교재만. `GET/PUT /manage/courses/{id}/textbooks` {book_ids}(과정 관리 권한).
+- 매일 문제: `daily.pick_multi` 종류별 개수를 교재마다 돌아가며 나눔(날마다 시작 교재 바꿈), 모자라면 다른 교재에서. 웰디: `tutor.pick_book` 보던 교재(`book_id`) → 한 권이면 그것 → 질문 낱말이 가장 잘 맞는 교재. 대답에 `book_title`.
+- 돌발 OX: `/live/setup?course_id=&book_id=` 그 반 교재 목록(`books`)·장, `/live/pick`·`/live/start` `book_id`, `/live/bank?course_id=&book_id=`. 학습 보드: `/study-board?book_id=` + `books`(반을 고르면 그 반 첫 교재). 이론 시험 새로 만들 때 기본 교재 = 그 반 첫 교재(교재 목록에 `in_course`). '웰디의 조선소' 문제·장 진도 = `textbook.main_book(uid)`(자기 과정 첫 교재). 수업 중 OX 저장 = 그 반 첫 교재. 받아쓰기 용어 = 준비된 교재 목차 모두.
+- 시험: `python -m tests.coursebooks_check`
+
 ## 디자인 3단계: 교육생 홈 (home.py)
 
 - `GET /home`: 교육생 홈에 필요한 값을 한 번에 돌려준다. 칸마다 따로(동시에) 계산하고, 한 칸이 실패해도 나머지는 보여 준다(그 칸은 `null`).

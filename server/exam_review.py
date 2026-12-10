@@ -109,10 +109,10 @@ def exam_review(exam, now=None):
     units = weak_units(exam, _exam_qs(exam["id"]), rows)
     until = at + timedelta(days=REVIEW_DAYS)
     import textbook
-    book = textbook.current_book() or {}
+    same = exam.get("book_id") in {b["id"] for b in textbook.books_for_courses([exam.get("course_id")])}
     return {"units": units, "until": until.isoformat(), "taken": len(_taken(rows)), "min": MIN_TAKERS,
-            "active": bool(units) and (now or _utc()) <= until and exam.get("book_id") == book.get("id"),
-            "same_book": exam.get("book_id") == book.get("id")}
+            "active": bool(units) and (now or _utc()) <= until and same,
+            "same_book": same}
 
 
 def focus_for(user_id, book_id, now=None):

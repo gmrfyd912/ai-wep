@@ -4806,6 +4806,14 @@ const id: Translation = {
   ot_reasonQuiz: "Halaman soal atau jawaban",
   ot_reasonManual: "Halaman yang Anda keluarkan",
   auth_err_qb_bad_pages: "Periksa nomor halaman (mis. 45, 120-125).",
+  theory_pickBook: "Pilih buku (kursus ini)",
+  cb_title: "Buku kursus ini",
+  cb_hint: "Pilih buku yang dilihat peserta kursus ini. Jika lebih dari satu, bisa diganti di tampilan buku, dan soal harian dicampur merata dari buku-buku itu. Jika tidak ada yang dipilih, buku utama ★ dipakai.",
+  cb_noBooks: "Belum ada buku yang siap. Unggah dulu di pengelolaan buku.",
+  cb_usingDefault: "Sekarang: memakai buku utama ★ ({{title}})",
+  cb_usingPicked: "Sekarang: memakai {{n}} buku pilihan (angka = urutan tampil)",
+  auth_err_tb_bad_book: "Ada buku yang tidak bisa dipilih. Hanya buku yang siap yang bisa dipilih.",
+  auth_err_tb_need_sql: "Server belum siap. Jalankan SQL step52 di Supabase dulu.",
 };
 
 export default id;

@@ -1191,10 +1191,13 @@ export type TocPart = {
   total?: number;
 };
 export type TextbookInfo = { id: string; title: string; pages: number; page_offset: number };
+/** 볼 수 있는 교재 (과정별 교재: 여러 권이면 위에서 바꿔 봄) */
+export type BookBrief = { id: string; title: string; is_current: boolean };
 export type MyTextbook =
-  | { book: null }
+  | { book: null; books?: BookBrief[] }
   | {
       book: TextbookInfo;
+      books?: BookBrief[];
       can_view: boolean;
       last_page: number | null;
       done_count: number;
@@ -1204,7 +1207,8 @@ export type MyTextbook =
     };
 export type TextbookPage = { page: number; url: string | null; key: string; width: number; height: number };
 
-export const getMyTextbook = () => request<MyTextbook>("/textbook", {}, BOARD_TIMEOUT);
+export const getMyTextbook = (bookId?: string) =>
+  request<MyTextbook>(bookId ? `/textbook?book_id=${encodeURIComponent(bookId)}` : "/textbook", {}, BOARD_TIMEOUT);
 export const getTextbookPages = (bookId: string, start: number, end: number) =>
   request<{ items: TextbookPage[] }>(`/textbook/pages?book_id=${bookId}&start=${start}&end=${end}`, {}, BOARD_TIMEOUT);
 /** 다 본 쪽(넘긴 쪽)과 마지막으로 보던 쪽 */
@@ -1215,10 +1219,15 @@ export const saveTextbookProgress = (bookId: string, done: number[], last: numbe
   return p;
 };
 /** 진도 저장이 끝난 뒤에 내 교재 정보를 받는다 (교재 보기에서 막 돌아왔을 때 진도가 늦게 보이지 않게) */
-export const getMyTextbookAfterSave = async () => {
+export const getMyTextbookAfterSave = async (bookId?: string) => {
   await progressSaving;
-  return getMyTextbook();
+  return getMyTextbook(bookId);
 };
+/** 과정별 교재: picked 가 비면 ★ 기본 교재를 씀 */
+export type CourseBooks = { picked: string[]; books: BookBrief[] };
+export const getCourseBooks = (courseId: string) => request<CourseBooks>(`/manage/courses/${courseId}/textbooks`, {}, BOARD_TIMEOUT);
+export const saveCourseBooks = (courseId: string, bookIds: string[]) =>
+  request<CourseBooks>(`/manage/courses/${courseId}/textbooks`, json("PUT", { book_ids: bookIds }), BOARD_TIMEOUT);
 
 export type AdminTextbook = {
   id: string;
@@ -1474,6 +1483,8 @@ export type TutorReply = {
   /** 대화 중 문제 (OX·객관식·단답형) */
   quiz: DailyItem | null;
   book_id: string | null;
+  /** 찾은 교재 이름 (교재가 여러 권일 때 쪽 앞에 붙여 보여 줌) */
+  book_title?: string;
   /** 오늘 남은 질문 수 (교육생만) */
   left: number | null;
   /** 전에 누가 한 같은 질문의 저장된 답 (AI 안 씀) */
@@ -1490,10 +1501,11 @@ export const askTutor = (
   page?: number,
   lastPages: number[] | null = null,
   seenPage: number | null = null,
+  bookId: string | null = null,
 ) =>
   request<TutorReply>(
     "/tutor/ask",
-    json("POST", { text, lang, history, page: page ?? null, last_pages: lastPages, seen_page: seenPage }),
+    json("POST", { text, lang, history, page: page ?? null, last_pages: lastPages, seen_page: seenPage, book_id: bookId }),
     AI_TIMEOUT,
   );
 export type TutorEvent = { t: "delta"; text: string } | { t: "status"; key: string };
@@ -1508,6 +1520,7 @@ export async function askTutorStream(
   onEvent: (e: TutorEvent) => void,
   seenPage: number | null = null,
   ctrl: AbortController = new AbortController(),
+  bookId: string | null = null,
 ): Promise<TutorReply> {
   const started = Date.now();
   let timer = setTimeout(() => ctrl.abort(), AI_TIMEOUT);
@@ -1520,7 +1533,7 @@ export async function askTutorStream(
     res = await fetch(`${API_URL}/tutor/ask/stream`, {
       method: "POST",
       headers: { ...authHeaders(), "Content-Type": "application/json", Accept: "text/event-stream" },
-      body: JSON.stringify({ text, lang, history, page: page ?? null, last_pages: lastPages, seen_page: seenPage }),
+      body: JSON.stringify({ text, lang, history, page: page ?? null, last_pages: lastPages, seen_page: seenPage, book_id: bookId }),
       signal: ctrl.signal,
     });
   } catch (e) {
@@ -1534,7 +1547,7 @@ export async function askTutorStream(
   }
   if (res.status === 404 || res.status === 405) {
     clearTimeout(timer);
-    return askTutor(text, lang, history, page, lastPages, seenPage); // 아직 예전 서버
+    return askTutor(text, lang, history, page, lastPages, seenPage, bookId); // 아직 예전 서버
   }
   if (!res.ok) {
     clearTimeout(timer);
@@ -1723,6 +1736,8 @@ export type BoardWrong = {
 };
 export type StudyBoard = {
   book: { id: string; title: string } | null;
+  /** 볼 수 있는 교재 (두 권 이상이면 고르기) */
+  books?: BookBrief[];
   hidden?: boolean;
   rows: BoardRow[];
   me: BoardRow | null;
@@ -1761,10 +1776,10 @@ export type BoardStaff = {
   /** 기간 안 돌발 OX 를 놓친 교육생 (놓친 수 / 낸 수) */
   live_missed?: { user_id: string; name: string; missed: number; total: number }[];
 };
-export const getStudyBoard = (q: { course: string; period: RankPeriod; sort: BoardSort; lang: string }) =>
+export const getStudyBoard = (q: { course: string; period: RankPeriod; sort: BoardSort; lang: string; book_id?: string }) =>
   request<StudyBoard>(`/study-board?${new URLSearchParams(q).toString()}`, {}, BOARD_TIMEOUT);
-export const getStudyBoardUser = (userId: string, period: RankPeriod) =>
-  request<{ units: BoardUnit[] }>(`/study-board/user/${userId}?period=${period}`, {}, BOARD_TIMEOUT);
+export const getStudyBoardUser = (userId: string, period: RankPeriod, bookId = "") =>
+  request<{ units: BoardUnit[] }>(`/study-board/user/${userId}?period=${period}&book_id=${bookId}`, {}, BOARD_TIMEOUT);
 
 
 // ---- 월요일 인사말: 지난주 결산 ----
@@ -1882,6 +1897,10 @@ export type LiveBankItem = {
 };
 export type LiveSetup = {
   courses: Course[];
+  /** 고른 반 (반 교재·장 목록의 기준) */
+  course_id?: string;
+  /** 그 반 교재 목록 (두 권 이상이면 고르기) */
+  books?: BookBrief[];
   book: { id: string; title: string } | null;
   units: { unit_key: string; title: string; ox: number }[];
   seconds: number[];
@@ -1904,11 +1923,13 @@ export type LiveHistoryItem = {
 };
 const post = <T>(path: string, body: unknown = {}, timeout = 30000) =>
   request<T>(path, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(body) }, timeout);
-export const getLiveSetup = () => request<LiveSetup>("/live/setup");
-export const pickLive = (body: { course_id: string; unit_key: string; exclude: string[]; make?: boolean }) =>
+export const getLiveSetup = (courseId = "", bookId = "") =>
+  request<LiveSetup>(`/live/setup?${new URLSearchParams({ course_id: courseId, book_id: bookId }).toString()}`);
+export const pickLive = (body: { course_id: string; book_id?: string; unit_key: string; exclude: string[]; make?: boolean }) =>
   post<{ question: LiveBankItem | null; left?: number; made?: boolean; can_make?: boolean }>("/live/pick", body, 90000);
-export const getLiveBank = (unitKey: string) => request<{ items: LiveBankItem[] }>(`/live/bank?unit_key=${encodeURIComponent(unitKey)}`);
-export const startLive = (body: { course_id: string; question_id?: string; text?: string; answer?: number; seconds: number }) =>
+export const getLiveBank = (unitKey: string, courseId = "", bookId = "") =>
+  request<{ items: LiveBankItem[] }>(`/live/bank?${new URLSearchParams({ unit_key: unitKey, course_id: courseId, book_id: bookId }).toString()}`);
+export const startLive = (body: { course_id: string; book_id?: string; question_id?: string; text?: string; answer?: number; seconds: number }) =>
   post<{ quiz: LiveTeacher }>("/live/start", body);
 export const getLiveStatus = (id: string) => request<{ quiz: LiveTeacher }>(`/live/status/${id}`, {}, 8000);
 export const endLive = (id: string) => post<{ quiz: LiveTeacher }>(`/live/end/${id}`);

@@ -4806,6 +4806,14 @@ const fil: Translation = {
   ot_reasonQuiz: "Pahina ng tanong o sagot",
   ot_reasonManual: "Pahinang inalis mo",
   auth_err_qb_bad_pages: "Suriin ang mga numero ng pahina (hal. 45, 120-125).",
+  theory_pickBook: "Pumili ng aklat (ng kursong ito)",
+  cb_title: "Mga aklat ng kursong ito",
+  cb_hint: "Piliin ang mga aklat na makikita ng mga trainee sa kursong ito. Kung marami, mapapalitan sa textbook view, at pantay na hahaluin ang mga pang-araw-araw na tanong mula sa mga ito. Kung walang pinili, gagamitin ang ★ default na aklat.",
+  cb_noBooks: "Wala pang handang aklat. Mag-upload muna sa pamamahala ng aklat.",
+  cb_usingDefault: "Ngayon: ginagamit ang ★ default na aklat ({{title}})",
+  cb_usingPicked: "Ngayon: ginagamit ang {{n}} piniling aklat (numero = ayos ng pagpapakita)",
+  auth_err_tb_bad_book: "May aklat na hindi mapipili. Mga handang aklat lang ang mapipili.",
+  auth_err_tb_need_sql: "Hindi pa handa ang server. Patakbuhin muna ang step52 SQL sa Supabase.",
 };
 
 export default fil;

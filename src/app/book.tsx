@@ -83,7 +83,7 @@ export default function BookViewer() {
           meta: { id: b.id, title: b.title, pages: b.processed || b.pages, offset: b.page_offset, toc: b.toc },
           done: [] as number[],
         }))
-      : getMyTextbook().then((d) => {
+      : getMyTextbook(params.id).then((d) => {
           if (!d.book || d.book.id !== params.id || !d.can_view) throw new Error("hidden");
           return {
             meta: { id: d.book.id, title: d.book.title, pages: d.book.pages, offset: d.book.page_offset, toc: d.toc },
@@ -249,7 +249,7 @@ export default function BookViewer() {
             <View style={{ flexDirection: "row", alignItems: "center" }}>
               {preview ? null : (
                 <Pressable
-                  onPress={() => router.push(`/tutor?page=${pageNo}`)}
+                  onPress={() => router.push(`/tutor?page=${pageNo}&book=${params.id}`)}
                   hitSlop={12}
                   style={{ paddingHorizontal: space.sm }}
                   accessibilityLabel={t("tutor_askHere")}

@@ -113,11 +113,15 @@ def ready_books():
     return store.select("textbooks", {"status": "eq.ready", "select": textbook.SELECT, "order": "created_at.desc"})
 
 
-def books_out(books):
+def books_out(books, course_id=None):
+    """교재 목록 (반을 주면 그 반 교재가 앞에, in_course 표시)."""
+    mine = [b["id"] for b in textbook.books_for_courses([course_id])] if course_id else []
+    books = sorted(books, key=lambda b: mine.index(b["id"]) if b["id"] in mine else len(mine))
     out = []
     for b in books:
         units = [{"key": k, "title": t, "start": s, "end": e} for k, t, s, e in daily.book_units(b)]
-        out.append({"id": b["id"], "title": b.get("title") or "", "is_current": bool(b.get("is_current")), "units": units})
+        out.append({"id": b["id"], "title": b.get("title") or "", "is_current": bool(b.get("is_current")),
+                    "in_course": b["id"] in mine, "units": units})
     return out
 
 
@@ -246,7 +250,8 @@ def _clean_body(body: ExamBody, course_id, cur=None):
 
 
 def _default_row(course_id, title, item_id, user_id):
-    cur = textbook.current_book()
+    books = textbook.books_for_courses([course_id])  # 이 반 교재 맨 앞 (안 골랐으면 ★ 기본 교재)
+    cur = books[0] if books else None
     units = []
     if cur:
         units = [{"key": k, "title": t[:300], "start": s, "end": e} for k, t, s, e in daily.book_units(cur)]
@@ -763,7 +768,7 @@ def course_exams(cid: str, user=Depends(accounts.current_user)):
         "can_grade": grade,
         "exams": [_summary(e, qmap.get(e["id"], []), items) for e in exams],
         "theory_items": [{"id": i["id"], "name": i["name"], "weight": i["weight"]} for i in items.values() if i["kind"] == "theory"],
-        "books": books_out(ready_books()) if grade else [],
+        "books": books_out(ready_books(), course["id"]) if grade else [],
         "defaults": {"counts": DEFAULT_COUNTS, "points": DEFAULT_POINTS, "difficulty": DEFAULT_DIFF, "minutes": 60,
                      "pass_score": 60, "bank_percent": 20},
     }

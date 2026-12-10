@@ -620,12 +620,90 @@ def can_view(user, book):
     return bool(book) and (user["role"] != "student" or bool(book.get("show_students")))
 
 
+# ---- 과정별 교재 (박사 요청 2026-12-10) ----
+# 과정마다 교재를 여러 권 고를 수 있다 (course_textbooks). 고르지 않은 과정은 ★ 기본 교재(is_current).
+# 교육생·교사 = 자기 과정들의 교재 (고르지 않은 과정이 하나라도 있거나 과정이 없으면 기본 교재도), 관리자·행정 = 준비된 교재 모두.
+
+def _course_links(course_ids):
+    if not course_ids:
+        return []
+    try:
+        return store.select("course_textbooks", {"course_id": f"in.({','.join(course_ids)})",
+                                                 "select": "course_id,book_id,sort", "order": "sort.asc"})
+    except Exception:  # noqa: BLE001  (step52 SQL 전: 표가 없음 → 모두 기본 교재)
+        return []
+
+
+def _ready_books(ids):
+    if not ids:
+        return []
+    rows = {b["id"]: b for b in store.select("textbooks", {"id": f"in.({','.join(ids)})", "status": "eq.ready", "select": SELECT})}
+    return [rows[i] for i in ids if i in rows]
+
+
+def books_for_courses(course_ids):
+    """과정들 → 쓸 교재 목록 (순서: 과정에서 고른 순서, 기본 교재가 끼면 맨 앞)."""
+    course_ids = [c for c in course_ids if c]
+    links = _course_links(course_ids)
+    ids = list(dict.fromkeys(r["book_id"] for r in links))
+    books = _ready_books(ids)
+    need_default = not course_ids or any(c not in {r["course_id"] for r in links} for c in course_ids) or not books
+    cur = current_book() if need_default else None
+    if cur and all(b["id"] != cur["id"] for b in books):
+        books.insert(0, cur)
+    return books
+
+
+def books_for(user):
+    """이 사용자가 볼 교재 목록."""
+    if user["role"] in ("admin", "staff"):
+        rows = store.select("textbooks", {"status": "eq.ready", "select": SELECT, "order": "created_at.asc"})
+        return sorted(rows, key=lambda b: not b.get("is_current"))
+    import manage
+    return books_for_courses(sorted(manage.course_ids_of(user["id"])))
+
+
+def main_book(uid):
+    """이 사람의 '대표 교재' 하나: 자기 과정 교재 맨 앞 (과정·교재가 없으면 ★ 기본 교재).
+    '웰디의 조선소'처럼 장 진도를 한 교재로 세는 곳에서 쓴다."""
+    import manage
+    books = books_for_courses(sorted(manage.course_ids_of(uid))) if uid else []
+    return books[0] if books else current_book()
+
+
+def book_for(user, book_id=None, books=None):
+    """보여 줄 교재 하나 → (교재 또는 None, 교재 목록). book_id 를 주면 그 교재(볼 수 있을 때만),
+    아니면 마지막으로 보던 교재, 그것도 없으면 목록 맨 앞."""
+    books = books_for(user) if books is None else books
+    if not books:
+        return None, []
+    if book_id:
+        hit = next((b for b in books if b["id"] == book_id), None)
+        if hit:
+            return hit, books
+    if len(books) > 1:
+        try:
+            last = store.select("textbook_last", {"user_id": f"eq.{user['id']}", "book_id": f"in.({','.join(b['id'] for b in books)})",
+                                                  "select": "book_id,updated_at", "order": "updated_at.desc", "limit": "1"})
+        except Exception:  # noqa: BLE001
+            last = []
+        if last:
+            hit = next((b for b in books if b["id"] == last[0]["book_id"]), None)
+            if hit:
+                return hit, books
+    return books[0], books
+
+
+def books_brief(books):
+    return [{"id": b["id"], "title": b.get("title") or "", "is_current": bool(b.get("is_current"))} for b in books]
+
+
 @router.get("/textbook")
-def my_textbook(user=Depends(accounts.current_user)):
-    """지금 쓰는 교재 + 목차 + 내 진도. 교재가 없으면 book=null."""
-    book = current_book()
+def my_textbook(book_id: str = "", user=Depends(accounts.current_user)):
+    """내 교재 (book_id 를 주면 그 교재) + 목차 + 내 진도 + 볼 수 있는 교재 목록. 교재가 없으면 book=null."""
+    book, books = book_for(user, book_id or None)
     if not book:
-        return {"book": None}
+        return {"book": None, "books": []}
     pages = book.get("pages") or 0
     offset = book.get("page_offset") or 0
     done = {r["page"] for r in store.select("textbook_progress", {
@@ -639,7 +717,58 @@ def my_textbook(user=Depends(accounts.current_user)):
         "done_count": len(done),
         "done_pages": sorted(done),
         "toc": toc_with_progress(toc, offset, pages, done),
+        "books": books_brief(books),
     }
+
+
+class CourseBooksBody(BaseModel):
+    book_ids: list[str]
+
+
+def _course_books_out(cid):
+    links = _course_links([cid])
+    picked = [r["book_id"] for r in links]
+    rows = store.select("textbooks", {"status": "eq.ready", "select": "id,title,is_current", "order": "created_at.asc"})
+    return {"picked": [i for i in picked if any(r["id"] == i for r in rows)],
+            "books": [{"id": r["id"], "title": r.get("title") or "", "is_current": bool(r.get("is_current"))} for r in rows]}
+
+
+@router.get("/manage/courses/{cid}/textbooks")
+def get_course_books(cid: str, user=Depends(accounts.current_user)):
+    """과정의 교재 (picked 가 비면 ★ 기본 교재를 씀) + 고를 수 있는 교재."""
+    import manage
+    manage.need_courses(user)
+    manage._uuid(cid)
+    return _course_books_out(cid)
+
+
+@router.put("/manage/courses/{cid}/textbooks")
+def put_course_books(cid: str, body: CourseBooksBody, user=Depends(accounts.current_user)):
+    """과정의 교재 고르기 (순서대로). 빈 목록 = 기본 교재를 씀."""
+    import manage
+    manage.need_courses(user)
+    manage._uuid(cid)
+    if not store.select("courses", {"id": f"eq.{cid}", "select": "id"}):
+        _err(404, "not_found")
+    ids = list(dict.fromkeys(body.book_ids))[:20]
+    for i in ids:
+        try:
+            uuid.UUID(i)
+        except ValueError:
+            _err(400, "tb_bad_book")
+    ok = {b["id"] for b in _ready_books(ids)}
+    if any(i not in ok for i in ids):
+        _err(400, "tb_bad_book")
+    try:
+        store.delete("course_textbooks", {"course_id": f"eq.{cid}"})
+        if ids:
+            store.insert_rows("course_textbooks", [{"course_id": cid, "book_id": i, "sort": n} for n, i in enumerate(ids)],
+                              returning=False)
+    except Exception as e:  # noqa: BLE001
+        if "course_textbooks" in str(e) or "42P01" in str(e) or "PGRST205" in str(e):
+            _err(503, "tb_need_sql")
+        raise
+    return _course_books_out(cid)
 
 
 @router.get("/textbook/pages")
@@ -649,7 +778,7 @@ def textbook_pages(book_id: str, start: int = Query(..., ge=1), end: int = Query
     book = _get(book_id)
     if book.get("status") != "ready" and user["role"] != "admin":
         _err(404, "not_found")
-    if not (user["role"] == "admin" or (book.get("is_current") and can_view(user, book))):
+    if not (user["role"] == "admin" or (can_view(user, book) and any(b["id"] == book["id"] for b in books_for(user)))):
         _err(403, "forbidden")
     end = min(end, start + PAGES_PER_CALL - 1, book.get("pages") or 0)
     if end < start:

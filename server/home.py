@@ -30,11 +30,11 @@ def _safe(name, f):
 
 
 def _daily(user):
-    book = textbook.current_book()
-    if not book:
+    books = textbook.books_for(user)
+    if not books:
         return {"ready": False}
     day = daily.today()
-    s = daily.get_or_make_set(user, book, day)
+    s = daily.get_or_make_set(user, books, day)
     if not s:
         return {"ready": False}
     ids = s.get("question_ids") or []
@@ -67,7 +67,7 @@ def _dt(s):
 
 
 def _study(user):
-    book = textbook.current_book()
+    book, _ = textbook.book_for(user)  # 교재가 여러 권이면 마지막으로 보던 교재
     if not book:
         return None
     pages = book.get("pages") or 0

@@ -56,6 +56,8 @@ export function StudyBoardScreen() {
   const [data, setData] = useState<StudyBoard | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  /** 교재가 여러 권일 때 고른 교재 ("" = 서버가 고름: 고른 반 첫 교재·마지막으로 보던 교재) */
+  const [bookId, setBookId] = useState("");
   useRoleGuide("studyBoard", !!data?.book && !data.hidden);
   const req = useRef(0);
 
@@ -92,12 +94,12 @@ export function StudyBoardScreen() {
     const n = ++req.current;
     setFailed(false);
     setData(null);
-    getStudyBoard({ course, period: f.period, sort: f.sort, lang: i18n.language })
+    getStudyBoard({ course, period: f.period, sort: f.sort, lang: i18n.language, book_id: bookId })
       .then((r) => n === req.current && setData(r))
       .catch(() => n === req.current && setFailed(true));
     // 탭만 바꿀 때는 다시 받지 않는다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [course, f?.period, f?.sort, i18n.language]);
+  }, [course, f?.period, f?.sort, i18n.language, bookId]);
   useFocusEffect(load);
 
   const courseOptions = [
@@ -113,7 +115,10 @@ export function StudyBoardScreen() {
   ];
   const groups = f
     ? [
-        { key: "course", title: t("ranking_fCourse"), value: course, options: courseOptions, pick: (v: string) => change({ course: v }) },
+        { key: "course", title: t("ranking_fCourse"), value: course, options: courseOptions, pick: (v: string) => {
+            setBookId("");
+            change({ course: v });
+          } },
         { key: "period", title: t("ranking_fPeriod"), value: f.period, options: periodOptions, pick: (v: string) => change({ period: v as RankPeriod }) },
       ]
     : [];
@@ -151,6 +156,14 @@ export function StudyBoardScreen() {
       {!data && !failed && f ? <ActivityIndicator color={colors.primary} /> : null}
       {data && !data.book ? <Body muted>{t("sb_noBook")}</Body> : null}
       {data?.hidden ? <Body muted>{t("theory_hidden")}</Body> : null}
+
+      {data?.book && (data.books?.length ?? 0) > 1 ? (
+        <Chips
+          options={data.books!.map((b) => ({ value: b.id, label: b.title }))}
+          value={data.book.id}
+          onChange={setBookId}
+        />
+      ) : null}
 
       {data?.book && !data.hidden && f ? (
         <>
@@ -228,7 +241,7 @@ function SolveTab({ data, sort, period, onSort }: { data: StudyBoard; sort: Boar
       />
       {data.rows.length === 0 ? <Body muted>{t("sb_emptySolve")}</Body> : null}
       {data.rows.map((r) => (
-        <SolverRow key={r.user_id} r={r} me={r.user_id === user?.id} sort={sort} period={period} />
+        <SolverRow key={r.user_id} r={r} me={r.user_id === user?.id} sort={sort} period={period} bookId={data.book?.id ?? ""} />
       ))}
       {data.total > data.rows.length ? <Text style={styles.hint}>{t("ranking_top", { n: data.rows.length, total: data.total })}</Text> : null}
       <Text style={styles.hint}>{t("sb_ruleSolve")}</Text>
@@ -237,13 +250,13 @@ function SolveTab({ data, sort, period, onSort }: { data: StudyBoard; sort: Boar
   );
 }
 
-function SolverRow({ r, me, sort, period }: { r: BoardRow; me: boolean; sort: BoardSort; period: RankPeriod }) {
+function SolverRow({ r, me, sort, period, bookId }: { r: BoardRow; me: boolean; sort: BoardSort; period: RankPeriod; bookId: string }) {
   const { t } = useTranslation();
   const [units, setUnits] = useState<BoardUnit[] | null | "open">(null);
   const toggle = () => {
     if (units) return setUnits(null);
     setUnits("open");
-    getStudyBoardUser(r.user_id, period)
+    getStudyBoardUser(r.user_id, period, bookId)
       .then((d) => setUnits(d.units))
       .catch(() => setUnits(null));
   };

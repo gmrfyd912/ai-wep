@@ -518,15 +518,23 @@ def _need_teacher(user):
         _err(403, "forbidden")
 
 
+def _course_book(course_id, book_id=""):
+    """이 반 교재 중 하나 → (교재 또는 None, 반 교재 목록). book_id 가 반 교재가 아니면 맨 앞 교재."""
+    books = textbook.books_for_courses([course_id] if course_id else [])
+    hit = next((b for b in books if b["id"] == book_id), None) if book_id else None
+    return (hit or (books[0] if books else None)), books
+
+
 @router.get("/live/setup")
-def live_setup(user=Depends(accounts.current_user)):
-    """교사 돌발 OX 화면: 보낼 수 있는 반, 장 목록(장마다 OX 수), 반마다 지금 문제."""
+def live_setup(course_id: str = "", book_id: str = "", user=Depends(accounts.current_user)):
+    """교사 돌발 OX 화면: 보낼 수 있는 반, 그 반 교재 목록, 장 목록(장마다 OX 수), 반마다 지금 문제."""
     _need_teacher(user)
     if user["role"] == "admin":
         courses = store.select("courses", {"active": "eq.true", "select": "id,name", "order": "sort.asc,name.asc"})
     else:
         courses = accounts._courses_of(user["id"])
-    book = textbook.current_book()
+    cid = course_id if any(c["id"] == course_id for c in courses) else (courses[0]["id"] if courses else "")
+    book, books = _course_book(cid, book_id)
     units = []
     if book:
         counts = {}
@@ -542,7 +550,8 @@ def live_setup(user=Depends(accounts.current_user)):
                 _tick(quiz)
                 if quiz["phase"] != "ended":
                     live[c["id"]] = quiz["id"]
-    return {"courses": courses, "book": {"id": book["id"], "title": book.get("title") or ""} if book else None,
+    return {"courses": courses, "course_id": cid, "books": textbook.books_brief(books),
+            "book": {"id": book["id"], "title": book.get("title") or ""} if book else None,
             "units": units, "seconds": list(SECONDS), "default_seconds": DEFAULT_SECONDS, "live": live}
 
 
@@ -558,6 +567,7 @@ def _recent_ids(course_id):
 
 class PickBody(BaseModel):
     course_id: str
+    book_id: str = ""
     unit_key: str = ""
     exclude: list[str] = []
     make: bool = False      # 은행에 없으면 AI 로 새로 만들기
@@ -570,7 +580,7 @@ def live_pick(body: PickBody, user=Depends(accounts.current_user)):
     manage._uuid(body.course_id)
     if not _can_send(user, body.course_id):
         _err(404, "not_found")
-    book = textbook.current_book()
+    book, _ = _course_book(body.course_id, body.book_id)
     if not book:
         _err(400, "live_no_book")
     params = {"book_id": f"eq.{book['id']}", "kind": "eq.ox", "status": "eq.active", "select": daily.QSEL}
@@ -603,10 +613,14 @@ def _bank_view(q, book):
 
 
 @router.get("/live/bank")
-def live_bank(unit_key: str = "", user=Depends(accounts.current_user)):
-    """문제 은행 OX 목록 (교사가 직접 고르기)."""
+def live_bank(unit_key: str = "", course_id: str = "", book_id: str = "", user=Depends(accounts.current_user)):
+    """문제 은행 OX 목록 (교사가 직접 고르기). 반을 주면 그 반 교재 중에서."""
     _need_teacher(user)
-    book = textbook.current_book()
+    if course_id:
+        manage._uuid(course_id)
+        if not _can_send(user, course_id):
+            _err(404, "not_found")
+    book, _ = _course_book(course_id, book_id)
     if not book:
         return {"items": []}
     params = {"book_id": f"eq.{book['id']}", "kind": "eq.ox", "status": "eq.active", "select": daily.QSEL,
@@ -618,6 +632,7 @@ def live_bank(unit_key: str = "", user=Depends(accounts.current_user)):
 
 class StartBody(BaseModel):
     course_id: str
+    book_id: str = ""
     question_id: str = ""
     text: str = ""          # 교사가 직접 친 문장
     answer: int | None = None
@@ -633,13 +648,17 @@ def live_start(body: StartBody, user=Depends(accounts.current_user)):
         _err(404, "not_found")
     if body.seconds not in SECONDS:
         _err(400, "live_bad_seconds")
-    book = textbook.current_book()
+    book, books = _course_book(body.course_id, body.book_id)
     if body.question_id:
         manage._uuid(body.question_id)
         rows = store.select("quiz_questions", {"id": f"eq.{body.question_id}", "kind": "eq.ox", "select": daily.QSEL})
         if not rows:
             _err(404, "not_found")
         q = rows[0]
+        # 쪽 번호는 그 문제의 교재 기준 (반 교재가 여러 권일 때)
+        if q.get("book_id") and (not book or book["id"] != q["book_id"]):
+            book = next((b for b in books if b["id"] == q["book_id"]), None) or \
+                (store.select("textbooks", {"id": f"eq.{q['book_id']}", "select": textbook.SELECT}) or [book])[0]
     else:
         text = body.text.strip()
         if not text or body.answer not in (0, 1):

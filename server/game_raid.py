@@ -487,7 +487,7 @@ def train_start(body: TrainStart, user=Depends(need_player)):
     if _lv_of(mine, "trainhall") < 1:
         _err(400, "need_trainhall")
     game.need_idle(mine, "trainhall")
-    book = textbook.current_book()
+    book = textbook.main_book(uid)
     if not book:
         _err(400, "no_questions")
     rows = game.ledger(uid)

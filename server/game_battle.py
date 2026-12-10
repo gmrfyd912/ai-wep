@@ -453,7 +453,7 @@ def typhoon_start(body: LangBody, user=Depends(need_player)):
     rows = game.ledger(uid)
     if any(str(r.get("key", "")).startswith(f"typhoon:{_today()}") for r in rows):
         _err(400, "typhoon_done")
-    book = textbook.current_book()
+    book = textbook.main_book(uid)
     if not book:
         _err(400, "no_questions")
     with _lock(uid):
