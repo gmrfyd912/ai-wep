@@ -41,32 +41,53 @@ function useDateOf() {
   return (r: Row) => new Date(r.created_at).toLocaleDateString(i18n.language, { month: "numeric", day: "numeric" });
 }
 
-/** 결과 화면 아래: 같은 용접법·자세의 누적 분석 (④ 실력 추이 기본, ⑤ 결함 통계, ⑥ 이전 대비)
+/** 결과 화면 아래: 누적 분석 (기본 전체, 공정·자세로 좁혀 볼 수 있음) (④ 실력 추이 기본, ⑤ 결함 통계, ⑥ 이전 대비)
  * rows = 같은 용접법·자세의 성공한 분석 전체(오래된 → 최근), currentId = 지금 보고 있는 분석 */
-export function Cumulative({ rows, currentId, group }: { rows: Row[]; currentId: string; group: string }) {
+export function Cumulative({
+  rows,
+  currentId,
+  group,
+  filter,
+}: {
+  rows: Row[];
+  currentId: string;
+  group: string;
+  filter?: React.ReactNode;
+}) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>("trend");
-  const cur = Math.max(0, rows.findIndex((r) => r.id === currentId));
+  // idx = 지금 보는 분석의 위치 (고른 범위에 없으면 -1 → 주황 점 없음, 이전 대비는 마지막 두 개)
+  const idx = rows.findIndex((r) => r.id === currentId);
+  const cur = idx >= 0 ? idx : rows.length - 1;
   return (
     <>
       <SectionTitle>{t("cum_title", { group })}</SectionTitle>
       <Card>
-        <Chips<Tab>
-          options={[
-            { value: "trend", label: t("records_tabTrend") },
-            { value: "defects", label: t("records_tabDefects") },
-            { value: "compare", label: t("records_tabCompare") },
-          ]}
-          value={tab}
-          onChange={setTab}
-        />
-        <Text style={styles.hint}>{t("cum_count", { count: rows.length, n: cur + 1 })}</Text>
-        {tab === "trend" ? (
-          <Trend rows={rows} cur={cur} />
-        ) : tab === "defects" ? (
-          <Defects rows={rows} />
+        {filter}
+        {rows.length === 0 ? (
+          <Text style={styles.empty}>{t("cum_noMatch")}</Text>
         ) : (
-          <Compare rows={rows} cur={cur} />
+          <>
+            <Chips<Tab>
+              options={[
+                { value: "trend", label: t("records_tabTrend") },
+                { value: "defects", label: t("records_tabDefects") },
+                { value: "compare", label: t("records_tabCompare") },
+              ]}
+              value={tab}
+              onChange={setTab}
+            />
+            <Text style={styles.hint}>
+              {idx >= 0 ? t("cum_count", { count: rows.length, n: idx + 1 }) : t("cum_countOnly", { count: rows.length })}
+            </Text>
+            {tab === "trend" ? (
+              <Trend rows={rows} cur={idx} />
+            ) : tab === "defects" ? (
+              <Defects rows={rows} />
+            ) : (
+              <Compare rows={rows} cur={cur} />
+            )}
+          </>
         )}
       </Card>
     </>
@@ -84,6 +105,7 @@ function Trend({ rows, cur }: { rows: Row[]; cur: number }) {
       return v == null ? [] : [[i + 1, v] as [number, number]];
     });
   const mark = (f: (r: Row) => number | null) => {
+    if (cur < 0) return [];
     const v = f(rows[cur]);
     return v == null ? [] : [{ x: cur + 1, y: v, color: HL, r: 7 }];
   };
@@ -116,7 +138,7 @@ function Trend({ rows, cur }: { rows: Row[]; cur: number }) {
         markers={mark(straight)}
       />
       <Text style={styles.hint}>{t("records_trendHint")}</Text>
-      <Text style={styles.hint}>{t("cum_currentHint")}</Text>
+      {cur >= 0 ? <Text style={styles.hint}>{t("cum_currentHint")}</Text> : null}
     </View>
   );
 }
