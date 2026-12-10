@@ -109,9 +109,59 @@ def laser_retry_check():
     assert calls == [True, False], calls  # 원래 사진 1번 + 레이저 지운 사진 1번 (원래 사진 자르기는 건너뜀)
 
 
+def marker_laser_check():
+    """레이저 선이 마커를 가로지르면 선을 좁게 지운 흑백 사진으로 마커를 다시 찾는지 (가로 선·세로 선 둘 다)."""
+    import cv2
+    from engine import marker as mk, roboflow_client
+    cfg = Config()
+    side = 340  # 마커 검은 사각형 px (실제 사진 4000px에서 약 340px)
+    code = cv2.aruco.generateImageMarker(mk._dictionary(cfg.marker_dict), cfg.marker_id, side)
+    for vertical in (True, False):
+        img = np.full((2400, 2000, 3), (120, 125, 118), np.uint8)
+        y0, x0 = 900, 700
+        img[y0 - 60:y0 + side + 60, x0 - 60:x0 + side + 60] = 235
+        img[y0:y0 + side, x0:x0 + side] = cv2.cvtColor(code, cv2.COLOR_GRAY2BGR)
+        plain = img.copy()  # 레이저 없는 같은 그림 (마커 크기 비교용)
+        ly = y0 + int(side * 0.30)  # 마커 위쪽 칸 줄을 지나가게
+        if vertical:
+            cv2.line(img, (0, ly), (2000, ly), (60, 235, 70), 34)   # 번진 초록
+            cv2.line(img, (0, ly), (2000, ly), (250, 255, 250), 12)  # 하얗게 포화된 가운데
+        else:
+            lx = x0 + int(side * 0.50)
+            cv2.line(img, (lx, 0), (lx, 2400), (60, 235, 70), 34)
+            cv2.line(img, (lx, 0), (lx, 2400), (250, 255, 250), 12)
+        ref = mk.marker_quality(mk.detect_marker(cv2.cvtColor(plain, cv2.COLOR_BGR2GRAY), cfg))["side_px"]
+        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        try:
+            mk.detect_marker(gray, cfg)
+            raise AssertionError("시험 그림이 레이저 없이도 찾아짐")
+        except mk.MarkerNotFound:
+            pass
+        real = roboflow_client.predict
+        roboflow_client.predict = lambda im, c, timeout=60: []
+        try:
+            res, _, _ = analyze_image(img, cfg)
+        finally:
+            roboflow_client.predict = real
+        print("마커 위 레이저 지우고 찾기:", "가로 선" if vertical else "세로 선", res.get("status"), (res.get("detections") or {}).get("marker_laser"))
+        assert res["status"] != "marker_not_found" and res["detections"]["marker_laser"] == "found", res.get("status")
+        assert all(abs(a - b) <= 1.5 for a, b in zip(res["marker"]["side_px"], ref)), (res["marker"]["side_px"], ref)  # 마커 크기가 그대로인지
+
+    # 선이 칸 한가운데를 지나 테두리를 안쪽으로 잘못 잡는 그림은 쓰지 않고 다시 찍기 안내
+    img = np.full((2400, 2000, 3), (120, 125, 118), np.uint8)
+    img[840:1300, 640:1100] = 235
+    img[900:900 + side, 700:700 + side] = cv2.cvtColor(code, cv2.COLOR_GRAY2BGR)
+    cv2.line(img, (0, 1138), (2000, 1138), (60, 235, 70), 34)
+    cv2.line(img, (0, 1138), (2000, 1138), (250, 255, 250), 12)
+    res, _, _ = analyze_image(img, cfg)
+    print("마커 위 레이저 (잘못 잡힌 테두리):", res.get("status"), res.get("hint"))
+    assert res["status"] == "marker_not_found" and res.get("hint") == "laser_on_marker"
+
+
 def run():
     scoring_check()
     laser_retry_check()
+    marker_laser_check()
     ok = True
     r = case("1줄", [130.0])
     h = r["height"]

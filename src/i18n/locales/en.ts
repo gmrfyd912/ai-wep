@@ -4834,6 +4834,7 @@ const en: Translation = {
   line_height: "Height at each line (mm) · numbers below = distance from bead start",
   notice_title: "Notes",
   notice_laser_retry: "The laser lines hid the bead at first, so it was found again in a copy with the laser lines removed. Height was measured on the original photo.",
+  notice_marker_laser: "A laser line crossed the marker, so the marker was found in a copy with the line removed. Next time, keep the laser off the marker for a surer result.",
   notice_crop_retry: "The bead looked small at first, so it was found again by cropping around the marker.",
   stat_widthMore: "Bead length {{len}} mm · width std. dev. {{std}} mm",
   bar_widthGreen: "Within ±1 mm of average",

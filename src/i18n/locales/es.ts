@@ -4834,6 +4834,7 @@ const es: Translation = {
   line_height: "Altura en cada línea (mm) · números abajo = distancia desde el inicio",
   notice_title: "Observaciones",
   notice_laser_retry: "Las líneas láser ocultaron el cordón al principio, así que se buscó de nuevo en una copia sin líneas láser. La altura se midió en la foto original.",
+  notice_marker_laser: "Una línea láser cruzó el marcador, así que se encontró en una copia sin la línea. La próxima vez, evita que el láser pase por el marcador.",
   notice_crop_retry: "El cordón se veía pequeño, así que se buscó de nuevo recortando alrededor del marcador.",
   stat_widthMore: "Longitud {{len}} mm · desv. estándar del ancho {{std}} mm",
   bar_widthGreen: "Dentro de ±1 mm de la media",

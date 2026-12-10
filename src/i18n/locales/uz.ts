@@ -4834,6 +4834,7 @@ const uz: Translation = {
   line_height: "Har chiziqdagi balandlik (mm) · pastdagi raqam = chok boshidan masofa",
   notice_title: "Eslatma",
   notice_laser_retry: "Lazer chiziqlari tufayli chok darhol topilmadi, lazer chiziqlari o'chirilgan nusxada qayta topildi. Balandlik asl suratda o'lchandi.",
+  notice_marker_laser: "Lazer chizig'i marker ustidan o'tdi, shuning uchun marker chiziq o'chirilgan nusxada topildi. Keyingi safar lazerni markerdan chetda tuting.",
   notice_crop_retry: "Chok kichik ko'rindi, marker atrofi kesilib qayta topildi.",
   stat_widthMore: "Chok uzunligi {{len}} mm · kenglik std. og'ishi {{std}} mm",
   bar_widthGreen: "O'rtachadan ±1 mm ichida",
