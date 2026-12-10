@@ -382,53 +382,75 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
     return out
 
 
+def _sub(a, b):
+    """a - b (0 아래는 0) — uint8 그대로 계산해서 큰 사진에서도 메모리를 적게 쓴다 (서버 512MB)."""
+    return cv2.subtract(a, b)
+
+
 def remove_laser(img):
     """초록 레이저 선을 지운 사진 (비드 찾는 AI가 레이저 사진을 배운 적이 없어 비드를 놓칠 때 다시 물어보는 용도).
     선은 둘레 색으로 메우고(반 크기에서 메운 뒤 원래 크기로), 선 둘레에 번진 초록빛은 판 색으로 되돌린다.
-    높이 계산은 이 사진이 아니라 원래 사진으로 한다."""
-    b, g, r = [img[..., i].astype(np.int16) for i in range(3)]
-    m = (((g - np.maximum(r, b)) > 40) & (g > 110)).astype(np.uint8) * 255
+    높이 계산은 이 사진이 아니라 원래 사진으로 한다. 메모리: 4000×3000 사진에서 약 100MB 안 (띠 단위로 계산)."""
+    b, g, r = cv2.split(img)
+    m = ((_sub(g, cv2.max(r, b)) > 40) & (g > 110)).astype(np.uint8) * 255
     m = cv2.dilate(m, np.ones((5, 5), np.uint8), iterations=2)
     sm = cv2.resize(img, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
     ms = (cv2.resize(m, (sm.shape[1], sm.shape[0]), interpolation=cv2.INTER_NEAREST) > 0).astype(np.uint8)
-    fill = cv2.resize(cv2.inpaint(sm, ms, 5, cv2.INPAINT_TELEA), (img.shape[1], img.shape[0]))
+    fill_s = cv2.inpaint(sm, ms, 5, cv2.INPAINT_TELEA)
+    del sm, ms, b, g, r
     out = img.copy()
-    sel = m > 0
-    out[sel] = fill[sel]
-    o = out.astype(np.float32)
-    b, g, r = o[..., 0], o[..., 1], o[..., 2]
-    tint = np.clip((g - r - 12) / 25, 0, 1)   # 초록빛이 남은 정도
-    o[..., 1] = g * (1 - tint) + (r + 6) * tint
-    o[..., 0] = b * (1 - tint) + np.minimum(b, r + 14) * tint
-    return np.clip(o, 0, 255).astype(np.uint8)
+    h = img.shape[0]
+    for y0 in range(0, h, 400):  # 띠 단위로: 메운 색 넣기 + 남은 초록빛 되돌리기
+        y1 = min(h, y0 + 400)
+        rows = m[y0:y1] > 0
+        band = out[y0:y1]
+        if rows.any():
+            fill = cv2.resize(fill_s[y0 // 2:(y1 + 1) // 2], (img.shape[1], (y1 + 1) // 2 * 2 - y0 // 2 * 2))
+            fill = fill[y0 - y0 // 2 * 2:][: y1 - y0]
+            band[rows] = fill[rows]
+        o = band.astype(np.float32)
+        bb, gg, rr = o[..., 0], o[..., 1], o[..., 2]
+        tint = np.clip((gg - rr - 12) / 25, 0, 1)   # 초록빛이 남은 정도
+        if tint.any():
+            o[..., 1] = gg * (1 - tint) + (rr + 6) * tint
+            o[..., 0] = bb * (1 - tint) + np.minimum(bb, rr + 14) * tint
+            out[y0:y1] = np.clip(o, 0, 255).astype(np.uint8)
+    return out
 
 
 def laser_mask_narrow(img):
-    """진한 초록 선만 좁게 (마커 위 레이저용). 번진 초록빛까지 넓게 잡으면 마커 칸 한 줄이 같이 지워진다.
-    선 가운데 하얗게 포화된 부분은 위·아래 초록 사이에 끼어 있으므로 선 방향과 수직으로 닫아서 함께 잡는다."""
-    b, g, r = [img[..., i].astype(np.int16) for i in range(3)]
-    m = ((g - r > 90) & (g - b > 45)).astype(np.uint8) * 255
-    return m
+    """진한 초록 선만 좁게 (마커 위 레이저용). 번진 초록빛까지 넓게 잡으면 마커 칸 한 줄이 같이 지워진다."""
+    b, g, r = cv2.split(img)
+    return ((_sub(g, r) > 90) & (_sub(g, b) > 45)).astype(np.uint8) * 255
 
 
 def fill_laser_gray(img, vertical=True):
     """레이저 선 자리를 바로 위·아래(vertical=True, 가로로 지나가는 선) 또는 왼쪽·오른쪽(False, 세로 선)
-    가까운 쪽 밝기로 채운 흑백 사진 (마커 다시 찾기용). 마커 칸 경계가 흐려지지 않게 섞지 않고 가까운 값을 그대로 쓴다."""
+    가까운 쪽 밝기로 채운 흑백 사진 (마커 다시 찾기용). 마커 칸 경계가 흐려지지 않게 섞지 않고 가까운 값을 그대로 쓴다.
+    선 가운데 하얗게 포화된 부분은 위·아래 초록 사이에 끼어 있으므로 선 방향과 수직으로 닫아서 함께 잡는다.
+    메모리: 세로 띠(256열)씩 계산 (4000×3000 사진에서 수십 MB)."""
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     m = laser_mask_narrow(img)
     if not vertical:
-        gray, m = gray.T.copy(), m.T.copy()
+        gray, m = np.ascontiguousarray(gray.T), np.ascontiguousarray(m.T)
     m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((31, 3), np.uint8))
     m = cv2.dilate(m, np.ones((5, 5), np.uint8)) > 0
-    h = gray.shape[0]
-    rows = np.arange(h)[:, None]
-    up = np.maximum.accumulate(np.where(~m, rows, -1), axis=0)                 # 위쪽 가장 가까운 선 밖 줄
-    down = np.minimum.accumulate(np.where(~m, rows, h)[::-1], axis=0)[::-1]    # 아래쪽 가장 가까운 선 밖 줄
-    use_up = (rows - up <= down - rows) & (up >= 0) | (down >= h)
-    src = np.clip(np.where(use_up, up, down), 0, h - 1)
-    cols = np.broadcast_to(np.arange(gray.shape[1])[None, :], gray.shape)
-    out = np.where(m, gray[src, cols], gray)
-    return out if vertical else out.T.copy()
+    h, w = gray.shape
+    out = gray.copy()
+    rows = np.arange(h, dtype=np.int16)[:, None]
+    for x0 in range(0, w, 256):
+        x1 = min(w, x0 + 256)
+        mm = m[:, x0:x1]
+        if not mm.any():
+            continue
+        up = np.maximum.accumulate(np.where(~mm, rows, np.int16(-1)), axis=0)               # 위쪽 가장 가까운 선 밖 줄
+        down = np.minimum.accumulate(np.where(~mm, rows, np.int16(h))[::-1], axis=0)[::-1]  # 아래쪽
+        use_up = ((rows - up) <= (down - rows)) & (up >= 0) | (down >= h)
+        src = np.clip(np.where(use_up, up, down), 0, h - 1)
+        g = gray[:, x0:x1]
+        filled = np.take_along_axis(g, src.astype(np.intp), axis=0)
+        out[:, x0:x1] = np.where(mm, filled, g)
+    return out if vertical else np.ascontiguousarray(out.T)
 
 
 def marker_border_ok(gray, corners, off=0.02, min_diff=40):
