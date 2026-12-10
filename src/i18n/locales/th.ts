@@ -4814,6 +4814,22 @@ const th: Translation = {
   cb_usingPicked: "ตอนนี้: ใช้ตำราที่เลือก {{n}} เล่ม (ตัวเลข = ลำดับที่แสดง)",
   auth_err_tb_bad_book: "มีตำราที่เลือกไม่ได้ เลือกได้เฉพาะตำราที่พร้อมแล้ว",
   auth_err_tb_need_sql: "เซิร์ฟเวอร์ยังไม่พร้อม กรุณารัน SQL step52 ใน Supabase ก่อน",
+  // 결과 탭 (폭·직진도·높이) 2026-12-10
+  chart_tabWidthShort: "กว้าง",
+  chart_tabStraightShort: "ความตรง",
+  chart_tabHeight: "สูง",
+  stat_widthMax: "กว้างสุด",
+  stat_widthMin: "แคบสุด",
+  stat_devMean: "เบี่ยงเฉลี่ย",
+  stat_devMax: "เบี่ยงมากสุด",
+  stat_devMin: "เบี่ยงน้อยสุด",
+  stat_points: "คะแนน",
+  bar_width: "ความกว้างเฉลี่ยทุก 10 มม. (มม.)",
+  bar_straight: "การเบี่ยงมากสุดทุก 10 มม. (มม.)",
+  line_height: "ความสูงแต่ละเส้น (มม.) · ตัวเลขด้านล่าง = ระยะจากต้นแนวเชื่อม",
+  notice_title: "หมายเหตุ",
+  notice_laser_retry: "เส้นเลเซอร์ทำให้หาแนวเชื่อมไม่เจอในครั้งแรก จึงหาใหม่จากรูปที่ลบเส้นเลเซอร์แล้ว ความสูงยังวัดจากรูปเดิม",
+  notice_crop_retry: "แนวเชื่อมดูเล็ก จึงตัดรอบมาร์กเกอร์แล้วหาใหม่",
 };
 
 export default th;

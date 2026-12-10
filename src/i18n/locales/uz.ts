@@ -4814,6 +4814,22 @@ const uz: Translation = {
   cb_usingPicked: "Hozir: tanlangan {{n}} ta darslik ishlatilmoqda (raqam = ko‘rinish tartibi)",
   auth_err_tb_bad_book: "Tanlab bo‘lmaydigan darslik bor. Faqat tayyor darsliklarni tanlash mumkin.",
   auth_err_tb_need_sql: "Server hali tayyor emas. Avval Supabase’da step52 SQL’ni ishga tushiring.",
+  // 결과 탭 (폭·직진도·높이) 2026-12-10
+  chart_tabWidthShort: "Kenglik",
+  chart_tabStraightShort: "To'g'rilik",
+  chart_tabHeight: "Balandlik",
+  stat_widthMax: "Eng keng",
+  stat_widthMin: "Eng tor",
+  stat_devMean: "O'rtacha og'ish",
+  stat_devMax: "Eng katta og'ish",
+  stat_devMin: "Eng kichik og'ish",
+  stat_points: "Ball",
+  bar_width: "Har 10 mm o'rtacha kenglik (mm)",
+  bar_straight: "Har 10 mm eng katta og'ish (mm)",
+  line_height: "Har chiziqdagi balandlik (mm) · pastdagi raqam = chok boshidan masofa",
+  notice_title: "Eslatma",
+  notice_laser_retry: "Lazer chiziqlari tufayli chok darhol topilmadi, lazer chiziqlari o'chirilgan nusxada qayta topildi. Balandlik asl suratda o'lchandi.",
+  notice_crop_retry: "Chok kichik ko'rindi, marker atrofi kesilib qayta topildi.",
 };
 
 export default uz;

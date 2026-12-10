@@ -211,6 +211,8 @@ export type LaserHeight = {
 export type EngineResult = {
   status: Status;
   height?: LaserHeight;
+  /** AI에 다시 물어본 기록: 마커 주변 잘라서(crop_retry) · 레이저 선 지우고(laser_retry). found = 그렇게 해서 비드를 찾음 */
+  detections?: { crop_retry?: "found" | "not_found" | "failed" | null; laser_retry?: "found" | "not_found" | "failed" | null };
   /** 마커를 못 찾았을 때 이유 힌트: laser_on_marker = 레이저가 마커 위를 지나감 */
   hint?: "laser_on_marker";
   warnings?: string[];

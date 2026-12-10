@@ -8,7 +8,7 @@ from . import laser_height, marker as mk
 from . import edges, measure, photo_check, rectify, review_image, roboflow_client, visualize
 from .config import Config
 
-ENGINE_VERSION = "0.5.1"
+ENGINE_VERSION = "0.5.2"
 
 
 def _is_bead(cls, cfg):
@@ -117,7 +117,9 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
             predictions = roboflow_client.predict(img, cfg)
         except Exception as e:  # 네트워크·키 오류
             return _error("roboflow_failed", str(e)), None, None
-        if cfg.crop_retry and not _has_bead(predictions, cfg):
+        lasered = None if _has_bead(predictions, cfg) else laser_height.has_laser(img)
+        # 레이저 사진은 원래 사진을 잘라 다시 묻지 않고 바로 레이저 지운 사진으로 (AI 호출 한 번 아끼기, 박사 2026-12-10)
+        if cfg.crop_retry and not _has_bead(predictions, cfg) and not lasered:
             # 멀리서 찍으면 비드가 작아 AI가 놓친다 → 마커 주변만 잘라 다시 보낸다
             # 결과는 경고가 아니라 detections.crop_retry 에 남긴다 (앱 화면에 보일 문구가 아님)
             try:
@@ -128,7 +130,7 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
             if crop_retry == "found":
                 predictions = retry
         laser_retry = None  # None: 안 함, found / not_found / failed
-        if not _has_bead(predictions, cfg) and laser_height.has_laser(img):
+        if not _has_bead(predictions, cfg) and lasered:
             # 레이저 사진: AI가 레이저 비친 비드를 배운 적이 없어 놓칠 수 있다 → 초록 선을 지운 사진으로 한 번 더
             # (윤곽만 이 사진에서 받고, 높이는 아래에서 원래 사진으로 잰다)
             try:

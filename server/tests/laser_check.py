@@ -106,7 +106,7 @@ def laser_retry_check():
     print("레이저 지우고 다시 묻기:", res["detections"].get("laser_retry"), "높이", (res.get("height") or {}).get("mean_mm"))
     assert res["status"] == "ok" and res["detections"]["laser_retry"] == "found" and res.get("bead")
     assert res["height"]["status"] == "ok" and abs(res["height"]["mean_mm"] - CREST) <= 0.3  # 높이는 원래 사진으로
-    assert calls[0] is True and calls[-1] is False
+    assert calls == [True, False], calls  # 원래 사진 1번 + 레이저 지운 사진 1번 (원래 사진 자르기는 건너뜀)
 
 
 def run():

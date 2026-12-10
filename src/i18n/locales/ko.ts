@@ -4827,6 +4827,22 @@ const ko = {
   cb_usingPicked: "지금: 고른 교재 {{n}}권을 써요 (숫자 = 보이는 순서)",
   auth_err_tb_bad_book: "고를 수 없는 교재가 있어요. 준비가 끝난 교재만 고를 수 있어요.",
   auth_err_tb_need_sql: "서버 준비가 아직이에요. Supabase에서 step52 SQL을 먼저 실행해 주세요.",
+  // 결과 탭 (폭·직진도·높이) 2026-12-10
+  chart_tabWidthShort: "폭",
+  chart_tabStraightShort: "직진도",
+  chart_tabHeight: "높이",
+  stat_widthMax: "가장 넓은 곳",
+  stat_widthMin: "가장 좁은 곳",
+  stat_devMean: "평균 이탈",
+  stat_devMax: "가장 많이 벗어난 곳",
+  stat_devMin: "가장 적게 벗어난 곳",
+  stat_points: "점수",
+  bar_width: "10mm 구간마다 평균 폭 (mm)",
+  bar_straight: "10mm 구간마다 가장 많이 벗어난 양 (mm)",
+  line_height: "줄마다 높이를 이은 선 (mm) · 아래 숫자 = 비드 시작에서 거리",
+  notice_title: "특이사항",
+  notice_laser_retry: "레이저 선 때문에 비드를 바로 못 찾아서, 레이저 선을 지운 사진으로 다시 찾았어요. 높이는 원래 사진으로 쟀어요.",
+  notice_crop_retry: "비드가 작게 찍혀 바로 못 찾아서, 마커 주변을 잘라 다시 찾았어요.",
 } as const;
 
 export default ko;

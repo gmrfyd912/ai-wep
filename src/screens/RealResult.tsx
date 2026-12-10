@@ -7,7 +7,6 @@ import { useTranslation } from "react-i18next";
 
 import { Avatar } from "@/components/Avatar";
 import { ClassJudgmentCard } from "@/components/ClassJudgmentCard";
-import { HeightCard } from "@/components/HeightCard";
 import { Spot } from "@/components/Guide";
 import { AppButton, Body, Card, Chips, Screen, SectionTitle } from "@/components/ui";
 import { ZoomImage } from "@/components/ZoomImage";
@@ -235,7 +234,13 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
             </Card>
           ) : null}
           <PhotoCheckCard check={res?.photo_check} onRetake={canRetake ? retake : undefined} />
-          <HeightCard height={res?.height} score={side === "back" && back ? back.score : data.score} />
+          {res?.detections?.laser_retry === "found" || res?.detections?.crop_retry === "found" ? (
+            <Card style={styles.noticeCard}>
+              <Text style={styles.noticeTitle}>{t("notice_title")}</Text>
+              {res.detections.laser_retry === "found" ? <Body>{t("notice_laser_retry")}</Body> : null}
+              {res.detections.crop_retry === "found" ? <Body>{t("notice_crop_retry")}</Body> : null}
+            </Card>
+          ) : null}
           {res?.outline_review?.status === "check" ? (
             <Card style={styles.outlineCard}>
               <Text style={styles.outlineTitle}>{t("outline_checkTitle")}</Text>
@@ -250,7 +255,7 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
           ) : null}
           {res ? (
             <Spot id="result.chart">
-              <ResultCharts result={res} checkUrl={view.check_url} />
+              <ResultCharts result={res} checkUrl={view.check_url} score={side === "back" && back ? back.score : data.score} />
             </Spot>
           ) : null}
           {view.check_url && !res?.check_layout ? (
@@ -523,6 +528,8 @@ const styles = StyleSheet.create({
   error: { color: colors.danger, fontSize: 15, lineHeight: 22 },
   warnTitle: { color: colors.warning, fontWeight: "700" },
   outlineCard: { borderColor: colors.warning, borderWidth: 1 },
+  noticeCard: { borderColor: colors.primary, borderWidth: 1, gap: 4 },
+  noticeTitle: { color: colors.primaryText, fontWeight: "800", fontSize: 15 },
   outlineTitle: { color: colors.warning, fontWeight: "800", fontSize: 15 },
   crackCard: { borderColor: colors.danger, borderWidth: 1 },
   crackTitle: { color: colors.danger, fontWeight: "800", fontSize: 15 },
