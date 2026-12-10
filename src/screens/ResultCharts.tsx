@@ -1,13 +1,13 @@
 import { Image } from "expo-image";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Line } from "react-native-svg";
 import { useTranslation } from "react-i18next";
 
-import { LineChart, PAD, type VLine } from "@/components/charts";
+import { ColumnChart, LineChart, PAD, type VLine } from "@/components/charts";
 import { ZoomImage } from "@/components/ZoomImage";
 import { Card, Chips } from "@/components/ui";
-import type { CheckLayout, EngineResult } from "@/lib/api";
+import { heightMeasured, type CheckLayout, type EngineResult, type ScoreInfo } from "@/lib/api";
 import { defectName } from "@/lib/defects";
 import {
   SIGNAL_COLORS,
@@ -19,21 +19,38 @@ import {
 } from "@/lib/signals";
 import { colors, space } from "@/theme";
 
-type Tab = "width" | "straight" | "signal";
+type Tab = "width" | "straight" | "height" | "signal";
 
 // 확인 그림과 같은 색
-const C = { width: "#3CDC3C", mean: "#FF8A1F", min: "#FF0000", max: "#FF00FF", center: "#FFE600", base: "#0078FF", dev: "#FFFFFF" };
+const C = { width: "#3CDC3C", mean: "#FF8A1F", min: "#FF0000", max: "#FF00FF", center: "#FFE600", base: "#0078FF", dev: "#FFFFFF", height: "#4FC3F7", limit: "#F5A524" };
 const GRAY = "rgba(120,120,120,0.25)";
+const BIN = 10; // 막대그래프 구간 (mm)
+const f1 = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? "—" : v.toFixed(1));
 
-/** 결과 화면 위쪽: ① 폭 변화 ② 직진도 ③ 신호등 (기본 ①).
- * 새 결과(check_layout 있음)는 그래프 바로 밑에 같은 폭·같은 방향의 확인 그림을 붙인다. */
-export function ResultCharts({ result, checkUrl }: { result: EngineResult; checkUrl?: string | null }) {
+/** 검사 구간을 BIN mm 로 나눠 구간마다 값 하나 (profile = [거리, 값]) */
+function bins(profile: [number, number][], z0: number, z1: number, pick: (vs: number[]) => number) {
+  const out: { x0: number; x1: number; y: number }[] = [];
+  for (let a = z0; a < z1 - 0.5; a += BIN) {
+    const b = Math.min(a + BIN, z1);
+    const vs = profile.filter((p) => p[0] >= a && p[0] < b).map((p) => p[1]);
+    if (vs.length) out.push({ x0: a, x1: b, y: pick(vs) });
+  }
+  return out;
+}
+const mean = (vs: number[]) => vs.reduce((a, b) => a + b, 0) / vs.length;
+
+/** 결과 화면 위쪽 탭: 폭 · 직진도 · 높이(레이저 사진) · 신호등.
+ * 탭마다 같은 모양: 숫자 3칸(+점수) → 막대그래프 → 선그래프 → 확인 그림 (가로축을 모두 맞춤, 박사 2026-12-10). */
+export function ResultCharts({ result, checkUrl, score }: { result: EngineResult; checkUrl?: string | null; score?: ScoreInfo | null }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>("width");
   const bead = result.bead;
   if (!bead) return null;
+  const height = result.height;
+  const cur: Tab = tab === "height" && !height ? "width" : tab;
   const layout = checkUrl ? result.check_layout ?? null : null;
-  const xr = layout ? { xMin: layout.x_start_mm, xMax: layout.x_end_mm } : {};
+  const L = bead.length_mm;
+  const xr = layout ? { xMin: layout.x_start_mm, xMax: layout.x_end_mm } : { xMin: 0, xMax: L };
   const sign = layout?.dev_sign ?? 1;
   const devProfile = bead.straightness.profile?.map((p) => [p[0], p[1] * sign] as [number, number]);
   const guides: VLine[] = [
@@ -42,7 +59,6 @@ export function ResultCharts({ result, checkUrl }: { result: EngineResult; check
     ...(bead.straightness.max_dev_pos_mm != null ? [{ x: bead.straightness.max_dev_pos_mm, color: C.dev }] : []),
   ];
   const vl = layout ? { vlines: guides } : {};
-  const L = bead.length_mm;
   const trim = bead.width.end_trim_mm ?? 10;
   const pipe = !!bead.pipe;
   // 검사 구간 밖은 회색 (평판 = 양 끝 10mm, 배관 = 꼭대기 양쪽 45° 밖)
@@ -56,26 +72,53 @@ export function ResultCharts({ result, checkUrl }: { result: EngineResult; check
         ]
       : [];
   const mmLabel = (x: number) => String(Math.round(x));
+  const parts = score?.parts;
+  const hp = parts?.height && heightMeasured(parts.height) ? parts.height : null;
 
-  return (
-    <Card>
-      <Chips<Tab>
-        options={[
-          { value: "width", label: t("chart_tabWidth") },
-          { value: "straight", label: t("chart_tabStraight") },
-          { value: "signal", label: t("chart_tabSignal") },
-        ]}
-        value={tab}
-        onChange={setTab}
-      />
-      {tab === "width" ? (
-        bead.width.profile?.length ? (
+  // 직진도 숫자: 검사 구간 안 이탈 크기
+  const devIn = (bead.straightness.profile ?? []).filter((p) => p[0] >= z0 && p[0] <= z1).map((p) => Math.abs(p[1]));
+  const straightColor = (v: number) =>
+    v <= SIGNAL_RULES.straight.green ? SIGNAL_COLORS.green : v <= SIGNAL_RULES.straight.yellow ? SIGNAL_COLORS.yellow : SIGNAL_COLORS.red;
+
+  const tabs: { value: Tab; label: string }[] = [
+    { value: "width", label: t("chart_tabWidthShort") },
+    { value: "straight", label: t("chart_tabStraightShort") },
+    ...(height ? [{ value: "height" as Tab, label: t("chart_tabHeight") }] : []),
+    { value: "signal", label: t("chart_tabSignal") },
+  ];
+
+  let body: ReactNode = null;
+  if (cur === "width") {
+    const prof = bead.width.profile ?? [];
+    const cols = bins(prof, z0, z1, mean).map((c) => ({
+      ...c,
+      color: bead.width.min_pos_mm != null && bead.width.min_pos_mm >= c.x0 && bead.width.min_pos_mm < c.x1
+        ? C.min
+        : bead.width.max_pos_mm != null && bead.width.max_pos_mm >= c.x0 && bead.width.max_pos_mm < c.x1
+          ? C.max
+          : C.width,
+      label: f1(c.y),
+    }));
+    body = (
+      <>
+        <Stats
+          items={[
+            [t("result_widthMean"), bead.width.mean_mm],
+            [t("stat_widthMax"), bead.width.max_mm, C.max],
+            [t("stat_widthMin"), bead.width.min_mm, C.min],
+          ]}
+          points={parts?.width}
+        />
+        {prof.length ? (
           <>
+            <Text style={styles.axis}>{t("bar_width")}</Text>
+            <ColumnChart cols={cols} {...xr} xLabel={mmLabel} />
             <Text style={styles.axis}>{t("chart_widthY")}</Text>
             <LineChart
               {...xr}
               {...vl}
-              series={[{ points: bead.width.profile, color: C.width }]}
+              height={150}
+              series={[{ points: prof, color: C.width }]}
               bands={ends}
               hlines={[{ y: bead.width.mean_mm, color: C.mean, dashed: true, label: `${t("chart_mean")} ${bead.width.mean_mm.toFixed(1)}` }]}
               markers={[
@@ -83,7 +126,6 @@ export function ResultCharts({ result, checkUrl }: { result: EngineResult; check
                 ...(bead.width.max_pos_mm != null ? [{ x: bead.width.max_pos_mm, y: bead.width.max_mm, color: C.max }] : []),
               ]}
               xLabel={mmLabel}
-              caption={t("chart_xDist")}
             />
             <Legend
               items={[
@@ -91,47 +133,57 @@ export function ResultCharts({ result, checkUrl }: { result: EngineResult; check
                 [C.mean, t("result_widthMean"), "dash"],
                 [C.min, t("result_widthMin")],
                 [C.max, t("result_widthMax")],
-                ...(layout && bead.straightness.max_dev_pos_mm != null ? ([[C.dev, t("legend_maxDevPos"), "vdash"]] as LegendItem[]) : []),
                 [GRAY, t(pipe ? "legend_excludedPipe" : "legend_excluded"), "box"],
               ]}
             />
           </>
         ) : (
           <Text style={styles.empty}>{t("chart_noData")}</Text>
-        )
-      ) : tab === "straight" ? (
-        bead.straightness.profile?.length ? (
+        )}
+      </>
+    );
+  } else if (cur === "straight") {
+    const cols = bins((bead.straightness.profile ?? []).map((p) => [p[0], Math.abs(p[1])] as [number, number]), z0, z1, (v) => Math.max(...v)).map(
+      (c) => ({ ...c, color: straightColor(c.y), label: f1(c.y) }),
+    );
+    body = (
+      <>
+        <Stats
+          items={[
+            [t("stat_devMean"), devIn.length ? mean(devIn) : null],
+            [t("stat_devMax"), bead.straightness.max_dev_mm, C.dev],
+            [t("stat_devMin"), devIn.length ? Math.min(...devIn) : null],
+          ]}
+          points={parts?.straight}
+        />
+        {devProfile?.length ? (
           <>
+            <Text style={styles.axis}>{t("bar_straight")}</Text>
+            <ColumnChart cols={cols} {...xr} xLabel={mmLabel} />
             <Text style={styles.axis}>{t("chart_devY")}</Text>
             <LineChart
               {...xr}
               {...vl}
-              series={[{ points: devProfile!, color: C.center }]}
+              height={150}
+              series={[{ points: devProfile, color: C.center }]}
               bands={ends}
               ybands={[{ y0: -SIGNAL_RULES.straight.green, y1: SIGNAL_RULES.straight.green, color: "rgba(34,197,94,0.10)" }]}
               hlines={[{ y: 0, color: C.base }]}
               markers={(() => {
                 const p = bead.straightness.max_dev_pos_mm;
                 if (p == null) return [];
-                const hit = devProfile!.reduce((a, b) => (Math.abs(b[0] - p) < Math.abs(a[0] - p) ? b : a));
+                const hit = devProfile.reduce((a, b) => (Math.abs(b[0] - p) < Math.abs(a[0] - p) ? b : a));
                 return [{ x: hit[0], y: hit[1], color: C.dev }];
               })()}
-              yMin={Math.min(-1.5, ...devProfile!.map((q) => q[1] * 1.15))}
-              yMax={Math.max(1.5, ...devProfile!.map((q) => q[1] * 1.15))}
+              yMin={Math.min(-1.5, ...devProfile.map((q) => q[1] * 1.15))}
+              yMax={Math.max(1.5, ...devProfile.map((q) => q[1] * 1.15))}
               xLabel={mmLabel}
-              caption={t("chart_xDist")}
             />
             <Legend
               items={[
                 [C.center, t("legend_center"), "line"],
                 [C.base, t(pipe ? "legend_baselineCurve" : "legend_baseline"), "line"],
                 [C.dev, t("legend_maxDev")],
-                ...(layout
-                  ? ([
-                      ...(bead.width.min_pos_mm != null ? [[C.min, t("legend_minPos"), "vdash"]] : []),
-                      ...(bead.width.max_pos_mm != null ? [[C.max, t("legend_maxPos"), "vdash"]] : []),
-                    ] as LegendItem[])
-                  : []),
                 ["rgba(34,197,94,0.35)", t("chart_greenZone", { mm: SIGNAL_RULES.straight.green }), "box"],
                 [GRAY, t(pipe ? "legend_excludedPipe" : "legend_excluded"), "box"],
               ]}
@@ -139,12 +191,112 @@ export function ResultCharts({ result, checkUrl }: { result: EngineResult; check
           </>
         ) : (
           <Text style={styles.empty}>{t("chart_noStraightData")}</Text>
-        )
-      ) : (
-        <SignalPanel result={result} />
-      )}
-      {layout && checkUrl && tab !== "signal" ? <AlignedImage uri={checkUrl} layout={layout} guides={guides} /> : null}
+        )}
+      </>
+    );
+  } else if (cur === "height" && height) {
+    const lines = height.status === "ok" ? height.lines ?? [] : [];
+    if (!lines.length) {
+      body = (
+        <View style={{ gap: space.sm, paddingVertical: space.sm }}>
+          <Text style={styles.warn}>{t(`laser_status_${height.status}`, { defaultValue: t("laser_status_unclear") })}</Text>
+          {height.status !== "no_laser" ? <Text style={styles.note}>{t("laser_guide3")}</Text> : null}
+        </View>
+      );
+    } else {
+      const limits = hp?.limits_mm;
+      const half = Math.max(2.5, Math.min(6, (L / Math.max(lines.length, 1)) * 0.3));
+      const cols = lines.map((l, i) => ({
+        x0: l.pos_mm - half,
+        x1: l.pos_mm + half,
+        y: l.h_mm,
+        limit: limits?.[i],
+        color: limits?.[i] != null && l.h_mm > limits[i] ? colors.danger : C.height,
+        label: f1(l.h_mm),
+      }));
+      const pts = lines.map((l) => [l.pos_mm, l.h_mm] as [number, number]);
+      const lim = limits ? lines.map((l, i) => [l.pos_mm, limits[i]] as [number, number]) : [];
+      const warp = height.warp_deg;
+      body = (
+        <>
+          <Stats
+            items={[
+              [t("laser_mean"), height.mean_mm ?? null],
+              [t("laser_max"), height.max_mm ?? null],
+              [t("laser_min"), height.min_mm ?? null],
+            ]}
+            points={hp ?? undefined}
+          />
+          <Text style={styles.axis}>{t("laser_chart")}</Text>
+          <ColumnChart cols={cols} {...xr} xLabel={mmLabel} limitColor={C.limit} />
+          {pts.length > 1 ? (
+            <>
+              <Text style={styles.axis}>{t("line_height")}</Text>
+              <LineChart
+                {...xr}
+                height={150}
+                series={[
+                  ...(lim.length ? [{ points: lim, color: C.limit }] : []),
+                  { points: pts, color: C.height, dots: true },
+                ]}
+                bands={ends}
+                yMin={0}
+                xLabel={mmLabel}
+              />
+            </>
+          ) : null}
+          <Legend
+            items={[
+              [C.height, t("laser_part"), "line"],
+              ...(limits ? ([[C.limit, t("laser_limitLegend"), "dash"]] as LegendItem[]) : []),
+            ]}
+          />
+          {hp ? <Text style={styles.note}>{t("laser_scoreNote", { ok: hp.lines_ok, n: hp.lines, spread: f1(hp.spread_mm) })}</Text> : null}
+          <Text style={styles.note}>{t("laser_gauge", { mm: f1(height.gauge_mean_mm) })}</Text>
+          {warp && (warp.left != null || warp.right != null) ? <Text style={styles.note}>{t("laser_warp", { l: f1(warp.left), r: f1(warp.right) })}</Text> : null}
+          <Text style={styles.note}>{t("laser_blockUsed", { mm: height.block_mm })}</Text>
+        </>
+      );
+    }
+  } else {
+    body = <SignalPanel result={result} />;
+  }
+
+  return (
+    <Card>
+      <Chips<Tab> options={tabs} value={cur} onChange={setTab} />
+      {body}
+      {layout && checkUrl && cur !== "signal" ? <AlignedImage uri={checkUrl} layout={layout} guides={cur === "height" ? [] : guides} /> : null}
     </Card>
+  );
+}
+
+/** 숫자 3칸 (평균·가장 큰·가장 작은) + 오른쪽 위 점수 */
+function Stats({ items, points }: { items: [string, number | null | undefined, string?][]; points?: { points: number; max: number } }) {
+  const { t } = useTranslation();
+  return (
+    <View style={{ gap: 6 }}>
+      {points ? (
+        <Text style={styles.pts}>
+          {t("stat_points")} <Text style={styles.ptsVal}>{points.points}</Text>
+          <Text style={styles.ptsMax}>/{points.max}</Text>
+        </Text>
+      ) : null}
+      <View style={styles.stats}>
+        {items.map(([label, v, color], i) => (
+          <View key={label} style={styles.stat}>
+            <View style={styles.statHead}>
+              {color ? <View style={[styles.swatch, { backgroundColor: color }]} /> : null}
+              <Text style={styles.statLabel} numberOfLines={2}>{label}</Text>
+            </View>
+            <Text style={[styles.statVal, i === 0 && { fontSize: 20 }]}>
+              {f1(v)}
+              <Text style={styles.statUnit}> mm</Text>
+            </Text>
+          </View>
+        ))}
+      </View>
+    </View>
   );
 }
 
@@ -299,4 +451,14 @@ const styles = StyleSheet.create({
   sigValue: { color: colors.text, fontSize: 14, fontWeight: "700" },
   sigDetail: { color: colors.muted, fontSize: 13 },
   sigRule: { color: colors.faint, fontSize: 13, lineHeight: 15 },
+  warn: { color: colors.warning, fontSize: 15, lineHeight: 22, fontWeight: "700" },
+  pts: { color: colors.muted, fontSize: 13, textAlign: "right" },
+  ptsVal: { color: colors.text, fontSize: 17, fontWeight: "800" },
+  ptsMax: { color: colors.muted, fontSize: 13 },
+  stats: { flexDirection: "row", gap: space.sm },
+  stat: { flex: 1, backgroundColor: colors.cardAlt, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 8, gap: 2 },
+  statHead: { flexDirection: "row", alignItems: "center", gap: 4 },
+  statLabel: { color: colors.muted, fontSize: 12, flexShrink: 1 },
+  statVal: { color: colors.text, fontSize: 17, fontWeight: "800" },
+  statUnit: { color: colors.muted, fontSize: 12, fontWeight: "600" },
 });

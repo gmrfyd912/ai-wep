@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
-import Svg, { Circle, ClipPath, Defs, Line, Path, Rect, Text as SvgText } from "react-native-svg";
+import Svg, { Circle, ClipPath, Defs, G as G2, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 
 import { colors } from "@/theme";
 
@@ -167,6 +167,77 @@ function G({ y, label, x, x2 }: { y: number; label: string; x: number; x2: numbe
         {label}
       </SvgText>
     </>
+  );
+}
+
+export type Col = { x0: number; x1: number; y: number; color: string; label?: string; limit?: number };
+
+/** 세로 막대 그래프. 가로축은 LineChart·확인 그림과 같은 범위(xMin~xMax)와 여백(PAD)이라 위아래로 바로 비교된다.
+ * 막대마다 limit 가 있으면 그 높이에 짧은 점선(허용값). label 은 막대 위 숫자. */
+export function ColumnChart({
+  cols,
+  xMin,
+  xMax,
+  yMax,
+  height = 120,
+  limitColor = "#F5A524",
+  xLabel = fmt,
+  xTickCount = 5,
+}: {
+  cols: Col[];
+  xMin: number;
+  xMax: number;
+  yMax?: number;
+  height?: number;
+  limitColor?: string;
+  xLabel?: (x: number) => string;
+  xTickCount?: number;
+}) {
+  const [w, setW] = useState(0);
+  if (!cols.length) return null;
+  const top = (yMax ?? Math.max(...cols.map((c) => Math.max(c.y, c.limit ?? 0)), 0.1)) * 1.2;
+  const iw = Math.max(w - PAD.l - PAD.r, 1);
+  const ih = height - PAD.t - PAD.b;
+  const x0 = xMin;
+  const x1 = xMax > xMin ? xMax : xMin + 1;
+  const sx = (x: number) => PAD.l + ((x - x0) / (x1 - x0)) * iw;
+  const sy = (y: number) => PAD.t + (1 - Math.min(y, top) / top) * ih;
+  return (
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      {w > 0 ? (
+        <Svg width={w} height={height}>
+          <Rect x={PAD.l} y={PAD.t} width={iw} height={ih} fill={PLOT_BG} rx={4} />
+          {ticks(0, top, 3).map((v) => (
+            <G key={`y${v}`} y={sy(v)} label={fmt(v)} x={PAD.l} x2={PAD.l + iw} />
+          ))}
+          {ticks(x0, x1, xTickCount).map((v) => (
+            <SvgText key={`x${v}`} x={sx(v)} y={height - 8} fontSize={11} fontFamily={SVG_FONT} fill={colors.muted} textAnchor="middle">
+              {xLabel(v)}
+            </SvgText>
+          ))}
+          {cols.map((c, i) => {
+            const a = sx(Math.max(c.x0, x0));
+            const b = sx(Math.min(c.x1, x1));
+            const bw = Math.max(b - a - 2, 2);
+            return (
+              <G2 key={i}>
+                <Rect x={a + 1} y={sy(c.y)} width={bw} height={Math.max(sy(0) - sy(c.y), 1)} fill={c.color} rx={2} />
+                {c.limit != null ? (
+                  <Line x1={a - 1} x2={a + bw + 3} y1={sy(c.limit)} y2={sy(c.limit)} stroke={limitColor} strokeWidth={1.5} strokeDasharray="3,2" />
+                ) : null}
+                {c.label && bw >= 14 ? (
+                  <SvgText x={a + 1 + bw / 2} y={sy(c.y) - 3} fontSize={10} fontFamily={SVG_FONT} fill={colors.text} textAnchor="middle">
+                    {c.label}
+                  </SvgText>
+                ) : null}
+              </G2>
+            );
+          })}
+        </Svg>
+      ) : (
+        <View style={{ height }} />
+      )}
+    </View>
   );
 }
 

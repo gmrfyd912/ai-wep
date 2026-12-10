@@ -4814,6 +4814,22 @@ const fil: Translation = {
   cb_usingPicked: "Ngayon: ginagamit ang {{n}} piniling aklat (numero = ayos ng pagpapakita)",
   auth_err_tb_bad_book: "May aklat na hindi mapipili. Mga handang aklat lang ang mapipili.",
   auth_err_tb_need_sql: "Hindi pa handa ang server. Patakbuhin muna ang step52 SQL sa Supabase.",
+  // 결과 탭 (폭·직진도·높이) 2026-12-10
+  chart_tabWidthShort: "Lapad",
+  chart_tabStraightShort: "Pagkatuwid",
+  chart_tabHeight: "Taas",
+  stat_widthMax: "Pinakamalapad",
+  stat_widthMin: "Pinakamakitid",
+  stat_devMean: "Karaniwang lihis",
+  stat_devMax: "Pinakamalaking lihis",
+  stat_devMin: "Pinakamaliit na lihis",
+  stat_points: "Iskor",
+  bar_width: "Karaniwang lapad bawat 10 mm (mm)",
+  bar_straight: "Pinakamalaking lihis bawat 10 mm (mm)",
+  line_height: "Taas sa bawat linya (mm) · numero sa ibaba = layo mula simula ng bead",
+  notice_title: "Paalala",
+  notice_laser_retry: "Natakpan ng laser ang bead noong una kaya hinanap ulit sa kopyang inalis ang laser. Ang taas ay sinukat sa orihinal na litrato.",
+  notice_crop_retry: "Maliit ang bead noong una kaya hinanap ulit sa pag-crop sa paligid ng marker.",
 };
 
 export default fil;

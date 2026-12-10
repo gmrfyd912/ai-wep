@@ -4814,6 +4814,22 @@ const vi: Translation = {
   cb_usingPicked: "Hiện tại: dùng {{n}} giáo trình đã chọn (số = thứ tự hiển thị)",
   auth_err_tb_bad_book: "Có giáo trình không chọn được. Chỉ chọn được giáo trình đã sẵn sàng.",
   auth_err_tb_need_sql: "Máy chủ chưa sẵn sàng. Hãy chạy SQL step52 trong Supabase trước.",
+  // 결과 탭 (폭·직진도·높이) 2026-12-10
+  chart_tabWidthShort: "Rộng",
+  chart_tabStraightShort: "Độ thẳng",
+  chart_tabHeight: "Cao",
+  stat_widthMax: "Rộng nhất",
+  stat_widthMin: "Hẹp nhất",
+  stat_devMean: "Lệch trung bình",
+  stat_devMax: "Lệch nhiều nhất",
+  stat_devMin: "Lệch ít nhất",
+  stat_points: "Điểm",
+  bar_width: "Bề rộng trung bình mỗi 10 mm (mm)",
+  bar_straight: "Độ lệch lớn nhất mỗi 10 mm (mm)",
+  line_height: "Chiều cao tại mỗi tia (mm) · số bên dưới = khoảng cách từ đầu mối hàn",
+  notice_title: "Lưu ý",
+  notice_laser_retry: "Tia laser làm khó tìm mối hàn nên đã tìm lại trên ảnh đã xóa tia laser. Chiều cao vẫn đo trên ảnh gốc.",
+  notice_crop_retry: "Mối hàn trông nhỏ nên đã cắt quanh marker để tìm lại.",
 };
 
 export default vi;

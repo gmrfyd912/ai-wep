@@ -4814,6 +4814,22 @@ const en: Translation = {
   cb_usingPicked: "Now: using {{n}} chosen textbooks (number = display order)",
   auth_err_tb_bad_book: "Some textbooks can't be chosen. Only ready textbooks can be chosen.",
   auth_err_tb_need_sql: "The server isn't ready yet. Run the step52 SQL in Supabase first.",
+  // 결과 탭 (폭·직진도·높이) 2026-12-10
+  chart_tabWidthShort: "Width",
+  chart_tabStraightShort: "Straightness",
+  chart_tabHeight: "Height",
+  stat_widthMax: "Widest",
+  stat_widthMin: "Narrowest",
+  stat_devMean: "Average deviation",
+  stat_devMax: "Largest deviation",
+  stat_devMin: "Smallest deviation",
+  stat_points: "Score",
+  bar_width: "Average width per 10 mm (mm)",
+  bar_straight: "Largest deviation per 10 mm (mm)",
+  line_height: "Height at each line (mm) · numbers below = distance from bead start",
+  notice_title: "Notes",
+  notice_laser_retry: "The laser lines hid the bead at first, so it was found again in a copy with the laser lines removed. Height was measured on the original photo.",
+  notice_crop_retry: "The bead looked small at first, so it was found again by cropping around the marker.",
 };
 
 export default en;

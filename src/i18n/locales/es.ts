@@ -4814,6 +4814,22 @@ const es: Translation = {
   cb_usingPicked: "Ahora: se usan {{n}} libros elegidos (número = orden en pantalla)",
   auth_err_tb_bad_book: "Hay libros que no se pueden elegir. Solo se pueden elegir libros listos.",
   auth_err_tb_need_sql: "El servidor aún no está listo. Ejecuta primero el SQL step52 en Supabase.",
+  // 결과 탭 (폭·직진도·높이) 2026-12-10
+  chart_tabWidthShort: "Ancho",
+  chart_tabStraightShort: "Rectitud",
+  chart_tabHeight: "Altura",
+  stat_widthMax: "Más ancho",
+  stat_widthMin: "Más estrecho",
+  stat_devMean: "Desviación media",
+  stat_devMax: "Mayor desviación",
+  stat_devMin: "Menor desviación",
+  stat_points: "Nota",
+  bar_width: "Ancho medio cada 10 mm (mm)",
+  bar_straight: "Mayor desviación cada 10 mm (mm)",
+  line_height: "Altura en cada línea (mm) · números abajo = distancia desde el inicio",
+  notice_title: "Observaciones",
+  notice_laser_retry: "Las líneas láser ocultaron el cordón al principio, así que se buscó de nuevo en una copia sin líneas láser. La altura se midió en la foto original.",
+  notice_crop_retry: "El cordón se veía pequeño, así que se buscó de nuevo recortando alrededor del marcador.",
 };
 
 export default es;

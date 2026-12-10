@@ -4814,6 +4814,22 @@ const id: Translation = {
   cb_usingPicked: "Sekarang: memakai {{n}} buku pilihan (angka = urutan tampil)",
   auth_err_tb_bad_book: "Ada buku yang tidak bisa dipilih. Hanya buku yang siap yang bisa dipilih.",
   auth_err_tb_need_sql: "Server belum siap. Jalankan SQL step52 di Supabase dulu.",
+  // 결과 탭 (폭·직진도·높이) 2026-12-10
+  chart_tabWidthShort: "Lebar",
+  chart_tabStraightShort: "Kelurusan",
+  chart_tabHeight: "Tinggi",
+  stat_widthMax: "Terlebar",
+  stat_widthMin: "Tersempit",
+  stat_devMean: "Rata-rata simpangan",
+  stat_devMax: "Simpangan terbesar",
+  stat_devMin: "Simpangan terkecil",
+  stat_points: "Nilai",
+  bar_width: "Lebar rata-rata tiap 10 mm (mm)",
+  bar_straight: "Simpangan terbesar tiap 10 mm (mm)",
+  line_height: "Tinggi tiap garis (mm) · angka di bawah = jarak dari awal bead",
+  notice_title: "Catatan",
+  notice_laser_retry: "Garis laser membuat bead tidak langsung ditemukan, jadi dicari lagi pada salinan tanpa garis laser. Tinggi tetap diukur dari foto asli.",
+  notice_crop_retry: "Bead tampak kecil, jadi dicari lagi dengan memotong sekitar marker.",
 };
 
 export default id;
