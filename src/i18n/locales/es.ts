@@ -243,6 +243,8 @@ const es: Translation = {
   settings_privacy: "Política de privacidad",
   settings_deleteAccount: "Eliminar cuenta",
   settings_logout: "Cerrar sesión",
+  logout_busy: "Cerrando sesión…",
+  logout_failed: "No se pudo cerrar sesión. Toca de nuevo.",
   settings_currentRole: "Rol actual",
   settings_display: "Pantalla",
   settings_account: "Cuenta",

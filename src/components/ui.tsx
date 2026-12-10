@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import {
   ActivityIndicator,
   Keyboard,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -431,6 +432,21 @@ export function LoadingView({ label }: { label?: string }) {
   );
 }
 
+/** 화면 전체를 덮는 "처리 중" 동그라미 (로그아웃 등, 누른 뒤 바로 보이게. 덮는 동안 다른 곳은 눌리지 않음) */
+export function BusyOverlay({ visible, label }: { visible: boolean; label?: string }) {
+  const { s: styles, c: colors } = useStyles();
+  return (
+    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={() => undefined}>
+      <View style={styles.busyBack} accessibilityViewIsModal accessibilityLiveRegion="polite">
+        <View style={styles.busyBox}>
+          <ActivityIndicator color={colors.primary} size="large" />
+          {label ? <Text style={styles.busyText}>{label}</Text> : null}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 /** 비어 있음: 다음에 할 일 단추와 함께 */
 export function EmptyView({ icon = "file-tray-outline", text, action, onAction }: { icon?: IconName; text: string; action?: string; onAction?: () => void }) {
   const { s: styles, c: colors } = useStyles();
@@ -595,6 +611,9 @@ const makeStyles = (colors: Palette) =>
   scoreText: { fontSize: 14, fontWeight: "800" },
   state: { alignItems: "center", justifyContent: "center", gap: space.md, paddingVertical: space.xl * 2, paddingHorizontal: space.lg },
   stateText: { color: colors.muted, fontSize: 16, lineHeight: 24, textAlign: "center" },
+  busyBack: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.45)" },
+  busyBox: { minWidth: 200, alignItems: "center", gap: space.md, paddingVertical: space.xl, paddingHorizontal: space.lg, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  busyText: { color: colors.text, fontSize: 17, fontWeight: "600", textAlign: "center" },
 });
 
 const styleCache = new WeakMap<Palette, ReturnType<typeof makeStyles>>();

@@ -243,6 +243,8 @@ const vi: Translation = {
   settings_privacy: "Chính sách quyền riêng tư",
   settings_deleteAccount: "Xóa tài khoản",
   settings_logout: "Đăng xuất",
+  logout_busy: "Đang đăng xuất…",
+  logout_failed: "Không đăng xuất được. Vui lòng nhấn lại.",
   settings_currentRole: "Vai trò hiện tại",
   settings_display: "Hiển thị",
   settings_account: "Tài khoản",
