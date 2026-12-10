@@ -495,7 +495,12 @@ def _ask_text(exam, unit, slots, existing, weak):
         parts.append("Already in this exam (do not repeat):\n" + "\n".join(f"- {t[:120]}" for t in existing[:40]))
     if exam.get("lesson_note"):
         parts.append("Teacher's lesson notes (may use if consistent with the textbook):\n" + exam["lesson_note"][:3000])
-    parts.append("Textbook text:\n" + daily.unit_text(exam["book_id"], unit["start"], unit["end"]))
+    import quiz_scope
+    try:
+        body = quiz_scope.body_in(textbook._get(exam["book_id"]), unit["start"], unit["end"])  # 본문 쪽만
+    except Exception:  # noqa: BLE001
+        body = None
+    parts.append("Textbook text:\n" + daily.unit_text(exam["book_id"], unit["start"], unit["end"], body))
     return "\n\n".join(parts)
 
 

@@ -40,7 +40,6 @@ GRACE = 1.5             # 시간 끝난 뒤 늦게 도착한 답 봐주는 초
 KEEP_ENDED = 15 * 60    # 끝난 문제를 교육생 화면에 남겨 두는 초
 WHO_CACHE = 60          # 로그인 확인 기억 초
 LANG_FRESH = 30 * 60    # 최근 이만큼 안에 앱을 연 교육생의 언어로 미리 번역
-REPEAT_DAYS = 30        # 같은 반에 같은 문제 다시 안 내는 기간
 REVIEW_RATE = 60        # 반 정답률이 이보다 낮은 돌발 OX 는 다음 날 매일 문제에 다시 낸다 (%)
 REVIEW_MIN_ANSWERS = 3  # 답한 사람이 이보다 적으면 정답률을 믿지 않음
 REVIEW_DAYS = 3         # 최근 며칠 안에 낸 돌발 OX 까지 (주말·결석 다음 날도 받도록)
@@ -116,7 +115,8 @@ def ox_from_unit(book, unit_key, user_id=None):
     if not unit:
         _err(404, "not_found")
     k, title, s, e = unit
-    text = daily.unit_text(book["id"], s, e)
+    import quiz_scope
+    text = daily.unit_text(book["id"], s, e, quiz_scope.body_in(book, s, e))  # 본문 쪽만 (부록·문제 쪽 빼고)
     if len(text) < daily.UNIT_TEXT_MIN:
         _err(400, "live_no_text")
     try:
@@ -547,9 +547,13 @@ def live_setup(user=Depends(accounts.current_user)):
 
 
 def _recent_ids(course_id):
-    since = (datetime.now(timezone.utc) - timedelta(days=REPEAT_DAYS)).isoformat()
-    return {r["question_id"] for r in store.select("live_ox", {"course_id": f"eq.{course_id}", "started_at": f"gte.{since}",
-                                                               "select": "question_id"}) if r.get("question_id")}
+    """이 반에 낸 적 있는 문제 → 마지막으로 낸 때 (한 바퀴 돌기 전엔 다시 안 내려고)."""
+    out = {}
+    for r in store.select_all("live_ox", {"course_id": f"eq.{course_id}", "select": "question_id,started_at",
+                                          "order": "started_at.asc"}):
+        if r.get("question_id"):
+            out[r["question_id"]] = max(out.get(r["question_id"], ""), str(r.get("started_at") or ""))
+    return out
 
 
 class PickBody(BaseModel):
@@ -576,7 +580,10 @@ def live_pick(body: PickBody, user=Depends(accounts.current_user)):
     skip = set(body.exclude)
     fresh = [q for q in pool if q["id"] not in skip]
     recent = _recent_ids(body.course_id)
-    best = [q for q in fresh if q["id"] not in recent] or fresh
+    best = [q for q in fresh if q["id"] not in recent]
+    if not best and fresh:  # 한 바퀴 다 냈으면 가장 오래전에 낸 문제부터
+        oldest = min(recent.get(q["id"], "") for q in fresh)
+        best = [q for q in fresh if recent.get(q["id"], "") == oldest]
     if best and not body.make:
         q = random.choice(best)
         return {"question": _bank_view(q, book), "left": len(best) - 1}

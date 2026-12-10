@@ -531,11 +531,18 @@ def last_pages(user, book, sent):
 # ---- 대화 중 문제 ----
 
 def _recent_quiz(user):
+    """웰디 대화나 매일 문제로 받은 적 있는 문제 (한 바퀴 돌기 전엔 다시 안 내려고)."""
+    out = set()
     try:
-        return {r["question_id"] for r in store.select("tutor_answers", {
-            "user_id": f"eq.{user['id']}", "select": "question_id", "order": "created_at.desc", "limit": "40"})}
+        out = {r["question_id"] for r in store.select_all("tutor_answers", {
+            "user_id": f"eq.{user['id']}", "select": "question_id", "order": "created_at.asc"})}
     except Exception:  # noqa: BLE001  (step9 SQL 전)
-        return set()
+        pass
+    try:
+        out |= set(daily._seen(user["id"]))
+    except Exception:  # noqa: BLE001
+        pass
+    return out
 
 
 def pick_quiz(user, book, rng=random, unit_range=None, kinds=QUIZ_KINDS, strict=False):
@@ -571,7 +578,8 @@ def pick_quiz(user, book, rng=random, unit_range=None, kinds=QUIZ_KINDS, strict=
 
 def make_quiz(user, book, s, e, kind):
     """쪽 s~e 글로 AI 가 문제 1개를 만들어 문제 은행에 넣는다 → 저장한 문제 (거의 같은 문제가 있으면 그 문제)."""
-    text = daily.unit_text(book["id"], s, e)[:QUIZ_TEXT_MAX]
+    import quiz_scope
+    text = daily.unit_text(book["id"], s, e, quiz_scope.body_in(book, s, e))[:QUIZ_TEXT_MAX]  # 본문 쪽만
     if len(re.sub(r"\[p\.\d+\]|\s", "", text)) < QUIZ_TEXT_MIN:
         raise TutorError("pages", "no text on page")
     have = [q for q in store.select("quiz_questions", {"book_id": f"eq.{book['id']}", "select": daily.QSEL})

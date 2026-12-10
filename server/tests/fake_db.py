@@ -46,6 +46,11 @@ def _match(row, col, cond):
         if v is None:
             return False
         a, b = str(v), arg
+        if isinstance(v, (int, float)) and not isinstance(v, bool):  # 숫자 칸은 숫자로 비교 (진짜 DB처럼)
+            try:
+                a, b = v, float(arg)
+            except ValueError:
+                pass
         return a > b if op == "gt" else a >= b if op == "gte" else a < b
     raise ValueError(cond)
 

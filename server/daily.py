@@ -2,7 +2,7 @@
 
 - 문제 종류 4가지: ox(OX), mc(객관식 4지선다), word(주관식 단답형), short(주관식 서술형 — 예전 '주관식').
 - 문제 은행: 관리자가 범위(장 고르기 또는 쪽 범위)와 종류별 개수를 정해 누르면 AI 가 장마다 글자를 읽고 만들어 은행에 더한다 (뒤에서).
-- 매일 문제: 교육생마다 하루 종류별 개수 (기본 객관식 2 + 서술형 1, 관리자 설정). 본 장 위주, 전에 틀린 장 먼저, 30일 안에 낸 문제는 다시 안 냄.
+- 매일 문제: 교육생마다 하루 종류별 개수 (기본 객관식 2 + 서술형 1, 관리자 설정). 본 장 위주, 전에 틀린 장 먼저, 받은 적 있는 문제는 은행을 한 바퀴 다 돌 때까지 다시 안 냄 (글이 같은 문제도 하나로 봄).
   관리자가 개수를 바꾸면 오늘 문제에도 바로 맞춘다 (이미 푼 문제는 그대로).
 - 채점: OX·객관식은 바로, 단답형은 정답 목록과 맞춰 보고 애매하면 AI, 서술형은 AI(0~10점, 해설).
   AI 가 안 되면 '채점 대기'로 두고 교사가 점수를 넣는다.
@@ -40,7 +40,7 @@ CHOICE_KINDS = ("ox", "mc")  # 바로 채점하는 종류
 TEXT_KINDS = ("word", "short")  # 글로 답하는 종류 (교사가 점수 고칠 수 있음)
 UNIT_TEXT_MAX = 14000    # 장 하나에서 AI 에게 보내는 글자 수
 UNIT_TEXT_MIN = 300      # 이보다 글자가 적은 장(스캔이 안 읽힌 장)은 건너뜀
-REPEAT_DAYS = 30         # 같은 문제를 다시 내지 않는 기간
+REPEAT_DAYS = 30         # 돌발 OX 다시 풀기에서 최근에 받은 문제로 보는 기간 (매일 문제는 한 바퀴 돌기 전엔 다시 안 냄)
 PASS_SCORE = 6           # 주관식 이 점수 미만이면 '틀림'으로 본다
 LANGS = ("ko", "en", "vi", "th", "fil", "uz", "id", "es")
 LANG_NAMES = {"ko": "Korean", "en": "English", "vi": "Vietnamese", "th": "Thai", "fil": "Filipino",
@@ -149,6 +149,7 @@ def parse_json(text):
 QUIZ_SYSTEM = """You write quiz questions for welding trainees from one chapter of their Korean welding textbook.
 Many trainees are foreign workers, so write in plain, short Korean sentences.
 - Use ONLY facts stated in the given text. Do not test page numbers, figure numbers or trivia.
+- Ask only about welding/shipbuilding theory and practice. Never ask about the book itself (who wrote or published it, editors, preface, table of contents, how the book is organized), exam schedules or past exam sessions.
 - Each question tests one important idea (definition, cause, effect, comparison, safety point, procedure). Do not repeat the same idea.
 - OX ("ox"): one statement that is clearly true or clearly false by the text. answer = 0 if true (O), 1 if false (X). Mix true and false statements.
 - Multiple choice ("mc"): exactly 4 choices, exactly one correct, wrong choices plausible but clearly wrong by the text. answer = index 0-3 of the correct choice. Vary the position of the correct choice.
@@ -165,8 +166,8 @@ Reply with ONLY one JSON object:
 KIND_PROMPT = {"ox": "OX", "mc": "multiple choice", "word": "one-word answer", "short": "descriptive answer"}
 
 
-def clean_question(q, s, e):
-    """AI 가 준 문제 하나 검사 → 저장할 dict 또는 None."""
+def clean_question(q, s, e, allowed=None):
+    """AI 가 준 문제 하나 검사 → 저장할 dict 또는 None. allowed = 본문 쪽 (그 밖의 쪽이면 가장 가까운 본문 쪽으로)."""
     if not isinstance(q, dict):
         return None
     kind = q.get("kind")
@@ -178,6 +179,8 @@ def clean_question(q, s, e):
         page = 0
     if not (s <= page <= e):
         page = s
+    if allowed and page not in allowed:
+        page = min(allowed, key=lambda p: (abs(p - page), p))
     if not text:
         return None
     if kind == "ox":
@@ -216,17 +219,25 @@ def clean_question(q, s, e):
     return None
 
 
-def unit_text(book_id, s, e):
+def unit_text(book_id, s, e, pages=None):
+    """쪽 s~e 글 ([p.N] 표시). pages 를 주면 그 쪽(본문 쪽)만."""
     rows = store.select("textbook_pages", {"book_id": f"eq.{book_id}", "and": f"(page.gte.{s},page.lt.{e + 1})",
                                            "select": "page,text", "order": "page.asc"})
+    if pages is not None:
+        pages = set(pages)
+        rows = [r for r in rows if r["page"] in pages]
     parts = [f"[p.{r['page']}]\n{(r.get('text') or '').strip()}" for r in rows if (r.get("text") or "").strip()]
     return "\n\n".join(parts)[:UNIT_TEXT_MAX]
 
 
-def make_unit_questions(book_id, key, title, s, e, counts=None):
-    """장 하나(또는 장 안의 쪽 범위) → 종류별 개수만큼 문제 저장. 저장한 수 (글자가 너무 적으면 0)."""
+def make_unit_questions(book_id, key, title, s, e, counts=None, pages=None):
+    """장 하나(또는 장 안의 쪽 범위) → 종류별 개수만큼 문제 저장. 저장한 수 (글자가 너무 적으면 0).
+    pages = 이 장의 본문 쪽 (문제·정답·책 정보 쪽은 빼고). 주면 그 쪽 글로만 만든다."""
+    import quiz_scope
     counts = counts or PER_UNIT_DEFAULT
-    text = unit_text(book_id, s, e)
+    if pages is not None and not pages:
+        return 0
+    text = unit_text(book_id, s, e, pages)
     if len(re.sub(r"\[p\.\d+\]|\s", "", text)) < UNIT_TEXT_MIN:
         return 0
     ask = ", ".join(f"{counts[k]} {KIND_PROMPT[k]} (\"{k}\")" for k in KINDS if counts.get(k))
@@ -237,7 +248,9 @@ def make_unit_questions(book_id, key, title, s, e, counts=None):
     rows = []
     left = {k: counts.get(k, 0) for k in KINDS}
     for q in out.get("questions") or []:
-        c = clean_question(q, s, e)
+        c = clean_question(q, s, e, set(pages) if pages else None)
+        if c and quiz_scope.is_meta_question(c):  # 책 자체·시험 안내를 묻는 문제는 버림
+            continue
         if c and left.get(c["kind"], 0) > 0:
             left[c["kind"]] -= 1
             rows.append({"id": str(uuid.uuid4()), "book_id": book_id, "unit_key": key, "unit_title": title[:300],
@@ -255,7 +268,7 @@ def delete_range(book_id, units):
     rows = store.select("quiz_questions", {"book_id": f"eq.{book_id}", "unit_key": f"in.({','.join(keys)})",
                                            "select": "id,unit_key,page"})
     rng = {}
-    for k, _, s, e in units:
+    for k, _, s, e, *_ in units:
         rng.setdefault(k, []).append((s, e))
     ids = [r["id"] for r in rows if any(s <= (r.get("page") or s) <= e for s, e in rng.get(r["unit_key"], []))]
     for i in range(0, len(ids), 100):
@@ -278,7 +291,7 @@ def run_quiz_job(book_id, units, counts, replace):
 
         def work(u):
             try:
-                make_unit_questions(book_id, *u, counts=counts)
+                make_unit_questions(book_id, *u[:4], counts=counts, pages=u[4] if len(u) > 4 else None)
             except Exception as e:  # noqa: BLE001
                 errors.append(str(e)[:200])
             with lock:
@@ -415,6 +428,22 @@ def _recent_ids(user_id, day):
     return ids
 
 
+def _seen(user_id, before=None):
+    """이 교육생이 매일 문제로 받은 적 있는 문제 → 마지막으로 받은 날 (한 바퀴 돌기 전엔 다시 안 내려고)."""
+    params = {"user_id": f"eq.{user_id}", "select": "day,question_ids", "order": "day.asc"}
+    if before:
+        params["day"] = f"lt.{before.isoformat()}"
+    out = {}
+    for r in store.select_all("daily_sets", params):
+        for i in r.get("question_ids") or []:
+            out[i] = max(out.get(i, ""), str(r["day"]))
+    return out
+
+
+def norm_text(t):
+    return re.sub(r"[\s.,!?·'\"“”‘’()\[\]]", "", str(t or "")).lower()
+
+
 def _wrong_units(user_id, book_id=None):
     """틀린 문제의 장 → 틀린 수 (매일 문제 최근 300개 + 웰디 대화 중 문제 최근 200개)."""
     rows = store.select("daily_answers", {"user_id": f"eq.{user_id}", "select": "question_id,score",
@@ -449,8 +478,18 @@ def pick_questions(user_id, book, day, rng=random, counts=None, exclude=(), focu
     total = sum(st.get(k, 0) for k in KINDS)
     focus_left = (total + 1) // 2 if focus else 0
     exclude = set(exclude)
-    pool = store.select("quiz_questions", {"book_id": f"eq.{book['id']}", "status": "eq.active", "select": "id,unit_key,kind"})
-    pool = [q for q in pool if q["id"] not in exclude]
+    pool = store.select_all("quiz_questions", {"book_id": f"eq.{book['id']}", "status": "eq.active",
+                                               "select": "id,unit_key,kind,question", "order": "id.asc"})
+    # 한 바퀴: 받은 적 있는 문제는 은행을 다 돌 때까지 다시 안 낸다. 글이 같은 문제(은행에 겹쳐 들어간 것)는 하나로 본다
+    seen = _seen(user_id)
+    text_when = {}
+    for q in pool:
+        if q["id"] in seen:
+            t = norm_text(q.get("question"))
+            text_when[t] = max(text_when.get(t, ""), seen[q["id"]])
+    when = {q["id"]: max(seen.get(q["id"], ""), text_when.get(norm_text(q.get("question")), "")) for q in pool}
+    ex_text = {norm_text(q.get("question")) for q in pool if q["id"] in exclude}
+    pool = [q for q in pool if q["id"] not in exclude and norm_text(q.get("question")) not in ex_text]
     if not pool:
         return []
     units = book_units(book)
@@ -462,35 +501,47 @@ def pick_questions(user_id, book, day, rng=random, counts=None, exclude=(), focu
         # 아직 본 장이 없으면 교재 앞쪽 장(문제가 있는 장) 두 개에서
         read = set([k for k, *_ in units if k in have][:2])
     wrong = _wrong_units(user_id, book["id"])
-    recent = _recent_ids(user_id, day)
     picked = []
     for kind in KINDS:
         n = st.get(kind, 0)
         if not n:
             continue
-        cands = [q for q in pool if q["kind"] == kind and q["id"] not in recent and q["unit_key"] in read]
-        if len(cands) < n:  # 본 장에서 모자라면 다른 장에서도
-            cands += [q for q in pool if q["kind"] == kind and q["id"] not in recent and q["unit_key"] not in read]
-        if len(cands) < n:  # 그래도 모자라면 예전에 낸 문제도
-            cands += [q for q in pool if q["kind"] == kind and q["id"] in recent]
+        fresh = [q for q in pool if q["kind"] == kind and not when[q["id"]]]
+        cands = [q for q in fresh if q["unit_key"] in read]
         rng.shuffle(cands)
-        cands.sort(key=lambda q: (q["unit_key"] not in read, -wrong.get(q["unit_key"], 0)))
+        cands.sort(key=lambda q: -wrong.get(q["unit_key"], 0))
+        if len(cands) < n:  # 본 장에서 모자라면 다른 장의 안 받은 문제
+            more = [q for q in fresh if q["unit_key"] not in read]
+            rng.shuffle(more)
+            more.sort(key=lambda q: -wrong.get(q["unit_key"], 0))
+            cands += more
+        if len(cands) < n:  # 한 바퀴 다 돌았으면 가장 오래전에 받은 문제부터 다시
+            old = [q for q in pool if q["kind"] == kind and when[q["id"]]]
+            rng.shuffle(old)
+            old.sort(key=lambda q: when[q["id"]])
+            cands += old
         seen_units = set()
         chosen = []
-        fc = [q for q in pool if q["kind"] == kind and q["unit_key"] in focus and q["id"] not in recent] if focus_left else []
+        fc = [q for q in fresh if q["unit_key"] in focus] if focus_left else []
         rng.shuffle(fc)
         for q in fc:  # 틀린 개념 복습: 시험에서 많이 틀린 장 (안 낸 문제만, 되도록 서로 다른 장)
             if focus_left and len(chosen) < n and q["unit_key"] not in seen_units:
                 chosen.append(q)
                 seen_units.add(q["unit_key"])
                 focus_left -= 1
-        for q in cands:  # 되도록 서로 다른 장에서
-            if len(chosen) < n and q["unit_key"] not in seen_units:
+        texts = {norm_text(q.get("question")) for q in chosen}
+
+        def ok(q):
+            return q not in chosen and norm_text(q.get("question")) not in texts
+        for q in cands:  # 되도록 서로 다른 장에서 (안 받은 문제 → 오래된 문제 순서는 지킨다)
+            if len(chosen) < n and q["unit_key"] not in seen_units and ok(q) and (not when[q["id"]] or len(fresh) < n):
                 chosen.append(q)
                 seen_units.add(q["unit_key"])
+                texts.add(norm_text(q.get("question")))
         for q in cands:
-            if len(chosen) < n and q not in chosen:
+            if len(chosen) < n and ok(q):
                 chosen.append(q)
+                texts.add(norm_text(q.get("question")))
         picked += [q["id"] for q in chosen]
     return picked
 
@@ -751,11 +802,22 @@ def quiz_info(book_id, book=None):
     active = [q for q in qs if q["status"] == "active"]
     book = book or textbook._get(book_id)
     offset = book.get("page_offset") or 0
+    import quiz_scope
+    bu = book_units(book)
+    try:
+        sc = quiz_scope.scope(book, units=bu)
+    except Exception as e:  # noqa: BLE001  (교재 글을 못 읽어도 화면은 열리게)
+        print("[daily] 본문 쪽 판별 실패", str(e)[:200], flush=True)
+        sc = None
+    su = {u["key"]: u for u in (sc["units"] if sc else [])}
     units = []
-    for k, title, s, e in book_units(book):
+    for k, title, s, e in bu:
         mine = [q for q in active if q["unit_key"] == k]
+        u = su.get(k) or {}
         units.append({"key": k, "title": title, "start": s, "end": e, "printed_start": s - offset, "printed_end": e - offset,
-                      "counts": {kind: sum(1 for q in mine if q["kind"] == kind) for kind in KINDS}})
+                      "counts": {kind: sum(1 for q in mine if q["kind"] == kind) for kind in KINDS},
+                      "body": u.get("body", True), "auto_body": u.get("auto_body", True), "reason": u.get("reason", ""),
+                      "body_pages": len(u.get("body_pages") or []) if u else e - s + 1})
     return {
         "status": r.get("quiz_status") or "", "done": r.get("quiz_done") or 0, "total": r.get("quiz_total") or 0,
         "error": r.get("quiz_error") or "", "running": _quiz_job["book_id"] == book_id,
@@ -763,6 +825,9 @@ def quiz_info(book_id, book=None):
         "hidden": sum(1 for q in qs if q["status"] == "hidden"),
         "reported": sum(1 for q in active if (q.get("report_count") or 0) > 0),
         "units": units, "offset": offset, "per_unit_default": PER_UNIT_DEFAULT, "per_unit_max": PER_UNIT_MAX,
+        "scope": quiz_scope.view(book, sc) if sc else None,
+        "last_cleanup": (lambda v: {"at": v.get("at"), "deleted": v.get("deleted", 0), "hidden": v.get("hidden", 0)} if v else None)(
+            quiz_scope.last_cleanup(book_id)),
     }
 
 
@@ -779,25 +844,29 @@ class QuizStart(BaseModel):
     replace: bool = False              # 범위 문제를 지우고 다시
 
 
-def quiz_targets(book, body):
-    """만들 범위 → [(unit_key, 제목, PDF 시작, PDF 끝)]. 쪽 범위면 걸치는 장마다 그 안의 쪽만."""
+def quiz_targets(book, body, sc=None):
+    """만들 범위 → [(unit_key, 제목, PDF 시작, PDF 끝, 본문 쪽 목록)]. 쪽 범위면 걸치는 장마다 그 안의 쪽만.
+    본문이 아닌 장(부록·기출 등)과 장 안의 문제·정답·책 정보 쪽은 뺀다 (박사 요청 2026-12-10)."""
+    import quiz_scope
     units = book_units(book)
+    sc = sc or quiz_scope.scope(book, units=units)
+    bodies = {u["key"]: u["body_pages"] for u in sc["units"] if u["body"]}
+    units = [u for u in units if u[0] in bodies]
     if body.page_from is not None or body.page_to is not None:
         if body.page_from is None or body.page_to is None:
             _err(400, "dq_bad_range")
         off = book.get("page_offset") or 0
         a, b = sorted((body.page_from + off, body.page_to + off))
-        out = [(k, t, max(s, a), min(e, b)) for k, t, s, e in units if s <= b and e >= a]
-        if not out:
-            _err(400, "dq_bad_range")
-        return out
-    if body.units is not None:
+        out = [(k, t, max(s, a), min(e, b), [p for p in bodies[k] if a <= p <= b]) for k, t, s, e in units if s <= b and e >= a]
+    elif body.units is not None:
         want = set(body.units)
-        out = [u for u in units if u[0] in want]
-        if not out:
-            _err(400, "dq_bad_range")
-        return out
-    return units
+        out = [(*u, bodies[u[0]]) for u in units if u[0] in want]
+    else:
+        out = [(*u, bodies[u[0]]) for u in units]
+    out = [u for u in out if u[4]]
+    if not out:
+        _err(400, "dq_bad_range")
+    return out
 
 
 def quiz_counts(raw):
@@ -833,6 +902,71 @@ def admin_quiz_start(book_id: str, body: QuizStart, user=Depends(need_admin)):
     _quiz_job["book_id"] = book["id"]
     _start_quiz_job(book["id"], units, counts, body.replace)
     return quiz_info(book["id"], book)
+
+
+class ScopeBody(BaseModel):
+    units: dict[str, bool] | None = None   # 장마다 본문(true)/뺌(false). 자동과 같으면 빼도 됨
+    skip: str | None = None                # 더 뺄 쪽 (인쇄 쪽, 예: "45, 120-125")
+    keep: str | None = None                # 다시 넣을 쪽
+
+
+@router.put("/admin/textbooks/{book_id}/quiz-scope")
+def admin_quiz_scope(book_id: str, body: ScopeBody, user=Depends(need_admin)):
+    """문제 만들 본문 쪽 고치기 → 바뀐 문제 은행 정보."""
+    import quiz_scope
+    book = textbook._get(book_id)
+    for v in (body.skip, body.keep):
+        if v is not None and quiz_scope.parse_pages(v) is None:
+            _err(400, "qb_bad_pages")
+    units = None
+    if body.units is not None:
+        auto = {u["key"]: u["auto_body"] for u in quiz_scope.scope(book)["units"]}
+        units = {k: v for k, v in body.units.items() if k in auto and v != auto[k]}  # 자동과 다른 것만 저장
+    quiz_scope.save_overrides(book["id"], units=units, skip=body.skip, keep=body.keep)
+    return quiz_info(book["id"], book)
+
+
+REASON_ORDER = ("meta", "unit", "front", "info", "quiz", "manual")
+
+
+@router.get("/admin/textbooks/{book_id}/off-topic")
+def admin_off_topic(book_id: str, user=Depends(need_admin)):
+    """본문과 상관없는 문제 찾기 (지우기 전에 개수·목록 보기)."""
+    import quiz_scope
+    book = textbook._get(book_id)
+    off = book.get("page_offset") or 0
+    found = quiz_scope.off_topic(book)
+    found.sort(key=lambda x: (REASON_ORDER.index(x[1]), x[0].get("page") or 0))
+    items = [{"id": q["id"], "kind": q["kind"], "question": q["question"], "unit_title": q.get("unit_title") or "",
+              "printed_page": (q["page"] - off) if q.get("page") else None, "status": q.get("status"), "reason": r}
+             for q, r in found]
+    counts = {k: sum(1 for x in items if x["reason"] == k) for k in REASON_ORDER}
+    return {"items": items, "total": len(items), "counts": counts}
+
+
+class CleanupBody(BaseModel):
+    ids: list[str]
+
+
+@router.post("/admin/textbooks/{book_id}/off-topic/cleanup")
+def admin_off_topic_cleanup(book_id: str, body: CleanupBody, user=Depends(need_admin)):
+    """고른 엉뚱한 문제 정리: 백업을 남기고, 아무도 안 푼 문제는 지우고 푼 문제는 숨긴다."""
+    import quiz_scope
+    book = textbook._get(book_id)
+    if len(body.ids) > 5000:
+        _err(400, "dq_bad_range")
+    return quiz_scope.cleanup(book, body.ids, user["id"])
+
+
+@router.post("/admin/textbooks/{book_id}/off-topic/undo")
+def admin_off_topic_undo(book_id: str, user=Depends(need_admin)):
+    """방금 정리한 문제 되살리기."""
+    import quiz_scope
+    book = textbook._get(book_id)
+    out = quiz_scope.undo(book)
+    if out is None:
+        _err(404, "not_found")
+    return out
 
 
 @router.get("/admin/textbooks/{book_id}/questions")
