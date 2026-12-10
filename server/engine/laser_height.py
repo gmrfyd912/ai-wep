@@ -130,7 +130,7 @@ def has_laser(img):
         return False
     n, _, stats, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
     longest = max([max(s[2], s[3]) for s in stats[1:]] or [0])
-    return longest >= 0.15 * max(small.shape[:2])
+    return bool(longest >= 0.15 * max(small.shape[:2]))
 
 
 def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
@@ -380,3 +380,24 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
         "summary": {"hw": [[r["h_mm"], r["width_mm"]] for r in res_lines]},
     })
     return out
+
+
+def remove_laser(img):
+    """초록 레이저 선을 지운 사진 (비드 찾는 AI가 레이저 사진을 배운 적이 없어 비드를 놓칠 때 다시 물어보는 용도).
+    선은 둘레 색으로 메우고(반 크기에서 메운 뒤 원래 크기로), 선 둘레에 번진 초록빛은 판 색으로 되돌린다.
+    높이 계산은 이 사진이 아니라 원래 사진으로 한다."""
+    b, g, r = [img[..., i].astype(np.int16) for i in range(3)]
+    m = (((g - np.maximum(r, b)) > 40) & (g > 110)).astype(np.uint8) * 255
+    m = cv2.dilate(m, np.ones((5, 5), np.uint8), iterations=2)
+    sm = cv2.resize(img, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
+    ms = (cv2.resize(m, (sm.shape[1], sm.shape[0]), interpolation=cv2.INTER_NEAREST) > 0).astype(np.uint8)
+    fill = cv2.resize(cv2.inpaint(sm, ms, 5, cv2.INPAINT_TELEA), (img.shape[1], img.shape[0]))
+    out = img.copy()
+    sel = m > 0
+    out[sel] = fill[sel]
+    o = out.astype(np.float32)
+    b, g, r = o[..., 0], o[..., 1], o[..., 2]
+    tint = np.clip((g - r - 12) / 25, 0, 1)   # 초록빛이 남은 정도
+    o[..., 1] = g * (1 - tint) + (r + 6) * tint
+    o[..., 0] = b * (1 - tint) + np.minimum(b, r + 14) * tint
+    return np.clip(o, 0, 255).astype(np.uint8)

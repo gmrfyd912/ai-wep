@@ -80,8 +80,38 @@ def scoring_check():
     print("높이 점수 시험 통과")
 
 
+def laser_retry_check():
+    """AI가 레이저 사진에서 비드를 못 찾으면 초록 선을 지운 사진으로 다시 묻는지 (가짜 AI: 초록 선이 보이면 빈 결과)."""
+    from engine import laser_height, roboflow_client
+    cfg = Config()
+    rng = np.random.default_rng(5)
+    plane, poly, (t, w, yc) = make_plane(cfg, rng, lambda t: 8.0 + 0 * t, lambda t: 0 * t)
+    draw_laser(plane, [100.0, 130.0, 160.0], float(yc[0]), 8.0, (88.5, 111.5, 45.0, 68.0))
+    img, pts = camera(plane, poly, rng, 0, 0.0, 1.0, 0.5)
+    clean = laser_height.remove_laser(img)
+    assert laser_height.has_laser(img) and not laser_height.has_laser(clean), "레이저 선이 안 지워짐"
+    calls = []
+
+    def fake(im, c, timeout=60):
+        calls.append(bool(laser_height.has_laser(im)))
+        if laser_height.has_laser(im) or im.shape != img.shape:
+            return []
+        return [{"class": "Weld_Bead", "confidence": 0.9, "polygon": pts, "box": (*pts.min(0), *pts.max(0))}]
+    real = roboflow_client.predict
+    roboflow_client.predict = fake
+    try:
+        res, _, _ = analyze_image(img, cfg, laser={"block_mm": BLOCK})
+    finally:
+        roboflow_client.predict = real
+    print("레이저 지우고 다시 묻기:", res["detections"].get("laser_retry"), "높이", (res.get("height") or {}).get("mean_mm"))
+    assert res["status"] == "ok" and res["detections"]["laser_retry"] == "found" and res.get("bead")
+    assert res["height"]["status"] == "ok" and abs(res["height"]["mean_mm"] - CREST) <= 0.3  # 높이는 원래 사진으로
+    assert calls[0] is True and calls[-1] is False
+
+
 def run():
     scoring_check()
+    laser_retry_check()
     ok = True
     r = case("1줄", [130.0])
     h = r["height"]
