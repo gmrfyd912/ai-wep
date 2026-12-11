@@ -24,7 +24,8 @@ import { colors, radius, scoreColor, space } from "@/theme";
 type Tab = "metrics" | "report";
 type Side = "front" | "back";
 
-export function RealResult({ id, focus }: { id: string; focus?: string }) {
+/** sec: 방금 분석을 마치고 들어왔을 때, [분석 시작]부터 결과까지 걸린 초 */
+export function RealResult({ id, focus, sec }: { id: string; focus?: string; sec?: string }) {
   const { t, i18n } = useTranslation();
   const { user } = useSession();
   const scrollRef = useRef<ScrollViewInstance | null>(null);
@@ -113,6 +114,12 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
         ) : null}
         <Text style={styles.title}>{info || t("result_title")}</Text>
         <Text style={styles.meta}>{sample ? t("gd_sampleMeta") : date}</Text>
+        {Number(sec) > 0 ? (
+          <View style={styles.secRow}>
+            <Ionicons name="timer-outline" size={16} color={colors.primary} />
+            <Text style={styles.sec}>{t("result_totalSec", { n: Number(sec) })}</Text>
+          </View>
+        ) : null}
       </View>
       {sample ? (
         <Card style={styles.sampleCard}>
@@ -459,6 +466,8 @@ const styles = StyleSheet.create({
   ownerRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   title: { color: colors.text, fontSize: 20, fontWeight: "800" },
   meta: { color: colors.muted, fontSize: 13 },
+  secRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 },
+  sec: { color: colors.primary, fontSize: 14, fontWeight: "800" },
   caption: { color: colors.muted, fontSize: 13 },
   image: { width: "100%", height: 260, borderRadius: radius.md, backgroundColor: colors.card },
   error: { color: colors.danger, fontSize: 15, lineHeight: 22 },

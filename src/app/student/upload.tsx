@@ -91,6 +91,15 @@ export default function UploadScreen() {
   const [stage, setStage] = useState<Stage>("wake");
   const [uploadPct, setUploadPct] = useState(0);
   const poll = useRef<ReturnType<typeof setInterval> | null>(null);
+  // 단계마다 걸린 시간: 각 단계에 들어간 시각을 적어 두고, 분석 중에는 0.25초마다 화면을 다시 그려 초를 센다
+  const enteredAt = useRef<Partial<Record<Stage, number>>>({});
+  const stageNow = useRef<Stage>("wake");
+  const [clock, setClock] = useState(0);
+  useEffect(() => {
+    if (!busy) return;
+    const id = setInterval(() => setClock(Date.now()), 250);
+    return () => clearInterval(id);
+  }, [busy]);
   // 안전 점검 (관리자가 '점검 안 하면 실습 사진 막기'를 켰을 때): 오늘 보호구 점검을 안 했으면 먼저 점검
   const [safetyGate, setSafetyGate] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -222,6 +231,16 @@ export default function UploadScreen() {
   const laser = laserOn && canBack;
   const back = canBack ? backPhoto : null;
   const stages: readonly Stage[] = back ? STAGES_WITH_BACK : STAGES;
+  /** 다음 단계로: 건너뛴 단계(1초 안에 끝나 못 본 단계)도 같은 시각에 들어간 것으로 적는다. 뒤로는 안 간다 */
+  const advance = (to: Stage) => {
+    const from = stages.indexOf(stageNow.current);
+    const idx = stages.indexOf(to);
+    if (idx <= from) return;
+    const at = Date.now();
+    for (let i = from + 1; i <= idx; i++) enteredAt.current[stages[i]] = at;
+    stageNow.current = to;
+    setStage(to);
+  };
   const odNum = Number(od.replace(",", "."));
   const odOk = work === "plate" || (Number.isFinite(odNum) && odNum >= 10 && odNum <= 2000);
 
@@ -293,6 +312,12 @@ export default function UploadScreen() {
     setSaved(false);
     // 분석 단계 목록이 보이도록 화면 맨 아래로 내린다
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 150);
+    // 걸린 시간은 [분석 시작]을 누른 때부터 센다 (사진 줄이기는 '서버 깨우기'에 들어간다)
+    const startedAt = Date.now();
+    enteredAt.current = { wake: startedAt };
+    stageNow.current = "wake";
+    setStage("wake");
+    setClock(startedAt);
     try {
       // 1) 사진 줄이기: 실패하면 원본 그대로 보낸다
       let send = photo;
@@ -335,7 +360,6 @@ export default function UploadScreen() {
       // 바로 전에 끊김을 알았으면 기다리지 않고 바로 보관
       if (!isOnline() && (await keep())) return;
       // 2) 서버 깨우기  3) 사진 올리기 → 서버 단계는 1초마다 조회
-      setStage("wake");
       setUploadPct(0);
       try {
         await wakeServer();
@@ -343,12 +367,10 @@ export default function UploadScreen() {
         if (await keep()) return;
         throw e;
       }
-      setStage("upload");
+      advance("upload");
       poll.current = setInterval(async () => {
         const st = await getProgress(jobId);
-        if (st && (stages as readonly string[]).includes(st)) {
-          setStage((cur) => (stages.indexOf(st as Stage) > stages.indexOf(cur) ? (st as Stage) : cur));
-        }
+        if (st && (stages as readonly string[]).includes(st)) advance(st as Stage);
       }, 1000);
       let res;
       try {
@@ -357,7 +379,7 @@ export default function UploadScreen() {
           backUri: sendBack?.uri ?? null,
           onUploadProgress: (r) => {
             setUploadPct(Math.round(r * 100));
-            if (r >= 1) setStage((cur) => (cur === "upload" ? "save_photo" : cur));
+            if (r >= 1) advance("save_photo");
           },
         });
       } catch (e) {
@@ -365,7 +387,9 @@ export default function UploadScreen() {
         throw e;
       }
       clearForm();
-      router.push(`/result/${res.id}`);
+      // 결과 화면 맨 위에 "분석 시간 총 N초"로 보인다
+      const sec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+      router.push({ pathname: "/result/[id]", params: { id: res.id, sec: String(sec) } });
     } catch (e) {
       const code = e instanceof NetworkError ? e.code : `app: ${(e as Error)?.message ?? String(e)}`;
       console.warn("[upload] 분석 실패:", code);
@@ -655,12 +679,18 @@ export default function UploadScreen() {
               <View style={{ flex: 1 }}>
                 <Body>{t("upload_analyzing")}</Body>
                 <Body muted>{t("upload_wakeHint")}</Body>
+                <Text style={styles.elapsed}>{t("upload_elapsed", { n: secSince(enteredAt.current.wake, clock) })}</Text>
                 <View style={styles.stages}>
                   {stages.map((s, i) => {
                     const cur = stages.indexOf(stage);
                     const done = i < cur;
                     const now = i === cur;
                     const label = t(`stage_${s}`) + (s === "upload" && now ? ` ${uploadPct}%` : "");
+                    // 끝난 단계는 걸린 초로 고정, 지금 단계는 1초, 2초… 올라간다
+                    const from = enteredAt.current[s];
+                    const to = done ? enteredAt.current[stages[i + 1]] : clock;
+                    const ms = from != null && to != null ? Math.max(0, to - from) : null;
+                    const time = ms == null || (!done && !now) ? "" : done && ms < 1000 ? t("upload_secUnder1") : t("upload_sec", { n: done ? Math.round(ms / 1000) : Math.floor(ms / 1000) });
                     return (
                       <View key={s} style={styles.stageRow}>
                         <Ionicons
@@ -669,6 +699,7 @@ export default function UploadScreen() {
                           color={done ? colors.success : now ? colors.primary : colors.faint}
                         />
                         <Text style={[styles.stage, { color: done ? colors.success : now ? colors.text : colors.faint }]}>{label}</Text>
+                        {time ? <Text style={[styles.stageTime, { color: done ? colors.success : colors.primary }]}>{time}</Text> : null}
                       </View>
                     );
                   })}
@@ -711,6 +742,11 @@ export default function UploadScreen() {
 }
 
 /** 단계 머리: 번호 동그라미(다 되면 초록 체크) + 제목 */
+/** 시작한 때부터 지금까지 몇 초 (내림) */
+function secSince(from: number | undefined, now: number) {
+  return from == null ? 0 : Math.max(0, Math.floor((now - from) / 1000));
+}
+
 function StepHead({ n, title, done }: { n: number; title: string; done: boolean }) {
   return (
     <View style={styles.stepHead}>
@@ -757,6 +793,8 @@ const styles = StyleSheet.create({
   stages: { marginTop: space.sm, gap: 6 },
   stageRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   stage: { fontSize: font.sub },
+  stageTime: { fontSize: font.sub, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  elapsed: { color: colors.primary, fontSize: font.sub, fontWeight: "800", marginTop: 4 },
   step: { gap: space.md },
   stepHead: { flexDirection: "row", alignItems: "center", gap: space.sm },
   stepNo: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" },
