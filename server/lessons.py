@@ -148,8 +148,10 @@ def _stt(lang="ko", tr="", tr_app="", row=None):
     }
     if row and row.get("kind") == "meeting":
         names = [n.strip()[:20] for n in re.split(r"[,\n]", row.get("attendees") or "") if n.strip()][:30]
+        import meeting_words
+        words = [w for w in meeting_words.terms() if w not in names]  # 회의 단어장의 맞는 말 (많이 고친 것부터)
         out["config"]["context"] = {"general": [{"key": "domain", "value": "조선소 용접 기술교육원 교직원 회의"}],
-                                    "terms": [*names, *[t for t in terms(4000) if t not in names]]}
+                                    "terms": [*names, *words[:150], *[t for t in terms(3500) if t not in names and t not in words]]}
     if tr:
         import glossary
         out["config"]["translation"] = {"type": "one_way", "target_language": tr}
@@ -312,6 +314,7 @@ class Line(BaseModel):
     at_s: int = 0
     speaker: str = ""
     text: str
+    unsure: list[str] = []  # 회의: 받아쓰기 서비스가 자신 없다고 한 단어 (화면에 점선 표시)
 
 
 class LinesBody(BaseModel):
@@ -333,8 +336,10 @@ def add_lines(lesson_id: str, body: LinesBody, user=Depends(accounts.current_use
         text = clean_text(ln.text)
         if not text or ln.seq < 0:
             continue
-        rows.append({"lesson_id": lesson_id, "seq": ln.seq, "at_s": max(0, ln.at_s),
-                     "speaker": (ln.speaker or "")[:8], "text": text})
+        r = {"lesson_id": lesson_id, "seq": ln.seq, "at_s": max(0, ln.at_s), "speaker": (ln.speaker or "")[:8], "text": text}
+        if row.get("kind") == "meeting":
+            r["unsure"] = [w for w in dict.fromkeys(str(x).strip()[:30] for x in ln.unsure) if w][:20]
+        rows.append(r)
     if rows:
         store.upsert("lesson_lines", rows, "lesson_id,seq")
     top = max([int(row.get("line_count") or 0), *[r["seq"] + 1 for r in rows]])

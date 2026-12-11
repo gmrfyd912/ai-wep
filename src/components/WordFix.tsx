@@ -1,0 +1,292 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View, type TextStyle } from "react-native";
+import { useTranslation } from "react-i18next";
+
+import { AppButton, Field } from "@/components/ui";
+import { getMeetingWords, suggestMeetingWord, type LessonLine, type WordPair, type WordSuggest } from "@/lib/api";
+import { colors, radius, space } from "@/theme";
+
+/**
+ * 회의 받아쓰기 틀린 말 고치기 (박사 승인 2026-12-11, 회의 중에도 된다).
+ * - 단어를 꾹 누르면 고치기 창: 단어장·용어 후보(바로) + AI 후보 + 직접 쓰기, ◀ ▶ 로 옆 단어까지 넓히기.
+ * - 노란 말 = 회의 단어장의 "들린 말"이 다시 나옴(마음대로 바꾸지 않고 표시만), 점선 = 받아쓰기가 자신 없던 말.
+ */
+
+const PUNCT_END = /[.,?!。？！…~]+$/;
+type Mark = { kind: "book" | "unsure"; from: number; to: number; fixed?: string };
+
+/** 회의 단어장 (노란 표시용). 고치면 바로 더해서 다른 줄에도 노란 표시가 생긴다. */
+export function useMeetingWords() {
+  const [words, setWords] = useState<WordPair[]>([]);
+  useEffect(() => {
+    getMeetingWords()
+      .then((r) => setWords(r.words))
+      .catch(() => null);
+  }, []);
+  const add = (heard: string, fixed: string) => {
+    if (heard.length >= 2 && fixed && heard !== fixed) setWords((w) => (w.some((x) => x.heard === heard && x.fixed === fixed) ? w : [{ heard, fixed }, ...w]));
+  };
+  return { words, add };
+}
+
+const splitWords = (text: string) => text.split(/\s+/).filter(Boolean);
+
+/** 단어마다 표시: 단어장 들린 말(여러 단어도), 자신 없는 말 */
+function markWords(text: string, ws: string[], book: WordPair[], unsure: string[] | undefined): (Mark | null)[] {
+  const out: (Mark | null)[] = ws.map(() => null);
+  // 단어의 글자 위치
+  const pos: [number, number][] = [];
+  let at = 0;
+  for (const w of ws) {
+    const a = text.indexOf(w, at);
+    pos.push([a, a + w.length]);
+    at = a + w.length;
+  }
+  for (const p of book) {
+    if (p.heard.length < 2 || p.heard === p.fixed) continue;
+    for (let i = text.indexOf(p.heard); i >= 0; i = text.indexOf(p.heard, i + p.heard.length)) {
+      const j = i + p.heard.length;
+      const idx = pos.map(([a, b], k) => (a < j && b > i ? k : -1)).filter((k) => k >= 0);
+      if (!idx.length) continue;
+      // 이미 고친 말이 들어 있으면(예: 들린 말 "성급"이 맞는 말 "성급하게"의 일부) 표시하지 않음
+      const span = ws.slice(idx[0], idx[idx.length - 1] + 1).join(" ");
+      if (p.fixed.includes(p.heard) && span.includes(p.fixed)) continue;
+      for (const k of idx) out[k] = { kind: "book", from: idx[0], to: idx[idx.length - 1], fixed: p.fixed };
+    }
+  }
+  if (unsure?.length) {
+    ws.forEach((w, k) => {
+      if (!out[k] && unsure.includes(w.replace(PUNCT_END, ""))) out[k] = { kind: "unsure", from: k, to: k };
+    });
+  }
+  return out;
+}
+
+/** 꾹 눌러 고칠 수 있는 한 줄 */
+export function FixableLine({ line, book, style, onFix }: { line: LessonLine; book: WordPair[]; style: TextStyle; onFix: (from: number, to: number) => void }) {
+  const ws = useMemo(() => splitWords(line.text), [line.text]);
+  const marks = useMemo(() => markWords(line.text, ws, book, line.unsure), [line.text, ws, book, line.unsure]);
+  return (
+    <Text style={style}>
+      {ws.map((w, i) => {
+        const m = marks[i];
+        return (
+          <Text key={i}>
+            <Text
+              onLongPress={() => onFix(m?.kind === "book" ? m.from : i, m?.kind === "book" ? m.to : i)}
+              suppressHighlighting={false}
+              style={m?.kind === "book" ? styles.book : m?.kind === "unsure" ? styles.unsure : undefined}
+            >
+              {w}
+            </Text>
+            {i < ws.length - 1 ? " " : ""}
+          </Text>
+        );
+      })}
+    </Text>
+  );
+}
+
+export type FixTarget = { line: LessonLine; from: number; to: number };
+
+/** 고치기 창. onApply 는 고친 줄 글을 받아 저장하고 성공 여부를 돌려준다. */
+export function WordFixSheet({
+  meetingId,
+  target,
+  context,
+  onApply,
+  onRestore,
+  countOthers,
+  onReplaceAll,
+  onClose,
+}: {
+  meetingId: string;
+  target: FixTarget | null;
+  context: (seq: number) => { before: string[]; after: string[] };
+  onApply: (line: LessonLine, text: string, heard: string, fixed: string) => Promise<boolean>;
+  onRestore: (line: LessonLine) => Promise<boolean>;
+  countOthers: (heard: string, seq: number) => number;
+  onReplaceAll: (heard: string, fixed: string) => Promise<number | null>;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const [range, setRange] = useState<[number, number]>([0, 0]);
+  const [sug, setSug] = useState<WordSuggest | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [after, setAfter] = useState<{ heard: string; fixed: string; n: number; msg: string } | null>(null);
+  const [msg, setMsg] = useState("");
+  const ask = useRef(0);
+
+  const ws = useMemo(() => (target ? splitWords(target.line.text) : []), [target]);
+  useEffect(() => {
+    if (!target) return;
+    setRange([target.from, target.to]);
+    setAfter(null);
+    setMsg("");
+  }, [target]);
+
+  const raw = ws.slice(range[0], range[1] + 1).join(" ");
+  const tail = raw.match(PUNCT_END)?.[0] ?? "";
+  const pick = raw.replace(PUNCT_END, "");
+
+  // 고를 부분이 바뀌면 (잠깐 기다렸다가) 후보를 다시 묻는다
+  useEffect(() => {
+    if (!target || !pick) return;
+    setTyped(pick);
+    setSug(null);
+    setLoading(true);
+    const my = ++ask.current;
+    const tm = setTimeout(() => {
+      const c = context(target.line.seq);
+      suggestMeetingWord(meetingId, { pick, line: target.line.text, before: c.before, after: c.after })
+        .then((r) => my === ask.current && setSug(r))
+        .catch(() => my === ask.current && setSug({ book: [], ai: [], ai_failed: true }))
+        .finally(() => my === ask.current && setLoading(false));
+    }, 350);
+    return () => clearTimeout(tm);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target, pick, meetingId]);
+
+  if (!target) return null;
+  const line = target.line;
+
+  const apply = async (fixed: string) => {
+    const f = fixed.trim();
+    if (!f || f === pick || busy) return;
+    setBusy(true);
+    setMsg("");
+    const text = [...ws.slice(0, range[0]), f + (PUNCT_END.test(f) ? "" : tail), ...ws.slice(range[1] + 1)].join(" ");
+    const ok = await onApply(line, text, pick, f);
+    setBusy(false);
+    const n = countOthers(pick, line.seq);
+    if (n > 0) return setAfter({ heard: pick, fixed: f, n, msg: ok ? "" : t("wf_failed") });
+    if (!ok) return setMsg(t("wf_failed"));
+    onClose();
+  };
+  const all = async () => {
+    if (!after || busy) return;
+    setBusy(true);
+    const n = await onReplaceAll(after.heard, after.fixed);
+    setBusy(false);
+    if (n == null) return setAfter({ ...after, msg: t("wf_failed") });
+    onClose();
+  };
+  const restore = async () => {
+    setBusy(true);
+    const ok = await onRestore(line);
+    setBusy(false);
+    if (ok) onClose();
+    else setMsg(t("error_network"));
+  };
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t("common_close")} />
+      <View style={styles.sheet}>
+        <ScrollView contentContainerStyle={{ gap: space.sm }} keyboardShouldPersistTaps="handled">
+          <Text style={styles.title}>{after ? t("wf_done") : t("wf_title")}</Text>
+          {after ? (
+            <>
+              <Text style={styles.body}>{t("wf_more", { w: after.heard, n: after.n })}</Text>
+              <AppButton label={t("wf_replaceAll", { w: after.fixed })} icon="swap-horizontal-outline" onPress={all} loading={busy} />
+              <AppButton label={t("common_close")} variant="secondary" onPress={onClose} />
+              {after.msg ? <Text style={styles.warn}>{after.msg}</Text> : null}
+            </>
+          ) : (
+            <>
+              {/* 문장에서 고를 부분 */}
+              <Text style={styles.sentence}>
+                {ws.map((w, i) => (
+                  <Text key={i} style={i >= range[0] && i <= range[1] ? styles.picked : undefined}>
+                    {w}
+                    {i < ws.length - 1 ? " " : ""}
+                  </Text>
+                ))}
+              </Text>
+              <View style={styles.row}>
+                <SmallBtn label={t("wf_widerL")} disabled={range[0] === 0} onPress={() => setRange([range[0] - 1, range[1]])} />
+                <SmallBtn label={t("wf_narrow")} disabled={range[0] === range[1]} onPress={() => setRange([range[0], range[1] - 1])} />
+                <SmallBtn label={t("wf_widerR")} disabled={range[1] >= ws.length - 1} onPress={() => setRange([range[0], range[1] + 1])} />
+              </View>
+              <Text style={styles.meta}>{t("wf_pick", { w: pick })}</Text>
+
+              {/* 후보 */}
+              <View style={styles.wrap}>
+                {(sug?.book ?? []).map((c) => (
+                  <Cand key={`b${c.text}`} text={c.text} note={c.before ? t("wf_before", { n: c.times }) : t("wf_term")} strong={c.before} onPress={() => apply(c.text)} disabled={busy} />
+                ))}
+                {(sug?.ai ?? []).map((c) => (
+                  <Cand key={`a${c.text}`} text={c.text} note={c.why} onPress={() => apply(c.text)} disabled={busy} />
+                ))}
+              </View>
+              {loading ? (
+                <View style={styles.row}>
+                  <ActivityIndicator color={colors.primary} />
+                  <Text style={styles.meta}>{t("wf_finding")}</Text>
+                </View>
+              ) : sug && !sug.book.length && !sug.ai.length ? (
+                <Text style={styles.meta}>{sug.ai_failed ? t("wf_aiFail") : t("wf_none")}</Text>
+              ) : sug?.ai_failed ? (
+                <Text style={styles.meta}>{t("wf_aiFail")}</Text>
+              ) : null}
+
+              {/* 직접 쓰기 */}
+              <Field label={t("wf_type")} value={typed} onChangeText={setTyped} maxLength={40} autoCorrect={false} />
+              <AppButton label={t("wf_apply")} icon="checkmark-outline" onPress={() => apply(typed)} disabled={!typed.trim() || typed.trim() === pick} loading={busy} />
+
+              {line.orig_text ? (
+                <View style={styles.origBox}>
+                  <Text style={styles.meta}>{t("wf_orig", { t: line.orig_text })}</Text>
+                  <AppButton label={t("wf_restore")} icon="arrow-undo-outline" variant="secondary" onPress={restore} disabled={busy} />
+                </View>
+              ) : null}
+              {msg ? <Text style={styles.warn}>{msg}</Text> : null}
+              <AppButton label={t("common_cancel")} variant="secondary" onPress={onClose} />
+            </>
+          )}
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+function SmallBtn({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Pressable onPress={onPress} disabled={disabled} style={[styles.small, disabled && { opacity: 0.4 }]} accessibilityRole="button" hitSlop={4}>
+      <Text style={styles.smallText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function Cand({ text, note, onPress, disabled, strong }: { text: string; note: string; onPress: () => void; disabled?: boolean; strong?: boolean }) {
+  return (
+    <Pressable onPress={onPress} disabled={disabled} style={[styles.cand, strong && styles.candStrong]} accessibilityRole="button" accessibilityLabel={`${text}, ${note}`}>
+      <Text style={styles.candText}>{text}</Text>
+      {note ? <Text style={styles.candNote}>{note}</Text> : null}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  book: { backgroundColor: colors.warningDim, color: colors.text },
+  unsure: { textDecorationLine: "underline", textDecorationStyle: "dotted", textDecorationColor: colors.faint },
+  backdrop: { flex: 1, backgroundColor: colors.overlay },
+  sheet: { maxHeight: "85%", backgroundColor: colors.card, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: space.lg },
+  title: { color: colors.text, fontSize: 18, fontWeight: "800" },
+  body: { color: colors.text, fontSize: 15, lineHeight: 22 },
+  sentence: { color: colors.text, fontSize: 17, lineHeight: 28 },
+  picked: { backgroundColor: colors.primaryDim, color: colors.primaryText, fontWeight: "800" },
+  row: { flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" },
+  wrap: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+  small: { paddingHorizontal: space.md, paddingVertical: 8, borderRadius: radius.md, borderWidth: 1, borderColor: colors.secondaryBorder, backgroundColor: colors.secondaryBg },
+  smallText: { color: colors.text, fontSize: 14, fontWeight: "700" },
+  cand: { minWidth: 72, paddingHorizontal: space.md, paddingVertical: 10, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.cardAlt },
+  candStrong: { borderColor: colors.primary, backgroundColor: colors.primaryDim },
+  candText: { color: colors.text, fontSize: 17, fontWeight: "800" },
+  candNote: { color: colors.muted, fontSize: 12, marginTop: 2 },
+  meta: { color: colors.muted, fontSize: 13, lineHeight: 18 },
+  warn: { color: colors.warning, fontSize: 13 },
+  origBox: { gap: space.sm, padding: space.sm, borderRadius: radius.md, backgroundColor: colors.cardAlt },
+});
