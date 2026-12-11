@@ -14,7 +14,7 @@ import { ShotGuide, type ShotKind } from "@/components/ShotGuide";
 import { AppButton, Body, Card, Chips, Label, Screen } from "@/components/ui";
 import { Spot } from "@/components/Guide";
 import { useGuide } from "@/lib/guide";
-import { analyzePhoto, getAnalyzeOptions, getOpenEvals, getSafetyMe, getProgress, isConnectionError, NetworkError, newJobId, STAGES, STAGES_WITH_BACK, wakeServer, type PracticeEval, type Stage } from "@/lib/api";
+import { analyzePhoto, getAnalyzeOptions, getOpenEvals, getSafetyMe, getProgress, isConnectionError, NetworkError, newJobId, saveTiming, STAGES, STAGES_WITH_BACK, wakeServer, type PracticeEval, type Stage, type UsualTime } from "@/lib/api";
 import { assessErrorKey, evalCondition, untilTime } from "@/lib/assess";
 import { isOnline } from "@/lib/netStatus";
 import { addToOutbox } from "@/lib/outbox";
@@ -95,6 +95,8 @@ export default function UploadScreen() {
   const enteredAt = useRef<Partial<Record<Stage, number>>>({});
   const stageNow = useRef<Stage>("wake");
   const [clock, setClock] = useState(0);
+  // 평소 걸리는 시간 (서버가 최근 분석으로 계산). 평소보다 오래 걸리면 이유를 알려 준다
+  const [usual, setUsual] = useState<UsualTime | null>(null);
   useEffect(() => {
     if (!busy) return;
     const id = setInterval(() => setClock(Date.now()), 250);
@@ -116,6 +118,7 @@ export default function UploadScreen() {
           if (!alive) return;
           // 인터넷이 끊겼으면 마지막으로 받은 켜짐/꺼짐으로
           const on = o ? o.height.enabled : cached === "1";
+          if (o) setUsual(o.usual ?? null);
           setLaserOn(on);
           if (o) void AsyncStorage.setItem(LASER_ON_KEY, on ? "1" : "0").catch(() => null);
           setBlockMmState(mine ?? o?.height.block_mm ?? 5.8);
@@ -387,8 +390,12 @@ export default function UploadScreen() {
         throw e;
       }
       clearForm();
-      // 결과 화면 맨 위에 "분석 시간 총 N초"로 보인다
-      const sec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+      // 결과 화면 맨 위에 "분석 시간 총 N초"로 보인다. 기록에도 남겨서 나중에 다시 열어도 보인다
+      const total = Date.now() - startedAt;
+      const at = enteredAt.current;
+      const upAt = at.upload ?? startedAt;
+      await saveTiming(res.id, { wake_ms: upAt - startedAt, upload_ms: Math.max(0, (at.save_photo ?? upAt) - upAt), total_ms: total }).catch(() => null);
+      const sec = Math.max(1, Math.round(total / 1000));
       router.push({ pathname: "/result/[id]", params: { id: res.id, sec: String(sec) } });
     } catch (e) {
       const code = e instanceof NetworkError ? e.code : `app: ${(e as Error)?.message ?? String(e)}`;
@@ -679,7 +686,11 @@ export default function UploadScreen() {
               <View style={{ flex: 1 }}>
                 <Body>{t("upload_analyzing")}</Body>
                 <Body muted>{t("upload_wakeHint")}</Body>
-                <Text style={styles.elapsed}>{t("upload_elapsed", { n: secSince(enteredAt.current.wake, clock) })}</Text>
+                <Text style={styles.elapsed}>
+                  {usual
+                    ? t("upload_elapsedUsual", { n: secSince(enteredAt.current.wake, clock), u: usual.total_s })
+                    : t("upload_elapsed", { n: secSince(enteredAt.current.wake, clock) })}
+                </Text>
                 <View style={styles.stages}>
                   {stages.map((s, i) => {
                     const cur = stages.indexOf(stage);
@@ -704,6 +715,12 @@ export default function UploadScreen() {
                     );
                   })}
                 </View>
+                {isSlow(stage, secSince(enteredAt.current[stage], clock), usual) ? (
+                  <View style={styles.slow}>
+                    <Ionicons name="time-outline" size={16} color={colors.warning} />
+                    <Text style={styles.slowText}>{t(`upload_slow_${stage}`)}</Text>
+                  </View>
+                ) : null}
               </View>
             </View>
           ) : (
@@ -742,6 +759,15 @@ export default function UploadScreen() {
 }
 
 /** 단계 머리: 번호 동그라미(다 되면 초록 체크) + 제목 */
+/** 평소 값이 아직 없을 때 쓰는 기준(초): 이보다 오래 한 단계에 머물면 이유를 알려 준다 */
+const SLOW_SEC: Record<Stage, number> = { wake: 6, upload: 12, save_photo: 6, marker: 6, roboflow: 12, measure: 12, back: 20, save_result: 8 };
+
+/** 지금 단계가 평소보다 오래 걸리나: 평소의 2배 + 3초(평소 값이 없으면 정해 둔 기준)를 넘으면 */
+function isSlow(stage: Stage, sec: number, usual: UsualTime | null) {
+  const u = usual?.stages[stage];
+  return sec > (typeof u === "number" ? Math.max(4, u * 2 + 3) : SLOW_SEC[stage]);
+}
+
 /** 시작한 때부터 지금까지 몇 초 (내림) */
 function secSince(from: number | undefined, now: number) {
   return from == null ? 0 : Math.max(0, Math.floor((now - from) / 1000));
@@ -794,6 +820,8 @@ const styles = StyleSheet.create({
   stageRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   stage: { fontSize: font.sub },
   stageTime: { fontSize: font.sub, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  slow: { flexDirection: "row", gap: 6, marginTop: space.sm, alignItems: "flex-start" },
+  slowText: { flex: 1, color: colors.warning, fontSize: font.sub, lineHeight: 20 },
   elapsed: { color: colors.primary, fontSize: font.sub, fontWeight: "800", marginTop: 4 },
   step: { gap: space.md },
   stepHead: { flexDirection: "row", alignItems: "center", gap: space.sm },

@@ -1,3 +1,4 @@
+import { atimeKo } from "./atime";
 import { costKo } from "./cost";
 // 기준 언어 파일. 다른 언어 파일은 이 파일과 키가 정확히 같아야 한다(타입 검사로 확인).
 const ko = {
@@ -155,6 +156,16 @@ const ko = {
   upload_sec: "{{n}}초",
   upload_secUnder1: "1초 미만",
   result_totalSec: "분석 시간 총 {{n}}초",
+  upload_elapsedUsual: "지금까지 {{n}}초 · 평소 약 {{u}}초",
+  upload_slow_wake: "서버가 쉬다가 깨어나는 중이라 평소보다 오래 걸려요. 길면 1분쯤 걸려요.",
+  upload_slow_upload: "인터넷이 느려서 사진이 천천히 올라가고 있어요. 와이파이가 약하면 자리를 옮겨 보세요.",
+  upload_slow_save_photo: "서버가 사진을 저장하는 데 평소보다 오래 걸리고 있어요. 그대로 기다려 주세요.",
+  upload_slow_marker: "마커를 찾고 사진을 바로 펴는 데 평소보다 오래 걸리고 있어요. 그대로 기다려 주세요.",
+  upload_slow_roboflow: "AI 비드 인식 서버의 대답이 평소보다 늦어요. 그대로 기다려 주세요.",
+  upload_slow_measure: "측정과 AI 윤곽 확인이 평소보다 오래 걸리고 있어요. 그대로 기다려 주세요.",
+  upload_slow_back: "이면 사진 분석이 평소보다 오래 걸리고 있어요. 그대로 기다려 주세요.",
+  upload_slow_save_result: "결과를 저장하는 데 평소보다 오래 걸리고 있어요. 그대로 기다려 주세요.",
+  result_timeQueued: "보낼 사진함에 보관했다가 올라간 사진이에요.",
   stage_wake: "서버 깨우기",
   stage_upload: "사진 올리기",
   stage_save_photo: "사진 저장",
@@ -4957,6 +4968,7 @@ const ko = {
   sh_colResult: "결과",
   sh_colRange: "자격 범위",
   ...costKo,
+  ...atimeKo,
 } as const;
 
 export default ko;

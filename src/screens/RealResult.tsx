@@ -10,7 +10,7 @@ import { ClassJudgmentCard } from "@/components/ClassJudgmentCard";
 import { Spot } from "@/components/Guide";
 import { AppButton, Body, Card, Chips, Screen, SectionTitle } from "@/components/ui";
 import { ZoomImage } from "@/components/ZoomImage";
-import { getSubmission, heightMeasured, listStudentSubmissions, listSubmissions, statusKey, type PhotoCheck, type ReportResponse, type ScoreInfo, type Submission, type SubmissionListItem } from "@/lib/api";
+import { getSubmission, heightMeasured, timingStages, listStudentSubmissions, listSubmissions, statusKey, type PhotoCheck, type ReportResponse, type ScoreInfo, type Submission, type SubmissionListItem } from "@/lib/api";
 import { AiReport } from "@/screens/AiReport";
 import { ShareSave } from "@/components/ShareSave";
 import { historyDoc, weldResultDoc } from "@/lib/docs";
@@ -36,6 +36,7 @@ export function RealResult({ id, focus, sec }: { id: string; focus?: string; sec
   const [data, setData] = useState<Submission | null>(null);
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(false);
+  const [timeOpen, setTimeOpen] = useState(false);
   const [history, setHistory] = useState<SubmissionListItem[] | null>(null);
   const [report, setReport] = useState<ReportResponse | null>(null);
   // 예시 결과 (웰디 사용법 안내의 '예시 사진으로 연습 분석'): 기록·랭킹·댓글·지난 분석 없이
@@ -99,6 +100,10 @@ export function RealResult({ id, focus, sec }: { id: string; focus?: string; sec
   // 다시 찍기: 내 실습 사진일 때만 (교사가 학생 결과를 볼 때·예시·평가 사진은 빼고)
   const canRetake = !data.owner_name && !sample && !data.eval;
   const retake = () => router.replace(user?.role === "teacher" ? "/teacher/upload" : "/student/upload");
+  // 분석에 걸린 시간: 기록에 남은 값이 먼저, 없으면 방금 분석하고 넘어올 때 받은 값
+  const timing = data.result?.timing;
+  const totalSec = timing?.total_ms ? Math.max(1, Math.round(timing.total_ms / 1000)) : Number(sec) > 0 ? Number(sec) : 0;
+  const timeRows = timing?.total_ms ? timingStages(timing) : [];
   const hasCrack = !!res?.defects?.some((d) => d.type.toLowerCase().includes("crack"));
 
   return (
@@ -114,10 +119,24 @@ export function RealResult({ id, focus, sec }: { id: string; focus?: string; sec
         ) : null}
         <Text style={styles.title}>{info || t("result_title")}</Text>
         <Text style={styles.meta}>{sample ? t("gd_sampleMeta") : date}</Text>
-        {Number(sec) > 0 ? (
-          <View style={styles.secRow}>
-            <Ionicons name="timer-outline" size={16} color={colors.primary} />
-            <Text style={styles.sec}>{t("result_totalSec", { n: Number(sec) })}</Text>
+        {totalSec > 0 ? (
+          <Pressable onPress={() => setTimeOpen((o) => !o)} disabled={!timeRows.length} hitSlop={8}>
+            <View style={styles.secRow}>
+              <Ionicons name="timer-outline" size={16} color={colors.primary} />
+              <Text style={styles.sec}>{t("result_totalSec", { n: totalSec })}</Text>
+              {timeRows.length ? <Ionicons name={timeOpen ? "chevron-up" : "chevron-down"} size={16} color={colors.primary} /> : null}
+            </View>
+          </Pressable>
+        ) : null}
+        {timeOpen && timeRows.length ? (
+          <View style={styles.timeBox}>
+            {timing?.queued ? <Text style={styles.timeNote}>{t("result_timeQueued")}</Text> : null}
+            {timeRows.map((x) => (
+              <View key={x.stage} style={styles.timeRow}>
+                <Text style={styles.timeLabel}>{t(`stage_${x.stage}`)}</Text>
+                <Text style={styles.timeValue}>{x.ms < 1000 ? t("upload_secUnder1") : t("upload_sec", { n: Math.round(x.ms / 1000) })}</Text>
+              </View>
+            ))}
           </View>
         ) : null}
       </View>
@@ -467,6 +486,11 @@ const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: 20, fontWeight: "800" },
   meta: { color: colors.muted, fontSize: 13 },
   secRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 },
+  timeBox: { marginTop: 6, padding: space.sm, borderRadius: 10, backgroundColor: colors.primaryDim, gap: 4, alignSelf: "flex-start", minWidth: 220 },
+  timeRow: { flexDirection: "row", justifyContent: "space-between", gap: space.md },
+  timeLabel: { color: colors.text, fontSize: 13 },
+  timeValue: { color: colors.text, fontSize: 13, fontWeight: "700" },
+  timeNote: { color: colors.muted, fontSize: 12, marginBottom: 2 },
   sec: { color: colors.primary, fontSize: 14, fontWeight: "800" },
   caption: { color: colors.muted, fontSize: 13 },
   image: { width: "100%", height: 260, borderRadius: radius.md, backgroundColor: colors.card },

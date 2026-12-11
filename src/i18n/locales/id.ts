@@ -1,3 +1,4 @@
+import { atimeEn } from "./atime";
 import type { Translation } from "./ko";
 import { costEn, costId } from "./cost";
 
@@ -146,6 +147,16 @@ const id: Translation = {
   upload_sec: "{{n}} detik",
   upload_secUnder1: "kurang dari 1 detik",
   result_totalSec: "Waktu analisis: total {{n}} detik",
+  upload_elapsedUsual: "Sudah {{n}} detik · biasanya sekitar {{u}} detik",
+  upload_slow_wake: "Server sedang tidur dan baru bangun, jadi lebih lama dari biasanya. Bisa memakan waktu sekitar 1 menit.",
+  upload_slow_upload: "Internet lambat sehingga foto terunggah pelan. Jika Wi-Fi lemah, coba pindah tempat.",
+  upload_slow_save_photo: "Server menyimpan foto lebih lama dari biasanya. Mohon tunggu.",
+  upload_slow_marker: "Mencari marker dan meluruskan foto lebih lama dari biasanya. Mohon tunggu.",
+  upload_slow_roboflow: "Server AI pengenal manik las menjawab lebih lambat dari biasanya. Mohon tunggu.",
+  upload_slow_measure: "Pengukuran dan pemeriksaan garis tepi AI lebih lama dari biasanya. Mohon tunggu.",
+  upload_slow_back: "Analisis foto sisi belakang lebih lama dari biasanya. Mohon tunggu.",
+  upload_slow_save_result: "Menyimpan hasil lebih lama dari biasanya. Mohon tunggu.",
+  result_timeQueued: "Foto ini disimpan di kotak foto tunggu lalu diunggah kemudian.",
   stage_wake: "Membangunkan server",
   stage_upload: "Mengunggah foto",
   stage_save_photo: "Menyimpan foto",
@@ -4944,6 +4955,7 @@ const id: Translation = {
   sh_colResult: "Hasil",
   sh_colRange: "Cakupan kualifikasi",
   ...costEn, ...costId,
+  ...atimeEn,
 };
 
 export default id;

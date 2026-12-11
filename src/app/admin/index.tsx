@@ -60,6 +60,7 @@ export default function AdminHome() {
       tint: TINT.navy,
       items: [
         { icon: "cash-outline", title: t("cost_title"), desc: t("cost_desc"), href: "/manage/costs" },
+        { icon: "timer-outline", title: t("atm_title"), desc: t("atm_desc"), href: "/manage/analyze-time" },
         { icon: "library-outline", title: t("admin_courses"), desc: t("admin_coursesDesc"), href: "/manage/courses" },
         { icon: "hand-right-outline", title: t("at_setTitle"), desc: t("at_setDesc"), href: "/manage/attendance" },
         { icon: "shield-outline", title: t("sf_setTitle"), desc: t("sf_setDesc"), href: "/manage/safety" },

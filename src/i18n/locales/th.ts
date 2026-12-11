@@ -1,3 +1,4 @@
+import { atimeEn } from "./atime";
 import type { Translation } from "./ko";
 import { costEn, costTh } from "./cost";
 
@@ -146,6 +147,16 @@ const th: Translation = {
   upload_sec: "{{n}} วินาที",
   upload_secUnder1: "ไม่ถึง 1 วินาที",
   result_totalSec: "เวลาวิเคราะห์ทั้งหมด {{n}} วินาที",
+  upload_elapsedUsual: "ผ่านไปแล้ว {{n}} วินาที · ปกติประมาณ {{u}} วินาที",
+  upload_slow_wake: "เซิร์ฟเวอร์พักอยู่และกำลังเริ่มทำงาน จึงใช้เวลานานกว่าปกติ อาจใช้เวลาประมาณ 1 นาที",
+  upload_slow_upload: "อินเทอร์เน็ตช้า รูปจึงอัปโหลดช้า ถ้า Wi-Fi อ่อน ลองย้ายที่ดู",
+  upload_slow_save_photo: "เซิร์ฟเวอร์บันทึกรูปนานกว่าปกติ กรุณารอต่อ",
+  upload_slow_marker: "การหามาร์กเกอร์และปรับรูปให้ตรงใช้เวลานานกว่าปกติ กรุณารอต่อ",
+  upload_slow_roboflow: "เซิร์ฟเวอร์ AI ตรวจหาแนวเชื่อมตอบช้ากว่าปกติ กรุณารอต่อ",
+  upload_slow_measure: "การวัดและการตรวจเส้นขอบด้วย AI ใช้เวลานานกว่าปกติ กรุณารอต่อ",
+  upload_slow_back: "การวิเคราะห์รูปด้านหลังใช้เวลานานกว่าปกติ กรุณารอต่อ",
+  upload_slow_save_result: "การบันทึกผลใช้เวลานานกว่าปกติ กรุณารอต่อ",
+  result_timeQueued: "รูปนี้ถูกเก็บไว้ในกล่องรูปรอส่งแล้วอัปโหลดภายหลัง",
   stage_wake: "ปลุกเซิร์ฟเวอร์",
   stage_upload: "อัปโหลดรูป",
   stage_save_photo: "บันทึกรูป",
@@ -4944,6 +4955,7 @@ const th: Translation = {
   sh_colResult: "ผล",
   sh_colRange: "ขอบเขตคุณสมบัติ",
   ...costEn, ...costTh,
+  ...atimeEn,
 };
 
 export default th;

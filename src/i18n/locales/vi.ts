@@ -1,3 +1,4 @@
+import { atimeEn } from "./atime";
 import type { Translation } from "./ko";
 import { costEn, costVi } from "./cost";
 
@@ -146,6 +147,16 @@ const vi: Translation = {
   upload_sec: "{{n}} giây",
   upload_secUnder1: "dưới 1 giây",
   result_totalSec: "Thời gian phân tích: tổng {{n}} giây",
+  upload_elapsedUsual: "Đã qua {{n}} giây · thường khoảng {{u}} giây",
+  upload_slow_wake: "Máy chủ đang nghỉ và đang khởi động lại nên lâu hơn thường lệ. Có thể mất khoảng 1 phút.",
+  upload_slow_upload: "Mạng chậm nên ảnh đang tải lên chậm. Nếu Wi-Fi yếu, hãy thử đổi chỗ.",
+  upload_slow_save_photo: "Máy chủ lưu ảnh lâu hơn thường lệ. Vui lòng chờ thêm.",
+  upload_slow_marker: "Việc tìm marker và nắn thẳng ảnh lâu hơn thường lệ. Vui lòng chờ thêm.",
+  upload_slow_roboflow: "Máy chủ AI nhận diện mối hàn trả lời chậm hơn thường lệ. Vui lòng chờ thêm.",
+  upload_slow_measure: "Việc đo và AI kiểm tra đường viền lâu hơn thường lệ. Vui lòng chờ thêm.",
+  upload_slow_back: "Việc phân tích ảnh mặt sau lâu hơn thường lệ. Vui lòng chờ thêm.",
+  upload_slow_save_result: "Việc lưu kết quả lâu hơn thường lệ. Vui lòng chờ thêm.",
+  result_timeQueued: "Ảnh này được giữ trong hộp ảnh chờ gửi rồi tải lên sau.",
   stage_wake: "Đánh thức máy chủ",
   stage_upload: "Tải ảnh lên",
   stage_save_photo: "Lưu ảnh",
@@ -4944,6 +4955,7 @@ const vi: Translation = {
   sh_colResult: "Kết quả",
   sh_colRange: "Phạm vi chứng nhận",
   ...costEn, ...costVi,
+  ...atimeEn,
 };
 
 export default vi;

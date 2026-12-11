@@ -1,3 +1,4 @@
+import { atimeEn } from "./atime";
 import type { Translation } from "./ko";
 import { costEn, costEs } from "./cost";
 
@@ -146,6 +147,16 @@ const es: Translation = {
   upload_sec: "{{n}} s",
   upload_secUnder1: "menos de 1 s",
   result_totalSec: "Tiempo de análisis: {{n}} s en total",
+  upload_elapsedUsual: "{{n}} s hasta ahora · normalmente unos {{u}} s",
+  upload_slow_wake: "El servidor estaba en reposo y se está despertando, por eso tarda más de lo normal. Puede tardar cerca de 1 minuto.",
+  upload_slow_upload: "Internet va lento y la foto se sube despacio. Si el Wi-Fi es débil, prueba a cambiar de lugar.",
+  upload_slow_save_photo: "El servidor tarda más de lo normal en guardar la foto. Espera un poco más.",
+  upload_slow_marker: "Buscar el marcador y enderezar la foto tarda más de lo normal. Espera un poco más.",
+  upload_slow_roboflow: "El servidor de IA que reconoce el cordón responde más tarde de lo normal. Espera un poco más.",
+  upload_slow_measure: "La medición y la revisión del contorno con IA tardan más de lo normal. Espera un poco más.",
+  upload_slow_back: "El análisis de la foto del reverso tarda más de lo normal. Espera un poco más.",
+  upload_slow_save_result: "Guardar el resultado tarda más de lo normal. Espera un poco más.",
+  result_timeQueued: "Esta foto se guardó en la bandeja de envío y se subió después.",
   stage_wake: "Despertando el servidor",
   stage_upload: "Subiendo la foto",
   stage_save_photo: "Guardando la foto",
@@ -4944,6 +4955,7 @@ const es: Translation = {
   sh_colResult: "Resultado",
   sh_colRange: "Alcance de la calificación",
   ...costEn, ...costEs,
+  ...atimeEn,
 };
 
 export default es;

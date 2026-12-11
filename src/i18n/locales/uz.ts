@@ -1,3 +1,4 @@
+import { atimeEn } from "./atime";
 import type { Translation } from "./ko";
 import { costEn, costUz } from "./cost";
 
@@ -146,6 +147,16 @@ const uz: Translation = {
   upload_sec: "{{n}} soniya",
   upload_secUnder1: "1 soniyadan kam",
   result_totalSec: "Tahlil vaqti: jami {{n}} soniya",
+  upload_elapsedUsual: "Hozirgacha {{n}} soniya · odatda taxminan {{u}} soniya",
+  upload_slow_wake: "Server uxlab yotgan edi va uyg'onmoqda, shuning uchun odatdagidan uzoqroq. Taxminan 1 daqiqa olishi mumkin.",
+  upload_slow_upload: "Internet sekin, shuning uchun rasm sekin yuklanmoqda. Wi-Fi kuchsiz bo'lsa, joyni o'zgartirib ko'ring.",
+  upload_slow_save_photo: "Server rasmni saqlashga odatdagidan ko'proq vaqt sarflamoqda. Kutib turing.",
+  upload_slow_marker: "Markerni topish va rasmni to'g'rilash odatdagidan uzoqroq davom etmoqda. Kutib turing.",
+  upload_slow_roboflow: "AI chokni aniqlash serveri odatdagidan kechroq javob bermoqda. Kutib turing.",
+  upload_slow_measure: "O'lchash va AI kontur tekshiruvi odatdagidan uzoqroq davom etmoqda. Kutib turing.",
+  upload_slow_back: "Orqa tomon rasmini tahlil qilish odatdagidan uzoqroq davom etmoqda. Kutib turing.",
+  upload_slow_save_result: "Natijani saqlash odatdagidan uzoqroq davom etmoqda. Kutib turing.",
+  result_timeQueued: "Bu rasm yuboriladigan rasmlar qutisida saqlanib, keyinroq yuklangan.",
   stage_wake: "Serverni uyg'otish",
   stage_upload: "Rasmni yuklash",
   stage_save_photo: "Rasmni saqlash",
@@ -4944,6 +4955,7 @@ const uz: Translation = {
   sh_colResult: "Natija",
   sh_colRange: "Malaka doirasi",
   ...costEn, ...costUz,
+  ...atimeEn,
 };
 
 export default uz;

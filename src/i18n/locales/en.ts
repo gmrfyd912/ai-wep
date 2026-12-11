@@ -1,3 +1,4 @@
+import { atimeEn } from "./atime";
 import type { Translation } from "./ko";
 import { costEn } from "./cost";
 
@@ -146,6 +147,16 @@ const en: Translation = {
   upload_sec: "{{n}} s",
   upload_secUnder1: "under 1 s",
   result_totalSec: "Analysis time: {{n}} s in total",
+  upload_elapsedUsual: "{{n}} s so far · usually about {{u}} s",
+  upload_slow_wake: "The server was asleep and is waking up, so this is taking longer than usual. It can take up to about a minute.",
+  upload_slow_upload: "The internet is slow, so the photo is uploading slowly. If the Wi-Fi is weak, try moving to another spot.",
+  upload_slow_save_photo: "The server is taking longer than usual to save the photo. Please keep waiting.",
+  upload_slow_marker: "Finding the marker and straightening the photo is taking longer than usual. Please keep waiting.",
+  upload_slow_roboflow: "The AI bead detection server is answering later than usual. Please keep waiting.",
+  upload_slow_measure: "Measuring and the AI outline check are taking longer than usual. Please keep waiting.",
+  upload_slow_back: "Analyzing the back-side photo is taking longer than usual. Please keep waiting.",
+  upload_slow_save_result: "Saving the result is taking longer than usual. Please keep waiting.",
+  result_timeQueued: "This photo was kept in the outbox and uploaded later.",
   stage_wake: "Waking the server",
   stage_upload: "Uploading photo",
   stage_save_photo: "Saving photo",
@@ -4944,6 +4955,7 @@ const en: Translation = {
   sh_colResult: "Result",
   sh_colRange: "Qualified range",
   ...costEn,
+  ...atimeEn,
 };
 
 export default en;

@@ -210,6 +210,7 @@ export type LaserHeight = {
 
 export type EngineResult = {
   status: Status;
+  timing?: AnalyzeTiming;
   height?: LaserHeight;
   /** AI에 다시 물어본 기록: 마커 주변 잘라서(crop_retry) · 레이저 선 지우고(laser_retry). found = 그렇게 해서 비드를 찾음 */
   detections?: {
@@ -349,7 +350,42 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 3000
 }
 
 /** 사진 올리기 화면 설정: 레이저 비드 높이를 켰는지, 기준 쇳조각 기본 두께 */
-export type AnalyzeOptions = { height: { enabled: boolean; block_mm: number } };
+/** 분석에 걸린 시간 (기록의 result.timing). server = 서버 안 단계별 ms, 나머지는 앱이 잰 값 */
+export type AnalyzeTiming = {
+  server?: Record<string, number>;
+  server_ms?: number;
+  wake_ms?: number;
+  upload_ms?: number;
+  /** [분석 시작]부터 결과까지 */
+  total_ms?: number;
+  /** 보낼 사진함에 보관했다가 올라간 사진 */
+  queued?: boolean;
+};
+/** 평소 걸리는 시간(초): 최근 분석의 가운데값. 아직 적게 쌓였으면 null */
+export type UsualTime = { total_s: number; stages: Record<string, number>; n: number };
+export type AnalyzeOptions = { height: { enabled: boolean; block_mm: number }; usual?: UsualTime | null };
+/** 분석이 끝난 뒤 걸린 시간을 기록에 남긴다 (실패해도 분석 결과에는 영향 없음) */
+export const saveTiming = (sid: string, body: { wake_ms: number; upload_ms: number; total_ms: number; queued?: boolean }) =>
+  request<{ ok: boolean }>(`/submissions/${sid}/timing`, json("POST", body), 6000);
+/** 단계 이름 → 초 (재지 못한 단계는 없음). 화면에 보이는 단계 순서대로 */
+export function timingStages(tm: AnalyzeTiming | null | undefined): { stage: Stage; ms: number }[] {
+  if (!tm) return [];
+  const all: Record<string, number | undefined> = { wake: tm.wake_ms, upload: tm.upload_ms, ...(tm.server ?? {}) };
+  return STAGES_WITH_BACK.filter((s) => typeof all[s] === "number").map((s) => ({ stage: s, ms: all[s] as number }));
+}
+export type AnalyzeTimeStat = { n: number; avg_ms: number; median_ms: number; max_ms: number };
+export type AnalyzeTimeStats = {
+  n: number;
+  recent: number;
+  total: AnalyzeTimeStat | null;
+  stages: (AnalyzeTimeStat & { stage: Stage })[];
+  slowest: Stage | null;
+  slow: { id: string; created_at: string | null; total_ms: number; queued: boolean; stage: Stage | null; stage_ms: number | null }[];
+  from?: string | null;
+  to?: string | null;
+};
+/** 관리자: 최근 분석의 단계별 시간 */
+export const getAnalyzeTimeStats = () => request<AnalyzeTimeStats>("/admin/analyze-time", {}, 30000);
 export const getAnalyzeOptions = () => request<AnalyzeOptions>("/analyze/options", {}, 20000);
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
