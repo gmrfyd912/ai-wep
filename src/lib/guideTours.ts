@@ -287,7 +287,8 @@ export const TOURS: Tour[] = [
     roles: ["teacher", "admin", "staff"],
     titleKey: "gd_t_meetingFix",
     route: "/meeting",
-    steps: [{ key: "gd_mfx_hello", spot: "mt.box" }, { key: "gd_mfx_marks", spot: "mt.box" }],
+    // 첫 말풍선은 칸을 짚지 않는다 (칸을 못 찾으면 그 단계를 건너뛰는데, 둘 다 건너뛰면 아무것도 안 보이고 끝나 버린다)
+    steps: [{ key: "gd_mfx_hello" }, { key: "gd_mfx_marks", spot: "mt.box" }],
   },
 ];
 
