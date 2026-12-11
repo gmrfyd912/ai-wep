@@ -1,11 +1,12 @@
 import { Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { FinalOpinionView } from "@/components/FinalOpinionView";
 import { GlanceBars } from "@/components/GlanceBars";
 import { ScoreSpark } from "@/components/ScoreSpark";
+import { ShareSave } from "@/components/ShareSave";
 import {
   AppButton,
   Card,
@@ -15,7 +16,6 @@ import {
   SectionTitle,
 } from "@/components/ui";
 import {
-  API_URL,
   finalAiOne,
   getFinalLink,
   getFinalStudent,
@@ -119,18 +119,9 @@ export default function FinalStudentScreen() {
             {t("fin_period", { from: d.period.from, to: d.period.to })}
           </Text>
         ) : null}
-        <AppButton
-          label={t("fin_pdf")}
-          icon="document-outline"
-          variant="secondary"
-          disabled={busy}
-          onPress={() =>
-            act(async () =>
-              Linking.openURL(
-                `${API_URL}${(await getFinalLink(course, uid)).path}`,
-              ),
-            )
-          }
+        <ShareSave
+          label={t("fin_pdfName")}
+          make={async () => ({ path: (await getFinalLink(course, uid)).path, name: `${d.course.name} ${t("fin_pdfName")} - ${d.student.name}.pdf` })}
         />
       </Card>
 

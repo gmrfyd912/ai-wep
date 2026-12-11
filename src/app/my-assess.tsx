@@ -5,6 +5,9 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { Card, EmptyView, ErrorRetry, LoadingView, Screen } from "@/components/ui";
+import { ShareSave } from "@/components/ShareSave";
+import { myAssessDoc } from "@/lib/docs";
+import { useSession } from "@/state/session";
 import { getMyAssess, getMyExamResults, type MyAssess, type MyExamResult } from "@/lib/api";
 import { useRoleGuide } from "@/lib/guide";
 import { colors, font, radius, scoreColor, space } from "@/theme";
@@ -12,6 +15,7 @@ import { colors, font, radius, scoreColor, space } from "@/theme";
 /** 교육생: 내 평가 점수 (교사가 확정한 점수만, 반영 점수 = 점수 × 가중치 ÷ 100) */
 export default function MyAssessScreen() {
   const { t } = useTranslation();
+  const { user } = useSession();
   const [d, setD] = useState<MyAssess | null>(null);
   const [failed, setFailed] = useState(false);
   const [exams, setExams] = useState<MyExamResult[]>([]);
@@ -32,6 +36,7 @@ export default function MyAssessScreen() {
   if (!d.courses.length && !exams.length) return <Screen><EmptyView icon="podium-outline" text={t("as_my_empty")} /></Screen>;
   return (
     <Screen>
+      <ShareSave label={t("sh_myAssess")} cacheKey={`${exams.length}|${d.courses.map((c) => c.total).join(",")}`} doc={() => myAssessDoc(d, exams, t, user?.name)} />
       {exams.length ? (
         <Card style={{ gap: space.sm }}>
           <Text style={styles.title}>{t("ex_my_title")}</Text>

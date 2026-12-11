@@ -6,6 +6,8 @@ import { useTranslation } from "react-i18next";
 import { clock, lessonDate } from "@/app/lesson";
 import { MarkableText, SentenceMarkBar, useSentenceMark } from "@/components/MarkableText";
 import { AppButton, Card, ErrorRetry, LoadingView, Screen } from "@/components/ui";
+import { ShareSave } from "@/components/ShareSave";
+import { captionDoc } from "@/lib/docs";
 import { getPastCaption, type PastCaptionText } from "@/lib/api";
 import { colors, font } from "@/theme";
 import { useRoleGuide } from "@/lib/guide";
@@ -38,6 +40,7 @@ export default function ClassCaptionPastScreen() {
         <Text style={styles.title}>{d.lesson.course_name}</Text>
         <Text style={styles.meta}>{`${lessonDate(d.lesson.started_at, lang)} · ${clock(d.lesson.seconds)}`}</Text>
       </Card>
+      {d.ko || d.tr ? <ShareSave label={t("sh_caption")} doc={() => captionDoc(d, lang, t)} /> : null}
       {d.ko || d.tr ? <Text style={styles.meta}>{t("cc_markHint")}</Text> : null}
       {mine && !d.tr ? <Card><Text style={styles.meta}>{t("cc_pastNoTr")}</Text></Card> : null}
       {mine && d.tr ? (

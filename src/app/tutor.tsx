@@ -46,6 +46,8 @@ import { canListenInline, LEAD_WAKE_RE, MIC_DIAG_KEY, micLog, note, onMicLog, st
 import { textbookError } from "@/screens/TextbookParts";
 import { useSession } from "@/state/session";
 import { colors, radius, space } from "@/theme";
+import { ShareSave } from "@/components/ShareSave";
+import { tutorDoc } from "@/lib/docs";
 
 const AUTO_KEY = "tutor_auto"; // 말이 멈추면 자동으로 보내기
 const FOLLOW_KEY = "tutor_follow"; // 대답 뒤 이어 듣기
@@ -1001,6 +1003,9 @@ export default function TutorScreen() {
           ),
         )}
         {phase === "thinking" ? <ActivityIndicator color={colors.primary} style={{ alignSelf: "flex-start" }} /> : null}
+        {msgs.length >= 2 && phase !== "thinking" ? (
+          <ShareSave label={t("sh_tutorTitle")} cacheKey={String(msgs.length)} doc={() => tutorDoc(msgs, t)} />
+        ) : null}
       </ScrollView>
 
       <View style={styles.bottom}>

@@ -188,7 +188,7 @@ export default function LessonSummaryEditScreen() {
       </Card>
 
       <Spot id="lse.quiz">
-        <LessonQuizEditor key={`${s.id}:${s.status}:${made}`} sid={s.id} sent={sent} />
+        <LessonQuizEditor key={`${s.id}:${s.status}:${made}`} sid={s.id} sent={sent} title={s.title} />
       </Spot>
 
       {msg ? <Text style={{ color: msg.ok ? colors.success : colors.danger }}>{msg.text}</Text> : null}

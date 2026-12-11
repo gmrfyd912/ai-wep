@@ -78,6 +78,7 @@ import safety
 import notice
 import cert
 import portfolio
+import docpdf
 import push
 import assessment
 import exam
@@ -148,6 +149,7 @@ app.include_router(safety.router)
 app.include_router(notice.router)
 app.include_router(cert.router)
 app.include_router(portfolio.router)
+app.include_router(docpdf.router)
 # 너무 오래된 설치본(최소 설치본 번호 미만)의 요청은 426 으로 돌려보낸다 (app_version.py)
 app.middleware("http")(app_version.guard)
 

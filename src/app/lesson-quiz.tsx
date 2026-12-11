@@ -5,6 +5,8 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 import { useTranslation } from "react-i18next";
 
 import { AppButton, Card, EmptyView, ErrorRetry, LoadingView, Screen } from "@/components/ui";
+import { ShareSave } from "@/components/ShareSave";
+import { myQuizDoc } from "@/lib/docs";
 import {
   answerLessonQuiz,
   getLessonQuizRetry,
@@ -132,6 +134,11 @@ export default function LessonQuizScreen() {
           ) : null}
           {!again && right < qs.length && !qs.some(pendingOf) ? <Text style={styles.small}>{t("lq_retryTomorrow")}</Text> : null}
           {at >= qs.length ? <AppButton label={t("dq_review")} variant="secondary" onPress={() => setAt(0)} /> : null}
+          {!again ? (
+            <View style={{ alignSelf: "stretch" }}>
+              <ShareSave label={t("sh_quiz")} cacheKey={String(right)} doc={() => myQuizDoc(title, qs, t)} />
+            </View>
+          ) : null}
           <AppButton label={t("lq_back")} icon="arrow-back-outline" variant="secondary" onPress={() => router.back()} />
         </Card>
       ) : null}

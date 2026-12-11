@@ -7,6 +7,8 @@ import { lessonDate } from "@/app/lesson";
 import { SummaryBody } from "@/components/SummaryBody";
 import { Spot } from "@/components/Guide";
 import { AppButton, Card, ErrorRetry, LoadingView, Screen } from "@/components/ui";
+import { ShareSave } from "@/components/ShareSave";
+import { summaryDoc } from "@/lib/docs";
 import { getLessonSummary, getMyLessonQuiz, type LessonSummary, type MyLessonQuiz } from "@/lib/api";
 import { useRoleGuide } from "@/lib/guide";
 import { useSession } from "@/state/session";
@@ -59,6 +61,7 @@ export default function LessonSummaryView() {
       <Spot id="lsum.body">
         <SummaryBody s={s} />
       </Spot>
+      <ShareSave label={t("sh_lessonSummary")} cacheKey={`${s.id}|${s.lang}`} doc={() => summaryDoc(s, t)} />
       {quiz && quiz.total > 0 ? (
         <Spot id="lsum.quiz">
         <Card style={{ gap: 8 }}>

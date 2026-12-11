@@ -5,6 +5,9 @@ import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { Card, Chips, ErrorRetry, LoadingView, Screen } from "@/components/ui";
+import { ShareSave } from "@/components/ShareSave";
+import { myExamDoc } from "@/lib/docs";
+import { useSession } from "@/state/session";
 import { getMyExamResult, type MyExamDetail } from "@/lib/api";
 import { colors, font, radius, scoreColor, space } from "@/theme";
 
@@ -14,6 +17,7 @@ type Filter = "wrong" | "all";
 /** 교육생: 공개된 이론 시험 결과 (점수·합격 여부·문항별 내 답·정답·해설). 틀린 문항부터 보여 준다 (평가 E5) */
 export default function MyExam() {
   const { t } = useTranslation();
+  const { user } = useSession();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [d, setD] = useState<MyExamDetail | null>(null);
   const [failed, setFailed] = useState(false);
@@ -55,6 +59,7 @@ export default function MyExam() {
           </>
         )}
       </Card>
+      <ShareSave label={e.title} doc={() => myExamDoc(d, t, user?.name)} />
       {d.questions.length ? (
         <Chips
           options={[

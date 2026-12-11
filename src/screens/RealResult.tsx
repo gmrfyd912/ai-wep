@@ -10,8 +10,10 @@ import { ClassJudgmentCard } from "@/components/ClassJudgmentCard";
 import { Spot } from "@/components/Guide";
 import { AppButton, Body, Card, Chips, Screen, SectionTitle } from "@/components/ui";
 import { ZoomImage } from "@/components/ZoomImage";
-import { getSubmission, heightMeasured, listStudentSubmissions, listSubmissions, statusKey, type PhotoCheck, type ScoreInfo, type Submission, type SubmissionListItem } from "@/lib/api";
+import { getSubmission, heightMeasured, listStudentSubmissions, listSubmissions, statusKey, type PhotoCheck, type ReportResponse, type ScoreInfo, type Submission, type SubmissionListItem } from "@/lib/api";
 import { AiReport } from "@/screens/AiReport";
+import { ShareSave } from "@/components/ShareSave";
+import { historyDoc, weldResultDoc } from "@/lib/docs";
 import { Cumulative, RecordLegend, RecordRow } from "@/screens/Cumulative";
 import { ResultCharts } from "@/screens/ResultCharts";
 import { ResultSocial } from "@/screens/ResultSocial";
@@ -34,6 +36,7 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(false);
   const [history, setHistory] = useState<SubmissionListItem[] | null>(null);
+  const [report, setReport] = useState<ReportResponse | null>(null);
   // 예시 결과 (웰디 사용법 안내의 '예시 사진으로 연습 분석'): 기록·랭킹·댓글·지난 분석 없이
   const sample = id === "sample";
   useGuide(`${user?.role ?? "student"}.result`, !!data);
@@ -184,6 +187,7 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
             classJudgment={data.class_judgment}
             side={side}
             back={back ? { score: back.score, classJudgment: back.class_judgment } : undefined}
+            onData={setReport}
           />
         </View>
       ) : null}
@@ -270,6 +274,14 @@ export function RealResult({ id, focus }: { id: string; focus?: string }) {
           <Text style={styles.note}>{t("result_betaNote")}</Text>
         </>
       )}
+      {view.status === "ok" ? (
+        <ShareSave
+          label={t("sh_resultPdf")}
+          cacheKey={`${side}|${report ? i18n.language : ""}`}
+          doc={() => weldResultDoc(data, side, t, info, report)}
+        />
+      ) : null}
+      {tab === "metrics" && view.status === "ok" && !report && data.can_report !== false ? <Text style={styles.note}>{t("sh_reportHint")}</Text> : null}
       {data.status === "ok" && !sample ? (
         <Spot id="result.social">
         <View
@@ -330,6 +342,7 @@ function History({ data, history }: { data: Submission; history: SubmissionListI
   return (
     <>
       {showCum ? <Cumulative rows={ok} currentId={data.id} group={group} filter={filter} /> : null}
+      {shown.length ? <ShareSave label={`${t("records_analysis")} · ${group}`} cacheKey={`${group}|${shown.length}`} doc={() => historyDoc(shown, group, t, data.owner_name)} /> : null}
       {shown.length ? (
         <>
           <SectionTitle>{t("cum_pastTitle", { group })}</SectionTitle>

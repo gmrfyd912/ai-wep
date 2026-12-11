@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 
 import { lessonDate } from "@/app/lesson";
 import { AppButton, Card, ErrorRetry, LoadingView, Screen } from "@/components/ui";
+import { ShareSave } from "@/components/ShareSave";
+import { noteDoc } from "@/lib/docs";
 import { getLessonNote, type LessonNote } from "@/lib/api";
 import { colors, font } from "@/theme";
 import { useRoleGuide } from "@/lib/guide";
@@ -41,6 +43,7 @@ export default function LessonNoteScreen() {
       <Card>
         <Text style={styles.body} selectable>{n.body}</Text>
       </Card>
+      <ShareSave label={n.title} cacheKey={lang} doc={() => noteDoc(n, t)} />
       {i18n.language !== "ko" ? (
         <AppButton label={orig ? t("lsum_showMine") : t("lsum_showKo")} icon="language-outline" variant="secondary" onPress={() => setOrig(!orig)} />
       ) : null}
