@@ -280,6 +280,15 @@ export const TOURS: Tour[] = [
   { id: "student.captions", ver: 1, roles: ["student"], titleKey: "cc_pastTitle", route: "/class-captions", steps: [{ key: "gd_scp_hello" }] },
   { id: "student.captionPast", ver: 1, roles: ["student"], titleKey: "gd_t_captionPast", route: "/class-captions", steps: [{ key: "gd_scx_hello" }] },
   { id: "student.note", ver: 1, roles: ["student"], titleKey: "gd_t_note", route: "/lesson-summaries", steps: [{ key: "gd_snote_hello" }] },
+  // 회의 받아쓰기 틀린 말 고치기 (박사 승인 2026-12-11): 회의 중 첫 받아쓴 글이 나오면 한 번
+  {
+    id: "meeting.fix",
+    ver: 1,
+    roles: ["teacher", "admin", "staff"],
+    titleKey: "gd_t_meetingFix",
+    route: "/meeting",
+    steps: [{ key: "gd_mfx_hello", spot: "mt.box" }, { key: "gd_mfx_marks", spot: "mt.box" }],
+  },
 ];
 
 /** 교육생 안내를 다른 역할에도 그대로 쓰기 (말이 같은 화면). hello 등 몇 단계만 바꿀 때 swap */

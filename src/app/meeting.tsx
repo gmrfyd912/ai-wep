@@ -11,6 +11,8 @@ import { AppButton, Body, Card, ErrorRetry, Field, ListRow, LoadingView, Screen,
 import { endLesson, getMeetingConfig, getMeetings, saveMeetingInfo, type Meeting, type MeetingConfig, type MeetingInfo } from "@/lib/api";
 import { cancelLessonCmd, fixLiveLine, LESSON_SUPPORTED, pauseLesson, replaceLive, resumeLesson, setMeetingInfo, startMeetingListen, stopLesson, useLesson } from "@/lib/lesson";
 import { FixableLine, useMeetingWords, WordFixSheet, type FixTarget } from "@/components/WordFix";
+import { Spot } from "@/components/Guide";
+import { useGuide } from "@/lib/guide";
 import { colors, font, radius, space } from "@/theme";
 
 const NOTICE_KEY = "aiwep.meetingNotice";
@@ -61,6 +63,8 @@ export default function MeetingScreen() {
   const [fixing, setFixing] = useState<FixTarget | null>(null);
   const meetingLive = st.status !== "idle" && st.mode === "meeting";
   const lessonLive = st.status !== "idle" && st.mode === "lesson";
+  // 회의 중 첫 받아쓴 글이 나오면 웰디가 "꾹 눌러 고칠 수 있어요"를 한 번 짚어 준다
+  useGuide("meeting.fix", meetingLive && st.lines.length > 0);
 
   // 받아쓰는 중에도 손가락으로 올려 지난 말을 볼 수 있게 (올려 보는 동안엔 맨 아래로 끌어내리지 않는다)
   const box = useRef<ScrollViewInstance | null>(null);
@@ -188,6 +192,7 @@ export default function MeetingScreen() {
           </Card>
 
           <Card style={styles.card}>
+            <Spot id="mt.box">
             <ScrollView
               ref={box}
               style={[styles.box, back && styles.boxBack]}
@@ -202,6 +207,7 @@ export default function MeetingScreen() {
               ))}
               {st.partial ? <Text style={[styles.line, { color: colors.faint }]}>{st.partial}</Text> : null}
             </ScrollView>
+            </Spot>
             {back ? <AppButton label={t("ls_toLatest")} icon="arrow-down-outline" variant="secondary" onPress={toLatest} /> : null}
             <Text style={styles.meta}>{t("wf_hint")}</Text>
           </Card>
@@ -301,6 +307,10 @@ export default function MeetingScreen() {
             <Card style={styles.card}>
               <Text style={styles.status}>{t("mt_infoTitle")}</Text>
               <Text style={styles.meta}>{t("mt_infoHint")}</Text>
+              <View style={styles.row}>
+                <Ionicons name="create-outline" size={16} color={colors.primaryText} />
+                <Text style={[styles.meta, { flex: 1, color: colors.text }]}>{t("mt_fixIntro")}</Text>
+              </View>
               <MeetingInfoForm value={info} onChange={setInfo} />
               {cfg.left_s != null ? (
                 <Text style={styles.meta}>{t("mt_left", { h: Math.floor(cfg.left_s / 3600), m: Math.floor((cfg.left_s % 3600) / 60) })}</Text>
