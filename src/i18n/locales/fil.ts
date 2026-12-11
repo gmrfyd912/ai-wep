@@ -1,3 +1,4 @@
+import { atimeEn } from "./atime";
 import type { Translation } from "./ko";
 import { costEn, costFil } from "./cost";
 
@@ -142,6 +143,20 @@ const fil: Translation = {
   legend_minPos: "Posisyon ng pinakamaliit na lapad",
   legend_maxDevPos: "Posisyon ng pinakamalaking paglihis",
   legend_actualWidth: "Aktwal na lapad ng bead",
+  upload_elapsed: "{{n}} segundo na",
+  upload_sec: "{{n}} segundo",
+  upload_secUnder1: "wala pang 1 segundo",
+  result_totalSec: "Oras ng pagsusuri: kabuuang {{n}} segundo",
+  upload_elapsedUsual: "{{n}} segundo na · karaniwang mga {{u}} segundo",
+  upload_slow_wake: "Natutulog ang server at ginigising pa, kaya mas matagal kaysa karaniwan. Maaaring abutin ng mga 1 minuto.",
+  upload_slow_upload: "Mabagal ang internet kaya mabagal ang pag-upload ng larawan. Kung mahina ang Wi-Fi, subukang lumipat ng puwesto.",
+  upload_slow_save_photo: "Mas matagal kaysa karaniwan ang pag-save ng server sa larawan. Pakihintay lang.",
+  upload_slow_marker: "Mas matagal kaysa karaniwan ang paghahanap ng marker at pagtuwid ng larawan. Pakihintay lang.",
+  upload_slow_roboflow: "Mas mabagal kaysa karaniwan ang sagot ng AI bead detection server. Pakihintay lang.",
+  upload_slow_measure: "Mas matagal kaysa karaniwan ang pagsukat at ang AI outline check. Pakihintay lang.",
+  upload_slow_back: "Mas matagal kaysa karaniwan ang pagsusuri ng larawan sa likod. Pakihintay lang.",
+  upload_slow_save_result: "Mas matagal kaysa karaniwan ang pag-save ng resulta. Pakihintay lang.",
+  result_timeQueued: "Itinabi muna ang larawang ito sa outbox at na-upload kalaunan.",
   stage_wake: "Ginigising ang server",
   stage_upload: "Ina-upload ang larawan",
   stage_save_photo: "Sine-save ang larawan",
@@ -4940,6 +4955,7 @@ const fil: Translation = {
   sh_colResult: "Resulta",
   sh_colRange: "Saklaw ng kwalipikasyon",
   ...costEn, ...costFil,
+  ...atimeEn,
 };
 
 export default fil;

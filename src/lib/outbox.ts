@@ -11,7 +11,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 
-import { analyzePhoto, isConnectionError, NetworkError, wakeServer } from "@/lib/api";
+import { analyzePhoto, saveTiming, isConnectionError, NetworkError, wakeServer } from "@/lib/api";
 import { isOnline } from "@/lib/netStatus";
 
 export type OutboxInfo = {
@@ -260,11 +260,14 @@ export async function runOutbox(force = false): Promise<void> {
   const me = userId;
   try {
     // 서버 깨우기 (잠들어 있으면 1분쯤). 여기서 실패하면 아직 연결이 안 된 것
+    // 걸린 시간도 잰다: 깨우기 시간은 이번에 처음 올리는 사진에 넣는다
+    const wakeFrom = Date.now();
     try {
       await wakeServer();
     } catch {
       return;
     }
+    let wakeMs = Date.now() - wakeFrom;
     for (const x of items.filter((i) => i.state === "wait")) {
       if (userId !== me) return; // 그 사이 로그아웃·다른 사람
       patch(x.id, { state: "sending" });
@@ -281,7 +284,19 @@ export async function runOutbox(force = false): Promise<void> {
         continue;
       }
       try {
-        const res = await analyzePhoto(front, x.info, { jobId: x.id, backUri: back, queued: { takenAt: x.taken_at } });
+        const from = Date.now();
+        let uploaded = 0;
+        const res = await analyzePhoto(front, x.info, {
+          jobId: x.id,
+          backUri: back,
+          queued: { takenAt: x.taken_at },
+          onUploadProgress: (r) => {
+            if (r >= 1 && !uploaded) uploaded = Date.now();
+          },
+        });
+        // 결과 화면에 "분석 시간 총 N초"로 보이게 기록에 남긴다 (실패해도 넘어감)
+        void saveTiming(res.id, { wake_ms: wakeMs, upload_ms: uploaded ? uploaded - from : 0, total_ms: wakeMs + (Date.now() - from), queued: true }).catch(() => null);
+        wakeMs = 0;
         patch(x.id, { state: "done", result_id: res.id, done_at: new Date().toISOString(), error: undefined });
         if (Platform.OS === "web") await dropWeb(x.id);
         else {

@@ -32,6 +32,7 @@ from pydantic import BaseModel
 
 import accounts
 import admin_settings
+import analyze_time
 import mail
 import manage
 import media
@@ -152,6 +153,7 @@ app.include_router(notice.router)
 app.include_router(cert.router)
 app.include_router(portfolio.router)
 app.include_router(docpdf.router)
+app.include_router(analyze_time.router)
 # 너무 오래된 설치본(최소 설치본 번호 미만)의 요청은 426 으로 돌려보낸다 (app_version.py)
 app.middleware("http")(app_version.guard)
 
@@ -321,7 +323,13 @@ async def analyze(
         if dup is not None and not await run_in_threadpool(_release_stuck, dup):
             return await run_in_threadpool(_dup_reply, dup, user)
     from_box = queued == "1"   # 휴대폰의 "보낼 사진함"에 보관했다가 올린 사진
-    _set_progress(job_id, "save_photo")
+    clock = analyze_time.Recorder()   # 단계마다 걸린 시간 (기록의 result.timing 에 남긴다)
+
+    def stage(name):
+        clock.stage(name)
+        _set_progress(job_id, name)
+
+    stage("save_photo")
     for v in (process, position, material):
         if v and not CODE_RE.match(v):
             raise HTTPException(400, "bad_field")
@@ -383,11 +391,11 @@ async def analyze(
     # 정면 분석
     fillet = (position or "").upper().endswith("F")
     laser = _laser_opts(work_type, fillet, block_mm)
-    res, vis = await _analyze_side(img, od, lambda name: _set_progress(job_id, name), fillet, laser)
+    res, vis = await _analyze_side(img, od, stage, fillet, laser)
 
     # 이면 분석 (올렸을 때만). 결과는 정면 기록의 result.back 안에 함께 둔다 (따로 기록을 만들지 않음)
     if back_img is not None:
-        _set_progress(job_id, "back")
+        stage("back")
         bres, bvis = await _analyze_side(back_img, od, lambda name: None)
         back = {"status": _status_of(bres), "photo_path": back_photo_path, "check_path": None}
         if bvis is not None:
@@ -395,7 +403,7 @@ async def analyze(
             await _step("save_check_image", store.upload, "results", back["check_path"], _jpg(bvis, 88))
         back["result"] = bres
         res["back"] = back
-    _set_progress(job_id, "save_result")
+    stage("save_result")
 
     # 갤러리용 작은 사진 (긴 변 480px)
     thumb_path = None
@@ -418,6 +426,7 @@ async def analyze(
             check_thumb_path = None
 
     bead = res.get("bead") or {}
+    res["timing"] = clock.result()   # 결과 저장 자체에 걸리는 시간은 조금 빠진다 (전체 시간은 앱이 따로 알려 준다)
     update = {
         "status": _status_of(res),
         "check_path": check_path,
@@ -568,7 +577,8 @@ def list_items(rows, bg: BackgroundTasks | None = None, user=None):
 def analyze_options(user=Depends(accounts.current_user)):
     """사진 올리기 화면용: 레이저 비드 높이를 켰는지와 기준 쇳조각 기본 두께 (관리자 설정)."""
     hc = scoring.criteria().get("height") or {}
-    return {"height": {"enabled": bool(hc.get("enabled")), "block_mm": float(hc.get("block_mm", 5.8))}}
+    return {"height": {"enabled": bool(hc.get("enabled")), "block_mm": float(hc.get("block_mm", 5.8))},
+            "usual": analyze_time.usual()}
 
 
 @app.get("/home")
