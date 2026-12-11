@@ -3068,7 +3068,16 @@ export type Lesson = {
   /** 지난 수업 목록에서만: 헷갈린 것 보고를 만들었는지 */
   report?: boolean;
 };
-export type LessonLine = { seq: number; at_s: number; speaker: string; text: string };
+export type LessonLine = {
+  seq: number;
+  at_s: number;
+  speaker: string;
+  text: string;
+  /** 회의: 고친 줄의 원래 받아쓴 글 ([원래대로]) */
+  orig_text?: string | null;
+  /** 회의: 받아쓰기 서비스가 자신 없다고 한 단어 (점선 표시) */
+  unsure?: string[];
+};
 /** 받아쓰기 서비스 연결 정보: 주소와 맨 처음 보낼 설정 (임시 열쇠가 들어 있다) */
 export type LessonStt = { url: string; config: Record<string, unknown> };
 export type LessonConfig = {
@@ -3167,7 +3176,7 @@ export const saveLessonSettings = (v: LessonSettings) => request<LessonSettings>
 // ---- 회의 듣기 모드: 받아쓰기는 수업 듣기와 같은 길, 끝나면 보고서 ----
 
 export type MeetingInfo = { title: string; place: string; attendees: string[] };
-export type Meeting = Lesson & MeetingInfo & { has_report: boolean; report_title: string };
+export type Meeting = Lesson & MeetingInfo & { has_report: boolean; report_title: string; text_edited_at?: string | null };
 export type MeetingAction = { task: string; owner: string; due: string };
 export type MeetingReport = {
   title: string;
@@ -3194,6 +3203,22 @@ export const deleteMeeting = (id: string) => request<{ ok: boolean }>(`/meetings
 export const makeMeetingReport = (id: string) => request<{ report: MeetingReport; meeting: Meeting }>(`/meetings/${id}/report`, { method: "POST" }, 300000);
 export const saveMeetingReport = (id: string, r: MeetingReport) => request<{ report: MeetingReport }>(`/meetings/${id}/report`, jsonInit("PUT", r));
 export const getMeetingPdfLink = (id: string) => request<{ path: string; expires_at: number }>(`/meetings/${id}/links`, { method: "POST" });
+// 회의 받아쓰기 틀린 단어 고치기 + 회의 단어장
+export type WordPair = { heard: string; fixed: string };
+export type WordSuggest = { book: { text: string; before: boolean; times: number }[]; ai: { text: string; why: string }[]; ai_failed: boolean };
+export const getMeetingWords = () => request<{ words: WordPair[] }>("/meetings-words");
+export const suggestMeetingWord = (id: string, b: { pick: string; line: string; before: string[]; after: string[] }) =>
+  request<WordSuggest>(`/meetings/${id}/suggest`, jsonInit("POST", b), 30000);
+export type LineFix = { seq: number; at_s?: number; speaker?: string; text?: string; orig?: string; heard?: string; fixed?: string; restore?: boolean };
+export const fixMeetingLine = (id: string, b: LineFix) =>
+  request<{ text: string; orig_text: string | null }>(`/meetings/${id}/fix`, jsonInit("POST", b));
+export const replaceMeetingWord = (id: string, heard: string, fixed: string) =>
+  request<{ changed: number }>(`/meetings/${id}/replace`, jsonInit("POST", { heard, fixed }));
+export type MeetingWord = WordPair & { id: string; count: number; updated_at: string };
+export const getManageWords = () => request<{ words: MeetingWord[] }>("/manage/meeting-words");
+export const addManageWord = (w: WordPair) => request<{ word: MeetingWord }>("/manage/meeting-words", jsonInit("POST", w));
+export const editManageWord = (id: string, w: WordPair) => request<{ ok: boolean }>(`/manage/meeting-words/${id}`, jsonInit("PUT", w));
+export const deleteManageWord = (id: string) => request<{ ok: boolean }>(`/manage/meeting-words/${id}`, { method: "DELETE" });
 export const getMeetingSettings = () => request<MeetingSettings & { month_used_s: number; month_meetings: number }>("/manage/meetings");
 export const saveMeetingSettings = (v: MeetingSettings) => request<MeetingSettings>("/manage/meetings", jsonInit("PUT", v));
 

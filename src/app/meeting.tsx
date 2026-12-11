@@ -9,7 +9,8 @@ import { clock, lessonDate } from "@/app/lesson";
 import { VOICE } from "@/components/StudyBuddy";
 import { AppButton, Body, Card, ErrorRetry, Field, ListRow, LoadingView, Screen, SectionTitle } from "@/components/ui";
 import { endLesson, getMeetingConfig, getMeetings, saveMeetingInfo, type Meeting, type MeetingConfig, type MeetingInfo } from "@/lib/api";
-import { cancelLessonCmd, LESSON_SUPPORTED, pauseLesson, resumeLesson, setMeetingInfo, startMeetingListen, stopLesson, useLesson } from "@/lib/lesson";
+import { cancelLessonCmd, fixLiveLine, LESSON_SUPPORTED, pauseLesson, replaceLive, resumeLesson, setMeetingInfo, startMeetingListen, stopLesson, useLesson } from "@/lib/lesson";
+import { FixableLine, useMeetingWords, WordFixSheet, type FixTarget } from "@/components/WordFix";
 import { colors, font, radius, space } from "@/theme";
 
 const NOTICE_KEY = "aiwep.meetingNotice";
@@ -55,6 +56,9 @@ export default function MeetingScreen() {
   const [err, setErr] = useState("");
   const [done, setDone] = useState<Meeting | null>(null);
   const lang = (VOICE[i18n.language] ?? i18n.language).slice(0, 2);
+  // 회의 중 틀린 말 꾹 눌러 고치기
+  const book = useMeetingWords();
+  const [fixing, setFixing] = useState<FixTarget | null>(null);
   const meetingLive = st.status !== "idle" && st.mode === "meeting";
   const lessonLive = st.status !== "idle" && st.mode === "lesson";
 
@@ -194,12 +198,31 @@ export default function MeetingScreen() {
             >
               {shown.length === 0 && !st.partial ? <Text style={styles.meta}>{t("ls_waiting")}</Text> : null}
               {shown.map((l) => (
-                <Text key={l.seq} style={styles.line}>{l.text}</Text>
+                <FixableLine key={l.seq} line={l} book={book.words} style={styles.line} onFix={(from, to) => setFixing({ line: l, from, to })} />
               ))}
               {st.partial ? <Text style={[styles.line, { color: colors.faint }]}>{st.partial}</Text> : null}
             </ScrollView>
             {back ? <AppButton label={t("ls_toLatest")} icon="arrow-down-outline" variant="secondary" onPress={toLatest} /> : null}
+            <Text style={styles.meta}>{t("wf_hint")}</Text>
           </Card>
+          {st.lesson ? (
+            <WordFixSheet
+              meetingId={st.lesson.id}
+              target={fixing}
+              context={(seq) => {
+                const i = st.lines.findIndex((x) => x.seq === seq);
+                return { before: st.lines.slice(Math.max(0, i - 2), i).map((x) => x.text), after: st.lines.slice(i + 1, i + 3).map((x) => x.text) };
+              }}
+              onApply={async (l, text, heard, fixed) => {
+                book.add(heard, fixed);
+                return fixLiveLine(l.seq, text, heard, fixed);
+              }}
+              onRestore={(l) => fixLiveLine(l.seq, "", "", "", true)}
+              countOthers={(heard, seq) => st.lines.reduce((n, x) => n + (x.seq === seq ? 0 : x.text.split(heard).length - 1), 0)}
+              onReplaceAll={async (heard, fixed) => ((await replaceLive(heard, fixed)) ? 1 : null)}
+              onClose={() => setFixing(null)}
+            />
+          ) : null}
 
           {/* 시작 전에 건너뛴 회의 정보는 회의 중에 적는다 */}
           {infoOpen ? (
