@@ -1,4 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -14,6 +15,7 @@ import {
   getCostXlsx,
   NetworkError,
   saveCostSettings,
+  sendCostMonthlyTest,
   type CostActual,
   type CostDetail,
   type CostFree,
@@ -54,12 +56,15 @@ function keyLabel(t: TFunction, key: string) {
 /** 비용 사용 (시스템관리자만): 일·월·연 누적, 누르면 항목별 내역 */
 export default function CostsScreen() {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<Tab>("day");
+  // 지난달 요약 알림을 눌러 들어오면(month=2026-11) 월별 탭에서 그 달 내역을 펼쳐 보여 준다
+  const params = useLocalSearchParams<{ month?: string }>();
+  const from = /^\d{4}-\d{2}$/.test(params.month ?? "") ? (params.month as string) : "";
+  const [tab, setTab] = useState<Tab>(from ? "month" : "day");
   const [month, setMonth] = useState("");
-  const [year, setYear] = useState("");
+  const [year, setYear] = useState(from.slice(0, 4));
   const [v, setV] = useState<CostOverview | null>(null);
   const [err, setErr] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(from || null);
 
   const load = useCallback(() => {
     setErr(false);
@@ -440,8 +445,9 @@ const num = (s: string) => Number(String(s).replace(/,/g, "").trim());
 
 /** 요금표·환율·고정비·예산 (바꾸면 지난 금액도 그 값으로 다시 계산) */
 function Settings({ onSaved }: { onSaved: () => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [show, setShow] = useState(false);
+  const [test, setTest] = useState<{ busy?: boolean; text?: string; note?: string; bad?: boolean } | null>(null);
   const [v, setV] = useState<CostSettings | null>(null);
   const [f, setF] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -486,6 +492,16 @@ function Settings({ onSaved }: { onSaved: () => void }) {
     }
   };
 
+  const sendTest = async () => {
+    setTest({ busy: true });
+    try {
+      const r = await sendCostMonthlyTest(i18n.language);
+      setTest({ text: r.text, note: t(r.sent > 0 ? "cost_monthlySent" : "cost_monthlyNoPhone", { n: r.sent }), bad: r.sent === 0 });
+    } catch {
+      setTest({ note: t("error_network"), bad: true });
+    }
+  };
+
   return (
     <>
       <SectionTitle>{t("cost_setTitle")}</SectionTitle>
@@ -501,6 +517,19 @@ function Settings({ onSaved }: { onSaved: () => void }) {
               <Text style={[styles.label, { flex: 1 }]}>{t("cost_setSpike")}</Text>
               <Switch value={v.spike_on} onValueChange={(b) => setV({ ...v, spike_on: b })} trackColor={{ true: colors.primary, false: colors.border }} thumbColor={colors.card} accessibilityLabel={t("cost_setSpike")} />
             </View>
+            <View style={styles.switchRow}>
+              <Text style={[styles.label, { flex: 1 }]}>{t("cost_setMonthly")}</Text>
+              <Switch value={v.monthly_on} onValueChange={(b) => setV({ ...v, monthly_on: b })} trackColor={{ true: colors.primary, false: colors.border }} thumbColor={colors.card} accessibilityLabel={t("cost_setMonthly")} />
+            </View>
+            <Text style={styles.meta}>{t("cost_setMonthlyHint")}</Text>
+            <AppButton label={t("cost_monthlyTest")} icon="notifications-outline" variant="secondary" onPress={sendTest} disabled={!!test?.busy} />
+            {test?.text ? (
+              <View style={styles.detail}>
+                <Text style={styles.sub}>{t("cost_monthlyTitle")}</Text>
+                <Text style={styles.label}>{test.text}</Text>
+              </View>
+            ) : null}
+            {test?.note ? <Text style={[styles.meta, { color: test.bad ? colors.warning : colors.success }]}>{test.note}</Text> : null}
           </Card>
           <Card style={styles.card}>
             <Text style={styles.strong}>{t("cost_setFixed")}</Text>

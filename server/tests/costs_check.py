@@ -32,7 +32,7 @@ def main():
     costlog._ready = False
     costlog._buf.clear()
     sent = []
-    push._send = lambda ids, kind, name="", data=None, force=False: sent.append((sorted(ids), kind, name, force))
+    push._send = lambda ids, kind, name="", data=None, force=False: sent.append((sorted(ids), kind, name, force)) or 1
 
     c = TestClient(server.app)
     for lid, role in (("admin", "admin"), ("t1", "teacher"), ("s1", "student")):
@@ -164,6 +164,37 @@ def main():
     from openpyxl import load_workbook
     wb = load_workbook(io.BytesIO(f.content))
     assert wb.sheetnames == ["월별", "일별", "항목별"] and wb["항목별"].max_row > 4
+
+    # 매달 1일 지난달 요약 알림: 총액·전달과 견주기·예산·많이 쓴 곳, 한 번만, 끄면 안 보냄, 1일 09:00 전·8일 뒤엔 안 보냄
+    lm_key = last_month.isoformat()[:7]
+    sm = costs.monthly_summary(lm_key)
+    assert sm["total"] == 348 and sm["prev"] is None and sm["top"] == [("stt", 348)], sm
+    db.insert_rows("usage_monthly", {"month": costs._prev_month(lm_key), "kind": "stt", "model": "soniox-rt", "feature": "lesson",
+                                     "calls": 0, "in_tok": 0, "out_tok": 0, "units": 3600})   # 그 전달 1시간 = 174원
+    sm = costs.monthly_summary(lm_key)
+    assert sm["prev"] == 174 and sm["budget_pct"] == round(348 / sm["budget_krw"] * 100), sm
+    ko = costs.monthly_text(sm)
+    m, pm = last_month.month, int(costs._prev_month(lm_key)[5:7])
+    assert ko.startswith(f"{m}월에 348원 썼어요. {pm}월보다 174원(100%) 늘었어요. 예산 ") and ko.endswith("많이 쓴 곳: 받아쓰기 348원"), ko
+    assert "Down ₩100 (50%)" in costs.monthly_text({**sm, "total": 100, "prev": 200}, "en")
+    assert all(costs.monthly_text(sm, lang) for lang in push.LANGS) and set(costs.MONTHLY_TEXT) == set(push.LANGS) == set(push.TEXT["cost_month"])
+    first = datetime(today.year, today.month, 1, tzinfo=KST)
+    sent.clear()
+    assert costs.maybe_monthly(first.replace(hour=8, minute=59)) is False       # 1일 09:00 전
+    assert costs.maybe_monthly(first.replace(day=8, hour=10)) is False          # 8일 뒤
+    assert costs.maybe_monthly(first.replace(hour=9, minute=5)) is True
+    time.sleep(0.3)
+    assert len(sent) == 1 and sent[0][:2] == ([uid["admin"]], "cost_month") and sent[0][2]["ko"] == ko and sent[0][3] is True, sent
+    assert costs.maybe_monthly(first.replace(day=2, hour=10)) is False          # 한 번만
+    db.TABLES["app_settings"] = [r for r in db.TABLES["app_settings"] if r["key"] != "cost_monthly_sent"]
+    c.put("/manage/costs/settings", json={**s2, "monthly_on": False}, headers=A)
+    assert costs.maybe_monthly(first.replace(day=3, hour=10)) is True           # 1일에 서버가 쉬었어도 7일까지는 본다
+    time.sleep(0.3)
+    assert len(sent) == 1 and costs.accounts._setting("cost_monthly_sent", {}) == {"month": lm_key}   # 꺼 두면 안 보낸다
+    # 지금 받아 보기: 누른 관리자에게만, 화면에 같은 글
+    assert c.post("/manage/costs/monthly-test", headers=T1).status_code == 403
+    r = c.post("/manage/costs/monthly-test?lang=en", headers=A).json()
+    assert r["month"] == lm_key and r["text"].startswith(f"Month {m}: ₩348 spent.") and len(sent) == 2, r
 
     # 실제 청구액: 관리자용 열쇠가 없으면 안내만
     assert c.get("/manage/costs/actual", headers=A).json()["configured"] is False

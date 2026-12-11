@@ -76,7 +76,10 @@ function openFor(data: unknown) {
   else if (kind === "schedule_eve" || kind === "schedule_am") router.push({ pathname: "/notices", params: { tab: "schedule" } });
   else if (kind === "safety_open" || kind === "safety_close" || kind === "safety_handover") router.push("/safety");
   else if (kind === "cert") router.push("/cert");
-  else if (kind === "cost_budget" || kind === "cost_spike") router.push("/manage/costs");
+  else if (kind === "cost_month") {
+    const month = (data as { month?: string } | undefined)?.month;
+    router.push(month ? { pathname: "/manage/costs", params: { month } } : "/manage/costs");   // 지난달 내역을 펼쳐서 연다
+  } else if (kind === "cost_budget" || kind === "cost_spike") router.push("/manage/costs");
   else if (kind === "photo_done" && id) router.push({ pathname: "/result/[id]", params: { id } });
 }
 
