@@ -280,14 +280,16 @@ export const TOURS: Tour[] = [
   { id: "student.captions", ver: 1, roles: ["student"], titleKey: "cc_pastTitle", route: "/class-captions", steps: [{ key: "gd_scp_hello" }] },
   { id: "student.captionPast", ver: 1, roles: ["student"], titleKey: "gd_t_captionPast", route: "/class-captions", steps: [{ key: "gd_scx_hello" }] },
   { id: "student.note", ver: 1, roles: ["student"], titleKey: "gd_t_note", route: "/lesson-summaries", steps: [{ key: "gd_snote_hello" }] },
-  // 회의 받아쓰기 틀린 말 고치기 (박사 승인 2026-12-11): 회의 중 첫 받아쓴 글이 나오면 한 번
+  // 회의 받아쓰기 틀린 말 고치기 (박사 승인 2026-12-11): 회의 듣기 화면에 처음 들어오면 한 번 (시작 전 = 안내 줄, 회의 중 = 받아쓰는 칸)
   {
     id: "meeting.fix",
-    ver: 1,
+    ver: 2, // 1 은 칸을 못 찾아 아무것도 안 보인 채 본 것으로 끝났을 수 있어 다시 보여 준다
+
     roles: ["teacher", "admin", "staff"],
     titleKey: "gd_t_meetingFix",
     route: "/meeting",
-    steps: [{ key: "gd_mfx_hello", spot: "mt.box" }, { key: "gd_mfx_marks", spot: "mt.box" }],
+    // 첫 말풍선은 칸을 짚지 않는다 (칸을 못 찾으면 그 단계를 건너뛰는데, 둘 다 건너뛰면 아무것도 안 보이고 끝나 버린다)
+    steps: [{ key: "gd_mfx_hello" }, { key: "gd_mfx_marks", spot: "mt.box" }],
   },
 ];
 
