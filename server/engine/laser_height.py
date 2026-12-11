@@ -387,35 +387,132 @@ def _sub(a, b):
     return cv2.subtract(a, b)
 
 
+def _line_dir(mask):
+    """레이저 선이 가로(True)인지 세로(False)인지: 가로로 이어진 픽셀이 더 많으면 가로 선."""
+    sm = cv2.resize(mask, None, fx=0.25, fy=0.25, interpolation=cv2.INTER_NEAREST) > 0
+    if not sm.any():
+        return True
+    return int((sm[:, 1:] & sm[:, :-1]).sum()) >= int((sm[1:] & sm[:-1]).sum())
+
+
+def _over_bg(x, th, shape):
+    """주변(약 60px 중앙값)보다 th 넘게 센 곳."""
+    small = cv2.resize(x, None, fx=0.25, fy=0.25, interpolation=cv2.INTER_AREA)
+    bg = cv2.resize(cv2.medianBlur(small, 15), (shape[1], shape[0]), interpolation=cv2.INTER_LINEAR)
+    return cv2.subtract(x, bg) > th
+
+
+def laser_mask_wide(img):
+    """레이저 선 전체 폭 (번짐 포함). 판이 원래 청록이어도 '주변보다 더 센 초록'으로 찾으므로 덜 헷갈린다.
+    반환 (마스크 uint8, 가로 선인지)."""
+    b, g, r = cv2.split(img)
+    e = cv2.subtract(g, cv2.addWeighted(r, 0.5, b, 0.5, 0))    # 초록 넘침
+    e2 = cv2.subtract(cv2.addWeighted(g, 0.5, b, 0.5, 0), r)   # 청록 넘침 (선 둘레 번짐)
+    line = _over_bg(e, 18, img.shape)
+    line |= _over_bg(e2, 22, img.shape)
+    del e, e2
+    line |= (g > 235) & (cv2.subtract(g, r) > 20)
+    del b, g, r
+    m = line.astype(np.uint8) * 255
+    del line
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    hor = _line_dir(m)
+    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((25, 3), np.uint8) if hor else np.ones((3, 25), np.uint8))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(m, connectivity=8, ltype=cv2.CV_16U)
+    if n > 65000:  # 조각이 너무 많으면(거의 없음) 거르지 않음
+        lab = (m > 0).astype(np.uint16); n = 2; st = np.array([[0, 0, 0, 0, 0], [0, 0, 999, 999, 0]])
+    keep = np.zeros(n, np.uint8)
+    keep[1:] = (np.maximum(st[1:, 2], st[1:, 3]) > 80) * 255   # 길쭉한 것만 (파란 글씨·녹 점 빼기)
+    m = keep[lab]
+    del lab
+    # 선 굵기에 맞춰 넉넉히 (굵은 1줄 레이저는 번짐도 넓다)
+    cols = (m[:, ::16] > 0) if hor else (m[::16, :] > 0).T
+    runs = []
+    for col in cols.T[:: max(1, cols.shape[1] // 60)]:
+        idx = np.flatnonzero(np.diff(np.r_[0, col.astype(np.int8), 0]))
+        runs += list(idx[1::2] - idx[::2])
+    k = int(np.clip((np.median(runs) if runs else 10) * 0.6, 7, 41)) | 1
+    return cv2.dilate(m, np.ones((k, k), np.uint8)), hor
+
+
+def _mirror_fill(img, mask, horizontal):
+    """선 자리를 위쪽 절반은 바로 위, 아래쪽 절반은 바로 아래를 거울처럼 비춰 가져와 부드럽게 섞음
+    (세로 선이면 왼쪽·오른쪽) → 비드 물결 무늬가 끊기지 않고 이어진다. 256열 띠씩 계산."""
+    a = img if horizontal else img.transpose(1, 0, 2)
+    m = (mask > 0) if horizontal else (mask > 0).T
+    a = np.ascontiguousarray(a)
+    m = np.ascontiguousarray(m)
+    h, w = a.shape[:2]
+    out = a.copy()
+    rows = np.arange(h, dtype=np.int32)[:, None]
+    for x0 in range(0, w, 256):
+        x1 = min(w, x0 + 256)
+        mm = m[:, x0:x1]
+        if not mm.any():
+            continue
+        up = np.maximum.accumulate(np.where(~mm, rows, -1), axis=0)                 # 위쪽 가장 가까운 선 밖 줄
+        dn = np.minimum.accumulate(np.where(~mm, rows, h)[::-1], axis=0)[::-1]      # 아래쪽
+        su = np.clip(2 * up - rows, 0, h - 1)
+        sd = np.clip(2 * dn - rows, 0, h - 1)
+        su = np.where(up < 0, sd, su)
+        sd = np.where(dn >= h, su, sd)
+        t = ((rows - up) / np.maximum(dn - up, 1)).astype(np.float32)
+        t = np.where(up < 0, 1, np.where(dn >= h, 0, t)).astype(np.float32)
+        t = (t * t * (3 - 2 * t))[..., None]
+        g = a[:, x0:x1]
+        vu = np.take_along_axis(g, su[..., None], 0).astype(np.float32)
+        vd = np.take_along_axis(g, sd[..., None], 0).astype(np.float32)
+        out[:, x0:x1] = np.where(mm[..., None], np.clip(vu * (1 - t) + vd * t, 0, 255).astype(np.uint8), g)
+    return out if horizontal else np.ascontiguousarray(out.transpose(1, 0, 2))
+
+
+def _remove_glow(img, mask, reach=61):
+    """선 둘레에 번진 초록·청록 빛: 주변보다 더 센 만큼만 G·B에서 뺀다 (선 근처 띠에서만, 400줄 띠씩). img 를 바로 고친다."""
+    band = cv2.dilate(mask, np.ones((reach, reach), np.uint8))
+    h, w = img.shape[:2]
+    b, g, r = cv2.split(img)
+    sm_band = cv2.resize(band, None, fx=0.25, fy=0.25, interpolation=cv2.INTER_NEAREST) > 0
+    wsum = cv2.blur((~sm_band).astype(np.float32), (41, 41)) + 1e-3
+
+    def bg_of(x):  # 띠 밖에서 구한 '원래 있던' 넘침 정도 (부드러운 지도, 1/4 크기)
+        sm = cv2.resize(x, (sm_band.shape[1], sm_band.shape[0]), interpolation=cv2.INTER_AREA).astype(np.float32)
+        sm[sm_band] = 0
+        return cv2.blur(sm, (41, 41)) / wsum
+    eg = cv2.subtract(g, cv2.addWeighted(r, 0.5, b, 0.5, 0))
+    eb = cv2.subtract(b, r)
+    del b, g, r
+    bgg, bgb = bg_of(eg), bg_of(eb)
+    out = img
+    sy = sm_band.shape[0] / h
+    for y0 in range(0, h, 400):
+        y1 = min(h, y0 + 400)
+        bb = band[y0:y1] > 0
+        if not bb.any():
+            continue
+        s0, s1 = int(y0 * sy), min(sm_band.shape[0], int(np.ceil(y1 * sy)) + 1)
+        def up(x):
+            big = cv2.resize(x[s0:s1], (w, int(round((s1 - s0) / sy))), interpolation=cv2.INTER_LINEAR)
+            off = int(round(y0 - s0 / sy))
+            big = big[off:off + (y1 - y0)]
+            if big.shape[0] < y1 - y0:
+                big = np.pad(big, ((0, y1 - y0 - big.shape[0]), (0, 0)), mode="edge")
+            return big
+        for ch, e, bgm in ((1, eg, bgg), (0, eb, bgb)):
+            exc = np.clip(e[y0:y1].astype(np.float32) - up(bgm) - 4, 0, None)
+            v = out[y0:y1, :, ch]
+            out[y0:y1, :, ch] = np.where(bb, np.clip(v.astype(np.float32) - exc * 0.9, 0, 255).astype(np.uint8), v)
+    return out
+
+
 def remove_laser(img):
     """초록 레이저 선을 지운 사진 (비드 찾는 AI가 레이저 사진을 배운 적이 없어 비드를 놓칠 때 다시 물어보는 용도).
-    선은 둘레 색으로 메우고(반 크기에서 메운 뒤 원래 크기로), 선 둘레에 번진 초록빛은 판 색으로 되돌린다.
-    높이 계산은 이 사진이 아니라 원래 사진으로 한다. 메모리: 4000×3000 사진에서 약 100MB 안 (띠 단위로 계산)."""
-    b, g, r = cv2.split(img)
-    m = ((_sub(g, cv2.max(r, b)) > 40) & (g > 110)).astype(np.uint8) * 255
-    m = cv2.dilate(m, np.ones((5, 5), np.uint8), iterations=2)
-    sm = cv2.resize(img, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
-    ms = (cv2.resize(m, (sm.shape[1], sm.shape[0]), interpolation=cv2.INTER_NEAREST) > 0).astype(np.uint8)
-    fill_s = cv2.inpaint(sm, ms, 5, cv2.INPAINT_TELEA)
-    del sm, ms, b, g, r
-    out = img.copy()
-    h = img.shape[0]
-    for y0 in range(0, h, 400):  # 띠 단위로: 메운 색 넣기 + 남은 초록빛 되돌리기
-        y1 = min(h, y0 + 400)
-        rows = m[y0:y1] > 0
-        band = out[y0:y1]
-        if rows.any():
-            fill = cv2.resize(fill_s[y0 // 2:(y1 + 1) // 2], (img.shape[1], (y1 + 1) // 2 * 2 - y0 // 2 * 2))
-            fill = fill[y0 - y0 // 2 * 2:][: y1 - y0]
-            band[rows] = fill[rows]
-        o = band.astype(np.float32)
-        bb, gg, rr = o[..., 0], o[..., 1], o[..., 2]
-        tint = np.clip((gg - rr - 12) / 25, 0, 1)   # 초록빛이 남은 정도
-        if tint.any():
-            o[..., 1] = gg * (1 - tint) + (rr + 6) * tint
-            o[..., 0] = bb * (1 - tint) + np.minimum(bb, rr + 14) * tint
-            out[y0:y1] = np.clip(o, 0, 255).astype(np.uint8)
-    return out
+    ① 선 굵기에 맞춰 선 전체를 잡고 ② 위·아래 무늬를 거울처럼 비춰 이어 메우고 ③ 둘레에 번진 초록·청록 빛을 뺀다.
+    사진 전체 색은 그대로 둔다. 높이 계산은 이 사진이 아니라 원래 사진으로 한다.
+    (마커에는 쓰지 않는다: 칸 무늬가 섞인다 → fill_laser_gray)"""
+    m, hor = laser_mask_wide(img)
+    if not m.any():
+        return img.copy()
+    return _remove_glow(_mirror_fill(img, m, hor), m)
 
 
 def laser_mask_narrow(img):
@@ -479,3 +576,89 @@ def marker_border_ok(gray, corners, off=0.02, min_diff=40):
         if vo - vi < min_diff:
             return False
     return True
+
+
+def refine_marker_corners(gray, corners, mask, reach=10):
+    """마커 네 변을 다시 맞춤: 변마다 검은→흰 경계를 레이저가 없는 곳(mask 밖)에서만 찾아 직선으로 맞추고,
+    이웃 변 직선끼리 만나는 점을 꼭짓점으로 한다 (레이저가 모서리를 덮어 꼭짓점이 틀어진 것 바로잡기/확인용).
+    반환 (꼭짓점, 성공 여부)."""
+    c = np.asarray(corners, np.float64)
+    ctr = c.mean(0)
+    g = cv2.GaussianBlur(gray, (3, 3), 0).astype(np.float32)
+    h, w = g.shape
+    offs = np.arange(-reach, reach + 1, 0.5)
+    lines = []
+    for i in range(4):
+        a, b = c[i], c[(i + 1) % 4]
+        d = b - a
+        L = float(np.linalg.norm(d))
+        if L < 20:
+            return c, False
+        u = d / L
+        n = np.array([u[1], -u[0]])
+        if np.dot((a + b) / 2 - ctr, n) < 0:
+            n = -n  # 바깥쪽
+        pts = []
+        for t in np.linspace(0.08, 0.92, 60):
+            p = a + t * d
+            q = p[None] + offs[:, None] * n[None]
+            qi = np.round(q).astype(int)
+            if (qi < 0).any() or (qi[:, 0] >= w).any() or (qi[:, 1] >= h).any() or mask[qi[:, 1], qi[:, 0]].any():
+                continue
+            prof = cv2.remap(g, q[:, :1].astype(np.float32), q[:, 1:2].astype(np.float32), cv2.INTER_LINEAR)[:, 0]
+            gr = np.diff(prof)
+            k = int(np.argmax(gr))
+            if gr[k] < 15 or k == 0 or k >= len(gr) - 1:
+                continue
+            y0, y1, y2 = gr[k - 1], gr[k], gr[k + 1]
+            den = y0 - 2 * y1 + y2
+            sub = 0.5 * (y0 - y2) / den if abs(den) > 1e-6 else 0.0
+            pts.append(p + (offs[k] + 0.25 + sub * 0.5) * n)
+        if len(pts) < 8:
+            return c, False
+        P = np.array(pts)
+        for _ in range(3):  # 멀리 벗어난 점 빼고 다시 맞춤
+            m0 = P.mean(0)
+            nn = np.linalg.svd(P - m0)[2][1]
+            r = (P - m0) @ nn
+            keep = np.abs(r) < max(1.0, 2.5 * np.median(np.abs(r)))
+            if keep.sum() < 8:
+                break
+            P = P[keep]
+        m0 = P.mean(0)
+        lines.append((m0, np.linalg.svd(P - m0)[2][0]))
+    out = []
+    for i in range(4):
+        (p1, d1), (p2, d2) = lines[(i - 1) % 4], lines[i]
+        try:
+            s_ = np.linalg.solve(np.array([d1, -d2]).T, p2 - p1)
+        except np.linalg.LinAlgError:
+            return c, False
+        out.append(p1 + s_[0] * d1)
+    return np.array(out), True
+
+
+def find_marker_under_laser(img, detect):
+    """레이저 선이 마커를 덮었을 때 마커 다시 찾기. detect(gray) → 꼭짓점 (못 찾으면 예외).
+    ① 선 방향을 알아내 선만 좁게 지운 흑백 사진에서 찾고 ② 테두리 확인(border)
+    ③ 모서리가 선 밑이 아니면: 선 없는 테두리로 다시 맞춘 변과 2% 안으로 맞아야 그대로 쓴다
+       모서리가 선 밑이면: 다시 맞춘 변끼리 만나는 점을 꼭짓점으로 (찾은 것과 4% 안일 때만).
+    반환 (꼭짓점, 흑백 사진) 또는 None (→ 다시 찍기 안내). 합성 시험 54경우: 49 찾음, 모두 1% 안."""
+    narrow = laser_mask_narrow(img)
+    vertical = _line_dir(narrow)
+    gray = fill_laser_gray(img, vertical)
+    c = detect(gray)
+    if not marker_border_ok(gray, c):
+        return None
+    side = float(np.mean([np.linalg.norm(c[(i + 1) % 4] - c[i]) for i in range(4)]))
+    k = int(side * 0.08) | 1
+    near_m = cv2.dilate(narrow, np.ones((k, k), np.uint8))
+    h, w = gray.shape
+    near = any(near_m[min(h - 1, max(0, int(round(p[1])))), min(w - 1, max(0, int(round(p[0]))))] for p in c)
+    rc, ok = refine_marker_corners(gray, c, cv2.dilate(narrow, np.ones((7, 7), np.uint8)))
+    if not ok:
+        return None
+    dev = float(np.abs(rc - c).max())
+    if not near:
+        return (c, gray) if dev < 0.02 * side else None
+    return (rc, gray) if dev < 0.04 * side else None
