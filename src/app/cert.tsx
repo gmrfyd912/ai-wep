@@ -6,12 +6,16 @@ import { useTranslation } from "react-i18next";
 
 import { Conditions, dday, examTime, LevelLegend, LevelPill, MockView, PosResults, ReadinessView, ResultPill, testName } from "@/components/Cert";
 import { AppButton, Card, EmptyView, ErrorRetry, LoadingView, Screen, SectionTitle } from "@/components/ui";
+import { ShareSave } from "@/components/ShareSave";
+import { myCertDoc } from "@/lib/docs";
+import { useSession } from "@/state/session";
 import { getCertMe, type CertMe, type CertMyExam } from "@/lib/api";
 import { colors, font, space } from "@/theme";
 
 /** 교육생: 내 선급 시험 (D-day·시험 조건·준비 상태·모의 결과·결과) + 내 자격 */
 export default function MyCert() {
   const { t } = useTranslation();
+  const { user } = useSession();
   const [d, setD] = useState<CertMe | null>(null);
   const [err, setErr] = useState(false);
   const load = useCallback(() => {
@@ -36,6 +40,25 @@ export default function MyCert() {
       ))}
       {up.length ? <LevelLegend s={d.settings} /> : null}
 
+      {d.quals?.length || done.length ? (
+        <ShareSave
+          label={t("sh_myCert")}
+          doc={() =>
+            myCertDoc(
+              (d.quals ?? []).map((q) => ({ name: testName(q.test), passed: examTime(q.passed_on).slice(0, 10), range: t("ce_rangeLine", { pos: q.test.q_positions || "—", th: q.test.q_thickness || "—" }) })),
+              done.map((x) => ({
+                name: testName(x.test),
+                when: examTime(x.exam_at),
+                result: t(`ce_res_${x.result ?? "none"}`),
+                detail: x.result === "absent" ? [] : Object.entries(x.positions).map(([p, r]) => `${p} ${t(`ce_res_${r.result ?? "none"}`)}${r.result === "fail" && (r.stage || r.defects.length) ? ` (${[r.stage ? t(`ce_stage_${r.stage}`) : "", ...r.defects.map((k) => t(`ce_def_${k}`))].filter(Boolean).join(", ")})` : ""}`),
+                note: x.note ?? "",
+              })),
+              t,
+              user?.name,
+            )
+          }
+        />
+      ) : null}
       {d.quals?.length ? (
         <>
           <SectionTitle>{t("ce_myQuals")}</SectionTitle>

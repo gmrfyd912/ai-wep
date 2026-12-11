@@ -1,69 +1,47 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useState } from "react";
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { API_URL, type ReportLink } from "@/lib/api";
+import { ShareSave } from "@/components/ShareSave";
+import { type ReportLink } from "@/lib/api";
 import { colors, font, radius, space } from "@/theme";
 
-/** 성적표·결과표 내려받기 (엑셀·PDF). 누를 때마다 10분짜리 링크를 새로 받아 연다 (평가 E5) */
-export function ReportDownloads({ title, hint, getLinks }: { title: string; hint?: string; getLinks: () => Promise<{ links: ReportLink[] }> }) {
+/**
+ * 성적표·결과표 (PDF·엑셀) 공유·저장 (평가 E5, 2026-12-11 공유·저장으로 바꿈).
+ * 누를 때마다 10분짜리 링크를 새로 받는다.
+ */
+export function ReportDownloads({
+  title,
+  hint,
+  getLinks,
+}: {
+  title: string;
+  hint?: string;
+  getLinks: () => Promise<{ links: ReportLink[]; name?: string }>;
+}) {
   const { t } = useTranslation();
-  const [busy, setBusy] = useState<ReportLink["fmt"] | null>(null);
-  const [err, setErr] = useState("");
-  const open = async (fmt: ReportLink["fmt"]) => {
-    setErr("");
-    setBusy(fmt);
-    try {
-      const l = (await getLinks()).links.find((x) => x.fmt === fmt);
-      if (l) await Linking.openURL(`${API_URL}${l.path}`);
-    } catch {
-      setErr(t("error_network"));
-    } finally {
-      setBusy(null);
-    }
+  const file = (fmt: ReportLink["fmt"]) => async () => {
+    const r = await getLinks();
+    const l = r.links.find((x) => x.fmt === fmt);
+    if (!l) throw new Error("no link");
+    return { path: l.path, name: `${r.name || title}.${fmt}` };
   };
   return (
     <View style={styles.box}>
       <View style={styles.row}>
-        <Ionicons name="download-outline" size={18} color={colors.primary} />
+        <Ionicons name="document-text-outline" size={18} color={colors.primary} />
         <Text style={[styles.name, { flex: 1 }]}>{title}</Text>
-        {(["xlsx", "pdf"] as const).map((f) => (
-          <Pressable
-            key={f}
-            onPress={() => open(f)}
-            disabled={!!busy}
-            style={({ pressed }) => [styles.btn, (pressed || (busy && busy !== f)) && { opacity: 0.6 }]}
-            accessibilityRole="button"
-            accessibilityLabel={`${title} ${f === "xlsx" ? t("ex_report_excel") : "PDF"}`}
-          >
-            {busy === f ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name={f === "xlsx" ? "grid-outline" : "document-outline"} size={15} color={colors.primary} />}
-            <Text style={styles.btnText}>{f === "xlsx" ? t("ex_report_excel") : "PDF"}</Text>
-          </Pressable>
-        ))}
       </View>
       {hint ? <Text style={styles.small}>{hint}</Text> : null}
-      {err ? <Text style={styles.err}>{err}</Text> : null}
+      <ShareSave compact fmt="PDF" make={file("pdf")} />
+      <ShareSave compact fmt={t("ex_report_excel")} make={file("xlsx")} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { gap: 6, padding: space.sm, borderRadius: radius.md, backgroundColor: colors.cardAlt },
+  box: { gap: 8, padding: space.sm, borderRadius: radius.md, backgroundColor: colors.cardAlt },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   name: { color: colors.text, fontSize: font.body, fontWeight: "800" },
   small: { color: colors.muted, fontSize: 13, lineHeight: 18 },
-  err: { color: colors.danger, fontSize: 13, fontWeight: "700" },
-  btn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-  },
-  btnText: { color: colors.primary, fontSize: 14, fontWeight: "800" },
 });

@@ -4,6 +4,8 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import { useTranslation } from "react-i18next";
 
 import { AppButton, Card, Chips, Field } from "@/components/ui";
+import { ShareSave } from "@/components/ShareSave";
+import { quizResultDoc } from "@/lib/docs";
 import {
   deleteLessonQuizQ,
   getLessonQuiz,
@@ -39,7 +41,7 @@ export function quizAnswerText(q: Pick<LessonQuizQ, "kind" | "answer" | "choices
  * 보내기 전: 종류별 개수를 정해 다시 만들기, 문제마다 고치기·빼기, 하나 더 만들기.
  * 보낸 뒤: 몇 명이 풀었는지, 문제마다 몇 명이 맞았는지(많이 틀린 순서), 채점 대기 답에 점수 넣기.
  */
-export function LessonQuizEditor({ sid, sent }: { sid: string; sent: boolean }) {
+export function LessonQuizEditor({ sid, sent, title }: { sid: string; sent: boolean; title?: string }) {
   const { t } = useTranslation();
   const [info, setInfo] = useState<LessonQuizInfo | null>(null);
   const [res, setRes] = useState<LessonQuizResult | null>(null);
@@ -145,6 +147,7 @@ export function LessonQuizEditor({ sid, sent }: { sid: string; sent: boolean }) 
               </View>
             ))}
             {res.not_done.length ? <Text style={styles.meta}>{t("lq_resultNotDone", { names: res.not_done.join(", ") })}</Text> : null}
+            <ShareSave label={t("lq_resultTitle")} cacheKey={`${res.done}|${res.started}`} doc={() => quizResultDoc(title ?? "", res, quizAnswerText, t)} />
             <AppButton label={t("lq_refresh")} icon="refresh-outline" variant="secondary" onPress={load} />
           </>
         ) : (

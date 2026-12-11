@@ -1,15 +1,16 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Linking, Pressable, Share, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { clock, lessonDate } from "@/app/lesson";
 import { MeetingInfoForm } from "@/app/meeting";
+import { ShareSave } from "@/components/ShareSave";
 import { AppButton, Card, Chips, DangerZone, EmptyView, ErrorRetry, LoadingView, Screen, type IconName } from "@/components/ui";
 import { FixableLine, useMeetingWords, WordFixSheet, type FixTarget } from "@/components/WordFix";
+import { dayOf, meetingTextDoc } from "@/lib/docs";
 import {
-  API_URL,
   deleteMeeting,
   fixMeetingLine,
   getMeeting,
@@ -107,13 +108,9 @@ export default function MeetingView() {
     }
   };
   const pdf = async () => {
-    setErr("");
-    try {
-      const l = await getMeetingPdfLink(id);
-      await Linking.openURL(`${API_URL}${l.path}`);
-    } catch {
-      setErr(t("error_network"));
-    }
+    const l = await getMeetingPdfLink(id);
+    const m = d!.meeting;
+    return { path: l.path, name: `${dayOf(m.started_at)} ${d!.report?.title || m.title || t("mt_untitled")} ${t("mt_reportTitle")}.pdf` };
   };
   const shareText = async () => {
     if (!d?.report) return;
@@ -203,7 +200,7 @@ export default function MeetingView() {
               </Card>
             ) : null}
             <ReportView r={r} m={m} />
-            <AppButton label={t("mt_pdf")} icon="document-outline" onPress={pdf} />
+            <ShareSave label={t("mt_reportTitle")} make={pdf} />
             <AppButton label={t("mt_shareText")} icon="share-outline" variant="secondary" onPress={shareText} />
             <AppButton label={t("mt_edit")} icon="create-outline" variant="secondary" onPress={() => setEdit(JSON.parse(JSON.stringify(r)) as MeetingReport)} />
             {askRemake ? (
@@ -226,6 +223,8 @@ export default function MeetingView() {
       ) : d.lines.length === 0 ? (
         <EmptyView icon="document-text-outline" text={t("ls_viewNone")} />
       ) : (
+        <>
+        <ShareSave label={t("sh_transcript")} cacheKey={`${d.lines.length}|${m.text_edited_at ?? ""}`} doc={() => meetingTextDoc(d.meeting, d.lines, when(d.meeting, i18n.language), t)} />
         <Card style={{ gap: space.sm }}>
           <Text style={styles.meta}>{t("mt_viewLegend")}</Text>
           {!m.live ? <Text style={styles.meta}>{t("wf_hint")}</Text> : null}
@@ -246,6 +245,7 @@ export default function MeetingView() {
             );
           })}
         </Card>
+        </>
       )}
       <WordFixSheet
         meetingId={id}
