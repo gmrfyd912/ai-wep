@@ -123,13 +123,17 @@ def _loop():
 
 
 def _course(uid):
-    """사람의 과정(반). 여러 개면 가장 최근 것."""
+    """사람의 과정(반). 여러 개면 그중 하나."""
     if not uid:
         return ""
     if uid not in _course_of:
         if len(_course_of) > 5000:
             _course_of.clear()
-        rows = store.select("user_courses", {"user_id": f"eq.{uid}", "select": "course_id,created_at", "order": "created_at.desc", "limit": "1"})
+        try:   # user_courses 표에는 넣은 시각이 없다 → 과정 하나만 읽는다
+            rows = store.select("user_courses", {"user_id": f"eq.{uid}", "select": "course_id", "limit": "1"})
+        except Exception as e:  # noqa: BLE001  과정을 못 읽어도 비용 기록은 남긴다
+            print("[cost] 과정 읽기 실패", str(e)[:150], flush=True)
+            return ""
         _course_of[uid] = str(rows[0]["course_id"]) if rows else ""
     return _course_of[uid]
 
