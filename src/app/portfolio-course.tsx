@@ -1,11 +1,12 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { AppButton, Card, Chips, EmptyView, ErrorRetry, LoadingView, Screen } from "@/components/ui";
-import { API_URL, getPfLink, getPfList, listCourseCards, pfErrorKey, type PfList } from "@/lib/api";
+import { Card, Chips, EmptyView, ErrorRetry, LoadingView, Screen } from "@/components/ui";
+import { ShareSave } from "@/components/ShareSave";
+import { getPfLink, getPfList, listCourseCards, pfErrorKey, type PfList } from "@/lib/api";
 import { useSession } from "@/state/session";
 import { colors, font, radius, space } from "@/theme";
 
@@ -39,13 +40,14 @@ export default function PortfolioCourseScreen() {
   }, [cid, t]);
   useFocusEffect(load);
 
-  const zip = async (lang: "ko" | "en") => {
+  const zip = (lang: "ko" | "en", name: string) => async () => {
     setZipErr("");
     try {
       const l = await getPfLink(cid, { lang });
-      await Linking.openURL(`${API_URL}${l.path}`);
+      return { path: l.path, name: `${name} ${t("pf_fileWord")}${lang === "en" ? " (EN)" : ""}.zip` };
     } catch (e) {
       setZipErr(t(pfErrorKey(e) as "error_network"));
+      throw e;
     }
   };
 
@@ -65,14 +67,10 @@ export default function PortfolioCourseScreen() {
           <Card style={{ gap: space.sm }}>
             <Text style={styles.name}>{t("pf_noteCount", { done, all: show.students.length })}</Text>
             {show.students.length ? (
-              <View style={styles.btns}>
-                <View style={{ flex: 1 }}>
-                  <AppButton label={t("pf_zipKo")} icon="download-outline" variant="secondary" onPress={() => zip("ko")} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <AppButton label={t("pf_zipEn")} icon="globe-outline" variant="secondary" onPress={() => zip("en")} />
-                </View>
-              </View>
+              <>
+                <ShareSave label={t("pf_zipKo")} fmt="ZIP" make={zip("ko", show.course.name)} />
+                <ShareSave label={t("pf_zipEn")} fmt="ZIP" make={zip("en", show.course.name)} />
+              </>
             ) : null}
             <Text style={styles.small}>{show.can_edit ? t("pf_courseEditHint") : t("pf_courseReadOnly")}</Text>
             {zipErr ? <Text style={styles.err}>{zipErr}</Text> : null}

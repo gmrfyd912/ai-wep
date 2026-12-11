@@ -1,12 +1,13 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { useState } from "react";
-import { Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { Avatar } from "@/components/Avatar";
 import { ScoreSpark } from "@/components/ScoreSpark";
 import { AppButton, Card, SectionTitle } from "@/components/ui";
+import { ShareSave } from "@/components/ShareSave";
 import { API_URL, getPfLink, pfErrorKey, savePfNote, savePfPicks, savePfVerify, type PfData, type PfShot } from "@/lib/api";
 import { colors, font, radius, scoreColor, space } from "@/theme";
 
@@ -39,14 +40,15 @@ export function PortfolioBody({
   const cid = d.course.id;
   const uid = d.student.id;
 
-  const pdf = async (lang: "ko" | "en") => {
+  const pdf = (lang: "ko" | "en") => async () => {
     setErr("");
     try {
       const l = await getPfLink(cid, { uid, lang });
-      await Linking.openURL(`${API_URL}${l.path}`);
       if (!d.verify.issued_at) setTimeout(onChange, 1500); // 처음 만들면 확인 링크가 생김
+      return { path: l.path, name: `${d.student.name} ${t("pf_fileWord")}${lang === "en" ? " (EN)" : ""}.pdf` };
     } catch (e) {
       setErr(t(pfErrorKey(e) as "error_network"));
+      throw e;
     }
   };
 
@@ -62,14 +64,8 @@ export function PortfolioBody({
             {d.org ? <Text style={styles.sub}>{d.org}</Text> : null}
           </View>
         </View>
-        <View style={styles.btns}>
-          <View style={{ flex: 1 }}>
-            <AppButton label={t("pf_pdfKo")} icon="document-text-outline" onPress={() => pdf("ko")} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <AppButton label={t("pf_pdfEn")} icon="globe-outline" variant="secondary" onPress={() => pdf("en")} />
-          </View>
-        </View>
+        <ShareSave label={t("pf_pdfKo")} fmt="" make={pdf("ko")} />
+        <ShareSave label={t("pf_pdfEn")} fmt="" make={pdf("en")} />
         <Text style={styles.hint}>{t("pf_pdfHint")}</Text>
         {err ? <Text style={styles.err}>{err}</Text> : null}
       </Card>

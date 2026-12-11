@@ -1,11 +1,12 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { AppButton, Card, ErrorRetry, LoadingView, Screen } from "@/components/ui";
-import { API_URL, finalAiAll, getFinalLink, getFinalList, NetworkError, type FinalList, type FinalStatus } from "@/lib/api";
+import { ShareSave } from "@/components/ShareSave";
+import { finalAiAll, getFinalLink, getFinalList, NetworkError, type FinalList, type FinalStatus } from "@/lib/api";
 import { examErrorKey } from "@/lib/assess";
 import { colors, font, radius, scoreColor, space } from "@/theme";
 
@@ -49,11 +50,6 @@ export default function FinalListScreen() {
       setBusy(false);
     }
   };
-  const zip = () =>
-    act(async () => {
-      const l = await getFinalLink(course);
-      await Linking.openURL(`${API_URL}${l.path}`);
-    });
 
   return (
     <Screen>
@@ -88,7 +84,9 @@ export default function FinalListScreen() {
         ) : (
           <Text style={styles.small}>{t("fin_readOnly")}</Text>
         )}
-        {d.students.length ? <AppButton label={t("fin_zip")} icon="download-outline" variant="secondary" onPress={zip} disabled={busy} /> : null}
+        {d.students.length ? (
+          <ShareSave label={t("fin_zip")} fmt="ZIP" make={async () => ({ path: (await getFinalLink(course)).path, name: `${d.course.name} ${t("fin_pdfName")}.zip` })} />
+        ) : null}
         {err ? <Text style={styles.err}>{err}</Text> : null}
       </Card>
 

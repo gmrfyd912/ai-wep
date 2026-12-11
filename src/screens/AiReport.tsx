@@ -20,6 +20,7 @@ export function AiReport({
   classJudgment,
   side = "front",
   back,
+  onData,
 }: {
   sid: string;
   score: ScoreInfo | null | undefined;
@@ -27,6 +28,8 @@ export function AiReport({
   /** 이면 사진도 올렸을 때: 지금 보고 있는 면과 이면 점수·선급 판정 (리포트 글은 정면·이면 함께 하나) */
   side?: "front" | "back";
   back?: { score?: ScoreInfo | null; classJudgment?: ClassJudgment };
+  /** 리포트를 받으면 알려 줌 (결과 PDF 에 넣으려고) */
+  onData?: (d: ReportResponse) => void;
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -40,7 +43,11 @@ export function AiReport({
     setError(null);
     setData(null);
     getReport(sid, lang)
-      .then((d) => alive && setData(d))
+      .then((d) => {
+        if (!alive) return;
+        setData(d);
+        onData?.(d);
+      })
       .catch((e) => alive && setError(e instanceof NetworkError ? e : new NetworkError(String(e))))
       .finally(() => alive && setLoading(false));
     return () => {

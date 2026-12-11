@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 
 import { clock, lessonDate } from "@/app/lesson";
 import { AppButton, Card, DangerZone, EmptyView, ErrorRetry, LoadingView, Screen } from "@/components/ui";
+import { ShareSave } from "@/components/ShareSave";
+import { lessonTextDoc } from "@/lib/docs";
 import { deleteLesson, getLesson, getLessonMarks, type Lesson, type LessonLine, type LessonMark } from "@/lib/api";
 import { colors, font, space } from "@/theme";
 import { Spot } from "@/components/Guide";
@@ -48,6 +50,9 @@ export default function LessonView() {
         <Text style={styles.meta}>{t("ls_pastDesc", { time: clock(d.lesson.seconds), n: d.lines.length })}</Text>
       </Card>
       </Spot>
+      {!d.lesson.live && d.lines.length ? (
+        <ShareSave label={t("sh_lessonText")} cacheKey={String(d.lines.length)} doc={() => lessonTextDoc(d.lesson, d.lines, marks?.marks ?? [], t)} />
+      ) : null}
       {marks && marks.marks.length > 0 ? (
         <Spot id="lv.marks">
         <Card style={{ gap: space.sm }}>

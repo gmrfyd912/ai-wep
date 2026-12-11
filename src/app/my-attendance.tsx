@@ -3,8 +3,11 @@ import { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { ATTEND_MARK, AttendLegend, AttendPill, attendColor, hhmm } from "@/components/Attend";
+import { ATTEND_MARK, AttendLegend, AttendPill, attendColor, attendLabel, hhmm } from "@/components/Attend";
 import { Card, EmptyView, ErrorRetry, LoadingView, Screen, SectionTitle } from "@/components/ui";
+import { ShareSave } from "@/components/ShareSave";
+import { myAttendDoc } from "@/lib/docs";
+import { useSession } from "@/state/session";
 import { getAttendMe, type AttendMe, type AttendRecord } from "@/lib/api";
 import { useGuide } from "@/lib/guide";
 import { colors, font, radius, space } from "@/theme";
@@ -23,6 +26,7 @@ const shift = (m: string, k: number) => {
 /** 교육생 내 출석 기록: 달력(○△×◇☆), 출석률, 날짜별 줄 */
 export default function MyAttendance() {
   const { t } = useTranslation();
+  const { user } = useSession();
   const [month, setMonth] = useState(thisMonth());
   const [d, setD] = useState<AttendMe | null>(null);
   const [failed, setFailed] = useState(false);
@@ -100,6 +104,7 @@ export default function MyAttendance() {
         <AttendLegend />
       </Card>
 
+      <ShareSave label={`${t("sh_myAttend")} · ${month.replace("-", ".")}`} cacheKey={`${month}|${recs.length}`} doc={() => myAttendDoc(month, d, (s) => attendLabel(t, s as AttendRecord["status"]), t, user?.name)} />
       <SectionTitle>{t("at_listTitle")}</SectionTitle>
       {recs.length === 0 ? (
         <EmptyView icon="calendar-outline" text={t("at_noRecords")} />

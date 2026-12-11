@@ -6,6 +6,8 @@ import { useTranslation } from "react-i18next";
 
 import { lessonDate } from "@/app/lesson";
 import { AppButton, Body, Card, ErrorRetry, Field, LoadingView, Screen, SectionTitle } from "@/components/ui";
+import { ShareSave } from "@/components/ShareSave";
+import { lessonReportDoc } from "@/lib/docs";
 import { LANGUAGES } from "@/i18n";
 import {
   deleteLessonNote,
@@ -120,6 +122,8 @@ export default function LessonReportScreen() {
           ))}
         </Spot>
       ) : null}
+
+      {r.topics.length ? <ShareSave label={t("lr_screenTitle")} cacheKey={r.made_at ?? ""} doc={() => lessonReportDoc(r, t)} /> : null}
 
       {r.help.length ? (
         <Card style={styles.card}>

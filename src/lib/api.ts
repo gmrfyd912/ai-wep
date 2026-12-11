@@ -3856,3 +3856,20 @@ export function noticeErrorKey(e: unknown): string {
   if (known.includes(code)) return `nb_err_${code}`;
   return "error_network";
 }
+
+// ---- 결과물 PDF (공유·저장, 2026-12-11) ----
+
+/** PDF 한 장에 들어가는 칸: h 소제목 · p 글 · small 작은 글 · kv 이름-값 표 · table 표 · img 사진 · list 점 목록 · line 띄우기 */
+export type DocBlock =
+  | { t: "h" | "p" | "small"; x: string }
+  | { t: "kv"; rows: (string | number | null)[][]; w?: number[] }
+  | { t: "table"; head?: string[]; rows: (string | number | null)[][]; w?: number[] }
+  | { t: "img"; url: string; cap?: string }
+  | { t: "list"; items: string[] }
+  | { t: "line" };
+
+export type DocSpec = { title: string; sub?: string; file?: string; footer?: string; landscape?: boolean; blocks: DocBlock[] };
+
+/** 화면 내용을 PDF 로 만들고 10분짜리 내려받기 주소를 받는다 */
+export const makeDocPdf = (d: DocSpec) =>
+  request<{ path: string; name: string; expires_at: number }>("/docs/pdf", json("POST", d), 60000);
