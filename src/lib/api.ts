@@ -3281,6 +3281,7 @@ export type CostSettings = {
   fixed: { name: string; krw: number }[];
   budget_krw: number;
   spike_on: boolean;
+  monthly_on: boolean;
 };
 export type CostActual = {
   month: string;
@@ -3298,6 +3299,9 @@ export const getCostDetail = (key: string) => request<CostDetail>(`/manage/costs
 export const getCostSettings = () => request<CostSettings & { admin_key: boolean }>("/manage/costs/settings");
 export const saveCostSettings = (v: CostSettings) => request<CostSettings & { admin_key: boolean }>("/manage/costs/settings", jsonInit("PUT", v));
 export const getCostXlsx = (year: string) => request<{ path: string; name: string }>(`/manage/costs/links?year=${year}`, { method: "POST" }, 60000);
+/** 지난달 요약 알림을 지금 내 휴대폰으로 받아 보기 (sent = 알림이 간 휴대폰 수) */
+export const sendCostMonthlyTest = (lang: string) =>
+  request<{ sent: number; month: string; text: string }>(`/manage/costs/monthly-test?lang=${lang}`, { method: "POST" }, 60000);
 export const getCostActual = (month: string) => request<CostActual>(`/manage/costs/actual?month=${month}`, {}, 60000);
 
 // ---- 수업 듣기 웰디 2번: 수업 요약과 보내기 ----

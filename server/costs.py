@@ -6,6 +6,8 @@
 - 고정비(서버·저장·백업)는 관리자가 한 달 금액을 넣으면 하루씩 나눠 더한다.
 - 1 월 예산 알림(80%·100%) · 2 이번 달 예상 · 3 과정·사람별·1인당 · 4 무료 범위 남은 양 · 5 엑셀 · 6 갑자기 많이 쓴 날 알림(평소의 3배)
   · 7 실제 청구액과 맞춰 보기(Anthropic 관리자용 열쇠 ANTHROPIC_ADMIN_KEY 가 서버에 있을 때만).
+- 8 매달 1일 지난달 요약 알림(박사 승인 2026-12-11): 한국 시간 1일 09:00 뒤 keep-awake 가 /health 를 두드릴 때 한 번.
+  총액·전달보다 늘거나 준 금액·예산의 몇 %·많이 쓴 항목 2개. 누르면 비용 사용 화면이 지난달 내역으로 열린다. 관리자가 켜고 끈다.
 - 시스템 관리자만 본다.
 """
 import calendar
@@ -36,6 +38,7 @@ DEFAULT = {
     "fixed": [{"name": "서버(Render)", "krw": 0}, {"name": "자료 저장(Supabase)", "krw": 0}, {"name": "백업(구글 드라이브)", "krw": 0}],
     "budget_krw": 0,             # 0 = 예산 알림 끔 (예시 30,000원)
     "spike_on": True,
+    "monthly_on": True,          # 매달 1일 지난달 요약 알림
 }
 FREE_DB_BYTES = 500 * 1024 * 1024       # Supabase 무료: 자료 500MB
 FREE_STORAGE_BYTES = 1024 * 1024 * 1024  # Supabase 무료: 파일 1GB
@@ -400,6 +403,7 @@ class CostSettings(BaseModel):
     fixed: list[Fixed] = []
     budget_krw: int = 0
     spike_on: bool = True
+    monthly_on: bool = True
 
 
 def _settings_out():
@@ -428,7 +432,8 @@ def put_settings(body: CostSettings, user=Depends(_need_admin)):
     fixed = [{"name": f.name.strip()[:30], "krw": max(0, min(int(f.krw), 100_000_000))} for f in body.fixed[:8] if f.name.strip()]
     value = {"usd_krw": float(body.usd_krw), "prices": prices or DEFAULT["prices"], "stt_hour_usd": float(body.stt_hour_usd),
              "rf_credit_per_call": float(body.rf_credit_per_call), "rf_free_credits": float(body.rf_free_credits),
-             "rf_credit_usd": float(body.rf_credit_usd), "fixed": fixed, "budget_krw": int(body.budget_krw), "spike_on": bool(body.spike_on)}
+             "rf_credit_usd": float(body.rf_credit_usd), "fixed": fixed, "budget_krw": int(body.budget_krw), "spike_on": bool(body.spike_on),
+             "monthly_on": bool(body.monthly_on)}
     _save_setting("costs", value)
     return _settings_out()
 
@@ -581,3 +586,127 @@ def check_alerts(force=False):
 
 
 costlog.after_flush.append(check_alerts)
+
+
+# ---- 8번: 매달 1일 지난달 요약 알림 ----
+
+MONTHLY_HOUR = 9      # 한국 시간 09:00 뒤에 보낸다 (예시)
+MONTHLY_LAST_DAY = 7  # 1일에 서버가 쉬었으면 7일까지는 늦게라도 보낸다. 그 뒤에는 건너뛴다
+_monthly_lock = threading.Lock()
+KIND_NAME = {
+    "ko": {"ai": "AI 글쓰기", "stt": "받아쓰기", "vision": "비드 인식", "fixed": "고정비"},
+    "en": {"ai": "AI writing", "stt": "Transcription", "vision": "Bead recognition", "fixed": "Fixed costs"},
+    "vi": {"ai": "AI viết", "stt": "Ghi lời nói", "vision": "Nhận dạng mối hàn", "fixed": "Chi phí cố định"},
+    "th": {"ai": "AI เขียน", "stt": "ถอดเสียง", "vision": "ตรวจจับแนวเชื่อม", "fixed": "ค่าใช้จ่ายคงที่"},
+    "fil": {"ai": "AI na pagsulat", "stt": "Transkripsyon", "vision": "Pagkilala ng bead", "fixed": "Fixed na gastos"},
+    "uz": {"ai": "AI yozuvi", "stt": "Nutqni yozish", "vision": "Chokni aniqlash", "fixed": "Doimiy xarajat"},
+    "id": {"ai": "Tulisan AI", "stt": "Transkripsi", "vision": "Pengenalan bead", "fixed": "Biaya tetap"},
+    "es": {"ai": "Escritura con IA", "stt": "Transcripción", "vision": "Reconocimiento de cordón", "fixed": "Costos fijos"},
+}
+# {m} 지난달(숫자) {pm} 그 전달 {t} 총액 {d} 차이 금액 {p} % {b} 예산 {top} 많이 쓴 항목
+MONTHLY_TEXT = {
+    "ko": {"total": "{m}월에 {t}원 썼어요.", "up": "{pm}월보다 {d}원({p}%) 늘었어요.", "down": "{pm}월보다 {d}원({p}%) 줄었어요.",
+           "same": "{pm}월과 같아요.", "budget": "예산 {b}원의 {p}%예요.", "top": "많이 쓴 곳: {top}", "item": "{k} {n}원"},
+    "en": {"total": "Month {m}: ₩{t} spent.", "up": "Up ₩{d} ({p}%) from month {pm}.", "down": "Down ₩{d} ({p}%) from month {pm}.",
+           "same": "Same as month {pm}.", "budget": "{p}% of the ₩{b} budget.", "top": "Top: {top}", "item": "{k} ₩{n}"},
+    "vi": {"total": "Tháng {m}: đã dùng ₩{t}.", "up": "Tăng ₩{d} ({p}%) so với tháng {pm}.", "down": "Giảm ₩{d} ({p}%) so với tháng {pm}.",
+           "same": "Bằng tháng {pm}.", "budget": "{p}% ngân sách ₩{b}.", "top": "Nhiều nhất: {top}", "item": "{k} ₩{n}"},
+    "th": {"total": "เดือน {m}: ใช้ไป ₩{t}", "up": "เพิ่มขึ้น ₩{d} ({p}%) จากเดือน {pm}", "down": "ลดลง ₩{d} ({p}%) จากเดือน {pm}",
+           "same": "เท่ากับเดือน {pm}", "budget": "{p}% ของงบ ₩{b}", "top": "ใช้มากที่สุด: {top}", "item": "{k} ₩{n}"},
+    "fil": {"total": "Buwan {m}: ₩{t} ang nagastos.", "up": "Tumaas ng ₩{d} ({p}%) mula buwan {pm}.", "down": "Bumaba ng ₩{d} ({p}%) mula buwan {pm}.",
+            "same": "Kapareho ng buwan {pm}.", "budget": "{p}% ng badyet na ₩{b}.", "top": "Pinakamalaki: {top}", "item": "{k} ₩{n}"},
+    "uz": {"total": "{m}-oy: ₩{t} sarflandi.", "up": "{pm}-oydan ₩{d} ({p}%) ko'p.", "down": "{pm}-oydan ₩{d} ({p}%) kam.",
+           "same": "{pm}-oy bilan bir xil.", "budget": "₩{b} byudjetning {p}%.", "top": "Eng ko'p: {top}", "item": "{k} ₩{n}"},
+    "id": {"total": "Bulan {m}: terpakai ₩{t}.", "up": "Naik ₩{d} ({p}%) dari bulan {pm}.", "down": "Turun ₩{d} ({p}%) dari bulan {pm}.",
+           "same": "Sama dengan bulan {pm}.", "budget": "{p}% dari anggaran ₩{b}.", "top": "Terbanyak: {top}", "item": "{k} ₩{n}"},
+    "es": {"total": "Mes {m}: se gastaron ₩{t}.", "up": "Subió ₩{d} ({p}%) respecto al mes {pm}.", "down": "Bajó ₩{d} ({p}%) respecto al mes {pm}.",
+           "same": "Igual que el mes {pm}.", "budget": "{p}% del presupuesto de ₩{b}.", "top": "Mayores: {top}", "item": "{k} ₩{n}"},
+}
+
+
+def _prev_month(month):
+    y, m = int(month[:4]), int(month[5:7])
+    return f"{y - 1}-12" if m == 1 else f"{y}-{m - 1:02d}"
+
+
+def monthly_summary(month, book=None):
+    """그 달 요약: 총액, 전달 총액(기록이 없으면 None), 예산의 몇 %, 많이 쓴 항목 2개."""
+    book = book or Book()
+    k = book.month_total(month)
+    total = round(_sum(k))
+    prev_m = _prev_month(month)
+    has_prev = any(r["month"] == prev_m for r in book.monthly) or bool(book.since and book.since[:7] <= prev_m)
+    prev = round(_sum(book.month_total(prev_m))) if has_prev else None
+    budget = int(book.st.get("budget_krw") or 0)
+    top = [(a, round(b)) for a, b in sorted(k.items(), key=lambda x: -x[1]) if round(b) > 0][:2]
+    return {"month": month, "total": total, "prev_month": prev_m, "prev": prev, "budget_krw": budget,
+            "budget_pct": round(total / budget * 100) if budget else None, "top": top}
+
+
+def monthly_text(sm, lang="ko"):
+    """알림에 쓰는 한 줄 글 (그 사람 언어)."""
+    T = MONTHLY_TEXT.get(lang) or MONTHLY_TEXT["ko"]
+    names = KIND_NAME.get(lang) or KIND_NAME["ko"]
+    m, pm = int(sm["month"][5:7]), int(sm["prev_month"][5:7])
+    out = [T["total"].format(m=m, t=f"{sm['total']:,}")]
+    if sm["prev"] is not None:
+        d = sm["total"] - sm["prev"]
+        if d == 0:
+            out.append(T["same"].format(pm=pm))
+        else:
+            pct = f"{round(abs(d) / sm['prev'] * 100):,}" if sm["prev"] else "—"
+            out.append(T["up" if d > 0 else "down"].format(pm=pm, d=f"{abs(d):,}", p=pct))
+    if sm["budget_pct"] is not None:
+        out.append(T["budget"].format(b=f"{sm['budget_krw']:,}", p=sm["budget_pct"]))
+    if sm["top"]:
+        out.append(T["top"].format(top=", ".join(T["item"].format(k=names.get(a, a), n=f"{b:,}") for a, b in sm["top"])))
+    return " ".join(out)
+
+
+def _send_monthly(ids, month):
+    import push
+    sm = monthly_summary(month)
+    return push._send(ids, "cost_month", {lang: monthly_text(sm, lang) for lang in MONTHLY_TEXT}, {"month": month}, True), sm
+
+
+def maybe_monthly(now=None):
+    """/health 에서 부른다. 매달 1일(늦어도 7일) 09:00 뒤, 지난달 요약을 아직 안 보냈으면 관리자에게 한 번 보낸다."""
+    now = (now or datetime.now(timezone.utc)).astimezone(KST)
+    if now.day > MONTHLY_LAST_DAY or (now.day == 1 and now.hour < MONTHLY_HOUR):
+        return False
+    month = _prev_month(now.strftime("%Y-%m"))
+    try:
+        if accounts._setting("cost_monthly_sent", {}).get("month") == month:
+            return False
+    except Exception:  # noqa: BLE001
+        return False
+    if not _monthly_lock.acquire(blocking=False):
+        return False
+
+    def work():
+        try:
+            if not costlog.ensure_ready():   # step54 를 아직 안 돌렸으면 다음에 다시 본다
+                return
+            costlog.flush()
+            _save_setting("cost_monthly_sent", {"month": month})   # 먼저 적어 두 번 보내지 않는다
+            since = costlog.since()
+            if not settings().get("monthly_on") or not since or since[:7] > month and not any(r["month"] == month for r in Book().monthly):
+                return   # 꺼 두었거나 그 달 기록이 아예 없으면 보내지 않는다
+            n, sm = _send_monthly(_admins(), month)
+            print(f"[cost] {month} 요약 알림 {n}개 ({sm['total']}원)", flush=True)
+        except Exception as e:  # noqa: BLE001
+            print("[cost] 지난달 요약 알림 실패", str(e)[:150], flush=True)
+        finally:
+            _monthly_lock.release()
+    threading.Thread(target=work, daemon=True).start()
+    return True
+
+
+@router.post("/manage/costs/monthly-test")
+def monthly_test(lang: str = "ko", user=Depends(_need_admin)):
+    """[지난달 요약 지금 받아 보기]: 누른 관리자 휴대폰으로만 보낸다. 화면에는 같은 글을 보여 준다."""
+    if not costlog.ensure_ready():
+        _err(503, "cost_not_ready")
+    month = _prev_month(_today().isoformat()[:7])
+    n, sm = _send_monthly([user["id"]], month)
+    return {"sent": n, "month": month, "text": monthly_text(sm, lang if lang in MONTHLY_TEXT else "ko")}

@@ -20,7 +20,7 @@ router = APIRouter()
 KST = timezone(timedelta(hours=9))
 EXPO_URL = "https://exp.host/--/api/v2/push/send"
 KINDS = ("live_ox", "daily", "launch", "lesson_summary", "lesson_note", "purge_soon", "photo_done", "attend", "cert", "safety_open", "safety_close", "safety_handover", "safety_ppe",
-         "notice", "notice_important", "notice_remind", "schedule_eve", "schedule_am", "cost_budget", "cost_spike")
+         "notice", "notice_important", "notice_remind", "schedule_eve", "schedule_am", "cost_budget", "cost_spike", "cost_month")
 SAME_SETTING = {"lesson_note": "lesson_summary", "notice_important": "notice", "notice_remind": "notice",
                 "schedule_eve": "schedule", "schedule_am": "schedule"}   # 보충 설명 알림은 수업 요약 알림 설정을 따른다
 DEFAULT = {"live_ox": True, "daily": False, "launch": True, "lesson_summary": True, "photo_done": True, "attend": True, "cert": True, "safety_open": True, "safety_close": True, "safety_handover": True, "safety_ppe": True, "notice": True, "schedule": True, "daily_time": "08:50"}  # 시각은 예시. 매일 문제 알림은 기본 꺼짐(박사 확인 전)
@@ -38,6 +38,17 @@ TEXT = {
         "uz": ("Byudjet ogohlantirishi", "Bu oy xarajati byudjetning {name} dan oshdi. Xarajatlar ekranini tekshiring."),
         "id": ("Peringatan anggaran", "Biaya bulan ini melewati {name} dari anggaran. Periksa layar Biaya."),
         "es": ("Alerta de presupuesto", "El costo de este mes superó el {name} del presupuesto. Revisa la pantalla de Costos."),
+    },
+    # 매달 1일 지난달 비용 요약: {name} = 그 사람 언어로 만든 요약 글 (costs.monthly_text). 켜기/끄기는 비용 사용 화면의 요금표·예산에서
+    "cost_month": {
+        "ko": ("지난달 비용 요약", "{name}"),
+        "en": ("Last month's cost", "{name}"),
+        "vi": ("Chi phí tháng trước", "{name}"),
+        "th": ("สรุปค่าใช้จ่ายเดือนที่แล้ว", "{name}"),
+        "fil": ("Gastos noong nakaraang buwan", "{name}"),
+        "uz": ("O'tgan oy xarajati", "{name}"),
+        "id": ("Biaya bulan lalu", "{name}"),
+        "es": ("Costo del mes pasado", "{name}"),
     },
     "cost_spike": {
         "ko": ("비용이 갑자기 늘었어요", "오늘 쓴 금액이 평소의 약 {name}배예요. 비용 사용 화면에서 확인해 주세요."),

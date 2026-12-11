@@ -180,6 +180,7 @@ def health():
     cert.maybe_remind()  # 선급 시험 D-7·D-3·D-1 알림 (하루 한 번)
     privacy.maybe_purge()  # 수료 1년 뒤 자동 삭제 확인: 하루 한 번 (뒤에서)
     notice.maybe_tick()  # 공지·일정: 예약 공지 올리기, 중요 공지 다음 날 아침 다시 알림, 일정 하루 전 저녁·당일 아침 알림
+    costs.maybe_monthly()  # 매달 1일 09:00 뒤 지난달 비용 요약을 관리자에게 한 번
     safety.maybe_alerts()  # 안전 점검: 07:50 창문·16:50 닫기 사진 없으면 교사·당번 알림, 금요일 인수인계
     return {"ok": True, "engine_version": ENGINE_VERSION, "storage": store.configured(),
             "ai_report": report.configured(), "mail": mail.configured(), "accounts": True}
