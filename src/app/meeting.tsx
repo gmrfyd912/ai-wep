@@ -63,8 +63,9 @@ export default function MeetingScreen() {
   const [fixing, setFixing] = useState<FixTarget | null>(null);
   const meetingLive = st.status !== "idle" && st.mode === "meeting";
   const lessonLive = st.status !== "idle" && st.mode === "lesson";
-  // 회의 중 첫 받아쓴 글이 나오면 웰디가 "꾹 눌러 고칠 수 있어요"를 한 번 짚어 준다
-  useGuide("meeting.fix", meetingLive && st.lines.length > 0);
+  // 회의 듣기 화면에 처음 들어오면 웰디가 "꾹 눌러 고칠 수 있어요"를 한 번 짚어 준다
+  // (시작 전에는 시작 칸의 안내 줄을, 회의 중에는 받아쓰는 칸을 짚는다. 수업 듣는 중·꺼져 있을 때는 짚을 칸이 없어 기다린다)
+  useGuide("meeting.fix", !!cfg?.can && !lessonLive && (meetingLive || (cfg.on && LESSON_SUPPORTED && !notice)));
 
   // 받아쓰는 중에도 손가락으로 올려 지난 말을 볼 수 있게 (올려 보는 동안엔 맨 아래로 끌어내리지 않는다)
   const box = useRef<ScrollViewInstance | null>(null);
@@ -307,10 +308,12 @@ export default function MeetingScreen() {
             <Card style={styles.card}>
               <Text style={styles.status}>{t("mt_infoTitle")}</Text>
               <Text style={styles.meta}>{t("mt_infoHint")}</Text>
-              <View style={styles.row}>
-                <Ionicons name="create-outline" size={16} color={colors.primaryText} />
-                <Text style={[styles.meta, { flex: 1, color: colors.text }]}>{t("mt_fixIntro")}</Text>
-              </View>
+              <Spot id="mt.box">
+                <View style={styles.row}>
+                  <Ionicons name="create-outline" size={16} color={colors.primaryText} />
+                  <Text style={[styles.meta, { flex: 1, color: colors.text }]}>{t("mt_fixIntro")}</Text>
+                </View>
+              </Spot>
               <MeetingInfoForm value={info} onChange={setInfo} />
               {cfg.left_s != null ? (
                 <Text style={styles.meta}>{t("mt_left", { h: Math.floor(cfg.left_s / 3600), m: Math.floor((cfg.left_s % 3600) / 60) })}</Text>

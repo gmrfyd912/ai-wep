@@ -280,7 +280,7 @@ export const TOURS: Tour[] = [
   { id: "student.captions", ver: 1, roles: ["student"], titleKey: "cc_pastTitle", route: "/class-captions", steps: [{ key: "gd_scp_hello" }] },
   { id: "student.captionPast", ver: 1, roles: ["student"], titleKey: "gd_t_captionPast", route: "/class-captions", steps: [{ key: "gd_scx_hello" }] },
   { id: "student.note", ver: 1, roles: ["student"], titleKey: "gd_t_note", route: "/lesson-summaries", steps: [{ key: "gd_snote_hello" }] },
-  // 회의 받아쓰기 틀린 말 고치기 (박사 승인 2026-12-11): 회의 중 첫 받아쓴 글이 나오면 한 번
+  // 회의 받아쓰기 틀린 말 고치기 (박사 승인 2026-12-11): 회의 듣기 화면에 처음 들어오면 한 번 (시작 전 = 안내 줄, 회의 중 = 받아쓰는 칸)
   {
     id: "meeting.fix",
     ver: 1,
