@@ -59,6 +59,7 @@ export default function AdminHome() {
       title: t("ad_gPeople"),
       tint: TINT.navy,
       items: [
+        { icon: "cash-outline", title: t("cost_title"), desc: t("cost_desc"), href: "/manage/costs" },
         { icon: "library-outline", title: t("admin_courses"), desc: t("admin_coursesDesc"), href: "/manage/courses" },
         { icon: "hand-right-outline", title: t("at_setTitle"), desc: t("at_setDesc"), href: "/manage/attendance" },
         { icon: "shield-outline", title: t("sf_setTitle"), desc: t("sf_setDesc"), href: "/manage/safety" },

@@ -1,4 +1,5 @@
 import type { Translation } from "./ko";
+import { costEn, costTh } from "./cost";
 
 const th: Translation = {
   common_appSubtitle: "แพลตฟอร์มฝึกอบรมงานเชื่อมด้วย AI",
@@ -4938,6 +4939,7 @@ const th: Translation = {
   sh_colExam: "การสอบ",
   sh_colResult: "ผล",
   sh_colRange: "ขอบเขตคุณสมบัติ",
+  ...costEn, ...costTh,
 };
 
 export default th;

@@ -8,6 +8,15 @@ import requests
 from .config import roboflow_key
 
 
+def _count():
+    """비드 인식 요청 1번을 비용 기록에 적는다 (서버 안에서 돌 때만; 정확도 시험 도구에서는 건너뜀)."""
+    try:
+        import costlog
+        costlog.vision()
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def predict(img_bgr, cfg, timeout=60):
     """원본 이미지에 대해 예측. 반환 좌표는 원본 px 기준으로 되돌린다.
     각 항목: {class, confidence, polygon (N,2) 또는 None, box (x0,y0,x1,y1)}"""
@@ -25,6 +34,7 @@ def predict(img_bgr, cfg, timeout=60):
         timeout=timeout,
     )
     r.raise_for_status()
+    _count()
     return parse_predictions(r.json(), 1.0 / scale)
 
 

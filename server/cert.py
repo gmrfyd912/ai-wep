@@ -30,6 +30,7 @@ import inbox
 import manage
 import push
 import rules
+import costlog
 import store
 
 router = APIRouter()
@@ -357,6 +358,7 @@ def _extract_one(mt, data):
         raise rules.ExtractError("ai_busy", str(e)[:200])
     except (anthropic.APIStatusError, anthropic.APIConnectionError) as e:
         raise rules.ExtractError("ai_failed", str(e)[:200])
+    costlog.ai(resp)
     if resp.stop_reason in ("refusal", "max_tokens"):
         raise rules.ExtractError("ai_failed", resp.stop_reason)
     rows = _parse_rows("".join(b.text for b in resp.content if b.type == "text"))

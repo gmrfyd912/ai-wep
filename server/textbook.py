@@ -27,6 +27,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 import accounts
+import costlog
 import store
 from admin_settings import need_admin
 
@@ -355,6 +356,7 @@ def make_toc(book_id, page_list, offset, pages):
         raise TocError("tb_ai_failed", f"{e.status_code} {str(e)[:200]}")
     except anthropic.APIConnectionError as e:
         raise TocError("tb_ai_failed", f"connection {str(e)[:200]}")
+    costlog.ai(resp)
     if resp.stop_reason in ("refusal", "max_tokens"):
         raise TocError("tb_ai_failed", resp.stop_reason)
     text = "".join(b.text for b in resp.content if b.type == "text")

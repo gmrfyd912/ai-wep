@@ -76,6 +76,7 @@ function openFor(data: unknown) {
   else if (kind === "schedule_eve" || kind === "schedule_am") router.push({ pathname: "/notices", params: { tab: "schedule" } });
   else if (kind === "safety_open" || kind === "safety_close" || kind === "safety_handover") router.push("/safety");
   else if (kind === "cert") router.push("/cert");
+  else if (kind === "cost_budget" || kind === "cost_spike") router.push("/manage/costs");
   else if (kind === "photo_done" && id) router.push({ pathname: "/result/[id]", params: { id } });
 }
 

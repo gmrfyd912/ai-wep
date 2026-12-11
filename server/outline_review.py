@@ -6,6 +6,7 @@
 환경 변수: ANTHROPIC_API_KEY (리포트와 같은 키), OUTLINE_REVIEW_MODEL (선택, 기본 claude-haiku-5-5)
 """
 import base64
+import costlog
 import os
 
 import cv2
@@ -75,6 +76,7 @@ def review(img_bgr, timeout=30):
         return out | {"error": f"api_{e.status_code}"}
     except anthropic.APIConnectionError:
         return out | {"error": "connection"}
+    costlog.ai(resp)
     if resp.stop_reason in ("refusal", "max_tokens"):
         return out | {"error": resp.stop_reason}
     text = next((b.text for b in resp.content if b.type == "text"), "")

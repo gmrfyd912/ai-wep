@@ -1,4 +1,5 @@
 import type { Translation } from "./ko";
+import { costEn, costVi } from "./cost";
 
 const vi: Translation = {
   common_appSubtitle: "Nền tảng đào tạo hàn AI",
@@ -4938,6 +4939,7 @@ const vi: Translation = {
   sh_colExam: "Bài thi",
   sh_colResult: "Kết quả",
   sh_colRange: "Phạm vi chứng nhận",
+  ...costEn, ...costVi,
 };
 
 export default vi;

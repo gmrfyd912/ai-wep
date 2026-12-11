@@ -217,6 +217,13 @@ def upsert(table, rows, on_conflict, ignore=False):
                          headers={**h, "Prefer": f"resolution={res},return=minimal"}))
 
 
+def rpc(name, args=None):
+    """DB 함수 부르기 (예: usage_storage)."""
+    url, h = _base()
+    r = _check(_http.post(f"{url}/rest/v1/rpc/{name}", json=args or {}, headers=h, timeout=TIMEOUT))
+    return r.json()
+
+
 def delete(table, filters):
     url, h = _base()
     if not filters:

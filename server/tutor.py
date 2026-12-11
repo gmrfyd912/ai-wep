@@ -29,6 +29,7 @@ from pydantic import BaseModel
 import accounts
 import daily
 import scoring
+import costlog
 import store
 import app_map
 import notice
@@ -757,6 +758,7 @@ def call_ai(system, prompt, max_tokens, timeout=45):
             time.sleep(1.5)
     else:
         raise TutorError(last)
+    costlog.ai(resp)
     if resp.stop_reason == "refusal":
         raise TutorError("refusal")
     return "".join(b.text for b in resp.content if b.type == "text").strip()
@@ -776,7 +778,9 @@ def stream_ai(system, prompt, max_tokens, timeout=45):
                 for piece in s.text_stream:
                     got = True
                     yield piece
-                if s.get_final_message().stop_reason == "refusal" and not got:
+                final = s.get_final_message()
+                costlog.ai(final)
+                if final.stop_reason == "refusal" and not got:
                     raise TutorError("refusal")
             return
         except anthropic.APIError as e:

@@ -7,6 +7,7 @@ AI는 그 결과를 교육생이 이해하기 쉬운 말로 설명만 한다.
   ANTHROPIC_API_KEY  Anthropic 콘솔에서 만든 키
   ANTHROPIC_MODEL    (선택) 다른 모델로 바꿀 때만. 기본 claude-haiku-5-5
 """
+import costlog
 import json
 import os
 
@@ -213,6 +214,7 @@ def generate(data, lang):
     except anthropic.APIConnectionError as e:
         raise ReportError("ai_failed", f"connection {str(e)[:200]}")
 
+    costlog.ai(resp)
     if resp.stop_reason == "refusal":
         raise ReportError("ai_failed", "refusal")
     if resp.stop_reason == "max_tokens":

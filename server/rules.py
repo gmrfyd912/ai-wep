@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 
+import costlog
 import store
 from admin_settings import need_admin
 
@@ -517,6 +518,7 @@ def extract(files):
         raise ExtractError("ai_failed", f"{e.status_code} {str(e)[:200]}")
     except anthropic.APIConnectionError as e:
         raise ExtractError("ai_failed", f"connection {str(e)[:200]}")
+    costlog.ai(resp)
     if resp.stop_reason == "refusal":
         raise ExtractError("ai_failed", "refusal")
     if resp.stop_reason == "max_tokens":

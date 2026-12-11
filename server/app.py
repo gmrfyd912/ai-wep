@@ -65,6 +65,7 @@ import app_version
 import lessons
 import meetings
 import meeting_words
+import costs
 import caption
 import inbox
 import guide
@@ -136,6 +137,7 @@ app.include_router(push.router)
 app.include_router(lessons.router)
 app.include_router(meetings.router)
 app.include_router(meeting_words.router)
+app.include_router(costs.router)
 app.include_router(caption.router)
 app.include_router(lesson_quiz.router)
 app.include_router(lesson_report.router)
