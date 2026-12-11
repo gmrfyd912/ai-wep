@@ -19,6 +19,7 @@ from pydantic import BaseModel
 
 import accounts
 import manage
+import costlog
 import store
 
 router = APIRouter()
@@ -344,6 +345,7 @@ def add_lines(lesson_id: str, body: LinesBody, user=Depends(accounts.current_use
         store.upsert("lesson_lines", rows, "lesson_id,seq")
     top = max([int(row.get("line_count") or 0), *[r["seq"] + 1 for r in rows]])
     seconds = max(int(row.get("seconds") or 0), min(int(body.seconds or 0), 24 * 3600))
+    _cost(row, seconds)
     store.patch("lessons", {"id": f"eq.{lesson_id}"},
                 {"last_at": _now().isoformat(), "seconds": seconds, "line_count": top})
     if row.get("kind") == "meeting":
@@ -352,6 +354,12 @@ def add_lines(lesson_id: str, body: LinesBody, user=Depends(accounts.current_use
     limit = int(settings().get("month_hours") or 0) * 3600
     over = bool(limit) and _month_used(row["course_id"]) >= limit
     return {"saved": len(rows), "over": over}
+
+
+def _cost(row, seconds):
+    """받아쓴 시간이 늘어난 만큼 비용 기록에 적는다 (관리자 비용 사용 화면)."""
+    costlog.stt(seconds - int(row.get("seconds") or 0), "meeting" if row.get("kind") == "meeting" else "lesson",
+                row.get("teacher_id"), row.get("course_id"))
 
 
 class EndBody(BaseModel):
@@ -363,6 +371,7 @@ def end(lesson_id: str, body: EndBody, user=Depends(accounts.current_user)):
     row = _mine(lesson_id, user)
     seconds = max(int(row.get("seconds") or 0), min(int(body.seconds or 0), 24 * 3600))
     if row.get("status") == "live":
+        _cost(row, seconds)
         now = _now().isoformat()
         store.patch("lessons", {"id": f"eq.{lesson_id}"}, {"status": "ended", "ended_at": now, "seconds": seconds})
         row = {**row, "status": "ended", "ended_at": now, "seconds": seconds}

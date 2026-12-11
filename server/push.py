@@ -20,7 +20,7 @@ router = APIRouter()
 KST = timezone(timedelta(hours=9))
 EXPO_URL = "https://exp.host/--/api/v2/push/send"
 KINDS = ("live_ox", "daily", "launch", "lesson_summary", "lesson_note", "purge_soon", "photo_done", "attend", "cert", "safety_open", "safety_close", "safety_handover", "safety_ppe",
-         "notice", "notice_important", "notice_remind", "schedule_eve", "schedule_am")
+         "notice", "notice_important", "notice_remind", "schedule_eve", "schedule_am", "cost_budget", "cost_spike")
 SAME_SETTING = {"lesson_note": "lesson_summary", "notice_important": "notice", "notice_remind": "notice",
                 "schedule_eve": "schedule", "schedule_am": "schedule"}   # 보충 설명 알림은 수업 요약 알림 설정을 따른다
 DEFAULT = {"live_ox": True, "daily": False, "launch": True, "lesson_summary": True, "photo_done": True, "attend": True, "cert": True, "safety_open": True, "safety_close": True, "safety_handover": True, "safety_ppe": True, "notice": True, "schedule": True, "daily_time": "08:50"}  # 시각은 예시. 매일 문제 알림은 기본 꺼짐(박사 확인 전)
@@ -28,6 +28,27 @@ LANGS = ("ko", "en", "vi", "th", "fil", "uz", "id", "es")
 
 # 알림 문구 (8개 언어). {name} = 친구 이름
 TEXT = {
+    # 관리자 비용 사용 화면: {name} = "80%"·"100%" / 평소의 몇 배 (시스템 관리자에게만, 설정과 상관없이 보냄)
+    "cost_budget": {
+        "ko": ("비용 예산 알림", "이번 달 비용이 예산의 {name}를 넘었어요. 비용 사용 화면에서 확인해 주세요."),
+        "en": ("Cost budget alert", "This month's cost passed {name} of the budget. Check the Cost screen."),
+        "vi": ("Cảnh báo ngân sách", "Chi phí tháng này đã vượt {name} ngân sách. Hãy xem màn hình Chi phí."),
+        "th": ("แจ้งเตือนงบประมาณ", "ค่าใช้จ่ายเดือนนี้เกิน {name} ของงบแล้ว โปรดดูหน้าค่าใช้จ่าย"),
+        "fil": ("Alerto sa badyet", "Lumampas na sa {name} ng badyet ang gastos ngayong buwan. Tingnan ang screen ng Gastos."),
+        "uz": ("Byudjet ogohlantirishi", "Bu oy xarajati byudjetning {name} dan oshdi. Xarajatlar ekranini tekshiring."),
+        "id": ("Peringatan anggaran", "Biaya bulan ini melewati {name} dari anggaran. Periksa layar Biaya."),
+        "es": ("Alerta de presupuesto", "El costo de este mes superó el {name} del presupuesto. Revisa la pantalla de Costos."),
+    },
+    "cost_spike": {
+        "ko": ("비용이 갑자기 늘었어요", "오늘 쓴 금액이 평소의 약 {name}배예요. 비용 사용 화면에서 확인해 주세요."),
+        "en": ("Cost jumped today", "Today's cost is about {name}x the usual. Check the Cost screen."),
+        "vi": ("Chi phí tăng đột ngột", "Chi phí hôm nay gấp khoảng {name} lần bình thường. Hãy xem màn hình Chi phí."),
+        "th": ("ค่าใช้จ่ายเพิ่มขึ้นกะทันหัน", "วันนี้ใช้ประมาณ {name} เท่าของปกติ โปรดดูหน้าค่าใช้จ่าย"),
+        "fil": ("Biglang tumaas ang gastos", "Mga {name}x ng karaniwan ang gastos ngayong araw. Tingnan ang screen ng Gastos."),
+        "uz": ("Xarajat keskin oshdi", "Bugungi xarajat odatdagidan taxminan {name} baravar ko'p. Xarajatlar ekranini tekshiring."),
+        "id": ("Biaya melonjak hari ini", "Biaya hari ini sekitar {name}x dari biasanya. Periksa layar Biaya."),
+        "es": ("El costo subió de golpe", "El costo de hoy es unas {name} veces lo habitual. Revisa la pantalla de Costos."),
+    },
     # 공지·일정 게시판 (새 기능 8번): {name} = 그 사람 언어로 번역된 공지 제목 / 일정 한 줄 (언어별 dict 로 넘김)
     "notice": {
         "ko": ("새 공지", "{name}"), "en": ("New notice", "{name}"), "vi": ("Thông báo mới", "{name}"),

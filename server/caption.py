@@ -31,6 +31,7 @@ import live
 import manage
 import ratelimit
 import report
+import costlog
 import store
 
 router = APIRouter()
@@ -309,6 +310,8 @@ def push_caption(lesson_id: str, body: PushBody, user=Depends(accounts.current_u
             _err(404, "caption_not_found")  # 휴대폰이 코드를 다시 받는다
         if cap["ended"]:
             _err(409, "lesson_ended")
+        # 실시간 번역은 언어마다 받아쓰기 연결이 하나씩 더 열린다 → 그 시간만큼 비용 기록에 적는다
+        costlog.stt(min(time.time() - cap["pushed"], 5.0) * len(_rt(cap)), "caption_rt", user["id"], cap.get("course_id") or "")
         cap["pushed"] = time.time()
         fresh = body.seq > cap["seq"]
         if fresh:

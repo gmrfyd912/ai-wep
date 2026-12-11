@@ -24,6 +24,7 @@ from pydantic import BaseModel
 
 import accounts
 import manage
+import costlog
 import store
 import textbook
 from admin_settings import _save_setting, need_admin
@@ -128,6 +129,7 @@ def _ask(model, system, text, max_tokens, timeout=180, effort=None):
         raise RuntimeError("ai_busy")
     except (anthropic.APIStatusError, anthropic.APIConnectionError) as e:
         raise RuntimeError(f"dq_ai_failed: {str(e)[:160]}")
+    costlog.ai(resp)
     if resp.stop_reason in ("refusal", "max_tokens"):
         raise RuntimeError(f"dq_ai_failed: {resp.stop_reason}")
     out = parse_json("".join(b.text for b in resp.content if b.type == "text"))

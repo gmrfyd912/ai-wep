@@ -1,4 +1,5 @@
 import type { Translation } from "./ko";
+import { costEn } from "./cost";
 
 const en: Translation = {
   common_appSubtitle: "AI Welding Education Platform",
@@ -4938,6 +4939,7 @@ const en: Translation = {
   sh_colExam: "Test",
   sh_colResult: "Result",
   sh_colRange: "Qualified range",
+  ...costEn,
 };
 
 export default en;

@@ -1,4 +1,5 @@
 import type { Translation } from "./ko";
+import { costEn, costUz } from "./cost";
 
 const uz: Translation = {
   common_appSubtitle: "AI payvandlash ta'lim platformasi",
@@ -4938,6 +4939,7 @@ const uz: Translation = {
   sh_colExam: "Imtihon",
   sh_colResult: "Natija",
   sh_colRange: "Malaka doirasi",
+  ...costEn, ...costUz,
 };
 
 export default uz;

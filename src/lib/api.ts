@@ -3222,6 +3222,84 @@ export const deleteManageWord = (id: string) => request<{ ok: boolean }>(`/manag
 export const getMeetingSettings = () => request<MeetingSettings & { month_used_s: number; month_meetings: number }>("/manage/meetings");
 export const saveMeetingSettings = (v: MeetingSettings) => request<MeetingSettings>("/manage/meetings", jsonInit("PUT", v));
 
+// ---- 관리자 비용 사용 화면 (2026-12-11) ----
+
+export type CostKind = "ai" | "stt" | "vision" | "fixed";
+export type CostKinds = Record<CostKind, number>;
+export type CostRow = { key: string; krw: number; cum: number; kinds: CostKinds };
+export type CostFree =
+  | { key: "files" | "db"; used: number; limit: number; unit: "bytes" }
+  | { key: "vision"; calls: number; used: number | null; limit: number; unit: "credits" }
+  | { key: "stt"; lesson_s: number; meeting_s: number; caption_s: number; unit: "seconds" };
+export type CostOverview = {
+  ready: boolean;
+  since?: string | null;
+  today?: string;
+  tab?: "day" | "month" | "year";
+  month?: string;
+  year?: string;
+  months?: string[];
+  years?: string[];
+  usd_krw?: number;
+  summary?: { today: number; month: number; year: number; forecast: number; budget_krw: number; budget_pct: number | null };
+  rows?: CostRow[];
+  free?: CostFree[];
+  unknown_models?: string[];
+};
+export type CostItem = {
+  kind: Exclude<CostKind, "fixed">;
+  model: string;
+  calls: number;
+  in_tok: number;
+  out_tok: number;
+  units: number;
+  krw: number;
+  known: boolean;
+  exact: boolean;
+  features: { feature: string; calls: number; units: number; krw: number }[];
+};
+export type CostDetail = {
+  key: string;
+  total: number;
+  items: CostItem[];
+  fixed: number;
+  fixed_items: { name: string; krw: number }[];
+  users: { id: string; name: string; krw: number; calls: number }[];
+  user_count: number;
+  per_person: number | null;
+  courses: { id: string; name: string; krw: number; people: number }[];
+  before_since: boolean;
+  since: string | null;
+};
+export type CostSettings = {
+  usd_krw: number;
+  prices: Record<string, [number, number]>;
+  stt_hour_usd: number;
+  rf_credit_per_call: number;
+  rf_free_credits: number;
+  rf_credit_usd: number;
+  fixed: { name: string; krw: number }[];
+  budget_krw: number;
+  spike_on: boolean;
+};
+export type CostActual = {
+  month: string;
+  configured: boolean;
+  error?: "key" | "failed" | null;
+  usd?: number;
+  krw?: number;
+  counted_krw?: number;
+  before_since?: boolean;
+  partial?: boolean;
+};
+export const getCosts = (tab: "day" | "month" | "year", month = "", year = "") =>
+  request<CostOverview>(`/manage/costs?tab=${tab}&month=${month}&year=${year}`, {}, 60000);
+export const getCostDetail = (key: string) => request<CostDetail>(`/manage/costs/detail?key=${key}`, {}, 60000);
+export const getCostSettings = () => request<CostSettings & { admin_key: boolean }>("/manage/costs/settings");
+export const saveCostSettings = (v: CostSettings) => request<CostSettings & { admin_key: boolean }>("/manage/costs/settings", jsonInit("PUT", v));
+export const getCostXlsx = (year: string) => request<{ path: string; name: string }>(`/manage/costs/links?year=${year}`, { method: "POST" }, 60000);
+export const getCostActual = (month: string) => request<CostActual>(`/manage/costs/actual?month=${month}`, {}, 60000);
+
 // ---- 수업 듣기 웰디 2번: 수업 요약과 보내기 ----
 
 export type LessonSummary = {

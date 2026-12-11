@@ -1,4 +1,5 @@
 import type { Translation } from "./ko";
+import { costEn, costId } from "./cost";
 
 const id: Translation = {
   common_appSubtitle: "Platform Pelatihan Pengelasan AI",
@@ -4938,6 +4939,7 @@ const id: Translation = {
   sh_colExam: "Ujian",
   sh_colResult: "Hasil",
   sh_colRange: "Cakupan kualifikasi",
+  ...costEn, ...costId,
 };
 
 export default id;

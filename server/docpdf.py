@@ -302,5 +302,6 @@ def get_file(t: str):
         v = _store.get(p.get("d") or "")
     if not v:
         _err(410, "link_expired")
-    return Response(v[2], media_type="application/pdf",
+    kind = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" if v[3].endswith(".xlsx") else "application/pdf"
+    return Response(v[2], media_type=kind,
                     headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(v[3])}", "Cache-Control": "no-store"})

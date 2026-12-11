@@ -1,4 +1,5 @@
 import type { Translation } from "./ko";
+import { costEn, costEs } from "./cost";
 
 const es: Translation = {
   common_appSubtitle: "Plataforma de Formación en Soldadura con IA",
@@ -4938,6 +4939,7 @@ const es: Translation = {
   sh_colExam: "Examen",
   sh_colResult: "Resultado",
   sh_colRange: "Alcance de la calificación",
+  ...costEn, ...costEs,
 };
 
 export default es;

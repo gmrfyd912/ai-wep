@@ -114,6 +114,7 @@ SCREENS = [
     ("push", (A,), "/manage/push", None, "휴대폰 알림 설정(돌발 OX·매일 문제 알림 켜기/끄기)."),
     ("lessons_settings", (A,), "/manage/lessons", None, "수업 듣기 웰디 설정(한도, 자막·번역 언어 수, 복습 문제 등 켜기/끄기)."),
     ("meetings_settings", (A,), "/manage/meetings", None, "회의 듣기 설정(켜기/끄기, 한 사람당 한 달 회의 시간 한도)과 회의 단어장(고친 말 목록 보기·고치기·지우기·더하기)."),
+    ("costs", (A,), "/manage/costs", None, "비용 사용. 앱이 쓴 돈(AI 글쓰기·받아쓰기·비드 인식·고정비)을 일별·월별·연별로 쌓아 보여 주고, 한 줄을 누르면 항목별·기능별·사람별·과정별 내역. 월 예산 알림, 이번 달 예상, 무료 범위 남은 양, 엑셀·PDF, 요금표·환율 고치기."),
     ("glossary", (A,), "/manage/glossary", None, "용접 용어집. 용어를 언어별로 정해 두면 받아쓰기·번역에 쓰여요. AI로 채우기."),
     ("textbooks", (A,), "/manage/textbooks", None, "교재 관리. PDF 교재 올리기, 목차·쪽 번호 맞추기, 보여 줄 과정 고르기."),
     ("quiz_bank", (A,), "/manage/quiz", None, "문제 은행. 매일 문제·돌발 OX 문제 보기·고치기, 신고된 문제."),

@@ -1,3 +1,4 @@
+import { costKo } from "./cost";
 // 기준 언어 파일. 다른 언어 파일은 이 파일과 키가 정확히 같아야 한다(타입 검사로 확인).
 const ko = {
   // 공통
@@ -4951,6 +4952,7 @@ const ko = {
   sh_colExam: "시험",
   sh_colResult: "결과",
   sh_colRange: "자격 범위",
+  ...costKo,
 } as const;
 
 export default ko;
