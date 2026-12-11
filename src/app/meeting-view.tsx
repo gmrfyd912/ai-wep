@@ -7,13 +7,16 @@ import { useTranslation } from "react-i18next";
 import { clock, lessonDate } from "@/app/lesson";
 import { MeetingInfoForm } from "@/app/meeting";
 import { AppButton, Card, Chips, DangerZone, EmptyView, ErrorRetry, LoadingView, Screen, type IconName } from "@/components/ui";
+import { FixableLine, useMeetingWords, WordFixSheet, type FixTarget } from "@/components/WordFix";
 import {
   API_URL,
   deleteMeeting,
+  fixMeetingLine,
   getMeeting,
   getMeetingPdfLink,
   makeMeetingReport,
   NetworkError,
+  replaceMeetingWord,
   saveMeetingInfo,
   saveMeetingReport,
   type LessonLine,
@@ -47,6 +50,10 @@ export default function MeetingView() {
   const [askDel, setAskDel] = useState(false);
   const [err, setErr] = useState("");
   const auto = useRef(make === "1");
+  // 받아쓴 글의 틀린 말 꾹 눌러 고치기
+  const book = useMeetingWords();
+  const [fixing, setFixing] = useState<FixTarget | null>(null);
+  const setLines = (lines: LessonLine[]) => setD((x) => (x ? { ...x, lines, meeting: { ...x.meeting, text_edited_at: new Date().toISOString() } } : x));
 
   const load = () => {
     setFailed(false);
@@ -189,6 +196,12 @@ export default function MeetingView() {
           <ReportEditor value={edit} onChange={setEdit} onSave={save} onCancel={() => setEdit(null)} />
         ) : r ? (
           <>
+            {m.text_edited_at && r.made_at && m.text_edited_at > r.made_at ? (
+              <Card style={{ ...styles.card, backgroundColor: colors.warningDim }}>
+                <Text style={styles.body}>{t("mt_reportStale")}</Text>
+                <AppButton label={t("mt_remake")} icon="refresh-outline" onPress={build} disabled={m.live} />
+              </Card>
+            ) : null}
             <ReportView r={r} m={m} />
             <AppButton label={t("mt_pdf")} icon="document-outline" onPress={pdf} />
             <AppButton label={t("mt_shareText")} icon="share-outline" variant="secondary" onPress={shareText} />
@@ -215,6 +228,7 @@ export default function MeetingView() {
       ) : (
         <Card style={{ gap: space.sm }}>
           <Text style={styles.meta}>{t("mt_viewLegend")}</Text>
+          {!m.live ? <Text style={styles.meta}>{t("wf_hint")}</Text> : null}
           {d.lines.map((l, i) => {
             const turn = l.speaker && l.speaker !== d.lines[i - 1]?.speaker;
             return (
@@ -222,13 +236,56 @@ export default function MeetingView() {
                 <Text style={styles.time}>{clock(l.at_s)}</Text>
                 <View style={{ flex: 1 }}>
                   {turn ? <Text style={styles.speaker}>{t("ls_speaker", { n: l.speaker })}</Text> : null}
-                  <Text style={styles.line} selectable>{l.text}</Text>
+                  {m.live ? (
+                    <Text style={styles.line} selectable>{l.text}</Text>
+                  ) : (
+                    <FixableLine line={l} book={book.words} style={styles.line} onFix={(from, to) => setFixing({ line: l, from, to })} />
+                  )}
                 </View>
               </View>
             );
           })}
         </Card>
       )}
+      <WordFixSheet
+        meetingId={id}
+        target={fixing}
+        context={(seq) => {
+          const i = d.lines.findIndex((x) => x.seq === seq);
+          return { before: d.lines.slice(Math.max(0, i - 2), i).map((x) => x.text), after: d.lines.slice(i + 1, i + 3).map((x) => x.text) };
+        }}
+        onApply={async (l, text, heard, fixed) => {
+          try {
+            const r2 = await fixMeetingLine(id, { seq: l.seq, at_s: l.at_s, speaker: l.speaker, text, heard, fixed });
+            book.add(heard, fixed);
+            setLines(d.lines.map((x) => (x.seq === l.seq ? { ...x, ...r2 } : x)));
+            return true;
+          } catch {
+            return false;
+          }
+        }}
+        onRestore={async (l) => {
+          try {
+            const r2 = await fixMeetingLine(id, { seq: l.seq, restore: true });
+            setLines(d.lines.map((x) => (x.seq === l.seq ? { ...x, ...r2 } : x)));
+            return true;
+          } catch {
+            return false;
+          }
+        }}
+        countOthers={(heard, seq) => d.lines.reduce((n, x) => n + (x.seq === seq ? 0 : x.text.split(heard).length - 1), 0)}
+        onReplaceAll={async (heard, fixed) => {
+          try {
+            const r2 = await replaceMeetingWord(id, heard, fixed);
+            const g = await getMeeting(id);
+            setD(g);
+            return r2.changed;
+          } catch {
+            return null;
+          }
+        }}
+        onClose={() => setFixing(null)}
+      />
       {err ? <Text style={{ color: colors.danger }}>{err}</Text> : null}
 
       <DangerZone>

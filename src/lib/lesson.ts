@@ -18,10 +18,12 @@ import i18n from "@/i18n";
 
 import {
   endLesson,
+  fixMeetingLine,
   getLessonKey,
   NetworkError,
   openLessonCaption,
   pushLessonCaption,
+  replaceMeetingWord,
   sendLessonLines,
   sendLessonOx,
   startLesson,
@@ -123,7 +125,9 @@ let chunk: Uint8Array[] = [];
 let chunkBytes = 0;
 let sentUpTo = 0; // 이 번호 앞까지는 서버에 올림
 let nextSeq = 0;
-let cur = { text: "", speaker: "", at: 0 };
+// low = 받아쓰기 서비스가 자신 없다고 한 글자 범위 (회의: 점선 표시)
+let cur: { text: string; speaker: string; at: number; low: [number, number][] } = { text: "", speaker: "", at: 0, low: [] };
+const LOW_CONF = 0.6; // 이보다 낮으면 "자신 없음"
 let baseSeconds = 0;
 let liveSince = 0; // 0 이면 시간을 세지 않는 중
 let lastMsgAt = 0;
@@ -503,15 +507,29 @@ function micOff() {
 
 // ---- 받아쓰기 연결 ----
 
+/** 자신 없는 글자 범위가 걸친 단어들 (문장부호 뺌, 20개까지) */
+export function unsureWords(raw: string, low: [number, number][]): string[] {
+  if (!low.length) return [];
+  const out: string[] = [];
+  for (const m of raw.matchAll(/\S+/g)) {
+    const a = m.index ?? 0;
+    const b = a + m[0].length;
+    const w = m[0].replace(/[.,?!。？！…~]+$/, "");
+    if (w && !out.includes(w) && low.some(([x, y]) => x < b && y > a)) out.push(w);
+  }
+  return out.slice(0, 20);
+}
+
 function flush() {
   const text = cur.text.replace(/\s+/g, " ").trim();
   if (text) {
+    const unsure = state.mode === "meeting" ? unsureWords(cur.text, cur.low) : [];
     // 새 배열로 바꾼다 (화면이 바뀐 것을 알아채도록)
-    state = { ...state, lines: [...state.lines, { seq: nextSeq++, at_s: cur.at, speaker: cur.speaker, text }] };
+    state = { ...state, lines: [...state.lines, { seq: nextSeq++, at_s: cur.at, speaker: cur.speaker, text, ...(state.mode === "meeting" ? { unsure } : {}) }] };
     if (state.caption) capKo += `${text} `;
     hear(text);
   }
-  cur = { text: "", speaker: "", at: 0 };
+  cur = { text: "", speaker: "", at: 0, low: [] };
 }
 
 // ---- 말로 하는 명령: "웰디야 돌발 OX 내줘 / 잠깐 멈춰 / 수업 끝" ----
@@ -596,7 +614,7 @@ export async function lessonOxNow(count = 1) {
   oxTimer = setTimeout(() => set({ ox: "", oxText: "" }), 30000);
 }
 
-type Token = { text?: string; is_final?: boolean; speaker?: string | number; translation_status?: string };
+type Token = { text?: string; is_final?: boolean; speaker?: string | number; translation_status?: string; confidence?: number };
 
 function onMessage(raw: unknown) {
   lastMsgAt = Date.now();
@@ -627,7 +645,8 @@ function onMessage(raw: unknown) {
     }
     const sp = tk.speaker == null ? "" : String(tk.speaker);
     if (cur.text && sp && cur.speaker && sp !== cur.speaker) flush();
-    if (!cur.text) cur = { text: "", speaker: sp, at: secondsNow() };
+    if (!cur.text) cur = { text: "", speaker: sp, at: secondsNow(), low: [] };
+    if (typeof tk.confidence === "number" && tk.confidence < LOW_CONF && text.trim()) cur.low.push([cur.text.length, cur.text.length + text.length]);
     cur.text += text;
     if ((cur.text.length > 60 && /[.?!。？！]\s*$/.test(cur.text)) || cur.text.length > 300) flush();
   }
@@ -736,6 +755,49 @@ async function upload(): Promise<boolean> {
   }
 }
 
+// ---- 회의 중 틀린 단어 고치기 ----
+// 앱에 있는 줄을 먼저 바꾸고(아직 안 올린 줄은 다음 올리기에 고친 글이 간다), 올리는 중이면 끝날 때까지 기다렸다가
+// 서버에 고친 줄을 보낸다 (올리던 옛 글이 고친 글을 덮지 않게). 실패하면 그 줄부터 다시 올린다.
+
+async function uploadIdle() {
+  for (let i = 0; uploading && i < 150; i++) await new Promise((r) => setTimeout(r, 100));
+}
+
+function patchLines(fn: (l: LessonLine) => LessonLine) {
+  set({ lines: state.lines.map(fn) });
+}
+
+/** 회의 중 한 줄 고치기. restore = 원래 받아쓴 글로 */
+export async function fixLiveLine(seq: number, text: string, heard: string, fixed: string, restore = false): Promise<boolean> {
+  const l = state.lesson;
+  const line = state.lines.find((x) => x.seq === seq);
+  if (!l || !line) return false;
+  const orig = line.orig_text ?? line.text;
+  patchLines((x) => (x.seq === seq ? { ...x, text: restore ? orig : text, orig_text: restore ? null : orig } : x));
+  await uploadIdle();
+  try {
+    await fixMeetingLine(l.id, restore ? { seq, restore: true } : { seq, at_s: line.at_s, speaker: line.speaker, text, orig, heard, fixed });
+    return true;
+  } catch {
+    if (!restore) sentUpTo = Math.min(sentUpTo, seq);
+    return false;
+  }
+}
+
+/** 회의 중 같은 말 한꺼번에 고치기: 앱의 줄과 서버에 올린 줄 모두 */
+export async function replaceLive(heard: string, fixed: string): Promise<boolean> {
+  const l = state.lesson;
+  if (!l || !heard) return false;
+  patchLines((x) => (x.text.includes(heard) ? { ...x, text: x.text.split(heard).join(fixed), orig_text: x.orig_text ?? x.text } : x));
+  await uploadIdle();
+  try {
+    await replaceMeetingWord(l.id, heard, fixed);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function timersOn() {
   timersOff();
   tick = setInterval(() => {
@@ -788,7 +850,7 @@ function begin(lesson: Lesson, stt: LessonStt) {
   baseSeconds = lesson.seconds;
   liveSince = 0;
   retry = 0;
-  cur = { text: "", speaker: "", at: 0 };
+  cur = { text: "", speaker: "", at: 0, low: [] };
   set({ lesson, lines: [], partial: "", seconds: lesson.seconds, error: null, unsent: 0 });
   countOn();
   timersOn();

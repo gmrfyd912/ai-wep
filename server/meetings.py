@@ -97,7 +97,7 @@ def _out(row):
     r = row.get("report") or None
     return {**lessons._out(row), "title": row.get("title") or "", "place": row.get("place") or "",
             "attendees": _names(row.get("attendees")), "has_report": bool(r and r.get("agenda") is not None),
-            "report_title": (r or {}).get("title") or ""}
+            "report_title": (r or {}).get("title") or "", "text_edited_at": row.get("text_edited_at")}
 
 
 def _mine(mid, user):
@@ -171,7 +171,7 @@ def list_meetings(user=Depends(_need_role)):
 @router.get("/meetings/{mid}")
 def get_meeting(mid: str, user=Depends(_need_role)):
     row = _mine(mid, user)
-    lines = store.select_all("lesson_lines", {"lesson_id": f"eq.{mid}", "select": "seq,at_s,speaker,text", "order": "seq.asc"})
+    lines = store.select_all("lesson_lines", {"lesson_id": f"eq.{mid}", "select": "seq,at_s,speaker,text,orig_text,unsure", "order": "seq.asc"})
     return {"meeting": _out(row), "lines": lines, "report": _report_out(row)}
 
 
@@ -246,10 +246,12 @@ def _clock(s):
 
 
 def _head(row):
+    import meeting_words
     names = _names(row.get("attendees"))
     return "\n".join(x for x in [
         f"회의 제목(적은 것): {row.get('title')}" if row.get("title") else "",
         f"참석자(적은 것): {', '.join(names)}" if names else "",
+        meeting_words.report_hint(),  # 회의 단어장: 틀리게 적힌 말이 남아 있어도 보고서엔 맞는 말로
     ] if x)
 
 
