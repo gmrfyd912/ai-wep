@@ -283,7 +283,8 @@ export const TOURS: Tour[] = [
   // 회의 받아쓰기 틀린 말 고치기 (박사 승인 2026-12-11): 회의 듣기 화면에 처음 들어오면 한 번 (시작 전 = 안내 줄, 회의 중 = 받아쓰는 칸)
   {
     id: "meeting.fix",
-    ver: 1,
+    ver: 2, // 1 은 칸을 못 찾아 아무것도 안 보인 채 본 것으로 끝났을 수 있어 다시 보여 준다
+
     roles: ["teacher", "admin", "staff"],
     titleKey: "gd_t_meetingFix",
     route: "/meeting",
