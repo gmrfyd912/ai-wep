@@ -103,8 +103,11 @@ def _client(timeout):
     return anthropic, anthropic.Anthropic(timeout=timeout, max_retries=2)
 
 
-def _ask(model, system, text, max_tokens, timeout=180):
-    """Claude 에게 묻고 JSON 객체를 돌려받는다. 실패하면 RuntimeError(code)."""
+def _ask(model, system, text, max_tokens, timeout=180, effort=None):
+    """Claude 에게 묻고 JSON 객체를 돌려받는다. 실패하면 RuntimeError(code).
+
+    effort: 생각 깊이(low/medium/high). 안 주면 모델 기본값. Sonnet 은 기본으로 깊게 생각하고
+    그 생각도 max_tokens 안에서 쓰므로, 긴 글을 쓰게 할 때는 max_tokens 를 넉넉히 주거나 effort 를 낮춘다."""
     import report
     if not report.configured():
         raise RuntimeError("ai_not_configured")
@@ -117,6 +120,7 @@ def _ask(model, system, text, max_tokens, timeout=180):
             max_tokens=max_tokens,
             system=system,
             messages=[{"role": "user", "content": text}],
+            **({"output_config": {"effort": effort}} if effort else {}),
         )
     except anthropic.AuthenticationError:
         raise RuntimeError("ai_key_invalid")

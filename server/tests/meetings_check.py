@@ -38,7 +38,7 @@ def main():
     asked = []
 
     def fake_ask(model, system, text, *a, **k):
-        asked.append((model, system, text))
+        asked.append((model, system, text, a, k))
         if "one part of a longer meeting" in system:
             return {"agenda": [{"title": "부분 안건", "points": ["요점"]}], "decisions": [], "actions": [], "pending": [], "names": [], "next": ""}
         return dict(REPORT)
@@ -93,6 +93,8 @@ def main():
     rep = r.json()["report"]
     assert rep["decisions"] and rep["actions"][0]["owner"] == "박OO" and "김OO" in rep["attendees"], rep
     assert asked[-1][0] == "claude-sonnet-5-5" and "참석자(적은 것): 박OO, 김OO" in asked[-1][2]
+    # 생각하는 몫까지 넉넉히 (6000 이면 생각하다 한도를 넘겨 보고서가 안 만들어졌다)
+    assert asked[-1][3][0] >= 16000 and asked[-1][4].get("effort") == "medium", asked[-1][3:]
     g = c.get(f"/meetings/{mid}", headers=ST).json()
     assert g["report"]["title"] == "12월 실습 일정" and len(g["lines"]) == 5 and g["meeting"]["has_report"]
 
@@ -116,6 +118,7 @@ def main():
     assert c.post(f"/meetings/{m2}/report", headers=T1).status_code == 200
     parts = [a for a in asked if "one part of a longer meeting" in a[1]]
     assert len(parts) == 4 and "10분씩 먼저 정리한 메모" in asked[-1][2], len(parts)
+    assert all(x[3][0] >= 8000 for x in parts), [x[3] for x in parts]
     assert [m["id"] for m in c.get("/meetings", headers=T1).json()["meetings"]] == [m2]
 
     # 수업 보관 기간이 지나도 회의는 안 지워짐

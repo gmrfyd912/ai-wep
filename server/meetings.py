@@ -31,6 +31,11 @@ MIN_LINES = 3
 CHUNK_S = 600          # 10분씩 나눠 먼저 정리
 ONE_PASS_CHARS = 18000  # 이보다 짧으면 한 번에 정리
 MAX_CHARS = 400000
+# Sonnet 은 답을 쓰기 전에 생각하고, 그 생각도 max_tokens 에서 빠진다.
+# 예전 6000/3000 은 생각하다 한도를 넘겨 보고서가 안 만들어졌다 (2026-12-11 고침).
+FINAL_TOKENS = 16000
+CHUNK_TOKENS = 8000
+EFFORT = "medium"
 _locks = {}
 _guard = threading.Lock()
 
@@ -229,7 +234,7 @@ def _model():
 def _ask(system, text, max_tokens):
     import daily
     try:
-        return daily._ask(_model(), system, text, max_tokens, timeout=240)
+        return daily._ask(_model(), system, text, max_tokens, timeout=240, effort=EFFORT)
     except RuntimeError as e:
         print("[meeting] 보고서 실패", str(e)[:200], flush=True)
         _err(502, "lesson_ai_failed")
@@ -281,14 +286,14 @@ def _make(row):
             i, part = i_part
             body = _lines_text(part)[: MAX_CHARS // max(1, len(parts))]
             frm, to = _clock(part[0].get("at_s")), _clock(part[-1].get("at_s"))
-            return i, frm, to, daily_json(_ask(CHUNK_SYSTEM, f"{head}\n\n[회의 {frm}~{to} 부분]\n{body}", 3000))
+            return i, frm, to, daily_json(_ask(CHUNK_SYSTEM, f"{head}\n\n[회의 {frm}~{to} 부분]\n{body}", CHUNK_TOKENS))
 
         with ThreadPoolExecutor(max_workers=4) as ex:
             notes = sorted(ex.map(one, enumerate(parts)))
         import json
         src = head + "\n\n[10분씩 먼저 정리한 메모, 회의 순서대로]\n" + "\n".join(
             f"--- {frm}~{to} ---\n{json.dumps(n, ensure_ascii=False)}" for _, frm, to, n in notes)
-    rep = _clean(_ask(FINAL_SYSTEM, src, 6000), row)
+    rep = _clean(_ask(FINAL_SYSTEM, src, FINAL_TOKENS), row)
     if not rep["agenda"] and not rep["decisions"]:
         _err(502, "lesson_ai_failed")
     return rep
