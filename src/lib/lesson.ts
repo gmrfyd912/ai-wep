@@ -135,6 +135,11 @@ let lastSoundAt = 0;
 let retry = 0;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let tick: ReturnType<typeof setInterval> | null = null;
+let tickAt = 0;
+let uploadAt = 0;
+let pumpAt = 0;
+let retryAt = 0; // 다시 이을 시각 (화면이 꺼져도 pump() 가 챙긴다)
+let retryRun: (() => void) | null = null;
 let uploadTimer: ReturnType<typeof setInterval> | null = null;
 let uploading = false;
 let awake = false;
@@ -146,8 +151,9 @@ let levelAt = 0;
 // 첫 언어는 받아쓰기 연결에 같이 싣고(mainTr), 나머지는 같은 소리를 보내는 번역 전용 연결(extras)을 하나씩 연다.
 const CAP_MS = 1000;
 const CAP_IDLE = 5; // 자막 화면이 닫혀 있으면 이만큼에 한 번만 묻는다
-type TrSock = { lang: string; sock: WebSocket | null; open: boolean; timer: ReturnType<typeof setTimeout> | null };
+type TrSock = { lang: string; sock: WebSocket | null; open: boolean; timer: ReturnType<typeof setTimeout> | null; due: number };
 let capTimer: ReturnType<typeof setInterval> | null = null;
+let capAt = 0;
 let capSeq = 0;
 let capTick = 0;
 let capBusy = false;
@@ -203,17 +209,22 @@ function sttOpen(stt: LessonStt): { sock: WebSocket; config: Record<string, unkn
 const authError = (m: { error_code?: number; error_message?: string }) =>
   m.error_code === 401 || m.error_code === 403 || /unauthenticated|api key/i.test(m.error_message ?? "");
 
+function extraRetry(x: TrSock) {
+  if (x.timer) clearTimeout(x.timer);
+  x.timer = null;
+  if (extras.includes(x) && state.status === "live") extraOpen(x);
+}
+
 function extraOpen(x: TrSock) {
   const id = state.lesson?.id;
   if (!id || x.sock || x.timer) return;
   const again = () => {
     x.sock = null;
     x.open = false;
-    if (extras.includes(x) && !x.timer)
-      x.timer = setTimeout(() => {
-        x.timer = null;
-        if (extras.includes(x) && state.status === "live") extraOpen(x);
-      }, 3000);
+    if (extras.includes(x) && !x.timer) {
+      x.due = Date.now() + 3000; // 화면이 꺼져 시계가 멈춰도 pump() 가 이 시각에 다시 연다
+      x.timer = setTimeout(() => extraRetry(x), 3000);
+    }
   };
   getLessonKey(id, lang, x.lang)
     .then((r) => {
@@ -252,7 +263,7 @@ function syncTr(rt: string[]) {
   for (const l of want) {
     let x = extras.find((e) => e.lang === l);
     if (!x) {
-      x = { lang: l, sock: null, open: false, timer: null };
+      x = { lang: l, sock: null, open: false, timer: null, due: 0 };
       extras.push(x);
     }
     extraOpen(x);
@@ -276,6 +287,13 @@ function syncTr(rt: string[]) {
 function extrasOff() {
   for (const x of extras) extraClose(x);
   extras = [];
+}
+
+/** 자막 보낼 때가 됐으면 보낸다 (시계와 마이크 소리 둘 다 부르므로 1초에 한 번만) */
+function capDue(now: number) {
+  if (!capTimer || now - capAt < CAP_MS - 150) return;
+  capAt = now;
+  void capPush();
 }
 
 async function capPush() {
@@ -321,7 +339,7 @@ function capOn(id: string) {
     .then((r) => {
       if (state.lesson?.id !== id) return;
       set({ caption: { code: r.code, watching: false, rt: [], phones: 0 } });
-      capTimer = setInterval(() => void capPush(), CAP_MS);
+      capTimer = setInterval(() => capDue(Date.now()), CAP_MS);
     })
     .catch(() => null); // 관리자가 껐거나 연결 실패: 자막 없이 듣는다
 }
@@ -451,6 +469,7 @@ function onBuffer(b: { data: ArrayBuffer }) {
     levelAt = now;
     if (Math.abs(level - state.level) > 0.02) set({ level });
   }
+  pump(now);
   if (sound) lastSoundAt = now;
   else if (recorder && lastSoundAt && now - lastSoundAt > ZERO_MS) {
     lastSoundAt = now;
@@ -735,8 +754,8 @@ function reconnect() {
   const wait = Math.min(30000, 1000 * 2 ** Math.min(retry, 5));
   retry += 1;
   const id = state.lesson.id;
-  retryTimer = setTimeout(async () => {
-    retryTimer = null;
+  const run = async () => {
+    retryClear();
     if (state.lesson?.id !== id || (state.status !== "reconnecting" && state.status !== "starting")) return;
     try {
       const r = await getLessonKey(id, lang, mainTr);
@@ -747,7 +766,15 @@ function reconnect() {
       if (code === "lesson_ended" || code === "lesson_stt_balance" || code === "lesson_no_key" || code === "lesson_stt_auth") return void fail(code);
       reconnect();
     }
-  }, wait);
+  };
+  retryAt = Date.now() + wait;
+  retryRun = () => void run();
+  retryTimer = setTimeout(retryRun, wait);
+}
+
+function retryClear() {
+  retryClear();
+  retryRun = null;
 }
 
 // ---- 서버에 올리기 ----
@@ -816,26 +843,51 @@ export async function replaceLive(heard: string, fixed: string): Promise<boolean
   }
 }
 
+function tickDue(now: number) {
+  if (!tick || now - tickAt < 850) return;
+  tickAt = now;
+  const s = secondsNow();
+  if (s !== state.seconds) set({ seconds: s });
+  // 소리를 보내는데 답이 없으면 (인터넷이 조용히 끊김) 다시 연결
+  if (state.status === "live" && wsOpen && now - lastMsgAt > QUIET_MS) {
+    closeWs();
+    reconnect();
+  }
+}
+
+function uploadDue(now: number) {
+  if (!uploadTimer || now - uploadAt < UPLOAD_MS - 300) return;
+  uploadAt = now;
+  void upload();
+}
+
 function timersOn() {
   timersOff();
-  tick = setInterval(() => {
-    const s = secondsNow();
-    if (s !== state.seconds) set({ seconds: s });
-    // 소리를 보내는데 답이 없으면 (인터넷이 조용히 끊김) 다시 연결
-    if (state.status === "live" && wsOpen && Date.now() - lastMsgAt > QUIET_MS) {
-      closeWs();
-      reconnect();
-    }
-  }, 1000);
-  uploadTimer = setInterval(() => void upload(), UPLOAD_MS);
+  tickAt = uploadAt = Date.now();
+  tick = setInterval(() => tickDue(Date.now()), 1000);
+  uploadTimer = setInterval(() => uploadDue(Date.now()), UPLOAD_MS);
+}
+
+/**
+ * 화면이 꺼져도 돌아가게: 안드로이드는 화면이 꺼지면 앱의 시계(setTimeout·setInterval)를 멈춘다.
+ * 마이크 소리는 화면이 꺼져도 0.1초쯤마다 계속 들어오므로, 소리가 들어올 때도 시계가 할 일을 챙긴다:
+ * 시간 세기·조용함 검사, 글자 올리기, 교실 자막 보내기, 끊긴 연결 다시 잇기 (화면이 켜져 있으면 시계가 먼저 해서 겹치지 않는다).
+ */
+function pump(now: number) {
+  if (now - pumpAt < 250) return;
+  pumpAt = now;
+  tickDue(now);
+  uploadDue(now);
+  capDue(now);
+  if (retryRun && now >= retryAt) retryRun();
+  for (const x of extras) if (x.timer && now >= x.due) extraRetry(x);
 }
 
 function timersOff() {
   if (tick) clearInterval(tick);
   if (uploadTimer) clearInterval(uploadTimer);
-  if (retryTimer) clearTimeout(retryTimer);
   tick = uploadTimer = null;
-  retryTimer = null;
+  retryClear();
 }
 
 async function teardown() {
@@ -936,8 +988,7 @@ export function setMeetingInfo(l: Lesson) {
 /** 잠깐 멈춤: 마이크를 끄고 연결을 닫는다 (서버에는 '듣는 중' 신호만 계속 보낸다) */
 export function pauseLesson() {
   if (state.status !== "live" && state.status !== "reconnecting") return;
-  if (retryTimer) clearTimeout(retryTimer);
-  retryTimer = null;
+  retryClear();
   countOff();
   micOff();
   try {
@@ -975,8 +1026,7 @@ export async function stopLesson(): Promise<Lesson | null> {
   cancelLessonCmd();
   set({ status: "ending", ox: "", oxText: "" });
   micOff();
-  if (retryTimer) clearTimeout(retryTimer);
-  retryTimer = null;
+  retryClear();
   if (wasOpen) {
     closeWs(true);
     const until = Date.now() + 3000;
