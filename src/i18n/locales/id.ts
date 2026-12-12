@@ -1,3 +1,4 @@
+import { fbEn, fbId } from "./feedback";
 import { atimeEn } from "./atime";
 import { menuId } from "./menu";
 import type { Translation } from "./ko";
@@ -4957,6 +4958,7 @@ const id: Translation = {
   sh_colRange: "Cakupan kualifikasi",
   ...costEn, ...costId,
   ...atimeEn,
+  ...fbEn, ...fbId,
   ...menuId,
 };
 

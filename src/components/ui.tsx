@@ -17,7 +17,8 @@ import {
   type ViewInstance,
   type ViewStyle,
 } from "react-native";
-import { lastApiError } from "@/lib/api";
+import { currentToken, lastApiError } from "@/lib/api";
+import { reportThisError, useFeedbackOn } from "@/lib/feedback";
 import { noteScroll } from "@/lib/scrollBus";
 import { useTranslation } from "react-i18next";
 import { BottomTabBarHeightContext } from "expo-router/js-tabs";
@@ -462,6 +463,8 @@ export function EmptyView({ icon = "file-tray-outline", text, action, onAction }
 /** 연결 실패: 다시 시도 단추 */
 export function ErrorRetry({ text, onRetry }: { text?: string; onRetry?: () => void }) {
   const { t } = useTranslation();
+  // 문의하기가 켜져 있으면 [이 오류 알리기] (오류 문구·지금 화면을 들고 글쓰기로)
+  const fb = useFeedbackOn(!!currentToken());
   const { s: styles, c: colors } = useStyles();
   return (
     <View style={styles.state}>
@@ -469,6 +472,11 @@ export function ErrorRetry({ text, onRetry }: { text?: string; onRetry?: () => v
       <Text style={styles.stateText}>{text ?? t("error_network")}</Text>
       {lastApiError() ? <Text style={{ color: colors.faint, fontSize: 12 }}>{`(${lastApiError()})`}</Text> : null}
       {onRetry ? <AppButton label={t("common_retry")} icon="refresh" variant="secondary" onPress={onRetry} /> : null}
+      {fb?.on ? (
+        <Pressable onPress={() => reportThisError([text, lastApiError()].filter(Boolean).join(" · "))} hitSlop={10} accessibilityRole="link">
+          <Text style={{ color: colors.primaryText, fontSize: 14, fontWeight: "700", textDecorationLine: "underline" }}>{t("fb_reportError")}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

@@ -1,3 +1,4 @@
+import { fbEn, fbVi } from "./feedback";
 import { atimeEn } from "./atime";
 import { menuVi } from "./menu";
 import type { Translation } from "./ko";
@@ -4957,6 +4958,7 @@ const vi: Translation = {
   sh_colRange: "Phạm vi chứng nhận",
   ...costEn, ...costVi,
   ...atimeEn,
+  ...fbEn, ...fbVi,
   ...menuVi,
 };
 

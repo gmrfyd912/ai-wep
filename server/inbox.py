@@ -23,7 +23,8 @@ router = APIRouter()
 ID_RE = re.compile(r"^[0-9a-fA-F-]{36}$")
 KINDS = ("lesson_summary", "lesson_note", "quiz_scored", "quiz_pending", "quiz_report", "signup", "tutor_report",
          "practice_photo", "ox_result", "late_mark", "backup_failed", "purge_soon", "photo_done",
-         "absent_streak", "safety_open_miss", "safety_close_miss", "safety_ppe_missing", "safety_report", "cert_help", "cert_result", "notice")
+         "absent_streak", "safety_open_miss", "safety_close_miss", "safety_ppe_missing", "safety_report", "cert_help", "cert_result", "notice",
+         "feedback_new", "feedback_update")
 SHOW_MAX = 100     # 한 번에 보여 줄 줄 수 (예시 값)
 KEEP_DAYS = 30     # 이보다 오래된 줄은 안 보여 준다 (예시 값)
 

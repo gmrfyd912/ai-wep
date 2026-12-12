@@ -1,3 +1,4 @@
+import { fbKo } from "./feedback";
 import { atimeKo } from "./atime";
 import { menuKo } from "./menu";
 import { costKo } from "./cost";
@@ -4970,6 +4971,7 @@ const ko = {
   sh_colRange: "자격 범위",
   ...costKo,
   ...atimeKo,
+  ...fbKo,
   ...menuKo,
 } as const;
 

@@ -80,6 +80,9 @@ function openFor(data: unknown) {
     const month = (data as { month?: string } | undefined)?.month;
     router.push(month ? { pathname: "/manage/costs", params: { month } } : "/manage/costs");   // 지난달 내역을 펼쳐서 연다
   } else if (kind === "cost_budget" || kind === "cost_spike") router.push("/manage/costs");
+  else if ((kind === "feedback_new" || kind === "feedback_fixed" || kind === "feedback_answer" || kind === "feedback_status") && id)
+    router.push({ pathname: "/feedback-view", params: { id } });
+  else if (kind === "feedback_week") router.push("/feedback");
   else if (kind === "photo_done" && id) router.push({ pathname: "/result/[id]", params: { id } });
 }
 

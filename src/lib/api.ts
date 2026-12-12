@@ -69,7 +69,7 @@ export type Me = {
   status: string;
   must_change_password: boolean;
   /** 행정 관리자 추가 권한 (시스템관리자가 부여) */
-  permissions?: { manage_courses: boolean; manage_members: boolean };
+  permissions?: { manage_courses: boolean; manage_members: boolean; manage_feedback?: boolean };
   courses: Course[];
   /** 프로필 사진 (서명 주소는 바뀌어도 key 는 그대로라 캐시가 유지된다) */
   avatar_url?: string | null;
@@ -813,7 +813,7 @@ export type Member = {
   role: Exclude<Role, "admin">;
   status: "active" | "pending" | "disabled" | "graduated";
   email: string | null;
-  permissions: { manage_courses: boolean; manage_members: boolean };
+  permissions: { manage_courses: boolean; manage_members: boolean; manage_feedback?: boolean };
   courses: (Course & { course_role: CourseRole | null })[];
   created_at: string;
   last_login_at: string | null;
@@ -907,7 +907,7 @@ export const listStudentSubmissions = (id: string) =>
   request<SubmissionListItem[]>(`/students/${id}/submissions`, {}, BOARD_TIMEOUT);
 
 /** 행정 관리자 추가 권한 확인 (시스템관리자는 모두 가능) */
-export function canManage(user: Me | null, what: "manage_courses" | "manage_members"): boolean {
+export function canManage(user: Me | null, what: "manage_courses" | "manage_members" | "manage_feedback"): boolean {
   if (!user) return false;
   return user.role === "admin" || (user.role === "staff" && !!user.permissions?.[what]);
 }
@@ -3535,11 +3535,12 @@ export type InboxKind =
   | "lesson_summary" | "lesson_note" | "quiz_scored" | "quiz_pending" | "quiz_report" | "signup" | "tutor_report" | "practice_photo" | "ox_result" | "late_mark" | "backup_failed" | "purge_soon" | "photo_done" | "absent_streak"
   | "cert_help" | "cert_result"
   | "safety_open_miss" | "safety_close_miss" | "safety_ppe_missing" | "safety_report"
-  | "notice";
+  | "notice"
+  | "feedback_new" | "feedback_update";
 export type InboxOxQ = { question: string; answer: number; explanation?: string; tr?: Record<string, { question?: string | null; explanation?: string | null }> };
 export type InboxItem = {
   id: string; kind: InboxKind; ref_id: string; name: string; created_at: string | null;
-  data: { quiz?: number; role?: string; n?: number; answered?: number; correct?: number; mine?: (number | null)[]; qs?: InboxOxQ[]; at?: string; delete_on?: string; exam_id?: string; test_no?: string; days?: number; result?: string; by?: string; items?: string[]; course_id?: string; kind?: string; important?: boolean; tr?: Record<string, string> };
+  data: { quiz?: number; role?: string; n?: number; answered?: number; correct?: number; mine?: (number | null)[]; qs?: InboxOxQ[]; at?: string; delete_on?: string; exam_id?: string; test_no?: string; days?: number; result?: string; by?: string; items?: string[]; course_id?: string; kind?: string; important?: boolean; tr?: Record<string, string>; no?: number; status?: string };
 };
 export const getInbox = () => request<{ count: number; items: InboxItem[] }>("/inbox", {}, 20000);
 export const seenInbox = (id: string) => request<{ ok: boolean }>(`/inbox/${id}/seen`, { method: "POST" });
@@ -4016,3 +4017,131 @@ export type DocSpec = { title: string; sub?: string; file?: string; footer?: str
 /** 화면 내용을 PDF 로 만들고 10분짜리 내려받기 주소를 받는다 */
 export const makeDocPdf = (d: DocSpec) =>
   request<{ path: string; name: string; expires_at: number }>("/docs/pdf", json("POST", d), 60000);
+
+// ---- 문의하기: 오류 문의 · 개선·건의 · 자주 묻는 질문 (2026-12-12, step55) ----
+
+export type FeedbackKind = "bug" | "idea" | "question";
+export type FeedbackStatus = "new" | "seen" | "fixed" | "answered" | "review" | "planned" | "done" | "declined";
+export type FeedbackTr = Record<string, { title?: string; body?: string }>;
+export type FeedbackBrief = {
+  id: string;
+  no: number | null;
+  kind: FeedbackKind;
+  area: string;
+  title: string;
+  body: string;
+  lang: string;
+  tr: FeedbackTr;
+  status: FeedbackStatus;
+  votes: number;
+  closed: boolean;
+  fixed_in: string;
+  closed_at: string | null;
+  created_at: string;
+  mine: boolean;
+  voted: boolean;
+  photos: number;
+  comments: number;
+};
+export type FeedbackComment = {
+  id: string;
+  /** answer 답 · fixed 고친 내용 · setting 설정 문제였어요 · status 상태만 바뀜 · merged 다른 글로 합쳐짐 */
+  kind: "answer" | "fixed" | "setting" | "status" | "merged";
+  body: string;
+  tr: FeedbackTr;
+  go: string;
+  created_at: string;
+  by: string;
+};
+/** 자동으로 붙는 정보: 앱 버전·화면 버전·지금 화면·최근 화면·기종·OS·언어·오류 문구 */
+export type FeedbackInfo = { app_ver?: string; build?: string; screen?: string; recent?: string[]; device?: string; os?: string; lang?: string; err?: string };
+export type FeedbackFull = Omit<FeedbackBrief, "comments"> & {
+  comments: FeedbackComment[];
+  can_manage: boolean;
+  can_delete: boolean;
+  faq_id: string | null;
+  merged_into: string | null;
+  merged_no?: number | null;
+  photo_urls?: string[];
+  photos_gone?: boolean;
+  info?: FeedbackInfo;
+  author?: { name: string; role: string };
+  voters?: number;
+  merged?: { id: string; no: number | null; title: string }[];
+};
+export type FeedbackList = { open: FeedbackBrief[]; recent: FeedbackBrief[]; mine: FeedbackBrief[]; manage: boolean; new: number };
+export type Faq = {
+  id: string;
+  question: string;
+  answer: string;
+  tr: FeedbackTr;
+  go: string;
+  asked: number;
+  helpful: number;
+  hidden: boolean;
+  same: boolean;
+  was_helpful: boolean;
+};
+export type FeedbackSettings = {
+  on: boolean;
+  notify_admin: boolean;
+  daily_limit: number;
+  max_photos: number;
+  photo_keep_days: number;
+  done_show_days: number;
+  translate: boolean;
+  similar_ai: boolean;
+  weekly: boolean;
+  weekly_time: string;
+  collect_errors: boolean;
+  /** 앱을 고쳐 모두에게 보낼 때 자동 댓글을 다는 열쇠가 서버에 있는지 */
+  hook_ready?: boolean;
+};
+export type ServerErrorRow = { path: string; code: string; count: number; last_at: string; message: string };
+
+export const getFeedbackOn = () => request<{ on: boolean; manage: boolean; max_photos: number }>("/feedback/on", {}, 15000);
+export const getFeedbackList = (kind: FeedbackKind, all = false) =>
+  request<FeedbackList>(`/feedback?kind=${kind}${all ? "&all=1" : ""}`, {}, BOARD_TIMEOUT);
+export const getFeedback = (id: string) => request<FeedbackFull>(`/feedback/${id}`, {}, BOARD_TIMEOUT);
+export const findSimilarFeedback = (v: { kind: FeedbackKind; title: string; body: string; lang: string }) =>
+  request<{ posts: FeedbackBrief[]; faqs: Faq[] }>("/feedback/similar", json("POST", v), 45000);
+export const sendFeedback = (v: { kind: FeedbackKind; area: string; title: string; body: string; lang: string; info: FeedbackInfo }, photos: PickedFile[]) =>
+  sendForm<FeedbackBrief>(
+    "/feedback",
+    { kind: v.kind, area: v.area, title: v.title, body: v.body, lang: v.lang, info: JSON.stringify(v.info) },
+    photos.map((f) => ({ field: "photos", f })),
+  );
+export const voteFeedback = (id: string) => request<{ voted: boolean; votes: number }>(`/feedback/${id}/vote`, { method: "POST" });
+export const deleteFeedback = (id: string) => request<{ ok: boolean }>(`/feedback/${id}`, { method: "DELETE" });
+export const setFeedbackStatus = (
+  id: string,
+  v: { status: FeedbackStatus; comment?: string; comment_kind?: "answer" | "fixed" | "setting"; go?: string; fixed_in?: string; notify?: boolean },
+) => request<FeedbackFull>(`/feedback/${id}/status`, json("PUT", v), 60000);
+export const mergeFeedback = (id: string, into_no: number) =>
+  request<{ ok: boolean; into: string; votes: number }>(`/feedback/${id}/merge`, json("POST", { into_no }));
+export const feedbackToFaq = (id: string, v: { faq_id?: string; question?: string; answer?: string; go?: string }) =>
+  request<{ ok: boolean; faq_id: string }>(`/feedback/${id}/faq`, json("POST", v), 60000);
+export const askWeldyFirst = (text: string, lang: string) =>
+  request<{ reply: string; key: string | null; params: Record<string, string | number>; go: string | null; left: number | null }>(
+    "/feedback/weldy",
+    json("POST", { text, lang }),
+    60000,
+  );
+export const getFaqs = () => request<{ items: Faq[]; questions: FeedbackBrief[]; manage: boolean }>("/faqs", {}, BOARD_TIMEOUT);
+export const markFaq = (id: string, kind: "same" | "helpful") =>
+  request<{ on: boolean; asked: number; helpful: number }>(`/faqs/${id}/mark?kind=${kind}`, { method: "POST" });
+export const saveFaq = (id: string | null, v: { question: string; answer: string; go: string; hidden: boolean }) =>
+  request<Faq>(id ? `/faqs/${id}` : "/faqs", json(id ? "PUT" : "POST", v), 60000);
+export const deleteFaq = (id: string) => request<{ ok: boolean }>(`/faqs/${id}`, { method: "DELETE" });
+export const getFeedbackSettings = () => request<FeedbackSettings>("/feedback/settings");
+export const saveFeedbackSettings = (v: FeedbackSettings) => request<FeedbackSettings>("/feedback/settings", json("PUT", v));
+export const getServerErrors = (days = 7) => request<{ items: ServerErrorRow[]; days: number }>(`/feedback-errors?days=${days}`);
+
+/** 문의하기 오류 코드 → 번역 열쇠 */
+export function feedbackErrorKey(e: unknown): string {
+  const code = e instanceof NetworkError ? String(e.detail?.code ?? "") : "";
+  const known = ["feedback_off", "title_required", "too_many_photos", "photo_too_large", "image_read_failed", "feedback_limit", "own_post",
+    "bad_status", "bad_go", "bad_merge", "kind_differs", "merged", "bad_time", "forbidden", "not_found"];
+  if (known.includes(code)) return `fb_err_${code}`;
+  return "error_network";
+}

@@ -1,3 +1,4 @@
+import { fbEn, fbUz } from "./feedback";
 import { atimeEn } from "./atime";
 import { menuUz } from "./menu";
 import type { Translation } from "./ko";
@@ -4957,6 +4958,7 @@ const uz: Translation = {
   sh_colRange: "Malaka doirasi",
   ...costEn, ...costUz,
   ...atimeEn,
+  ...fbEn, ...fbUz,
   ...menuUz,
 };
 
