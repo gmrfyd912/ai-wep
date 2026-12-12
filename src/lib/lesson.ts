@@ -773,7 +773,8 @@ function reconnect() {
 }
 
 function retryClear() {
-  retryClear();
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = null;
   retryRun = null;
 }
 
