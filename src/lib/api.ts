@@ -3138,8 +3138,9 @@ export type LessonLine = {
   /** 회의: 받아쓰기 서비스가 자신 없다고 한 단어 (점선 표시) */
   unsure?: string[];
 };
-/** 받아쓰기 서비스 연결 정보: 주소와 맨 처음 보낼 설정 (임시 열쇠가 들어 있다) */
-export type LessonStt = { url: string; config: Record<string, unknown> };
+/** 받아쓰기 서비스 연결 정보: 주소, 연결을 열 때 보낼 임시 열쇠(key), 맨 처음 보낼 설정.
+ * config 의 api_key 는 옛 방식(2027-01-15 까지)용이라 앱은 보내지 않는다. */
+export type LessonStt = { url: string; key?: string; config: Record<string, unknown> };
 export type LessonConfig = {
   on: boolean;
   can: boolean;

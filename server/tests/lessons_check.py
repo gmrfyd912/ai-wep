@@ -43,6 +43,17 @@ def main():
     assert lessons.clean_text("그, 전어를 먹어요. 음, 네.") == "전어를 먹어요. 네."
     assert "용가재" in lessons.terms() and "웰디" in lessons.terms()
 
+    # 서버의 받아쓰기 키가 틀렸으면 (Soniox 401) 연결 오류로 알려 준다
+    class Bad(FakeResp):
+        status_code = 401
+        text = '{"error":"unauthenticated"}'
+    os.environ["SONIOX_API_KEY"] = "wrong"
+    keep = lessons._http.post
+    lessons._http.post = lambda url, **kw: Bad()
+    r = c.post("/lessons/start", json={"course_id": c1}, headers=T1)
+    assert r.status_code == 502 and r.json()["detail"]["code"] == "lesson_stt_auth", r.text
+    lessons._http.post = keep
+
     # 키가 없으면 시작 못 함
     os.environ.pop("SONIOX_API_KEY", None)
     r = c.post("/lessons/start", json={"course_id": c1}, headers=T1)
@@ -63,6 +74,7 @@ def main():
     j = r.json()
     lid = j["lesson"]["id"]
     assert j["stt"]["config"]["api_key"] == "temp_key_123" and "real_secret" not in r.text
+    assert j["stt"]["key"] == "temp_key_123"  # 새 연결 방식: 연결을 열 때 보낼 임시 열쇠
     assert calls[-1]["headers"]["Authorization"] == "Bearer real_secret"
     assert "용가재" in j["stt"]["config"]["context"]["terms"] and j["stt"]["config"]["sample_rate"] == 16000
     assert j["lesson"]["live"] and j["lesson"]["course_name"] == "뉴딜4기"

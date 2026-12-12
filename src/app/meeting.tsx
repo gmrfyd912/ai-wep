@@ -6,6 +6,8 @@ import { ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type Native
 import { useTranslation } from "react-i18next";
 
 import { clock, lessonDate } from "@/app/lesson";
+import { BatteryTip } from "@/components/BatteryTip";
+import { DiagCard } from "@/components/DiagCard";
 import { VOICE } from "@/components/StudyBuddy";
 import { AppButton, Body, Card, ErrorRetry, Field, ListRow, LoadingView, Screen, SectionTitle } from "@/components/ui";
 import { endLesson, getMeetingConfig, getMeetings, saveMeetingInfo, type Meeting, type MeetingConfig, type MeetingInfo } from "@/lib/api";
@@ -20,6 +22,7 @@ const ERR: Record<string, string> = {
   lesson_no_key: "ls_err_lesson_no_key",
   lesson_stt_down: "ls_err_lesson_stt_down",
   lesson_stt_balance: "ls_err_lesson_stt_balance",
+  lesson_stt_auth: "ls_err_lesson_stt_auth",
   lesson_ended: "ls_err_lesson_ended",
   mic: "ls_err_mic",
   meeting_off: "mt_err_meeting_off",
@@ -191,6 +194,8 @@ export default function MeetingScreen() {
             ) : null}
             {st.unsent > 20 ? <Text style={[styles.meta, { color: colors.warning }]}>{t("ls_unsent", { n: st.unsent })}</Text> : null}
           </Card>
+          <BatteryTip />
+          <DiagCard d={st.diag} />
 
           <Card style={styles.card}>
             <Spot id="mt.box">

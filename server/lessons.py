@@ -128,13 +128,18 @@ def _stt(lang="ko", tr="", tr_app="", row=None):
         _err(502, "lesson_stt_down")
     if r.status_code == 402 or "balance" in r.text.lower():
         _err(502, "lesson_stt_balance")
+    if r.status_code in (401, 403):  # 서버에 넣은 받아쓰기 키가 틀렸거나 막혔다
+        _err(502, "lesson_stt_auth")
     if r.status_code != 200 and r.status_code != 201:
         _err(502, "lesson_stt_down")
     temp = (r.json() or {}).get("api_key")
     if not temp:
         _err(502, "lesson_stt_down")
+    # 연결 방식 (Soniox 2027-01-15 변경): 앱은 임시 열쇠(key)를 연결을 열 때 함께 보내고, 첫 메시지(config)에는 넣지 않는다.
+    # config 의 api_key 는 아직 업데이트를 안 받은 휴대폰(옛 방식)을 위해 2027-01-15 까지만 남긴다. 그 뒤에 뺀다.
     out = {
         "url": WS_URL,
+        "key": temp,
         "config": {
             "api_key": temp,
             "model": MODEL,
