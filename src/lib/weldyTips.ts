@@ -27,7 +27,7 @@ export const TIPS: Tip[] = [
   { id: "result", key: "fwt_result", ask: "fwt_resultAsk", paths: ["/result"] },
   { id: "theory", key: "fwt_theory", ask: "fwt_theoryAsk", paths: ["/student/theory", "/teacher/theory"] },
   { id: "daily", key: "fwt_daily", ask: "fwt_dailyAsk", paths: ["/daily"] },
-  { id: "records", key: "fwt_records", ask: "fwt_recordsAsk", paths: ["/student/records", "/teacher/records"] },
+  { id: "records", key: "fwt_records", ask: "fwt_recordsAsk", paths: ["/student/records", "/teacher/records", "/my-records"] },
   { id: "community", key: "fwt_community", paths: ["/student/community", "/teacher/community", "/staff/community", "/community"] },
   { id: "guide", key: "fwt_guide", roles: ["student"], paths: ["/student", "/student/theory", "/student/community", "/student/records"] },
   { id: "lessonVoice", key: "fwt_lessonVoice", go: "/lesson", roles: ["teacher", "admin"], paths: ["/teacher", "/teacher/theory"] },

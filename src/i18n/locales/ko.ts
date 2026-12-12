@@ -1,4 +1,5 @@
 import { atimeKo } from "./atime";
+import { menuKo } from "./menu";
 import { costKo } from "./cost";
 // 기준 언어 파일. 다른 언어 파일은 이 파일과 키가 정확히 같아야 한다(타입 검사로 확인).
 const ko = {
@@ -570,7 +571,7 @@ const ko = {
   avatar_change: "사진 바꾸기",
   admin_avatarRequired: "가입할 때 프로필 사진 필수",
   admin_avatarRequiredHint: "켜면 가입할 때 사진을 꼭 올려야 하고, 사진이 없는 기존 회원은 다음 로그인 때 사진 올리기 화면이 먼저 나와요. 끄면 사진은 선택이에요. 시스템관리자는 제외.",
-  admin_criteria: "검사·운영 설정",
+  admin_criteria: "판정 기준·운영 한도",
   admin_criteriaDesc: "합격 점수, 검사기준, AI 리포트 한도, 비밀번호 규칙",
   admin_training: "학습용 사진 받기",
   admin_trainingDesc: "교육생 사진을 ZIP으로 받아 Roboflow 추가 학습에 사용",
@@ -635,7 +636,7 @@ const ko = {
   train_linkHint: "링크는 1시간 동안 열려요. 링크를 PC로 보내 브라우저에 붙여 넣으면 PC에서도 받을 수 있어요. 받으면 '지난번 받은 이후' 기준이 그 사진까지로 바뀌어요.",
   train_whatInside: "ZIP 안: labeled 폴더(사진 + AI 위치 라벨 COCO 파일, Roboflow에 폴더째 올리기), unlabeled 폴더(라벨 없는 예전 사진), list.csv(번호별 날짜·공정·자세·반, 이름 없음). AI 라벨은 틀린 곳이 있을 수 있으니 Roboflow에서 확인한 뒤 학습하세요.",
   privacy_aiTraining: "올린 용접 사진은 AI 검사 정확도를 높이기 위한 학습에 쓰일 수 있어요 (이름은 함께 보내지 않아요).",
-  admin_rules: "선급규정",
+  admin_rules: "선급 규정 표",
   admin_rulesDesc: "규정 파일을 올려 선급 예비판정 기준 만들기·적용",
   rules_editTitle: "규정 세트 확인",
   rules_intro: "선급규정(검사표) 파일을 올리면 AI가 사진으로 판정할 수 있는 기준을 뽑아 초안을 만들어요. 확인·수정한 뒤 '적용'하면 모든 결과 화면에 '선급 예비판정'이 따로 보여요. 100점 점수와 랭킹은 바뀌지 않아요.",
@@ -4105,7 +4106,7 @@ const ko = {
   ce_myDesc: "시험 날짜·조건·준비 상태·받은 자격",
   ce_examTitle: "선급 시험",
   ce_editTitle: "선급 시험 잡기",
-  ce_setTitle: "선급 시험 준비 설정",
+  ce_setTitle: "선급 시험 설정",
   ce_setDesc: "켜기/끄기·준비 기준·알림·시험 종류 표",
   ce_manageDesc: "과정별 시험 일정·응시자·준비 상태·결과",
   ce_homeTitle: "다가오는 선급 시험",
@@ -4969,6 +4970,7 @@ const ko = {
   sh_colRange: "자격 범위",
   ...costKo,
   ...atimeKo,
+  ...menuKo,
 } as const;
 
 export default ko;

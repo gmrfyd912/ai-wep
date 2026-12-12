@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useState } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { Spot } from "@/components/Guide";
 import { ScoreSpark } from "@/components/ScoreSpark";
 import { useGuide } from "@/lib/guide";
-import { AppButton, Card, EmptyView, ErrorRetry, ListRow, LoadingView, Screen } from "@/components/ui";
+import { AppButton, Card, EmptyView, ErrorRetry, LoadingView, Screen, type IconName } from "@/components/ui";
 import { listSubmissions, type SubmissionListItem } from "@/lib/api";
 import { DatedRecords, RecordLegend } from "@/screens/Cumulative";
 import { useSession } from "@/state/session";
@@ -43,6 +43,7 @@ export default function RecordsScreen() {
   if (rows.length === 0) {
     return (
       <Screen>
+        {user?.role === "student" ? <MyShortcuts /> : null}
         <Spot id="records.empty">
           <EmptyView icon="camera-outline" text={t("records_empty")} action={t("home_uploadCta")} onAction={() => router.push(upload)} />
         </Spot>
@@ -58,9 +59,7 @@ export default function RecordsScreen() {
   const best = scored.length ? Math.max(...scored.map((r) => r.score)) : null;
   return (
     <Screen>
-      {user?.role === "student" ? (
-        <ListRow icon="briefcase-outline" title={t("pf_myTitle")} desc={t("pf_myDesc")} onPress={() => router.push("/portfolio")} />
-      ) : null}
+      {user?.role === "student" ? <MyShortcuts /> : null}
       <Spot id="records.trend">
       <Card style={{ gap: space.md }}>
         <Text style={styles.cardTitle}>{t("records_scoreTrend")}</Text>
@@ -119,4 +118,51 @@ const styles = StyleSheet.create({
   statLabel: { color: colors.muted, fontSize: font.min, marginTop: 2 },
   legendBtn: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, alignSelf: "flex-start" },
   legendBtnText: { color: colors.primaryText, fontSize: font.sub, fontWeight: "700" },
+});
+
+/** 교육생 '내 기록' 맨 위 바로가기 4칸 (1212-menu1): 설정 안에 있던 내 것들을 여기로 모았다 */
+function MyShortcuts() {
+  const { t } = useTranslation();
+  const items: { icon: IconName; label: string; href: Href }[] = [
+    { icon: "school-outline", label: t("mn_myAssess"), href: "/my-assess" },
+    { icon: "calendar-outline", label: t("mn_myAttend"), href: "/my-attendance" },
+    { icon: "ribbon-outline", label: t("mn_myCert"), href: "/cert" },
+    { icon: "briefcase-outline", label: t("mn_myPortfolio"), href: "/portfolio" },
+  ];
+  return (
+    <Spot id="records.shortcuts" style={short.grid}>
+      {items.map((it) => (
+        <Pressable
+          key={it.label}
+          onPress={() => router.push(it.href)}
+          style={({ pressed }) => [short.btn, pressed && { opacity: 0.7 }]}
+          accessibilityRole="button"
+          accessibilityLabel={it.label}
+        >
+          <Ionicons name={it.icon} size={20} color={colors.primary} />
+          <Text style={short.label} numberOfLines={2}>
+            {it.label}
+          </Text>
+        </Pressable>
+      ))}
+    </Spot>
+  );
+}
+
+const short = StyleSheet.create({
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+  btn: {
+    width: "48.5%",
+    minHeight: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  label: { flex: 1, color: colors.text, fontSize: font.sub, fontWeight: "700" },
 });

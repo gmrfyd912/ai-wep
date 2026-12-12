@@ -11,6 +11,7 @@ import { useGuide } from "@/lib/guide";
 import { MiniCard, Tile, TINT } from "@/components/tiles";
 import { AppButton, Body, Card, Chips, ListRow, Screen, SectionTitle } from "@/components/ui";
 import { getLastWeek, getMyDaily, getMyTextbookAfterSave, type LastWeek, type MyDaily, type MyTextbook, type TocPart } from "@/lib/api";
+import { LessonCard } from "@/screens/TeacherBoard";
 import { ProgressBar, textbookError } from "@/screens/TextbookParts";
 import { useSession } from "@/state/session";
 import { colors, font, radius, space } from "@/theme";
@@ -75,6 +76,12 @@ export function TheoryHome() {
 
   return (
     <Screen>
+      {/* 교사 '수업' 탭 (1212-menu1): 수업 듣기 웰디를 맨 위에 (반 보드에서 옮김) */}
+      {user?.role === "teacher" ? (
+        <Spot id="cl.lesson">
+          <LessonCard />
+        </Spot>
+      ) : null}
       {/* 웰디: 작은 얼굴 + 말풍선 (말은 끝까지), 누르면 대화 */}
       {line ? (
         <Spot id="theory.buddy">
@@ -175,7 +182,7 @@ export function TheoryHome() {
           {isStaff ? (
             <MiniCard icon="flash-outline" tint={TINT.orange} title={t("lo_teacherTitle").replace("⚡", "").trim()} desc={t("theory_oxDesc")} onPress={() => router.push("/live-ox")} />
           ) : null}
-          {data?.book ? (
+          {data?.book || isStaff ? (
             <MiniCard icon="podium-outline" tint={TINT.blue} title={t("sb_title")} desc={t("theory_sbDesc")} onPress={() => router.push("/study-board")} />
           ) : null}
           {user?.role === "student" ? (
@@ -190,7 +197,7 @@ export function TheoryHome() {
       <Spot id="theory.popular">
         <ListRow icon="trophy-outline" title={t("pq_title")} desc={t("pq_desc")} onPress={() => router.push("/popular-questions")} />
       </Spot>
-      {user?.role === "student" ? (
+      {user?.role === "student" || user?.role === "teacher" ? (
         <Spot id="theory.captions">
           <ListRow icon="chatbox-ellipses-outline" title={t("cc_pastTitle")} desc={t("cc_pastDesc")} onPress={() => router.push("/class-captions")} />
         </Spot>

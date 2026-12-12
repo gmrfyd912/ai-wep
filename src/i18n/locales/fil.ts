@@ -1,4 +1,5 @@
 import { atimeEn } from "./atime";
+import { menuFil } from "./menu";
 import type { Translation } from "./ko";
 import { costEn, costFil } from "./cost";
 
@@ -4956,6 +4957,7 @@ const fil: Translation = {
   sh_colRange: "Saklaw ng kwalipikasyon",
   ...costEn, ...costFil,
   ...atimeEn,
+  ...menuFil,
 };
 
 export default fil;
