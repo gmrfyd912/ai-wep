@@ -1,10 +1,9 @@
-import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { InboxCard } from "@/components/InboxCard";
 import { NoticeHomeCard } from "@/components/Notice";
-import { Chips, EmptyView, ListRow, Screen } from "@/components/ui";
+import { Chips, EmptyView, Screen } from "@/components/ui";
 import { useSession } from "@/state/session";
 import { TeacherBoard } from "@/screens/TeacherBoard";
 import { Spot } from "@/components/Guide";
@@ -24,7 +23,6 @@ export default function TeacherHome() {
         <InboxCard />
         <NoticeHomeCard />
         <EmptyView icon="people-outline" text={t("board_noCourses")} />
-        <ListRow icon="share-social-outline" title={t("sl_title")} desc={t("sl_rowDesc")} onPress={() => router.push("/share-links")} />
       </Screen>
     );
   }
@@ -37,8 +35,8 @@ export default function TeacherHome() {
       {courses.length > 1 ? (
         <Chips options={courses.map((c) => ({ value: c.id, label: c.name }))} value={courseId} onChange={setCourseId} />
       ) : null}
-      <TeacherBoard key={courseId} courseId={courseId} />
-      <ListRow icon="share-social-outline" title={t("sl_title")} desc={t("sl_rowDesc")} onPress={() => router.push("/share-links")} />
+      {/* 수업 듣기·돌발 OX는 '수업' 탭, 평가·선급 시험은 '평가' 탭, 링크 공유는 '더보기' 탭 (1212-menu1) */}
+      <TeacherBoard key={courseId} courseId={courseId} quick={false} home />
     </Screen>
   );
 }

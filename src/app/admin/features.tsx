@@ -1,0 +1,35 @@
+import { useTranslation } from "react-i18next";
+
+import { MenuGroups, type MenuGroup } from "@/components/AdminMenu";
+import { TINT } from "@/components/tiles";
+import { Body, Screen } from "@/components/ui";
+import { useGuide } from "@/lib/guide";
+
+/** 관리자 '기능 설정' 탭 (1212-menu1): 기능마다 켜기/끄기와 세부 값을 정하는 화면 모음 */
+export default function AdminFeatures() {
+  const { t } = useTranslation();
+  useGuide("admin.features");
+  const groups: MenuGroup[] = [
+    {
+      title: t("tab_adFeatures"),
+      tint: TINT.orange,
+      spot: "ad.features",
+      items: [
+        { icon: "hand-right-outline", title: t("at_setTitle"), desc: t("at_setDesc"), href: "/manage/attendance" },
+        { icon: "shield-outline", title: t("sf_setTitle"), desc: t("sf_setDesc"), href: "/manage/safety" },
+        { icon: "megaphone-outline", title: t("nb_setTitle"), desc: t("nb_setDesc"), href: "/manage/notice" },
+        { icon: "ribbon-outline", title: t("ce_setTitle"), desc: t("ce_setDesc"), href: "/manage/cert" },
+        { icon: "briefcase-outline", title: t("pf_setTitle"), desc: t("pf_setDesc"), href: "/manage/portfolio" },
+        { icon: "mic-outline", title: t("gd_t_lessonSet"), desc: t("lset_desc"), href: "/manage/lessons" },
+        { icon: "people-circle-outline", title: t("mn_meetingSet"), desc: t("mt_setDesc"), href: "/manage/meetings" },
+        { icon: "notifications-outline", title: t("push_title"), desc: t("push_desc"), href: "/manage/push" },
+      ],
+    },
+  ];
+  return (
+    <Screen>
+      <Body>{t("mn_featuresIntro")}</Body>
+      <MenuGroups groups={groups} />
+    </Screen>
+  );
+}

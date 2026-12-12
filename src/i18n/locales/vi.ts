@@ -1,4 +1,5 @@
 import { atimeEn } from "./atime";
+import { menuVi } from "./menu";
 import type { Translation } from "./ko";
 import { costEn, costVi } from "./cost";
 
@@ -4956,6 +4957,7 @@ const vi: Translation = {
   sh_colRange: "Phạm vi chứng nhận",
   ...costEn, ...costVi,
   ...atimeEn,
+  ...menuVi,
 };
 
 export default vi;

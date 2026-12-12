@@ -328,10 +328,18 @@ def main():
     # 교재가 없어도 앱 사용법 질문은 대답 + 갈 화면 (역할마다 주소가 다르다)
     r = ask("갤러리 어디서 봐?").json()
     assert r["reply"].startswith("아래 탭") and r["go"] == {"id": "community", "route": "/student/community", "tour": "student.community"}, r
-    assert ask("갤러리 어디서 봐?", T1).json()["go"] == {"id": "community", "route": "/teacher/community", "tour": None}
+    assert ask("갤러리 어디서 봐?", T1).json()["go"] == {"id": "community", "route": "/community", "tour": None}  # 1212-menu1: 교사는 더보기 › 모두의 작품
     assert ask("갤러리 어디서 봐?", A).json()["go"]["route"] == "/community"
     assert ask("관리자 화면 어디야?").json()["go"] is None  # 교육생 지도에 없는 화면
     assert "- members:" not in tutor.app_map.map_text("student") and "- members:" in tutor.app_map.map_text("admin")
+    # 메뉴 재정리 (1212-menu1): 새 탭 화면과 [안내 보기]는 그 역할 것만
+    gf = tutor.app_map.go_for
+    assert gf("teacher", "records") == {"id": "records", "route": "/my-records", "tour": "teacher.records"}
+    assert gf("teacher", "theory") == {"id": "theory", "route": "/teacher/theory", "tour": "teacher.theory"}
+    assert gf("teacher", "teacher_more")["route"] == "/teacher/more" and gf("student", "teacher_more") is None
+    assert gf("admin", "admin_ops") == {"id": "admin_ops", "route": "/admin/ops", "tour": "admin.ops"}
+    assert gf("staff", "safety_course")["tour"] is None and gf("teacher", "safety_course")["tour"] == "teacher.safety"
+    assert gf("admin", "analyze_time")["route"] == "/manage/analyze-time"
 
     bid = c.post("/admin/textbooks/upload", files={"file": ("b.pdf", book_pdf(), "application/pdf")}, headers=A).json()["id"]
     toc = [{"title": "Part 1", "page": 4, "chapters": [{"title": "Chapter 1 Basics", "page": 4, "sections": []},
