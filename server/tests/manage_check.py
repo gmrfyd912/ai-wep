@@ -81,7 +81,7 @@ def main():
         assert c.get("/manage/settings/signup", headers=h).status_code == 403
     # 행정 관리자에게 권한 부여 (시스템관리자만)
     r = c.patch(f"/manage/members/{st}", headers=A, json={"permissions": {"manage_courses": True, "manage_members": True}})
-    assert r.json()["permissions"] == {"manage_courses": True, "manage_members": True}
+    assert r.json()["permissions"] == {"manage_courses": True, "manage_members": True, "manage_feedback": False}
     assert c.get("/me", headers=ST).status_code == 401  # 권한이 바뀌면 다시 로그인
     ST = relogin("st")
     assert c.get("/me", headers=ST).json()["permissions"]["manage_members"] is True

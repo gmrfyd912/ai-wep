@@ -20,10 +20,13 @@ router = APIRouter()
 KST = timezone(timedelta(hours=9))
 EXPO_URL = "https://exp.host/--/api/v2/push/send"
 KINDS = ("live_ox", "daily", "launch", "lesson_summary", "lesson_note", "purge_soon", "photo_done", "attend", "cert", "safety_open", "safety_close", "safety_handover", "safety_ppe",
-         "notice", "notice_important", "notice_remind", "schedule_eve", "schedule_am", "cost_budget", "cost_spike", "cost_month")
+         "notice", "notice_important", "notice_remind", "schedule_eve", "schedule_am", "cost_budget", "cost_spike", "cost_month",
+         "feedback_new", "feedback_fixed", "feedback_answer", "feedback_status", "feedback_week")
 SAME_SETTING = {"lesson_note": "lesson_summary", "notice_important": "notice", "notice_remind": "notice",
-                "schedule_eve": "schedule", "schedule_am": "schedule"}   # 보충 설명 알림은 수업 요약 알림 설정을 따른다
-DEFAULT = {"live_ox": True, "daily": False, "launch": True, "lesson_summary": True, "photo_done": True, "attend": True, "cert": True, "safety_open": True, "safety_close": True, "safety_handover": True, "safety_ppe": True, "notice": True, "schedule": True, "daily_time": "08:50"}  # 시각은 예시. 매일 문제 알림은 기본 꺼짐(박사 확인 전)
+                "schedule_eve": "schedule", "schedule_am": "schedule",
+                "feedback_new": "feedback", "feedback_fixed": "feedback", "feedback_answer": "feedback",
+                "feedback_status": "feedback", "feedback_week": "feedback"}   # 보충 설명 알림은 수업 요약 알림 설정을 따른다
+DEFAULT = {"live_ox": True, "daily": False, "launch": True, "lesson_summary": True, "photo_done": True, "attend": True, "cert": True, "safety_open": True, "safety_close": True, "safety_handover": True, "safety_ppe": True, "notice": True, "schedule": True, "feedback": True, "daily_time": "08:50"}  # 시각은 예시. 매일 문제 알림은 기본 꺼짐(박사 확인 전)
 LANGS = ("ko", "en", "vi", "th", "fil", "uz", "id", "es")
 
 # 알림 문구 (8개 언어). {name} = 친구 이름
@@ -59,6 +62,57 @@ TEXT = {
         "uz": ("Xarajat keskin oshdi", "Bugungi xarajat odatdagidan taxminan {name} baravar ko'p. Xarajatlar ekranini tekshiring."),
         "id": ("Biaya melonjak hari ini", "Biaya hari ini sekitar {name}x dari biasanya. Periksa layar Biaya."),
         "es": ("El costo subió de golpe", "El costo de hoy es unas {name} veces lo habitual. Revisa la pantalla de Costos."),
+    },
+    # 문의하기 (feedback.py): {name} = 그 사람 언어로 번역된 글 제목 (언어별 dict) / 주간 요약 글
+    "feedback_new": {
+        "ko": ("새 문의가 왔어요", "{name}"),
+        "en": ("New feedback post", "{name}"),
+        "vi": ("Có góp ý mới", "{name}"),
+        "th": ("มีเรื่องแจ้งใหม่", "{name}"),
+        "fil": ("May bagong ulat", "{name}"),
+        "uz": ("Yangi murojaat", "{name}"),
+        "id": ("Ada laporan baru", "{name}"),
+        "es": ("Nueva consulta", "{name}"),
+    },
+    "feedback_fixed": {
+        "ko": ("고쳐졌어요", "'{name}' 문제가 고쳐졌어요. 눌러서 확인해 주세요."),
+        "en": ("It's fixed", "'{name}' has been fixed. Tap to see."),
+        "vi": ("Đã sửa xong", "Vấn đề '{name}' đã được sửa. Nhấn để xem."),
+        "th": ("แก้ไขแล้ว", "ปัญหา '{name}' แก้ไขแล้ว แตะเพื่อดู"),
+        "fil": ("Naayos na", "Naayos na ang '{name}'. I-tap para makita."),
+        "uz": ("Tuzatildi", "'{name}' muammosi tuzatildi. Ko'rish uchun bosing."),
+        "id": ("Sudah diperbaiki", "Masalah '{name}' sudah diperbaiki. Ketuk untuk melihat."),
+        "es": ("Ya está arreglado", "Se arregló '{name}'. Toca para verlo."),
+    },
+    "feedback_answer": {
+        "ko": ("문의에 답이 달렸어요", "'{name}' 글에 답이 달렸어요."),
+        "en": ("Your post got a reply", "There's a reply on '{name}'."),
+        "vi": ("Có câu trả lời", "Bài '{name}' đã có câu trả lời."),
+        "th": ("มีคำตอบแล้ว", "เรื่อง '{name}' มีคำตอบแล้ว"),
+        "fil": ("May sagot na", "May sagot na sa '{name}'."),
+        "uz": ("Javob keldi", "'{name}' xabariga javob yozildi."),
+        "id": ("Ada balasan", "Ada balasan untuk '{name}'."),
+        "es": ("Hay una respuesta", "Respondieron a '{name}'."),
+    },
+    "feedback_status": {
+        "ko": ("문의 상태가 바뀌었어요", "'{name}' 글의 상태가 바뀌었어요."),
+        "en": ("Status changed", "The status of '{name}' changed."),
+        "vi": ("Trạng thái đã đổi", "Trạng thái của '{name}' đã thay đổi."),
+        "th": ("สถานะเปลี่ยนแล้ว", "สถานะของ '{name}' เปลี่ยนแล้ว"),
+        "fil": ("Nagbago ang status", "Nagbago ang status ng '{name}'."),
+        "uz": ("Holat o'zgardi", "'{name}' holati o'zgardi."),
+        "id": ("Status berubah", "Status '{name}' berubah."),
+        "es": ("Cambió el estado", "Cambió el estado de '{name}'."),
+    },
+    "feedback_week": {
+        "ko": ("지난주 문의 요약", "{name}"),
+        "en": ("Last week's feedback", "{name}"),
+        "vi": ("Tóm tắt góp ý tuần trước", "{name}"),
+        "th": ("สรุปเรื่องแจ้งสัปดาห์ที่แล้ว", "{name}"),
+        "fil": ("Buod ng mga ulat noong nakaraang linggo", "{name}"),
+        "uz": ("O'tgan hafta murojaatlari", "{name}"),
+        "id": ("Ringkasan laporan minggu lalu", "{name}"),
+        "es": ("Resumen de la semana pasada", "{name}"),
     },
     # 공지·일정 게시판 (새 기능 8번): {name} = 그 사람 언어로 번역된 공지 제목 / 일정 한 줄 (언어별 dict 로 넘김)
     "notice": {
