@@ -1,0 +1,98 @@
+# 사진 분석 시험 (박사 승인 2026-12-12): 시험 사진 21장 + 캘리퍼스 실측값으로 앱 분석 엔진의 비드 폭 정확도를 잰다.
+# 사진·실측값은 공개 저장소에 없다 → 박사 구글 드라이브 "AI-WEP-시험사진/<묶음>/"에서 실행 때 받는다.
+# 결과표·확인 그림은 드라이브 "AI-WEP-시험사진/결과/<날짜>_<묶음>/"에, 숫자 요약은 이 실행의 Summary에.
+# 필요한 비밀 값: ROBOFLOW_API_KEY, RCLONE_CONF (백업과 같은 것)
+# 지금 해 보기: Actions › 사진 분석 시험 › Run workflow (할 일 = 시험).
+# ⚠ 공개 저장소라 실행 기록은 누구나 볼 수 있다. 스크립트는 숫자만 찍는다.
+name: 사진 분석 시험
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: "시험(run) / 처음 한 번: 사진 받을 준비(prepare)·사진 넣기(load)"
+        type: choice
+        options: [run, prepare, load]
+        default: run
+      kit:
+        description: "사진 묶음"
+        type: choice
+        options: ["평판"]
+        default: "평판"
+      model:
+        description: "AI 모델 (비우면 앱과 같은 모델. 새 모델 비교 예: ai_welding_inspection/5)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: photo-test
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: 할 일 정하기
+        id: m
+        run: |
+          echo "what=${{ inputs.what }}" >> "$GITHUB_OUTPUT"
+          echo "kit=${{ inputs.kit }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 준비 (분석 엔진·rclone)
+        run: |
+          pip install -q "numpy>=1.26" "opencv-contrib-python-headless>=4.9" "requests>=2.31"
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y -q rclone > /dev/null
+      - name: 구글 드라이브 연결 설정
+        env:
+          RCLONE_CONF: ${{ secrets.RCLONE_CONF }}
+        run: |
+          printf '%s\n' "$RCLONE_CONF" > "$RUNNER_TEMP/rclone.conf"
+          chmod 600 "$RUNNER_TEMP/rclone.conf"
+
+      - name: 사진 받을 준비 (처음 한 번)
+        if: steps.m.outputs.what == 'prepare'
+        env:
+          RCLONE_CONFIG_PATH: ${{ runner.temp }}/rclone.conf
+        run: python tools/photo-test/kit.py prepare
+
+      - name: 사진 넣기 (처음 한 번)
+        if: steps.m.outputs.what == 'load'
+        env:
+          RCLONE_CONFIG_PATH: ${{ runner.temp }}/rclone.conf
+          KIT: ${{ steps.m.outputs.kit }}
+        run: |
+          git fetch -q --depth 1 origin photo-kit-upload
+          mkdir -p "$RUNNER_TEMP/enc"
+          git show FETCH_HEAD:kit.zip.enc > "$RUNNER_TEMP/enc/kit.zip.enc"
+          git show FETCH_HEAD:kit.key.enc > "$RUNNER_TEMP/enc/kit.key.enc"
+          python tools/photo-test/kit.py load "$RUNNER_TEMP/enc"
+          rm -rf "$RUNNER_TEMP/enc"
+
+      - name: 시험
+        if: steps.m.outputs.what == 'run'
+        env:
+          RCLONE_CONFIG_PATH: ${{ runner.temp }}/rclone.conf
+          ROBOFLOW_API_KEY: ${{ secrets.ROBOFLOW_API_KEY }}
+          KIT: ${{ steps.m.outputs.kit }}
+          MODEL: ${{ inputs.model }}
+        run: |
+          RC="rclone --config $RCLONE_CONFIG_PATH"
+          STAMP=$(TZ=Asia/Seoul date +%Y-%m-%d_%H%M)
+          $RC copy "gdrive:AI-WEP-시험사진/$KIT" "$RUNNER_TEMP/kit"
+          cd server
+          python ../tools/photo-test/photo_test.py --kit "$RUNNER_TEMP/kit" --kit-name "$KIT" \
+            --out "$RUNNER_TEMP/out" --model "$MODEL"
+          $RC copy "$RUNNER_TEMP/out" "gdrive:AI-WEP-시험사진/결과/${STAMP}_$KIT"
+          echo "결과 폴더: 구글 드라이브 AI-WEP-시험사진/결과/${STAMP}_$KIT"
+
+      - name: 연결 설정·사진 지우기
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/rclone.conf" "$RUNNER_TEMP/kit" "$RUNNER_TEMP/out"
