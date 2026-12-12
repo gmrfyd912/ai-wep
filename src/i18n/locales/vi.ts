@@ -3246,6 +3246,7 @@ const vi: Translation = {
   ls_err_lesson_no_key: "Máy chủ chưa có khóa chép lời. Hãy báo quản trị viên.",
   ls_err_lesson_stt_down: "Không kết nối được dịch vụ chép lời. Thử lại sau ít phút.",
   ls_err_lesson_stt_balance: "Dịch vụ chép lời đã hết tiền nạp. Hãy báo quản trị viên.",
+  ls_err_lesson_stt_auth: "Lỗi kết nối dịch vụ chép lời (không xác thực được khóa). Hãy báo quản trị viên.",
   ls_err_lesson_off: "Quản trị viên đã tắt nghe giảng.",
   ls_err_lesson_month_limit: "Lớp này đã dùng hết thời gian nghe giảng của tháng. Đã lưu đến đây.",
   ls_err_lesson_busy: "Giáo viên khác đang nghe buổi học của lớp này.",

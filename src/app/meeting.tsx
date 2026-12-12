@@ -20,6 +20,7 @@ const ERR: Record<string, string> = {
   lesson_no_key: "ls_err_lesson_no_key",
   lesson_stt_down: "ls_err_lesson_stt_down",
   lesson_stt_balance: "ls_err_lesson_stt_balance",
+  lesson_stt_auth: "ls_err_lesson_stt_auth",
   lesson_ended: "ls_err_lesson_ended",
   mic: "ls_err_mic",
   meeting_off: "mt_err_meeting_off",

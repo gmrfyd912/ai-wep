@@ -3246,6 +3246,7 @@ const fil: Translation = {
   ls_err_lesson_no_key: "Walang transcription key ang server. Pakisabi sa admin.",
   ls_err_lesson_stt_down: "Hindi makakonekta sa transcription service. Subukan muli maya-maya.",
   ls_err_lesson_stt_balance: "Ubos na ang balanse ng transcription service. Pakisabi sa admin.",
+  ls_err_lesson_stt_auth: "Error sa koneksyon ng transcription service (hindi pumasa ang pagsusuri ng key). Pakisabi sa admin.",
   ls_err_lesson_off: "Pinatay ng admin ang pakikinig sa klase.",
   ls_err_lesson_month_limit: "Naubos na ng klaseng ito ang oras ng pakikinig ngayong buwan. Na-save hanggang dito.",
   ls_err_lesson_busy: "May ibang gurong nakikinig sa klaseng ito.",

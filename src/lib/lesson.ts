@@ -187,6 +187,22 @@ function extraClose(x: TrSock) {
   }
 }
 
+/** 받아쓰기 서비스에 연결 (Soniox 2027-01-15 변경 방식): 임시 열쇠는 연결을 열 때 보내고, 첫 메시지에서는 뺀다.
+ * snx_temp_ 로 시작하는 열쇠는 protocols 목록으로, 그 밖의(옛 모양) 열쇠는 Authorization 머리글로 보낸다. */
+function sttOpen(stt: LessonStt): { sock: WebSocket; config: Record<string, unknown> } {
+  const { api_key, ...config } = stt.config;
+  const key = stt.key || (typeof api_key === "string" ? api_key : "");
+  const RNWebSocket = WebSocket as unknown as new (url: string, protocols?: string[] | null, options?: { headers: Record<string, string> } | null) => WebSocket;
+  const sock = key.startsWith("snx_temp_")
+    ? new WebSocket(stt.url, ["soniox-api-key", key])
+    : new RNWebSocket(stt.url, null, { headers: { Authorization: `Bearer ${key}` } });
+  return { sock, config };
+}
+
+/** 받아쓰기 서비스가 보낸 오류가 "열쇠·연결 방식" 오류인가 (다시 이어 봐야 소용없다) */
+const authError = (m: { error_code?: number; error_message?: string }) =>
+  m.error_code === 401 || m.error_code === 403 || /unauthenticated|api key/i.test(m.error_message ?? "");
+
 function extraOpen(x: TrSock) {
   const id = state.lesson?.id;
   if (!id || x.sock || x.timer) return;
@@ -202,19 +218,20 @@ function extraOpen(x: TrSock) {
   getLessonKey(id, lang, x.lang)
     .then((r) => {
       if (!extras.includes(x) || x.sock || state.lesson?.id !== id) return;
-      const sock = new WebSocket(r.stt.url);
+      const { sock, config } = sttOpen(r.stt);
       sock.binaryType = "arraybuffer";
       x.sock = sock;
       sock.onopen = () => {
         if (x.sock !== sock) return;
         // 번역만 쓰므로 말한 사람 나누기는 끈다
-        sock.send(JSON.stringify({ ...r.stt.config, sample_rate: rate, enable_speaker_diarization: false }));
+        sock.send(JSON.stringify({ ...config, sample_rate: rate, enable_speaker_diarization: false }));
         x.open = true;
       };
       sock.onmessage = (e) => {
         if (x.sock !== sock) return;
         try {
-          const m = JSON.parse(String(e.data)) as { tokens?: Token[] };
+          const m = JSON.parse(String(e.data)) as { tokens?: Token[]; error_code?: number; error_message?: string };
+          if (authError(m)) return void fail("lesson_stt_auth");
           onTrTokens(x.lang, (m.tokens ?? []).filter((tk) => tk.translation_status === "translation"));
         } catch {
           // 무시
@@ -626,6 +643,7 @@ function onMessage(raw: unknown) {
   }
   if (m.error_code) {
     if (m.error_code === 402 || /balance/i.test(m.error_message ?? "")) void fail("lesson_stt_balance");
+    else if (authError(m)) void fail("lesson_stt_auth"); // 다시 이어 봐야 같은 오류라 멈추고 알린다
     return;
   }
   retry = 0;
@@ -655,13 +673,13 @@ function onMessage(raw: unknown) {
 
 function connect(stt: LessonStt) {
   closeWs();
-  const sock = new WebSocket(stt.url);
+  const { sock, config } = sttOpen(stt);
   sock.binaryType = "arraybuffer";
   ws = sock;
   wsOpen = false;
   sock.onopen = () => {
     if (ws !== sock) return;
-    sock.send(JSON.stringify({ ...stt.config, sample_rate: rate }));
+    sock.send(JSON.stringify({ ...config, sample_rate: rate }));
     wsOpen = true;
     lastMsgAt = Date.now();
     for (const p of pending) sock.send(p.buffer as ArrayBuffer);
@@ -726,7 +744,7 @@ function reconnect() {
       connect(r.stt);
     } catch (e) {
       const code = e instanceof NetworkError ? e.detail?.code : undefined;
-      if (code === "lesson_ended" || code === "lesson_stt_balance" || code === "lesson_no_key") return void fail(code);
+      if (code === "lesson_ended" || code === "lesson_stt_balance" || code === "lesson_no_key" || code === "lesson_stt_auth") return void fail(code);
       reconnect();
     }
   }, wait);

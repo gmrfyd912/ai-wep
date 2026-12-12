@@ -3259,6 +3259,7 @@ const ko = {
   ls_err_lesson_no_key: "서버에 받아쓰기 키가 없어요. 관리자에게 알려 주세요.",
   ls_err_lesson_stt_down: "받아쓰기 서비스에 연결하지 못했어요. 잠시 뒤 다시 해 보세요.",
   ls_err_lesson_stt_balance: "받아쓰기 서비스 충전 금액이 다 떨어졌어요. 관리자에게 알려 주세요.",
+  ls_err_lesson_stt_auth: "받아쓰기 서비스 연결 오류예요(열쇠 확인 실패). 관리자에게 알려 주세요.",
   ls_err_lesson_off: "관리자가 수업 듣기를 꺼 두었어요.",
   ls_err_lesson_month_limit: "이 반의 이번 달 수업 듣기 시간을 다 썼어요. 받은 데까지 저장했어요.",
   ls_err_lesson_busy: "다른 교사가 이 반 수업을 듣고 있어요.",

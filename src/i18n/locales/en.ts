@@ -3246,6 +3246,7 @@ const en: Translation = {
   ls_err_lesson_no_key: "The server has no transcription key. Please tell the admin.",
   ls_err_lesson_stt_down: "Could not connect to the transcription service. Try again shortly.",
   ls_err_lesson_stt_balance: "The transcription service balance has run out. Please tell the admin.",
+  ls_err_lesson_stt_auth: "Transcription service connection error (key check failed). Please tell the admin.",
   ls_err_lesson_off: "The admin has turned class listening off.",
   ls_err_lesson_month_limit: "This class has used all its listening time for the month. Saved up to this point.",
   ls_err_lesson_busy: "Another teacher is listening to this class.",

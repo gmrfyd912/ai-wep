@@ -3246,6 +3246,7 @@ const es: Translation = {
   ls_err_lesson_no_key: "El servidor no tiene clave de transcripción. Avisa al administrador.",
   ls_err_lesson_stt_down: "No se pudo conectar con el servicio de transcripción. Inténtalo en un momento.",
   ls_err_lesson_stt_balance: "Se agotó el saldo del servicio de transcripción. Avisa al administrador.",
+  ls_err_lesson_stt_auth: "Error de conexión con el servicio de transcripción (falló la verificación de la clave). Avisa al administrador.",
   ls_err_lesson_off: "El administrador desactivó la escucha de clase.",
   ls_err_lesson_month_limit: "Esta clase ya usó todo su tiempo de escucha del mes. Guardado hasta aquí.",
   ls_err_lesson_busy: "Otro profesor está escuchando esta clase.",

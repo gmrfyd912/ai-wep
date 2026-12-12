@@ -3246,6 +3246,7 @@ const id: Translation = {
   ls_err_lesson_no_key: "Server tidak punya kunci transkripsi. Beri tahu admin.",
   ls_err_lesson_stt_down: "Tidak bisa terhubung ke layanan transkripsi. Coba lagi sebentar.",
   ls_err_lesson_stt_balance: "Saldo layanan transkripsi habis. Beri tahu admin.",
+  ls_err_lesson_stt_auth: "Kesalahan koneksi layanan transkripsi (pemeriksaan kunci gagal). Beri tahu admin.",
   ls_err_lesson_off: "Admin mematikan fitur mendengarkan kelas.",
   ls_err_lesson_month_limit: "Kelas ini sudah memakai habis waktu mendengarkan bulan ini. Tersimpan sampai di sini.",
   ls_err_lesson_busy: "Guru lain sedang mendengarkan kelas ini.",

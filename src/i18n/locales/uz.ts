@@ -3246,6 +3246,7 @@ const uz: Translation = {
   ls_err_lesson_no_key: "Serverda nutqni matnga aylantirish kaliti yo'q. Administratorga ayting.",
   ls_err_lesson_stt_down: "Nutqni matnga aylantirish xizmatiga ulanib bo'lmadi. Birozdan keyin urinib ko'ring.",
   ls_err_lesson_stt_balance: "Nutqni matnga aylantirish xizmatida mablag' tugadi. Administratorga ayting.",
+  ls_err_lesson_stt_auth: "Nutqni matnga aylantirish xizmatiga ulanishda xato (kalit tekshiruvi o'tmadi). Administratorga ayting.",
   ls_err_lesson_off: "Administrator darsni tinglashni o'chirib qo'ygan.",
   ls_err_lesson_month_limit: "Bu guruh shu oydagi tinglash vaqtini tugatdi. Shu yergacha saqlandi.",
   ls_err_lesson_busy: "Boshqa o'qituvchi bu guruh darsini tinglamoqda.",

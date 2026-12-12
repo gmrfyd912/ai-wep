@@ -16,7 +16,7 @@ import { Spot } from "@/components/Guide";
 import { useRoleGuide } from "@/lib/guide";
 
 const NOTICE_KEY = "aiwep.lessonNotice";
-const ERR = ["lesson_no_key", "lesson_stt_down", "lesson_stt_balance", "lesson_off", "lesson_month_limit", "lesson_busy", "lesson_ended", "mic", "lesson_ox_short", "live_no_students", "lesson_ai_failed"] as const;
+const ERR = ["lesson_no_key", "lesson_stt_down", "lesson_stt_balance", "lesson_stt_auth", "lesson_off", "lesson_month_limit", "lesson_busy", "lesson_ended", "mic", "lesson_ox_short", "live_no_students", "lesson_ai_failed"] as const;
 
 export const clock = (s: number) => {
   const h = Math.floor(s / 3600);
