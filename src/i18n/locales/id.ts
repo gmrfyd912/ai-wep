@@ -3250,6 +3250,7 @@ const id: Translation = {
   ls_batteryTip: "Agar tetap mendengar saat layar mati, atur penggunaan baterai aplikasi ini ke \"Tidak dibatasi\". Ketuk [Buka pengaturan baterai], lalu Baterai › Tidak dibatasi.",
   ls_batteryOpen: "Buka pengaturan baterai",
   ls_batteryLater: "Jangan tampilkan lagi",
+  ls_diag: "Angka pemeriksaan (saat layar mati · dihapus setelah diperbaiki)\nMati {{n}} kali, {{off}} dtk\nSuara mikrofon {{mic}} dtk (kosong {{zero}} dtk, terkeras {{peak}})\nDikirim ke transkripsi {{sent}} dtk, ditahan {{wait}} dtk\nBalasan {{msgs}}, huruf {{chars}}\nKoneksi putus {{drops}}, dengar terus dimatikan {{flips}}",
   ls_err_lesson_off: "Admin mematikan fitur mendengarkan kelas.",
   ls_err_lesson_month_limit: "Kelas ini sudah memakai habis waktu mendengarkan bulan ini. Tersimpan sampai di sini.",
   ls_err_lesson_busy: "Guru lain sedang mendengarkan kelas ini.",

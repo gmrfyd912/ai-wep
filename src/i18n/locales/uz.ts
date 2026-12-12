@@ -3250,6 +3250,7 @@ const uz: Translation = {
   ls_batteryTip: "Ekran o'chganda ham tinglashda davom etish uchun bu ilovaning batareya sarfini \"Cheklanmagan\" qilib qo'ying. [Batareya sozlamalarini ochish] tugmasini bosing, so'ng Batareya › Cheklanmagan.",
   ls_batteryOpen: "Batareya sozlamalarini ochish",
   ls_batteryLater: "Boshqa ko'rsatmaslik",
+  ls_diag: "Tekshiruv raqamlari (ekran o'chiq paytda · tuzatilgach olib tashlanadi)\nO'chdi {{n}} marta, {{off}} s\nMikrofon ovozi {{mic}} s (bo'sh {{zero}} s, eng baland {{peak}})\nYozib olishga yuborildi {{sent}} s, kutishda {{wait}} s\nJavoblar {{msgs}}, harflar {{chars}}\nUlanish uzildi {{drops}}, doimiy tinglash o'chdi {{flips}}",
   ls_err_lesson_off: "Administrator darsni tinglashni o'chirib qo'ygan.",
   ls_err_lesson_month_limit: "Bu guruh shu oydagi tinglash vaqtini tugatdi. Shu yergacha saqlandi.",
   ls_err_lesson_busy: "Boshqa o'qituvchi bu guruh darsini tinglamoqda.",

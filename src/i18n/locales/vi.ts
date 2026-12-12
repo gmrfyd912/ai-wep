@@ -3250,6 +3250,7 @@ const vi: Translation = {
   ls_batteryTip: "Để vẫn nghe khi tắt màn hình, hãy đặt mức dùng pin của ứng dụng này là \"Không hạn chế\". Nhấn [Mở cài đặt pin], rồi chọn Pin › Không hạn chế.",
   ls_batteryOpen: "Mở cài đặt pin",
   ls_batteryLater: "Không hiện lại",
+  ls_diag: "Số kiểm tra (khi màn hình tắt · sẽ bỏ khi sửa xong)\nTắt {{n}} lần, {{off}} giây\nÂm thanh micro {{mic}} giây (rỗng {{zero}} giây, to nhất {{peak}})\nĐã gửi đi chép lời {{sent}} giây, giữ lại {{wait}} giây\nPhản hồi {{msgs}} lần, {{chars}} chữ\nMất kết nối {{drops}} lần, tắt nghe liên tục {{flips}} lần",
   ls_err_lesson_off: "Quản trị viên đã tắt nghe giảng.",
   ls_err_lesson_month_limit: "Lớp này đã dùng hết thời gian nghe giảng của tháng. Đã lưu đến đây.",
   ls_err_lesson_busy: "Giáo viên khác đang nghe buổi học của lớp này.",

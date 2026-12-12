@@ -10,6 +10,7 @@
  * 임시 녹음을 끄고 "화면을 켜 두기" 방식으로 바꾼다.
  */
 import * as Speech from "expo-speech";
+import { AppState } from "react-native";
 import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 
@@ -63,6 +64,23 @@ export type LessonState = {
   oxCount: number;
   /** 교실 화면 자막: 코드, 자막 화면이 열려 있는가, 실시간 번역 중인 언어 (null = 자막을 안 씀) */
   caption: { code: string; watching: boolean; rt: string[]; phones: number } | null;
+  /** 점검 숫자 (잠깐 넣음): 화면이 꺼진 동안 어디서 끊기는지 재려고. 화면이 다시 켜지면 채운다. */
+  diag: Diag | null;
+};
+
+/** 화면이 꺼진 동안(앱이 뒤로 간 동안) 모은 숫자. 초 단위는 소리 길이. */
+export type Diag = {
+  n: number; // 화면이 꺼진 횟수
+  offS: number; // 꺼져 있던 시간
+  micS: number; // 마이크에서 들어온 소리
+  zeroS: number; // 그중 완전히 빈 소리 (휴대폰이 마이크를 막으면 0만 온다)
+  peak: number; // 가장 큰 소리 0~100
+  sentS: number; // 받아쓰기 서비스로 보낸 소리
+  waitS: number; // 연결이 없어 쌓아 둔 소리
+  msgs: number; // 받아쓰기 서비스에서 온 답 수
+  chars: number; // 그 답에 들어 있던 확정 글자 수
+  drops: number; // 연결이 끊긴 횟수
+  flips: number; // "화면을 꺼도 계속 듣기"가 꺼진 횟수
 };
 
 type Stream = {
@@ -90,7 +108,7 @@ const QUIET_MS = 20000; // 소리를 보내는데 이만큼 답이 없으면 다
 const ZERO_MS = 5000; // 이만큼 0만 들어오면 마이크가 막힌 것
 const HOLD_FILE = "lesson-hold";
 
-let state: LessonState = { status: "idle", mode: "lesson", lesson: null, lines: [], partial: "", seconds: 0, error: null, bg: "off", unsent: 0, level: 0, cmd: null, ox: "", oxText: "", oxCount: 0, caption: null };
+let state: LessonState = { status: "idle", mode: "lesson", lesson: null, lines: [], partial: "", seconds: 0, error: null, bg: "off", unsent: 0, level: 0, cmd: null, ox: "", oxText: "", oxCount: 0, caption: null, diag: null };
 const subs = new Set<() => void>();
 const set = (p: Partial<LessonState>) => {
   state = { ...state, ...p };
@@ -145,6 +163,25 @@ let uploading = false;
 let awake = false;
 let peak = 0;
 let levelAt = 0;
+// ---- 점검 숫자 ----
+const diagZero = (): Diag => ({ n: 0, offS: 0, micS: 0, zeroS: 0, peak: 0, sentS: 0, waitS: 0, msgs: 0, chars: 0, drops: 0, flips: 0 });
+let diag = diagZero();
+let diagSince = 0; // 0 이 아니면 지금 화면이 꺼져(앱이 뒤에) 있다
+const diagRound = (d: Diag): Diag => ({ ...d, offS: Math.round(d.offS), micS: Math.round(d.micS), zeroS: Math.round(d.zeroS), sentS: Math.round(d.sentS), waitS: Math.round(d.waitS) });
+AppState.addEventListener("change", (s) => {
+  if (state.status === "idle") return;
+  const now = Date.now();
+  if (s !== "active") {
+    if (!diagSince) {
+      diagSince = now;
+      diag.n += 1;
+    }
+  } else if (diagSince) {
+    diag.offS += (now - diagSince) / 1000;
+    diagSince = 0;
+    set({ diag: diagRound(diag) });
+  }
+});
 
 // ---- 교실 화면 자막 ----
 // 새로 굳은 글(add)과 말하는 중인 글(partial)을 1초쯤마다 서버로 보낸다. 자막 화면이 고른 언어마다 실시간 번역 연결을 연다:
@@ -457,6 +494,11 @@ function onBuffer(b: { data: ArrayBuffer }) {
     }
   }
   const now = Date.now();
+  if (diagSince) {
+    const sec = u8.length / (rate * 2);
+    diag.micS += sec;
+    if (!sound) diag.zeroS += sec;
+  }
   // 소리 크기: 16비트 표본을 띄엄띄엄 읽어 가장 큰 값 → 1초에 4번 화면에 알림
   for (let i = 0; i + 1 < u8.length; i += 32) {
     const v = Math.abs(((u8[i] | (u8[i + 1] << 8)) << 16) >> 16);
@@ -465,6 +507,7 @@ function onBuffer(b: { data: ArrayBuffer }) {
   if (now - levelAt > 250) {
     const db = 20 * Math.log10(Math.max(peak, 1) / 32768); // 조용한 교실 -55 쯤, 가까이서 말하면 -10 쯤
     const level = Math.max(0, Math.min(1, (db + 55) / 45));
+    if (diagSince) diag.peak = Math.max(diag.peak, Math.round(level * 100));
     peak = 0;
     levelAt = now;
     if (Math.abs(level - state.level) > 0.02) set({ level });
@@ -473,6 +516,7 @@ function onBuffer(b: { data: ArrayBuffer }) {
   if (sound) lastSoundAt = now;
   else if (recorder && lastSoundAt && now - lastSoundAt > ZERO_MS) {
     lastSoundAt = now;
+    if (diagSince) diag.flips += 1;
     void holdOff();
   }
   chunk.push(u8);
@@ -494,15 +538,18 @@ function onBuffer(b: { data: ArrayBuffer }) {
       // 닫히는 중: 닫힘 신호가 와서 다시 연다
     }
   }
+  const outS = out.length / (rate * 2);
   if (ws && wsOpen) {
     try {
       ws.send(out.buffer as ArrayBuffer);
+      if (diagSince) diag.sentS += outS;
     } catch {
       // 끊기는 중: 닫힘 신호가 와서 다시 연결한다
     }
   } else {
     pending.push(out);
     pendingBytes += out.length;
+    if (diagSince) diag.waitS += outS;
     while (pendingBytes > rate * 2 * 10 && pending.length) pendingBytes -= pending.shift()!.length;
   }
 }
@@ -666,6 +713,10 @@ function onMessage(raw: unknown) {
     return;
   }
   retry = 0;
+  if (diagSince) {
+    diag.msgs += 1;
+    for (const tk of m.tokens ?? []) if (tk.is_final && tk.translation_status !== "translation" && !/^<[a-z_]+>$/.test(tk.text ?? "")) diag.chars += (tk.text ?? "").trim().length;
+  }
   let live = "";
   const trs = (m.tokens ?? []).filter((tk) => tk.translation_status === "translation");
   if (mainTr && (trs.length || capTr[mainTr]?.partial)) onTrTokens(mainTr, trs);
@@ -711,6 +762,7 @@ function connect(stt: LessonStt) {
     if (ws !== sock) return;
     ws = null;
     wsOpen = false;
+    if (diagSince) diag.drops += 1;
     flush();
     set({ partial: "", lines: state.lines, unsent: nextSeq - sentUpTo });
     if (state.status === "live" || state.status === "reconnecting" || state.status === "starting") reconnect();
@@ -922,7 +974,9 @@ function begin(lesson: Lesson, stt: LessonStt) {
   liveSince = 0;
   retry = 0;
   cur = { text: "", speaker: "", at: 0, low: [] };
-  set({ lesson, lines: [], partial: "", seconds: lesson.seconds, error: null, unsent: 0 });
+  diag = diagZero();
+  diagSince = 0;
+  set({ lesson, lines: [], partial: "", seconds: lesson.seconds, error: null, unsent: 0, diag: null });
   countOn();
   timersOn();
   connect(stt);

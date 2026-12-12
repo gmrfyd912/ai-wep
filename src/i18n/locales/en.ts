@@ -3250,6 +3250,7 @@ const en: Translation = {
   ls_batteryTip: "To keep listening when the screen is off, set this app's battery use to \"Unrestricted\". Tap [Open battery settings], then Battery › Unrestricted.",
   ls_batteryOpen: "Open battery settings",
   ls_batteryLater: "Don't show again",
+  ls_diag: "Check numbers (while the screen was off · removed once fixed)\nOff {{n}} times, {{off}}s\nMic sound {{mic}}s (empty {{zero}}s, loudest {{peak}})\nSent to transcription {{sent}}s, held {{wait}}s\nReplies {{msgs}}, letters {{chars}}\nConnection drops {{drops}}, keep-listening turned off {{flips}}",
   ls_err_lesson_off: "The admin has turned class listening off.",
   ls_err_lesson_month_limit: "This class has used all its listening time for the month. Saved up to this point.",
   ls_err_lesson_busy: "Another teacher is listening to this class.",

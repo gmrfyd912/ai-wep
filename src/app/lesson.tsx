@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 
 import { LessonReportCard } from "@/components/LessonReportCard";
 import { BatteryTip } from "@/components/BatteryTip";
+import { DiagCard } from "@/components/DiagCard";
 import { VOICE } from "@/components/StudyBuddy";
 import { AppButton, Body, Card, Chips, ErrorRetry, ListRow, LoadingView, Screen, SectionTitle } from "@/components/ui";
 import { LANGUAGES } from "@/i18n";
@@ -201,6 +202,7 @@ export default function LessonScreen() {
             {st.unsent > 20 ? <Text style={[styles.meta, { color: colors.warning }]}>{t("ls_unsent", { n: st.unsent })}</Text> : null}
           </Card>
           <BatteryTip />
+          <DiagCard d={st.diag} />
           {st.caption ? (
             <Card style={styles.card}>
               <View style={styles.row}>

@@ -3250,6 +3250,7 @@ const fil: Translation = {
   ls_batteryTip: "Para patuloy na makinig kahit patay ang screen, itakda ang paggamit ng baterya ng app na ito sa \"Unrestricted\". I-tap ang [Buksan ang battery settings], tapos Battery › Unrestricted.",
   ls_batteryOpen: "Buksan ang battery settings",
   ls_batteryLater: "Huwag nang ipakita",
+  ls_diag: "Mga numerong pansuri (habang patay ang screen · aalisin kapag naayos)\nNamatay {{n}} beses, {{off}} seg\nTunog ng mikropono {{mic}} seg (walang laman {{zero}} seg, pinakamalakas {{peak}})\nIpinadala sa transcription {{sent}} seg, nakahintay {{wait}} seg\nMga sagot {{msgs}}, mga titik {{chars}}\nNaputol na koneksyon {{drops}}, napatay ang tuloy-tuloy na pakikinig {{flips}}",
   ls_err_lesson_off: "Pinatay ng admin ang pakikinig sa klase.",
   ls_err_lesson_month_limit: "Naubos na ng klaseng ito ang oras ng pakikinig ngayong buwan. Na-save hanggang dito.",
   ls_err_lesson_busy: "May ibang gurong nakikinig sa klaseng ito.",

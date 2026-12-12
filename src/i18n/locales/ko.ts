@@ -3263,6 +3263,7 @@ const ko = {
   ls_batteryTip: "화면이 꺼져도 끊기지 않게, 이 앱의 배터리 사용을 \"제한 없음\"으로 해 주세요. [배터리 설정 열기]를 누르고 배터리 › 제한 없음을 고르면 돼요.",
   ls_batteryOpen: "배터리 설정 열기",
   ls_batteryLater: "다시 보지 않기",
+  ls_diag: "점검 숫자 (화면이 꺼진 동안 · 원인 찾으면 뺌)\n꺼짐 {{n}}번, {{off}}초\n마이크 소리 {{mic}}초 (빈 소리 {{zero}}초, 가장 큰 소리 {{peak}})\n받아쓰기로 보냄 {{sent}}초, 쌓아 둠 {{wait}}초\n받은 답 {{msgs}}번, 글자 {{chars}}자\n연결 끊김 {{drops}}번, 계속 듣기 꺼짐 {{flips}}번",
   ls_err_lesson_off: "관리자가 수업 듣기를 꺼 두었어요.",
   ls_err_lesson_month_limit: "이 반의 이번 달 수업 듣기 시간을 다 썼어요. 받은 데까지 저장했어요.",
   ls_err_lesson_busy: "다른 교사가 이 반 수업을 듣고 있어요.",
