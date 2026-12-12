@@ -1,5 +1,6 @@
 import { atimeEn } from "./atime";
 import { reuseUz } from "./reuse";
+import { menuUz } from "./menu";
 import type { Translation } from "./ko";
 import { costEn, costUz } from "./cost";
 
@@ -4958,6 +4959,7 @@ const uz: Translation = {
   ...costEn, ...costUz,
   ...atimeEn,
   ...reuseUz,
+  ...menuUz,
 };
 
 export default uz;

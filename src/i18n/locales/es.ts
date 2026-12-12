@@ -1,5 +1,6 @@
 import { atimeEn } from "./atime";
 import { reuseEs } from "./reuse";
+import { menuEs } from "./menu";
 import type { Translation } from "./ko";
 import { costEn, costEs } from "./cost";
 
@@ -4958,6 +4959,7 @@ const es: Translation = {
   ...costEn, ...costEs,
   ...atimeEn,
   ...reuseEs,
+  ...menuEs,
 };
 
 export default es;
