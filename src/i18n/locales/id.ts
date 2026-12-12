@@ -1,5 +1,6 @@
 import { fbEn, fbId } from "./feedback";
 import { atimeEn } from "./atime";
+import { menuId } from "./menu";
 import type { Translation } from "./ko";
 import { costEn, costId } from "./cost";
 
@@ -4958,6 +4959,7 @@ const id: Translation = {
   ...costEn, ...costId,
   ...atimeEn,
   ...fbEn, ...fbId,
+  ...menuId,
 };
 
 export default id;

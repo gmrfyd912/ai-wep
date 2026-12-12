@@ -1,5 +1,6 @@
 import { fbEn, fbUz } from "./feedback";
 import { atimeEn } from "./atime";
+import { menuUz } from "./menu";
 import type { Translation } from "./ko";
 import { costEn, costUz } from "./cost";
 
@@ -4958,6 +4959,7 @@ const uz: Translation = {
   ...costEn, ...costUz,
   ...atimeEn,
   ...fbEn, ...fbUz,
+  ...menuUz,
 };
 
 export default uz;

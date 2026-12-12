@@ -87,12 +87,13 @@ function HomeBody({ d, onChange }: { d: StudentHome; onChange: (d: StudentHome) 
 
   return (
     <>
-      <NoticeHomeCard />
+      {/* 순서 (1212-menu1): 지금 하는 수업 → 오늘 꼭 할 것(출석·안전 점검·평가) → 공지 → 선급 시험 */}
+      <LessonLive />
       <AttendHomeCard />
       <SafetyHomeCard />
-      <CertHomeCard />
-      <LessonLive />
       <EvalHomeCard spot="home.eval" />
+      <NoticeHomeCard />
+      <CertHomeCard />
       {rows.length ? (
         <Spot id="home.today">
         <Card style={styles.card}>

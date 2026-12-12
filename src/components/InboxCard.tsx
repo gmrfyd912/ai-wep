@@ -77,7 +77,7 @@ export function goInbox(it: InboxItem, role?: string): boolean {
   else if (it.kind === "absent_streak") router.push({ pathname: "/student-view/[id]", params: { id: it.ref_id } });
   else if (it.kind === "cert_help" && it.data.exam_id) router.push({ pathname: "/cert-exam", params: { id: String(it.data.exam_id) } });
   else if (it.kind === "cert_result") router.push("/cert");
-  else if (it.kind === "backup_failed") router.push("/admin");
+  else if (it.kind === "backup_failed") router.push("/admin/ops");
   else if (it.kind === "purge_soon") router.push({ pathname: "/manage/member/[id]", params: { id: it.ref_id } });
   else return false;
   return true;

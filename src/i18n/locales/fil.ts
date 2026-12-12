@@ -1,5 +1,6 @@
 import { fbEn, fbFil } from "./feedback";
 import { atimeEn } from "./atime";
+import { menuFil } from "./menu";
 import type { Translation } from "./ko";
 import { costEn, costFil } from "./cost";
 
@@ -4958,6 +4959,7 @@ const fil: Translation = {
   ...costEn, ...costFil,
   ...atimeEn,
   ...fbEn, ...fbFil,
+  ...menuFil,
 };
 
 export default fil;

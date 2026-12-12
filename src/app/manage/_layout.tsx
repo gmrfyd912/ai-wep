@@ -40,8 +40,8 @@ export default function ManageLayout() {
       <Stack.Screen name="game-grant" options={{ title: t("gg_title") }} />
       <Stack.Screen name="app-version" options={{ title: t("av_title") }} />
       <Stack.Screen name="push" options={{ title: t("push_title") }} />
-      <Stack.Screen name="lessons" options={{ title: t("ls_title") }} />
-      <Stack.Screen name="meetings" options={{ title: t("mt_title") }} />
+      <Stack.Screen name="lessons" options={{ title: t("gd_t_lessonSet") }} />
+      <Stack.Screen name="meetings" options={{ title: t("mn_meetingSet") }} />
       <Stack.Screen name="costs" options={{ title: t("cost_title") }} />
       <Stack.Screen name="glossary" options={{ title: t("gl_title") }} />
     </Stack>

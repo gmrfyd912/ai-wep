@@ -40,7 +40,7 @@ export function TeacherLine({ teachers, light }: { teachers: CourseTeacher[]; li
 }
 
 /** 수업 듣기 웰디: 듣는 중이면 시간을 보여 준다 */
-function LessonCard() {
+export function LessonCard() {
   const { t } = useTranslation();
   const st = useLesson();
   const live = st.status !== "idle" && st.mode === "lesson";
@@ -56,7 +56,7 @@ function LessonCard() {
 }
 
 /** 회의 듣기: 듣는 중이면 시간을 보여 준다 */
-function MeetingCard() {
+export function MeetingCard() {
   const { t } = useTranslation();
   const st = useLesson();
   const live = st.status !== "idle" && st.mode === "meeting";
@@ -124,7 +124,11 @@ type Part = "students" | "daily";
  * 한 반의 "오늘 우리 반" (교사 홈·과정 보드에서 같이 씀):
  * 반 요약 → 챙길 것 숫자 3개(누르면 명단) → 바로 하기 → 도움이 필요한 교육생 → [교육생 목록 | 오늘의 문제]
  */
-export function TeacherBoard({ courseId, quick = true }: { courseId: string; quick?: boolean }) {
+/**
+ * home: 교사 홈(반 보드)에서 쓸 때. 선급 시험 카드와 평가 관리는 '평가' 탭, 바로 하기·수업 듣기는 '수업' 탭으로 옮겨서
+ * 홈에서는 안 보인다 (메뉴 재정리 1212-menu1). 관리자·행정관리자의 과정 화면(/course/[id])은 그대로.
+ */
+export function TeacherBoard({ courseId, quick = true, home = false }: { courseId: string; quick?: boolean; home?: boolean }) {
   const { t } = useTranslation();
   const [d, setD] = useState<CourseToday | null>(null);
   const [failed, setFailed] = useState(false);
@@ -194,7 +198,7 @@ export function TeacherBoard({ courseId, quick = true }: { courseId: string; qui
       ) : null}
 
       {/* 선급 시험 (관리자가 켰을 때만, 다가오는 시험·준비 상태) */}
-      <CertBoardCard courseId={courseId} />
+      {home ? null : <CertBoardCard courseId={courseId} />}
 
       {/* 챙길 것 3가지 */}
       <Spot id="tb.care" style={{ gap: space.md }}>
@@ -248,15 +252,17 @@ export function TeacherBoard({ courseId, quick = true }: { courseId: string; qui
       ) : null}
 
       {/* 평가 (평가 E1): 실습 평가 열기·점수 확정·평가표 */}
-      <Spot id="tb.assess">
-      <MiniCard
-        icon="ribbon-outline"
-        tint={TINT.green}
-        title={t("as_manage_title")}
-        desc={t("as_board_desc")}
-        onPress={() => router.push({ pathname: "/assess", params: { course: courseId } })}
-      />
-      </Spot>
+      {home ? null : (
+        <Spot id="tb.assess">
+          <MiniCard
+            icon="ribbon-outline"
+            tint={TINT.green}
+            title={t("as_manage_title")}
+            desc={t("as_board_desc")}
+            onPress={() => router.push({ pathname: "/assess", params: { course: courseId } })}
+          />
+        </Spot>
+      )}
 
       {/* 도움이 필요한 교육생 */}
       <Spot id="tb.help">

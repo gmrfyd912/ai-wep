@@ -1,5 +1,6 @@
 import { fbEn } from "./feedback";
 import { atimeEn } from "./atime";
+import { menuEn } from "./menu";
 import type { Translation } from "./ko";
 import { costEn } from "./cost";
 
@@ -557,7 +558,7 @@ const en: Translation = {
   avatar_change: "Change photo",
   admin_avatarRequired: "Profile photo required at sign-up",
   admin_avatarRequiredHint: "When on, a photo is required at sign-up and existing members without one are asked for it at their next login. When off, the photo is optional. System admins are exempt.",
-  admin_criteria: "Inspection & operation settings",
+  admin_criteria: "Judging criteria & limits",
   admin_criteriaDesc: "Pass score, criteria, AI report limit, password rules",
   admin_training: "Download training photos",
   admin_trainingDesc: "Get trainee photos as ZIP for Roboflow training",
@@ -4958,6 +4959,7 @@ const en: Translation = {
   ...costEn,
   ...atimeEn,
   ...fbEn,
+  ...menuEn,
 };
 
 export default en;
