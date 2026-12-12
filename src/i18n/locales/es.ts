@@ -1,3 +1,4 @@
+import { fbEn, fbEs } from "./feedback";
 import { atimeEn } from "./atime";
 import { reuseEs } from "./reuse";
 import { menuEs } from "./menu";
@@ -4959,6 +4960,7 @@ const es: Translation = {
   ...costEn, ...costEs,
   ...atimeEn,
   ...reuseEs,
+  ...fbEn, ...fbEs,
   ...menuEs,
 };
 

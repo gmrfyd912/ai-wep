@@ -1,3 +1,4 @@
+import { fbEn, fbFil } from "./feedback";
 import { atimeEn } from "./atime";
 import { reuseFil } from "./reuse";
 import { menuFil } from "./menu";
@@ -4959,6 +4960,7 @@ const fil: Translation = {
   ...costEn, ...costFil,
   ...atimeEn,
   ...reuseFil,
+  ...fbEn, ...fbFil,
   ...menuFil,
 };
 

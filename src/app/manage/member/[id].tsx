@@ -146,6 +146,7 @@ export default function ManageMember() {
               <Card>
                 <PermRow label={t("admin_permManageCourses")} value={m.permissions.manage_courses} onChange={(v) => setPerm("manage_courses", v)} />
                 <PermRow label={t("admin_permManageMembers")} value={m.permissions.manage_members} onChange={(v) => setPerm("manage_members", v)} />
+                <PermRow label={t("admin_permManageFeedback")} value={!!m.permissions.manage_feedback} onChange={(v) => setPerm("manage_feedback", v)} />
               </Card>
             </>
           ) : null}

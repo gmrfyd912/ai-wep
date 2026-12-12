@@ -79,6 +79,7 @@ import privacy
 import attendance
 import safety
 import notice
+import feedback
 import cert
 import portfolio
 import docpdf
@@ -156,8 +157,11 @@ app.include_router(portfolio.router)
 app.include_router(docpdf.router)
 app.include_router(analyze_time.router)
 app.include_router(photo_reuse.router)
+app.include_router(feedback.router)  # 문의하기 (오류 문의·개선·건의·자주 묻는 질문)
 # 너무 오래된 설치본(최소 설치본 번호 미만)의 요청은 426 으로 돌려보낸다 (app_version.py)
 app.middleware("http")(app_version.guard)
+# 서버 오류(500 대)를 문의하기 › 서버 오류 표에 센다 (feedback.py, 관리자가 끌 수 있음)
+app.middleware("http")(feedback.error_guard)
 
 # 진행 단계 기록 (앱이 1초마다 조회). 서버 1대라 메모리에 둔다. 10분 지나면 지움.
 PROGRESS: dict[str, tuple[str, float]] = {}
@@ -185,6 +189,7 @@ def health():
     privacy.maybe_purge()  # 수료 1년 뒤 자동 삭제 확인: 하루 한 번 (뒤에서)
     notice.maybe_tick()  # 공지·일정: 예약 공지 올리기, 중요 공지 다음 날 아침 다시 알림, 일정 하루 전 저녁·당일 아침 알림
     costs.maybe_monthly()  # 매달 1일 09:00 뒤 지난달 비용 요약을 관리자에게 한 번
+    feedback.maybe_tick()  # 문의하기: 매주 월요일 아침 요약 알림, 다 고친 글의 오래된 스크린샷 지우기
     safety.maybe_alerts()  # 안전 점검: 07:50 창문·16:50 닫기 사진 없으면 교사·당번 알림, 금요일 인수인계
     return {"ok": True, "engine_version": ENGINE_VERSION, "storage": store.configured(),
             "ai_report": report.configured(), "mail": mail.configured(), "accounts": True}

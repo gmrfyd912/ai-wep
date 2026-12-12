@@ -125,6 +125,10 @@ def insert_rows(table, rows, returning=True):
             r.setdefault("work_type", "plate")
         if table == "users":
             r.setdefault("permissions", {})
+        if table == "feedback_posts":   # 진짜 표: no = 차례 번호(identity), votes 기본 1
+            r.setdefault("no", sum(1 for x in t if x.get("no")) + 1)
+            r.setdefault("votes", 1)
+            r.setdefault("photos_gone", False)
         if table == "email_codes":
             r.setdefault("used", False)
             r.setdefault("attempts", 0)

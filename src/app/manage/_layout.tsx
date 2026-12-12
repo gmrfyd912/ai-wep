@@ -22,6 +22,7 @@ export default function ManageLayout() {
       <Stack.Screen name="attendance" options={{ title: t("at_setTitle") }} />
       <Stack.Screen name="safety" options={{ title: t("sf_setTitle") }} />
       <Stack.Screen name="notice" options={{ title: t("nb_setTitle") }} />
+      <Stack.Screen name="feedback" options={{ title: t("fb_setTitle") }} />
       <Stack.Screen name="cert" options={{ title: t("ce_setTitle") }} />
       <Stack.Screen name="portfolio" options={{ title: t("pf_setTitle") }} />
       <Stack.Screen name="criteria" options={{ title: t("admin_criteria") }} />

@@ -23,7 +23,7 @@ router = APIRouter()
 KST = timezone(timedelta(hours=9))
 ROLES = ("student", "teacher", "staff")
 COURSE_ROLES = ("homeroom", "assistant")
-PERMISSIONS = ("manage_courses", "manage_members")
+PERMISSIONS = ("manage_courses", "manage_members", "manage_feedback")  # manage_feedback: 문의하기 답·상태 바꾸기 (feedback.py)
 
 
 def _err(status, code, **extra):

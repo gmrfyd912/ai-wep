@@ -1,3 +1,4 @@
+import { fbKo } from "./feedback";
 import { atimeKo } from "./atime";
 import { reuseKo } from "./reuse";
 import { menuKo } from "./menu";
@@ -4972,6 +4973,7 @@ const ko = {
   ...costKo,
   ...atimeKo,
   ...reuseKo,
+  ...fbKo,
   ...menuKo,
 } as const;
 

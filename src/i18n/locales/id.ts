@@ -1,3 +1,4 @@
+import { fbEn, fbId } from "./feedback";
 import { atimeEn } from "./atime";
 import { reuseId } from "./reuse";
 import { menuId } from "./menu";
@@ -4959,6 +4960,7 @@ const id: Translation = {
   ...costEn, ...costId,
   ...atimeEn,
   ...reuseId,
+  ...fbEn, ...fbId,
   ...menuId,
 };
 
