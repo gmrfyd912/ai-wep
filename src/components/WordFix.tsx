@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View, type TextStyle } from "react-native";
+import { ActivityIndicator, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance, type TextStyle } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { AppButton, Field } from "@/components/ui";
@@ -118,6 +118,22 @@ export function WordFixSheet({
   const [after, setAfter] = useState<{ heard: string; fixed: string; n: number; msg: string } | null>(null);
   const [msg, setMsg] = useState("");
   const ask = useRef(0);
+  // 자판이 올라오면 고치기 창을 자판 높이만큼 위로 올리고, 직접 쓰기 칸이 보이게 굴린다 (박사 2026-12-12: 자판이 칸을 가림)
+  const [kb, setKb] = useState(0);
+  const win = useWindowDimensions();
+  const scroll = useRef<ScrollViewInstance | null>(null);
+  const typeY = useRef(0);
+  useEffect(() => {
+    const show = Keyboard.addListener("keyboardDidShow", (e) => {
+      setKb(e.endCoordinates.height);
+      setTimeout(() => scroll.current?.scrollTo({ y: Math.max(0, typeY.current - 8), animated: true }), 50);
+    });
+    const hide = Keyboard.addListener("keyboardDidHide", () => setKb(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
 
   const ws = useMemo(() => (target ? splitWords(target.line.text) : []), [target]);
   useEffect(() => {
@@ -184,8 +200,8 @@ export function WordFixSheet({
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t("common_close")} />
-      <View style={styles.sheet}>
-        <ScrollView contentContainerStyle={{ gap: space.sm }} keyboardShouldPersistTaps="handled">
+      <View style={[styles.sheet, kb ? { marginBottom: kb, maxHeight: Math.max(220, win.height - kb - 48) } : null]}>
+        <ScrollView ref={scroll} contentContainerStyle={{ gap: space.sm }} keyboardShouldPersistTaps="handled">
           <Text style={styles.title}>{after ? t("wf_done") : t("wf_title")}</Text>
           {after ? (
             <>
@@ -233,8 +249,10 @@ export function WordFixSheet({
               ) : null}
 
               {/* 직접 쓰기 */}
-              <Field label={t("wf_type")} value={typed} onChangeText={setTyped} maxLength={40} autoCorrect={false} />
-              <AppButton label={t("wf_apply")} icon="checkmark-outline" onPress={() => apply(typed)} disabled={!typed.trim() || typed.trim() === pick} loading={busy} />
+              <View style={{ gap: space.sm }} onLayout={(e) => (typeY.current = e.nativeEvent.layout.y)}>
+                <Field label={t("wf_type")} value={typed} onChangeText={setTyped} maxLength={40} autoCorrect={false} />
+                <AppButton label={t("wf_apply")} icon="checkmark-outline" onPress={() => apply(typed)} disabled={!typed.trim() || typed.trim() === pick} loading={busy} />
+              </View>
 
               {line.orig_text ? (
                 <View style={styles.origBox}>
