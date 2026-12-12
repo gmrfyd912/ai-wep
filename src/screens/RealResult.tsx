@@ -147,6 +147,14 @@ export function RealResult({ id, focus, sec }: { id: string; focus?: string; sec
             <Text style={styles.reusedText}>{t("result_reused")}</Text>
           </View>
         ) : null}
+        {fp?.same_photo && user?.role && user.role !== "student" ? (
+          <View style={styles.samePhotoRow}>
+            <Ionicons name="images-outline" size={15} color={colors.primary} />
+            <Text style={styles.samePhotoText}>
+              {t("result_samePhoto", { count: fp.same_photo.others, date: (fp.same_photo.first_at ?? "").slice(0, 10) || "-" })}
+            </Text>
+          </View>
+        ) : null}
         {fp?.vision_model && user?.role && user.role !== "student" ? (
           <Text style={styles.analysisInfo}>{t("result_analysisInfo", { model: fp.vision_model, ver: fp.analysis_version ?? "-" })}</Text>
         ) : null}
@@ -463,6 +471,8 @@ function PhotoCheckCard({ check, onRetake }: { check?: PhotoCheck; onRetake?: ()
 const styles = StyleSheet.create({
   reusedRow: { flexDirection: "row", alignItems: "flex-start", gap: 6, marginTop: 6 },
   reusedText: { flex: 1, color: colors.primary, fontSize: 13, lineHeight: 18 },
+  samePhotoRow: { flexDirection: "row", alignItems: "flex-start", gap: 6, marginTop: 6 },
+  samePhotoText: { flex: 1, color: colors.text, fontSize: 12, lineHeight: 17 },
   analysisInfo: { color: colors.muted, fontSize: 12, marginTop: 4 },
   filterLabel: { color: colors.muted, fontSize: 13, fontWeight: "700" },
   sampleCard: { gap: space.sm, backgroundColor: "#EAF7F0", borderColor: "#2F9E6B", borderWidth: 1 },

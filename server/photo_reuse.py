@@ -14,6 +14,11 @@
 (처음 기록이 지워지면 지문 표의 줄도 함께 지워진다 — SQL step56 의 on delete cascade.)
 
 표: analysis_cache (SQL step56). 표가 아직 없으면 그냥 지금처럼 매번 새로 분석한다.
+
+다른 교육생과 같은 사진 (박사 승인 2026-12-12): 같은 지문의 사진을 다른 교육생이 먼저 올렸으면
+결과에 same_photo {"others": 사람 수, "first_at": 처음 올라온 때} 를 남긴다. 교사·관리자 화면에만 작게 보인다.
+(평가 사진을 베꼈는지 볼 때 참고. 다른 교육생의 이름·기록 번호는 남기지 않는다.)
+모델·분석 버전과 관계없이 지문만 본다. 스위치를 꺼도 지문 표에는 계속 남겨서 이 표시는 계속 된다.
 관리자 스위치: app_settings 'analysis_reuse' {"on": true|false} (기본 켬). 분석 시간 화면에서 켜고 끈다.
 """
 import dataclasses
@@ -173,7 +178,7 @@ def mark(res, phash, v):
 
 def remember(key, phash, v, sid, side, res):
     """새로 분석한 결과를 지문 표에 남긴다 (같은 열쇠가 이미 있으면 그대로 둔다)."""
-    if not enabled() or res.get("status") not in KEEP_STATUS:
+    if res.get("status") not in KEEP_STATUS:   # 스위치가 꺼져 있어도 남긴다 (같은 사진 표시용)
         return
     rv = res.get("outline_review")
     if isinstance(rv, dict) and rv.get("status") == "failed" and rv.get("error") not in ("ai_not_configured", "no_image"):
@@ -184,6 +189,31 @@ def remember(key, phash, v, sid, side, res):
                      "key", ignore=True)
     except Exception as e:  # noqa: BLE001 - 표가 없으면(SQL 전) 그냥 넘어간다
         print("[reuse] 남기기 실패", str(e)[:150], flush=True)
+
+
+def same_photo(phash, user_id):
+    """같은 지문의 사진을 먼저 올린 다른 교육생이 있으면 {"others": 사람 수, "first_at": 처음 올라온 때}, 없으면 None."""
+    if not phash:
+        return None
+    try:
+        rows = store.select(TABLE, {"photo_hash": f"eq.{phash}", "select": "submission_id", "limit": "200"})
+        ids = sorted({r["submission_id"] for r in rows if r.get("submission_id")})
+        if not ids:
+            return None
+        subs = store.select("submissions", {"id": f"in.({','.join(ids)})", "select": "user_id,created_at"})
+        subs = [r for r in subs if r.get("user_id") and r["user_id"] != user_id]
+        if not subs:
+            return None
+        users = store.select("users", {"id": f"in.({','.join(sorted({r['user_id'] for r in subs}))})",
+                                       "select": "id,role"})
+    except Exception as e:  # noqa: BLE001 - 표가 없거나 읽기 실패: 표시하지 않는다
+        print("[reuse] 같은 사진 찾기 실패", str(e)[:150], flush=True)
+        return None
+    students = {u["id"] for u in users if u.get("role") == "student"}
+    subs = [r for r in subs if r["user_id"] in students]
+    if not subs:
+        return None
+    return {"others": len({r["user_id"] for r in subs}), "first_at": min(str(r.get("created_at") or "") for r in subs) or None}
 
 
 def for_viewer(res, user):

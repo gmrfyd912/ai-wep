@@ -38,6 +38,8 @@ def main():
     HB, _ = join("rb")
     HADM, _ = join("radm")
     next(x for x in db.TABLES["users"] if x["login_id"] == "radm")["role"] = "admin"
+    HT, _ = join("rt")
+    next(x for x in db.TABLES["users"] if x["login_id"] == "rt")["role"] = "teacher"
 
     def up(H, img=front, data=None, back=None):
         files = {"photo": ("a.jpg", img, "image/jpeg")}
@@ -82,6 +84,15 @@ def main():
     # 관리자는 모델·분석 버전·처음 기록까지 본다
     adm = c.get(f"/submissions/{b1['id']}", headers=HADM).json()["result"]["fingerprint"]
     assert adm["reused"] and adm["from"] == a1["id"] and adm["vision_model"] and adm["analysis_version"]
+
+    # 3-1) 다른 교육생과 같은 사진 표시: 교사·관리자만 본다, 교육생 본인은 못 본다, 자기 사진끼리는 표시 없음
+    assert adm["same_photo"]["others"] == 1 and adm["same_photo"]["first_at"], adm
+    assert "same_photo" not in c.get(f"/submissions/{b1['id']}", headers=HB).json()["result"]["fingerprint"]
+    tv = c.get(f"/submissions/{b1['id']}", headers=HT)
+    if tv.status_code == 200:
+        assert tv.json()["result"]["fingerprint"]["same_photo"]["others"] == 1
+        assert "from" not in tv.json()["result"]["fingerprint"]
+    assert "same_photo" not in row2["result"]["fingerprint"], "자기 사진을 다시 올린 건 표시 안 함"
 
     # 4) 조건이 다르면 새로 분석: 필렛 자세, 배관 외경
     up(HA, data={"position": "1F"})
@@ -148,6 +159,23 @@ def main():
     assert x["status"] == "ok" and CALLS["n"] == n + 1
     assert c.get("/admin/analyze-time", headers=HADM).json()["reuse"]["ready"] is False
     store.select = real_select
+
+    # 10) 교사가 올린 시범 사진과 같은 사진은 '다른 교육생' 표시를 하지 않는다 / 스위치를 꺼도 표시는 된다
+    third, pts3 = photo(7.0, 3)
+    roboflow_client.predict = fake_predictor(pts3)
+    up(HT, img=third)
+    t1 = up(HB, img=third)
+    assert "same_photo" not in next(r for r in db.TABLES["submissions"] if r["id"] == t1["id"])["result"]["fingerprint"]
+    c.put("/admin/analysis-reuse", json={"on": False}, headers=HADM)
+    fourth, pts4 = photo(6.5, 4)
+    roboflow_client.predict = fake_predictor(pts4)
+    up(HB, img=fourth)
+    n = CALLS["n"]
+    hc, _ = join("rc")
+    c1 = up(hc, img=fourth)
+    assert CALLS["n"] == n + 1, "꺼져 있으니 새로 분석"
+    fp4 = next(r for r in db.TABLES["submissions"] if r["id"] == c1["id"])["result"]["fingerprint"]
+    assert fp4["same_photo"]["others"] == 1 and fp4["reused"] is False, fp4
     print("같은 사진 결과 다시 쓰기 시험 통과")
 
 

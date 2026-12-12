@@ -214,6 +214,8 @@ export type Fingerprint = {
   photo_hash?: string;
   vision_model?: string;
   analysis_version?: string;
+  /** 다른 교육생이 먼저 올린 같은 사진 (교사·관리자에게만 옴) */
+  same_photo?: { others: number; first_at?: string | null };
 };
 
 export type EngineResult = {

@@ -295,10 +295,19 @@ async def _side(img, od, on_stage, fillet, laser, user_id, sid, side):
                                       f"{user_id}/{sid}_check.jpg" if front else f"{user_id}/{sid}_back_check.jpg",
                                       f"{user_id}/{sid}_check_thumb.jpg" if front else None)
         if got is not None:
+            await _same_photo(got[0], phash, user_id)
             return got[0], None, got[1], got[2], None
     res, vis = await _analyze_side(img, od, on_stage, fillet, laser)
     photo_reuse.mark(res, phash, v)
+    await _same_photo(res, phash, user_id)
     return res, vis, None, None, (key, phash, v)
+
+
+async def _same_photo(res, phash, user_id):
+    """다른 교육생이 먼저 올린 같은 사진이면 표시를 남긴다 (교사·관리자 화면에만 보임)."""
+    same = await run_in_threadpool(photo_reuse.same_photo, phash, user_id)
+    if same and isinstance(res.get("fingerprint"), dict):
+        res["fingerprint"]["same_photo"] = same
 
 
 def _remember(sid, saved):
