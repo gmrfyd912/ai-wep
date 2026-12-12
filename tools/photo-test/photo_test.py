@@ -107,7 +107,8 @@ def run_flat(kit, out, cfg):
             print(f"{name}: AI 호출 실패 ({type(e).__name__})")
             continue
         res, vis, _ = an.analyze_image(img, cfg, predictions=preds)
-        row["결과"] = {"ok": "분석됨"}.get(res.get("status"), res.get("status"))
+        row["결과"] = {"ok": "분석됨", "no_bead": "비드 못 찾음", "marker_not_found": "마커 못 찾음"}.get(
+            res.get("status"), res.get("status"))
         if retry:
             row["잘라서_다시"] = retry
         w = res.get("bead", {}).get("width", {})

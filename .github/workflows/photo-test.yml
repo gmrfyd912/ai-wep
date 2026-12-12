@@ -23,9 +23,6 @@ on:
         description: "AI 모델 (비우면 앱과 같은 모델. 새 모델 비교 예: ai_welding_inspection/5)"
         type: string
         default: ""
-  push:   # 임시: 병합 전 이 작업 가지에서 처음 한 번 돌리기용 (병합 전에 지운다)
-    branches: [claude/project-thread-sg29jx]
-    paths: ["tools/photo-test/push-mode"]
 
 permissions:
   contents: read
@@ -43,13 +40,8 @@ jobs:
       - name: 할 일 정하기
         id: m
         run: |
-          if [ "${{ github.event_name }}" = "push" ]; then
-            echo "what=$(head -1 tools/photo-test/push-mode | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
-            echo "kit=평판" >> "$GITHUB_OUTPUT"
-          else
-            echo "what=${{ inputs.what }}" >> "$GITHUB_OUTPUT"
-            echo "kit=${{ inputs.kit }}" >> "$GITHUB_OUTPUT"
-          fi
+          echo "what=${{ inputs.what }}" >> "$GITHUB_OUTPUT"
+          echo "kit=${{ inputs.kit }}" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
