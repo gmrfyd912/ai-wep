@@ -38,6 +38,7 @@ import manage
 import media
 import originals
 import outline_review
+import photo_reuse
 import social
 import report
 import rules
@@ -155,6 +156,7 @@ app.include_router(cert.router)
 app.include_router(portfolio.router)
 app.include_router(docpdf.router)
 app.include_router(analyze_time.router)
+app.include_router(photo_reuse.router)
 app.include_router(feedback.router)  # 문의하기 (오류 문의·개선·건의·자주 묻는 질문)
 # 너무 오래된 설치본(최소 설치본 번호 미만)의 요청은 426 으로 돌려보낸다 (app_version.py)
 app.middleware("http")(app_version.guard)
@@ -274,6 +276,51 @@ async def _analyze_side(img, od, on_stage, fillet=False, laser=None):
             print("[analyze] 윤곽 검토 실패", str(e)[:200], flush=True)
             res["outline_review"] = {"status": "failed", "error": "exception"}
     return res, vis
+
+
+def _find_saved(img, od, fillet, laser):
+    """같은 사진 찾기 (photo_reuse.py): (지문, 열쇠, 모델·분석 버전, 저장된 결과 또는 None)."""
+    phash = photo_reuse.photo_hash(img)
+    key, v = photo_reuse.make_key(phash, od, fillet, laser)
+    return phash, key, v, photo_reuse.find(key)
+
+
+async def _side(img, od, on_stage, fillet, laser, user_id, sid, side):
+    """한 면 분석. 같은 사진의 저장된 결과가 있으면 그것을 이 기록 몫으로 쓰고(확인 그림도 복사), 없으면 새로 분석.
+    반환: (결과, 확인 그림 또는 None, 복사한 확인 그림 경로, 복사한 작은 확인 그림 경로, 나중에 지문 표에 남길 값 또는 None)"""
+    try:
+        phash, key, v, hit = await run_in_threadpool(_find_saved, img, od, fillet, laser)
+    except Exception as e:  # noqa: BLE001 - 지문을 못 내도 분석은 지금처럼
+        print("[reuse] 지문 실패", str(e)[:150], flush=True)
+        res, vis = await _analyze_side(img, od, on_stage, fillet, laser)
+        return res, vis, None, None, None
+    if hit is not None:
+        front = side == "front"
+        got = await run_in_threadpool(photo_reuse.reuse, hit, user_id,
+                                      f"{user_id}/{sid}_check.jpg" if front else f"{user_id}/{sid}_back_check.jpg",
+                                      f"{user_id}/{sid}_check_thumb.jpg" if front else None)
+        if got is not None:
+            await _same_photo(got[0], phash, user_id)
+            return got[0], None, got[1], got[2], None
+    res, vis = await _analyze_side(img, od, on_stage, fillet, laser)
+    photo_reuse.mark(res, phash, v)
+    await _same_photo(res, phash, user_id)
+    return res, vis, None, None, (key, phash, v)
+
+
+async def _same_photo(res, phash, user_id):
+    """다른 교육생이 먼저 올린 같은 사진이면 표시를 남긴다 (교사·관리자 화면에만 보임)."""
+    same = await run_in_threadpool(photo_reuse.same_photo, phash, user_id)
+    if same and isinstance(res.get("fingerprint"), dict):
+        res["fingerprint"]["same_photo"] = same
+
+
+def _remember(sid, saved):
+    """새로 분석한 결과를 지문 표에 남긴다 (기록을 저장한 뒤에)."""
+    for side, mem, res in saved:
+        if mem is not None and isinstance(res, dict):
+            key, phash, v = mem
+            photo_reuse.remember(key, phash, v, sid, side, res)
 
 
 def _laser_opts(work_type, fillet, block_mm):
@@ -396,13 +443,16 @@ async def analyze(
     # 정면 분석
     fillet = (position or "").upper().endswith("F")
     laser = _laser_opts(work_type, fillet, block_mm)
-    res, vis = await _analyze_side(img, od, stage, fillet, laser)
+    res, vis, check_path, check_thumb_path, mem = await _side(img, od, stage, fillet, laser, user["id"], sid, "front")
+    reused = mem is None and (res.get("fingerprint") or {}).get("reused")
+    saved = [("front", mem, res)]
 
     # 이면 분석 (올렸을 때만). 결과는 정면 기록의 result.back 안에 함께 둔다 (따로 기록을 만들지 않음)
     if back_img is not None:
         stage("back")
-        bres, bvis = await _analyze_side(back_img, od, lambda name: None)
-        back = {"status": _status_of(bres), "photo_path": back_photo_path, "check_path": None}
+        bres, bvis, bcheck, _, bmem = await _side(back_img, od, lambda name: None, False, None, user["id"], sid, "back")
+        saved.append(("back", bmem, bres))
+        back = {"status": _status_of(bres), "photo_path": back_photo_path, "check_path": bcheck}
         if bvis is not None:
             back["check_path"] = f"{user['id']}/{sid}_back_check.jpg"
             await _step("save_check_image", store.upload, "results", back["check_path"], _jpg(bvis, 88))
@@ -419,7 +469,6 @@ async def analyze(
         print("[analyze] 작은 사진 실패", str(e)[:200], flush=True)
         thumb_path = None
 
-    check_path = check_thumb_path = None
     if vis is not None:
         check_path = f"{user['id']}/{sid}_check.jpg"
         await _step("save_check_image", store.upload, "results", check_path, _jpg(vis, 88))
@@ -432,6 +481,8 @@ async def analyze(
 
     bead = res.get("bead") or {}
     res["timing"] = clock.result()   # 결과 저장 자체에 걸리는 시간은 조금 빠진다 (전체 시간은 앱이 따로 알려 준다)
+    if reused:   # 저장된 결과를 다시 쓴 분석: 분석 시간 통계(평소 시간)에서 뺀다
+        res["timing"]["reused"] = True
     update = {
         "status": _status_of(res),
         "check_path": check_path,
@@ -446,6 +497,7 @@ async def analyze(
         sc = scoring.score_of_row({"status": update["status"], "result": res})
         update["eval_ai_score"] = sc["score"] if sc else None
     row = await _step("save_result", store.update, sid, update)
+    await run_in_threadpool(_remember, sid, saved)
     out = await _step("make_links", _detail, row, user)
     _set_progress(job_id, "done")
     if user.get("role") == "student" and not ev:  # 교사의 "확인할 일": 우리 반 교육생이 실습 사진을 올렸다 (평가 제출은 평가 관리에서 본다)
@@ -537,7 +589,7 @@ def _back_detail(row, user):
     status = back.get("status") or "error"
     out = {
         "status": status,
-        "result": _strip_outline(bres, user),
+        "result": photo_reuse.for_viewer(_strip_outline(bres, user), user),
         "photo_url": store.signed_url("photos", back.get("photo_path")),
         "check_url": store.signed_url("results", back.get("check_path")),
         "width_mean_mm": (bead.get("width") or {}).get("mean_mm"),
@@ -556,7 +608,7 @@ def _detail(row, user=None):
     res = row.get("result")
     if isinstance(res, dict) and "back" in res:
         res = {k: v for k, v in res.items() if k != "back"}
-    out["result"] = _strip_outline(res, user)
+    out["result"] = photo_reuse.for_viewer(_strip_outline(res, user), user)
     out["photo_url"] = store.signed_url("photos", row.get("photo_path"))
     out["check_url"] = store.signed_url("results", row.get("check_path"))
     out["score"] = scoring.score_of_row(row)

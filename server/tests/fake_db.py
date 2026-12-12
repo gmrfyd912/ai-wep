@@ -17,7 +17,8 @@ CASCADE = {"users": [("sessions", "user_id"), ("user_courses", "user_id"), ("ema
                      ("submissions", "user_id"), ("reports", "user_id"), ("comments", "user_id"),
                      ("reactions", "user_id"), ("notifications", "user_id")],
            "comments": [("comments", "parent_id"), ("notifications", "comment_id")],
-           "lessons": [("lesson_lines", "lesson_id")]}
+           "lessons": [("lesson_lines", "lesson_id")],
+           "submissions": [("analysis_cache", "submission_id")]}
 
 
 def _now():
@@ -146,11 +147,19 @@ def patch(table, filters, fields):
     return [dict(r) for r in rows]
 
 
-def delete(table, filters):
-    rows = _filter(table, filters)
+def _cascade(table, rows):
+    """진짜 DB의 on delete cascade 처럼: 지운 줄을 가리키는 줄도 (그 아래까지) 지운다."""
     for r in rows:
         for child, col in CASCADE.get(table, []):
-            TABLES[child] = [x for x in TABLES.get(child, []) if x.get(col) != r["id"]]
+            gone = [x for x in TABLES.get(child, []) if x.get(col) == r.get("id")]
+            if gone:
+                _cascade(child, gone)
+                TABLES[child] = [x for x in TABLES.get(child, []) if x.get(col) != r.get("id")]
+
+
+def delete(table, filters):
+    rows = _filter(table, filters)
+    _cascade(table, rows)
     TABLES[table] = [r for r in TABLES.get(table, []) if r not in rows]
 
 
@@ -191,6 +200,7 @@ def install():
     store.signed_url = lambda b, p, expires=3600: p and f"https://fake/{b}/{p}"
     store.signed_urls = lambda b, ps, expires=3600: {p: f"https://fake/{b}/{p}" for p in ps if p}
     store.download = lambda b, p: FILES[f"{b}/{p}"]
+    store.copy = lambda b, src, dst: FILES.__setitem__(f"{b}/{dst}", FILES[f"{b}/{src}"])
     store.insert = lambda row: insert_rows("submissions", row, returning=False)
     store.update = lambda sid, f: patch("submissions", {"id": f"eq.{sid}"}, f)[0]
     store.get = lambda sid: next((dict(r) for r in TABLES.get("submissions", []) if r["id"] == sid), None)

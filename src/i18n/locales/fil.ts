@@ -1,5 +1,6 @@
 import { fbEn, fbFil } from "./feedback";
 import { atimeEn } from "./atime";
+import { reuseFil } from "./reuse";
 import { menuFil } from "./menu";
 import type { Translation } from "./ko";
 import { costEn, costFil } from "./cost";
@@ -4958,6 +4959,7 @@ const fil: Translation = {
   sh_colRange: "Saklaw ng kwalipikasyon",
   ...costEn, ...costFil,
   ...atimeEn,
+  ...reuseFil,
   ...fbEn, ...fbFil,
   ...menuFil,
 };
