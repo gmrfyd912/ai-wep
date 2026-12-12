@@ -1,6 +1,9 @@
 # 모두에게 보내기 / 되돌리기 (EAS Update, production 통로).
 # - 박사님이 미리보기로 확인 → ref 를 main(또는 확인한 커밋)으로 실행 = 모두에게 보내기
 # - 문제가 생기면 ref 를 롤백 지점(예: rollback/v5.0-app-install)으로 실행 = 그 상태로 되돌리기 (새 설치 필요 없음)
+# - 다 보낸 뒤: 커밋 글에 '문의 #12' 처럼 적힌 문의 글을 수정 완료로 바꾸고 그 커밋 제목을 '고친 내용' 댓글로 단다(8개 언어, 알림).
+#   서버가 한 번 본 커밋은 기억해서 되돌리기·같은 코드 다시 보내기 때는 댓글이 또 달리지 않는다.
+#   필요한 것: Secrets 의 FEEDBACK_HOOK_KEY 와 Render 환경 변수 FEEDBACK_HOOK_KEY 가 같은 값. 없으면 이 단계만 건너뜀.
 name: 앱 업데이트 - 모두에게 보내기·되돌리기
 
 on:
@@ -23,7 +26,7 @@ jobs:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ inputs.ref }}" }
+        with: { ref: "${{ inputs.ref }}", fetch-depth: 100 }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
@@ -34,3 +37,25 @@ jobs:
         run: |
           M="${MSG:-$(git log -1 --pretty=%s | cut -c1-180)}"
           npx eas-cli@latest update --channel production --environment production --non-interactive --message "[$REF] $M"
+      - name: 고친 문의에 '고친 내용' 댓글 달기
+        continue-on-error: true
+        env:
+          FEEDBACK_HOOK_KEY: ${{ secrets.FEEDBACK_HOOK_KEY }}
+        run: |
+          if [ -z "$FEEDBACK_HOOK_KEY" ]; then echo "FEEDBACK_HOOK_KEY 가 없어서 건너뜀"; exit 0; fi
+          python3 - > /tmp/fixed.json <<'PY'
+          import json, re, subprocess
+          out = subprocess.run(["git", "log", "-100", "--pretty=%H%x1f%B%x1e"], capture_output=True, text=True, check=True).stdout
+          commits = []
+          for rec in out.split("\x1e"):
+              sha, _, text = rec.strip("\n").partition("\x1f")
+              if sha.strip():
+                  commits.append({"sha": sha.strip(), "text": text.strip()[:2000]})
+          m = re.search(r'GAME_BUILD\s*=\s*"([^"]+)"', open("src/game/build.ts", encoding="utf-8").read())
+          print(json.dumps({"commits": commits, "build": m.group(1) if m else ""}, ensure_ascii=False))
+          PY
+          curl -fsS --max-time 120 --retry 3 --retry-delay 20 --retry-all-errors \
+            -X POST https://ai-wep-server.onrender.com/feedback/fixed \
+            -H "Content-Type: application/json" -H "X-Feedback-Key: $FEEDBACK_HOOK_KEY" \
+            --data-binary @/tmp/fixed.json
+          echo

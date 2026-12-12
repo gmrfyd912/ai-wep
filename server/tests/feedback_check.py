@@ -196,11 +196,33 @@ def main():
         sent.clear()
         out = c.post("/feedback/fixed", json={"nos": [b3["no"], b2["no"], 9999], "note": "출석 사진 올리기를 고쳤어요.",
                                               "build": "1212-fb3"}, headers={"X-Feedback-Key": "secret-k"}).json()
-        assert out == {"done": [b3["no"]], "skipped": sorted([b2["no"], 9999])}, out
+        assert out == {"done": [b3["no"]], "skipped": sorted([b2["no"], 9999]), "commits": 0}, out
         d = c.get(f"/feedback/{b3['id']}", headers=S3).json()
         assert d["status"] == "fixed" and d["fixed_in"] == "1212-fb3" and d["comments"][-1]["body"] == "출석 사진 올리기를 고쳤어요."
         assert sent[-1][0] == "feedback_fixed" and sent[-1][1] == [s3]
         assert c.get("/feedback/settings", headers=A).json()["hook_ready"] is True
+
+        # 11-2) 커밋 글의 '문의 #번호' 로: 커밋 제목이 고친 내용, 한 번 본 커밋은 다시 안 봄(되돌리기·같은 코드 다시 보내기)
+        assert feedback.commit_fixes("화면이 멈추던 것 고침 (문의 #7, #8) (#270)") == {7: "화면이 멈추던 것 고침", 8: "화면이 멈추던 것 고침"}
+        assert feedback.commit_fixes("메뉴 정리 (#271)\n\n* 출석 버튼 위치를 고쳤어요 문의 #9") == {9: "출석 버튼 위치를 고쳤어요"}
+        assert feedback.commit_fixes("관계없는 커밋 (#272)") == {}
+        b4 = c.post("/feedback", headers=A, data={"kind": "bug", "title": "시험 화면이 하얘져요"}).json()
+        i1 = c.post("/feedback", headers=A, data={"kind": "idea", "title": "글자를 크게"}).json()
+        sent.clear()
+        commits = [{"sha": "c3", "text": f"글자 크기 단추 추가 (문의 #{i1['no']}) (#274)"},
+                   {"sha": "c2", "text": "관계없는 커밋"},
+                   {"sha": "c1", "text": f"시험 화면 흰 화면 고침 문의 #{b4['no']} (#273)\n\n본문"}]
+        out = c.post("/feedback/fixed", json={"commits": commits, "build": "1212-fb4"}, headers={"X-Feedback-Key": "secret-k"}).json()
+        assert out == {"done": sorted([b4["no"], i1["no"]]), "skipped": [], "commits": 3}, out
+        d = c.get(f"/feedback/{b4['id']}", headers=A).json()
+        assert d["status"] == "fixed" and d["fixed_in"] == "1212-fb4" and d["comments"][-1]["body"] == "시험 화면 흰 화면 고침"
+        assert c.get(f"/feedback/{i1['id']}", headers=A).json()["status"] == "done"
+        # 관리자가 다시 '확인'으로 돌려도, 같은 커밋으로 다시 보내면 댓글이 또 달리지 않음
+        c.put(f"/feedback/{b4['id']}/status", headers=A, json={"status": "seen"})
+        out = c.post("/feedback/fixed", json={"commits": commits + [{"sha": "c0", "text": "옛 커밋"}], "build": "x"},
+                     headers={"X-Feedback-Key": "secret-k"}).json()
+        assert out == {"done": [], "skipped": [], "commits": 1}, out
+        assert c.get(f"/feedback/{b4['id']}", headers=A).json()["status"] == "seen"
     finally:
         os.environ.pop("FEEDBACK_HOOK_KEY", None)
 

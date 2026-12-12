@@ -10,7 +10,9 @@
 - 다른 사람에게는 제목·내용·수·상태만. 쓴 사람 이름·스크린샷·자동 정보는 쓴 사람과 관리하는 사람만.
 - 글은 쓴 언어 말고 나머지 7개 언어로 자동 번역(Haiku 1번). 관리자 답·고친 내용 댓글도 7개 언어로(Haiku 1번).
 - 상태가 바뀌거나 답이 달리면 쓴 사람과 [나도 같은 문제]를 누른 사람에게 휴대폰 알림 + 홈 '확인할 일'.
-- 고친 내용 자동 댓글: POST /feedback/fixed (GitHub 자동 실행이 FEEDBACK_HOOK_KEY 로 부른다. 키가 없으면 꺼짐).
+- 고친 내용 자동 댓글: 모두에게 보내기(app-promote)가 끝나면 GitHub 자동 실행이 POST /feedback/fixed 를 부른다.
+  커밋 글에 '문의 #12' 처럼 적힌 번호의 글이 수정 완료가 되고, 그 커밋 제목이 고친 내용 댓글로 달린다(8개 언어).
+  FEEDBACK_HOOK_KEY 가 Render 와 GitHub 비밀값에 같게 있어야 한다. 없으면 꺼짐.
 - 서버 오류 자동 모으기(server_errors), 매주 월요일 아침 관리하는 사람에게 요약 알림.
 """
 import json
@@ -764,21 +766,60 @@ def merge(pid: str, body: MergeBody, user=Depends(_need_manage)):
     return {"ok": True, "into": t["id"], "votes": n}
 
 
+class FixedCommit(BaseModel):
+    sha: str
+    text: str = ""          # 커밋 제목 + 본문 (git log %B)
+
+
 class FixedHook(BaseModel):
-    nos: list[int]
+    nos: list[int] = []                 # 직접 번호를 줄 때 (note 하나로)
     note: str = ""
-    build: str = ""
+    build: str = ""                     # 화면 버전 (src/game/build.ts GAME_BUILD)
+    commits: list[FixedCommit] = []     # 모두에게 보내기 할 때 그 코드의 최근 커밋들
+
+
+TAG_RE = re.compile(r"문의\s*((?:#\d{1,9}[\s,·와과및]*)+)")
+NUM_RE = re.compile(r"#(\d{1,9})")
+PR_SUFFIX_RE = re.compile(r"\s*\(#\d+\)\s*$")
+DEFAULT_NOTE = "앱을 고쳤어요. 설정 › 업데이트 확인을 눌러 최신으로 바꿔 주세요."
+
+
+def commit_fixes(text):
+    """커밋 글에서 '문의 #12' · '문의 #3, #5' 를 찾아 {번호: 고친 내용} 으로. 고친 내용 = 그 줄에서 표시를 뺀 글."""
+    out = {}
+    lines = [ln.strip() for ln in (text or "").splitlines()]
+    title = PR_SUFFIX_RE.sub("", lines[0]) if lines else ""
+    for ln in lines:
+        for m in TAG_RE.finditer(ln):
+            note = PR_SUFFIX_RE.sub("", TAG_RE.sub("", ln.lstrip("*-• "))).strip(" :·,-()[]")
+            if len(note) < 4:
+                note = TAG_RE.sub("", title).strip(" :·,-()[]")
+            for n in NUM_RE.findall(m.group(1)):
+                out.setdefault(int(n), note[:300])
+    return out
 
 
 @router.post("/feedback/fixed")
 def fixed_hook(body: FixedHook, x_feedback_key: str | None = Header(default=None)):
     """GitHub 자동 실행(모두에게 보내기)이 부른다: 고친 문의 번호들을 수정 완료로 + 고친 내용 댓글(8개 언어) + 알림.
-    FEEDBACK_HOOK_KEY 가 서버와 GitHub 양쪽에 같아야 한다. 이미 수정 완료면 건너뛴다."""
+    FEEDBACK_HOOK_KEY 가 서버와 GitHub 양쪽에 같아야 한다. 이미 수정 완료면 건너뛴다.
+    commits 로 오면 커밋 글의 '문의 #번호' 를 찾는다. 한 번 처리한 커밋은 기억해 두고(feedback_hook_done) 다시 안 본다
+    → 롤백 지점으로 되돌릴 때나 같은 코드를 또 보낼 때 이미 고친 글에 댓글이 또 달리지 않는다."""
     key = os.environ.get("FEEDBACK_HOOK_KEY") or ""
     if not key or not x_feedback_key or not _same(key, x_feedback_key):
         _err(401, "bad_key")
+    notes = {int(n): (body.note or "").strip() for n in body.nos if 0 < int(n) < 10**9}
+    seen = list(accounts._setting("feedback_hook_done", {}).get("shas") or [])
+    new_shas = []
+    for c in reversed(body.commits[:200]):          # 오래된 것부터: 같은 글을 여러 커밋이 고쳤으면 마지막 커밋 글이 남음
+        sha = (c.sha or "").strip()[:40]
+        if not sha or sha in seen or sha in new_shas:
+            continue
+        new_shas.append(sha)
+        for no, note in commit_fixes(c.text).items():
+            notes[no] = note
     done, skipped = [], []
-    for no in sorted({int(n) for n in body.nos if 0 < int(n) < 10**9})[:30]:
+    for no in sorted(notes)[:30]:
         rows = store.select("feedback_posts", {"no": f"eq.{no}", "select": "*"})
         if not rows:
             skipped.append(no)
@@ -790,10 +831,18 @@ def fixed_hook(body: FixedHook, x_feedback_key: str | None = Header(default=None
         if p["status"] == target:
             skipped.append(no)
             continue
-        note = (body.note or "").strip() or "앱을 고쳤어요. 설정 › 업데이트 확인을 눌러 최신으로 바꿔 주세요."
-        set_status(p, target, note, "fixed", "", body.build, None, True)
+        set_status(p, target, notes[no] or DEFAULT_NOTE, "fixed", "", body.build, None, True)
         done.append(no)
-    return {"done": done, "skipped": skipped}
+    if new_shas:
+        _save_setting("feedback_hook_done", {"shas": (seen + new_shas)[-500:]})
+    return {"done": done, "skipped": skipped, "commits": len(new_shas)}
+
+
+def _save_setting(key, value):
+    if store.select("app_settings", {"key": f"eq.{key}", "select": "key"}):
+        store.patch("app_settings", {"key": f"eq.{key}"}, {"value": value})
+    else:
+        store.insert_rows("app_settings", {"key": key, "value": value}, returning=False)
 
 
 def _same(a, b):
