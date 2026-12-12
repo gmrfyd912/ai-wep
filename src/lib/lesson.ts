@@ -64,7 +64,7 @@ export type LessonState = {
   oxCount: number;
   /** 교실 화면 자막: 코드, 자막 화면이 열려 있는가, 실시간 번역 중인 언어 (null = 자막을 안 씀) */
   caption: { code: string; watching: boolean; rt: string[]; phones: number } | null;
-  /** 점검 숫자 (잠깐 넣음): 화면이 꺼진 동안 어디서 끊기는지 재려고. 화면이 다시 켜지면 채운다. */
+  /** 점검 숫자 (관리자 화면에만 보임): 화면이 꺼진 동안 어디서 끊기는지. 화면이 다시 켜지면 채운다. */
   diag: Diag | null;
 };
 

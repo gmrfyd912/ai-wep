@@ -3250,7 +3250,7 @@ const es: Translation = {
   ls_batteryTip: "Para seguir escuchando con la pantalla apagada, pon el uso de batería de esta app en \"Sin restricciones\". Toca [Abrir ajustes de batería] y luego Batería › Sin restricciones.",
   ls_batteryOpen: "Abrir ajustes de batería",
   ls_batteryLater: "No volver a mostrar",
-  ls_diag: "Números de control (con la pantalla apagada · se quitan al arreglarlo)\nApagada {{n}} veces, {{off}} s\nSonido del micrófono {{mic}} s (vacío {{zero}} s, máximo {{peak}})\nEnviado a transcripción {{sent}} s, en espera {{wait}} s\nRespuestas {{msgs}}, letras {{chars}}\nCortes de conexión {{drops}}, escucha continua apagada {{flips}}",
+  ls_diag: "Números de control (con la pantalla apagada)\nApagada {{n}} veces, {{off}} s\nSonido del micrófono {{mic}} s (vacío {{zero}} s, máximo {{peak}})\nEnviado a transcripción {{sent}} s, en espera {{wait}} s\nRespuestas {{msgs}}, letras {{chars}}\nCortes de conexión {{drops}}, escucha continua apagada {{flips}}",
   ls_err_lesson_off: "El administrador desactivó la escucha de clase.",
   ls_err_lesson_month_limit: "Esta clase ya usó todo su tiempo de escucha del mes. Guardado hasta aquí.",
   ls_err_lesson_busy: "Otro profesor está escuchando esta clase.",
