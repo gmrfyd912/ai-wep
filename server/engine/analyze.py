@@ -1,4 +1,5 @@
 """분석 파이프라인: 마커 → 정면 보정 → Roboflow → 측정 → JSON + 그림."""
+import threading
 import time
 
 import cv2
@@ -9,6 +10,15 @@ from . import edges, measure, photo_check, rectify, review_image, roboflow_clien
 from .config import Config
 
 ENGINE_VERSION = "0.5.4"
+
+
+_calls = threading.local()   # 이번 분석에서 비드 인식(Roboflow)을 부른 횟수 (분석은 한 스레드에서 돈다)
+
+
+def _predict(img, cfg):
+    """비드 인식 한 번. 부른 횟수를 센다 (같은 사진 결과를 다시 쓸 때 아낀 횟수를 알려고)."""
+    _calls.n = getattr(_calls, "n", 0) + 1
+    return roboflow_client.predict(img, cfg)
 
 
 def _is_bead(cls, cfg):
@@ -40,7 +50,7 @@ def _predict_crop(img, corners, cfg):
     x1, y1 = min(w, int(cx + hw)), min(h, int(cy + hw))
     if x1 - x0 >= w and y1 - y0 >= h:
         return None
-    preds = roboflow_client.predict(img[y0:y1, x0:x1], cfg)
+    preds = _predict(img[y0:y1, x0:x1], cfg)
     out = []
     for p in preds:
         q = dict(p)
@@ -81,6 +91,7 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
     반환: (result dict, 확인용 그림, 보정 이미지)"""
     cfg = cfg or Config()
     t0 = time.time()
+    _calls.n = 0
     if isinstance(img, str):
         img = cv2.imread(img, cv2.IMREAD_COLOR)
         if img is None:
@@ -129,7 +140,7 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
     crop_retry = None  # None: 안 함, found / not_found / failed
     if predictions is None:
         try:
-            predictions = roboflow_client.predict(img, cfg)
+            predictions = _predict(img, cfg)
         except Exception as e:  # 네트워크·키 오류
             return _error("roboflow_failed", str(e)), None, None
         lasered = None if _has_bead(predictions, cfg) else laser_height.has_laser(img)
@@ -150,7 +161,7 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
             # (윤곽만 이 사진에서 받고, 높이는 아래에서 원래 사진으로 잰다)
             try:
                 clean = laser_height.remove_laser(img)
-                retry = roboflow_client.predict(clean, cfg)
+                retry = _predict(clean, cfg)
                 if not _has_bead(retry, cfg) and cfg.crop_retry:
                     retry = _predict_crop(clean, corners, cfg) or retry
                 laser_retry = "found" if _has_bead(retry, cfg) else "not_found"
@@ -161,7 +172,7 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
     else:
         laser_retry = None
     step("measure")
-    res["detections"] = {"crop_retry": crop_retry, "laser_retry": laser_retry, "marker_laser": marker_laser, "classes": sorted({p["class"] for p in predictions}),
+    res["detections"] = {"vision_calls": getattr(_calls, "n", 0), "crop_retry": crop_retry, "laser_retry": laser_retry, "marker_laser": marker_laser, "classes": sorted({p["class"] for p in predictions}),
                          # AI가 찾은 상자 (원본 px, 왼쪽 위 x·y + 폭·높이): 학습용 사진 받기의 라벨
                          "boxes": [_box_of(p) for p in predictions]}
     predictions = [p for p in predictions if not any(k in p["class"].lower() for k in cfg.ignore_class_keywords)]

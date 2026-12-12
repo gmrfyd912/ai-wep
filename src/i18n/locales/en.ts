@@ -1,5 +1,6 @@
 import { fbEn } from "./feedback";
 import { atimeEn } from "./atime";
+import { reuseEn } from "./reuse";
 import { menuEn } from "./menu";
 import type { Translation } from "./ko";
 import { costEn } from "./cost";
@@ -4958,6 +4959,7 @@ const en: Translation = {
   sh_colRange: "Qualified range",
   ...costEn,
   ...atimeEn,
+  ...reuseEn,
   ...fbEn,
   ...menuEn,
 };

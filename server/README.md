@@ -184,3 +184,12 @@ A4에 '실제 크기(100%)'로 인쇄하고 100mm 눈금선으로 인쇄 크기�
 - SQL 없음. 흐름 시험: `python -m tests.home_check`
 - `GET /boards/courses/{cid}/today`: 교사 홈 "오늘 우리 반". 교사 보드 값(교육생 카드·요약)에 더해 챙길 것 3가지(가입 승인 대기·오늘의 문제 안 푼 교육생·이번 주 사진 안 낸 교육생)와 도움이 필요한 교육생(최근 점수 합격 미만·점수 떨어짐·사진 7일 넘게 없음·오늘의 문제 평일 2일 넘게 안 풂, 이유 많은 순)을 돌려준다. 시험: `python -m tests.teacher_today_check`
 - `GET /admin/overview`: 관리자 첫 화면 현황 숫자(가입 승인 대기·오늘 분석·오늘 웰디 질문·신고된 문제). `POST /home/bonus`: 교육생 홈 오늘 할 일 3가지를 다 하면 조선소 보너스(하루 한 번, 게임 설정 `home_bonus_on`·`home_bonus_steel`·`home_bonus_tech`). `GET /home`의 `today.bonus`에 보상·준비·받음 표시. 시험: `python -m tests.admin_home_check`
+
+## 같은 사진은 같은 결과 (photo_reuse.py, 2026-12-12)
+
+- 같은 사진이 다시 오면 비드 인식(Roboflow)·윤곽 검토를 다시 하지 않고 저장된 결과를 새 기록 몫으로 쓴다. 점수가 언제나 같고, 비용을 아끼고, 분석이 바로 끝난다.
+- 지문 = 서버가 읽은 사진 화소 전체의 SHA-256. 열쇠 = 지문 + 비드 인식 모델(`AIWEP_ROBOFLOW_MODEL`) + 분석 버전(`ENGINE_VERSION` + 분석 설정 값 지문) + 조건(배관 외경·필렛·레이저 쇳조각·윤곽 검토 모델). 모델·엔진·설정을 바꾸면 저절로 새로 분석한다. 엔진을 고치면 `engine/analyze.py`의 `ENGINE_VERSION`을 꼭 올린다.
+- 모든 사람이 함께 쓰지만, 다시 쓴 결과는 올린 사람의 새 기록으로 저장하고 확인 그림도 그 사람 폴더로 복사한다. 처음 기록이 지워지면 지문 표 줄도 함께 지워진다(on delete cascade). 처음 기록 번호(`result.fingerprint.from`)는 관리자에게만 보낸다.
+- 결과마다 `result.fingerprint` {photo_hash, vision_model, analysis_version, reused}. 비드 인식을 부른 횟수는 `result.detections.vision_calls`. 다시 쓴 분석은 `result.timing.reused` 이고 분석 시간 통계·평소 시간에서 뺀다.
+- 표: `analysis_cache` (SQL step56). 표가 없으면 지금처럼 매번 새로 분석한다. 관리자 스위치: app_settings `analysis_reuse` {on}, `PUT /admin/analysis-reuse`, 분석 시간 화면에서 켜고 끈다(기본 켬). `GET /admin/analyze-time`의 `reuse`에 스위치·지금 모델·분석 버전·저장된 사진 수·다시 쓴 횟수·아낀 비드 인식 횟수.
+- 시험: `python -m tests.reuse_check`

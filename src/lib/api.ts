@@ -208,9 +208,20 @@ export type LaserHeight = {
   warp_deg?: { left: number | null; right: number | null };
 };
 
+/** 사진 지문 (같은 사진은 같은 결과). 교육생에게는 reused 만, 교사·행정·관리자에게는 모델·분석 버전도 */
+export type Fingerprint = {
+  reused: boolean;
+  photo_hash?: string;
+  vision_model?: string;
+  analysis_version?: string;
+  /** 다른 교육생이 먼저 올린 같은 사진 (교사·관리자에게만 옴) */
+  same_photo?: { others: number; first_at?: string | null };
+};
+
 export type EngineResult = {
   status: Status;
   timing?: AnalyzeTiming;
+  fingerprint?: Fingerprint;
   height?: LaserHeight;
   /** AI에 다시 물어본 기록: 마커 주변 잘라서(crop_retry) · 레이저 선 지우고(laser_retry). found = 그렇게 해서 비드를 찾음 */
   detections?: {
@@ -383,7 +394,20 @@ export type AnalyzeTimeStats = {
   slow: { id: string; created_at: string | null; total_ms: number; queued: boolean; stage: Stage | null; stage_ms: number | null }[];
   from?: string | null;
   to?: string | null;
+  /** 같은 사진 결과 다시 쓰기 (ready = 서버에 지문 표가 있음, SQL step56) */
+  reuse?: AnalysisReuse;
 };
+export type AnalysisReuse = {
+  on: boolean;
+  ready: boolean;
+  vision_model: string;
+  analysis_version: string;
+  photos: number;
+  hits: number;
+  saved_calls: number;
+};
+/** 관리자: 같은 사진 결과 다시 쓰기 켜기/끄기 */
+export const setAnalysisReuse = (on: boolean) => request<AnalysisReuse>("/admin/analysis-reuse", json("PUT", { on }), 15000);
 /** 관리자: 최근 분석의 단계별 시간 */
 export const getAnalyzeTimeStats = () => request<AnalyzeTimeStats>("/admin/analyze-time", {}, 30000);
 export const getAnalyzeOptions = () => request<AnalyzeOptions>("/analyze/options", {}, 20000);

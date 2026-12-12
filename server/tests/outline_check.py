@@ -9,6 +9,7 @@ import outline_review
 import scoring
 from engine import roboflow_client
 from engine.config import Config
+import photo_reuse
 from tests import fake_db as db
 from tests.synthetic_check import camera, make_plane
 
@@ -30,6 +31,8 @@ def main():
     jpg = cv2.imencode(".jpg", img)[1].tobytes()
     db.install()
     db.SETTINGS["signup"] = {"avatar_required": False}
+    db.SETTINGS["analysis_reuse"] = {"on": False}   # 같은 사진을 여러 번 올려 매번 새로 분석하는 시험 (다시 쓰기는 reuse_check)
+    photo_reuse._switch["at"] = 0
     c = TestClient(server.app)
     cid = db.insert_rows("courses", {"name": "뉴딜2기"})[0]["id"]
     me = c.post("/auth/signup", json={"login_id": "o1", "password": "pass", "name": "갑", "role": "student",
