@@ -1,4 +1,5 @@
 import { atimeEn } from "./atime";
+import { reuseEn } from "./reuse";
 import type { Translation } from "./ko";
 import { costEn } from "./cost";
 
@@ -4956,6 +4957,7 @@ const en: Translation = {
   sh_colRange: "Qualified range",
   ...costEn,
   ...atimeEn,
+  ...reuseEn,
 };
 
 export default en;

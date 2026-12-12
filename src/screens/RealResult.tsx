@@ -105,6 +105,8 @@ export function RealResult({ id, focus, sec }: { id: string; focus?: string; sec
   const totalSec = timing?.total_ms ? Math.max(1, Math.round(timing.total_ms / 1000)) : Number(sec) > 0 ? Number(sec) : 0;
   const timeRows = timing?.total_ms ? timingStages(timing) : [];
   const hasCrack = !!res?.defects?.some((d) => d.type.toLowerCase().includes("crack"));
+  // 같은 사진이라 저장된 결과를 다시 쓴 분석인지, 어느 모델·분석 버전으로 분석했는지 (교사·행정·관리자에게만 버전)
+  const fp = res?.fingerprint;
 
   return (
     <Screen scrollRef={scrollRef}>
@@ -138,6 +140,15 @@ export function RealResult({ id, focus, sec }: { id: string; focus?: string; sec
               </View>
             ))}
           </View>
+        ) : null}
+        {fp?.reused ? (
+          <View style={styles.reusedRow}>
+            <Ionicons name="copy-outline" size={15} color={colors.primary} />
+            <Text style={styles.reusedText}>{t("result_reused")}</Text>
+          </View>
+        ) : null}
+        {fp?.vision_model && user?.role && user.role !== "student" ? (
+          <Text style={styles.analysisInfo}>{t("result_analysisInfo", { model: fp.vision_model, ver: fp.analysis_version ?? "-" })}</Text>
         ) : null}
       </View>
       {sample ? (
@@ -450,6 +461,9 @@ function PhotoCheckCard({ check, onRetake }: { check?: PhotoCheck; onRetake?: ()
 }
 
 const styles = StyleSheet.create({
+  reusedRow: { flexDirection: "row", alignItems: "flex-start", gap: 6, marginTop: 6 },
+  reusedText: { flex: 1, color: colors.primary, fontSize: 13, lineHeight: 18 },
+  analysisInfo: { color: colors.muted, fontSize: 12, marginTop: 4 },
   filterLabel: { color: colors.muted, fontSize: 13, fontWeight: "700" },
   sampleCard: { gap: space.sm, backgroundColor: "#EAF7F0", borderColor: "#2F9E6B", borderWidth: 1 },
   sampleTitle: { color: "#1F7A50", fontSize: 16, fontWeight: "800" },

@@ -1,4 +1,5 @@
 import { atimeEn } from "./atime";
+import { reuseUz } from "./reuse";
 import type { Translation } from "./ko";
 import { costEn, costUz } from "./cost";
 
@@ -4956,6 +4957,7 @@ const uz: Translation = {
   sh_colRange: "Malaka doirasi",
   ...costEn, ...costUz,
   ...atimeEn,
+  ...reuseUz,
 };
 
 export default uz;

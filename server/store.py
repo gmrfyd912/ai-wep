@@ -40,6 +40,13 @@ def upload(bucket, path, data, content_type="image/jpeg"):
                          headers={**h, "Content-Type": content_type, "x-upsert": "true"}))
 
 
+def copy(bucket, src, dst):
+    """저장 공간 안에서 파일 복사 (같은 사진 결과를 다시 쓸 때 확인 그림을 새 기록 몫으로)."""
+    url, h = _base()
+    _check(_http.post(f"{url}/storage/v1/object/copy", json={"bucketId": bucket, "sourceKey": src, "destinationKey": dst},
+                      headers=h, timeout=TIMEOUT))
+
+
 def signed_url(bucket, path, expires=3600):
     if not path:
         return None

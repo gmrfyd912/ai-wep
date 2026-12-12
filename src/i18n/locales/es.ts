@@ -1,4 +1,5 @@
 import { atimeEn } from "./atime";
+import { reuseEs } from "./reuse";
 import type { Translation } from "./ko";
 import { costEn, costEs } from "./cost";
 
@@ -4956,6 +4957,7 @@ const es: Translation = {
   sh_colRange: "Alcance de la calificación",
   ...costEn, ...costEs,
   ...atimeEn,
+  ...reuseEs,
 };
 
 export default es;

@@ -108,7 +108,9 @@ def _recent():
     """최근 기록 가운데 전체 시간이 적힌 것. [{id, created_at, timing}]"""
     rows = store.select("submissions", {"select": "id,created_at,timing:result->timing",
                                         "order": "created_at.desc", "limit": str(RECENT)})
-    return [r for r in rows if isinstance(r.get("timing"), dict) and _ms(r["timing"].get("total_ms"))]
+    # 같은 사진이라 저장된 결과를 다시 쓴 분석(photo_reuse.py)은 분석을 하지 않아 빠르므로 빼고 본다
+    return [r for r in rows if isinstance(r.get("timing"), dict) and _ms(r["timing"].get("total_ms"))
+            and not r["timing"].get("reused")]
 
 
 _usual_cache = {"at": 0.0, "value": None}
@@ -169,5 +171,7 @@ def _need_admin(user=Depends(accounts.current_user)):
 
 @router.get("/admin/analyze-time")
 def get_stats(user=Depends(_need_admin)):
-    """관리자: 최근 분석의 단계별 평균·가운데·가장 긴 시간과 오래 걸린 분석 10건."""
-    return stats()
+    """관리자: 최근 분석의 단계별 평균·가운데·가장 긴 시간과 오래 걸린 분석 10건
+    + 같은 사진 결과 다시 쓰기 (스위치·지금 모델·분석 버전·다시 쓴 횟수)."""
+    import photo_reuse
+    return {**stats(), "reuse": photo_reuse.stats()}

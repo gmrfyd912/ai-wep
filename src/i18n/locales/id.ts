@@ -1,4 +1,5 @@
 import { atimeEn } from "./atime";
+import { reuseId } from "./reuse";
 import type { Translation } from "./ko";
 import { costEn, costId } from "./cost";
 
@@ -4956,6 +4957,7 @@ const id: Translation = {
   sh_colRange: "Cakupan kualifikasi",
   ...costEn, ...costId,
   ...atimeEn,
+  ...reuseId,
 };
 
 export default id;

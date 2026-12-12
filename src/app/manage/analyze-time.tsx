@@ -1,10 +1,10 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { Body, Card, ErrorRetry, Screen } from "@/components/ui";
-import { getAnalyzeTimeStats, type AnalyzeTimeStat, type AnalyzeTimeStats } from "@/lib/api";
+import { getAnalyzeTimeStats, setAnalysisReuse, type AnalysisReuse, type AnalyzeTimeStat, type AnalyzeTimeStats } from "@/lib/api";
 import { colors, font, space } from "@/theme";
 
 /** 초로 (10초 아래는 소수 한 자리) */
@@ -27,6 +27,21 @@ export default function AnalyzeTimeScreen() {
   };
   useEffect(load, []);
 
+  // 같은 사진 결과 다시 쓰기 켜기/끄기
+  const [saving, setSaving] = useState(false);
+  const toggleReuse = (on: boolean) => {
+    if (!st?.reuse) return;
+    setSaving(true);
+    setSt({ ...st, reuse: { ...st.reuse, on } });
+    setAnalysisReuse(on)
+      .then((reuse) => setSt((cur) => (cur ? { ...cur, reuse } : cur)))
+      .catch(() => {
+        setSt((cur) => (cur && cur.reuse ? { ...cur, reuse: { ...cur.reuse, on: !on } } : cur));
+        Alert.alert(t("atm_reuseFail"));
+      })
+      .finally(() => setSaving(false));
+  };
+
   const day = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(i18n.language) : "");
   const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleString(i18n.language, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
   const Row = ({ label, x, mark, bold }: { label: string; x: AnalyzeTimeStat; mark?: boolean; bold?: boolean }) => (
@@ -48,6 +63,7 @@ export default function AnalyzeTimeScreen() {
       {st ? (
         <>
           <Body muted>{t("atm_intro", { n: st.n })}</Body>
+          {st.reuse ? <ReuseCard r={st.reuse} saving={saving} onToggle={toggleReuse} /> : null}
           {st.n === 0 || !st.total ? (
             <Card>
               <Body>{t("atm_empty")}</Body>
@@ -95,7 +111,34 @@ export default function AnalyzeTimeScreen() {
   );
 }
 
+/** 같은 사진 결과 다시 쓰기: 스위치, 지금 모델·분석 버전, 다시 쓴 횟수 */
+function ReuseCard({ r, saving, onToggle }: { r: AnalysisReuse; saving: boolean; onToggle: (on: boolean) => void }) {
+  const { t } = useTranslation();
+  return (
+    <Card style={styles.card}>
+      <Text style={styles.title}>{t("atm_reuseTitle")}</Text>
+      <Text style={styles.legend}>{t("atm_reuseDesc")}</Text>
+      {r.ready ? (
+        <>
+          <View style={styles.switchRow}>
+            <Text style={[styles.cell, styles.bold, { flex: 1 }]}>{t("atm_reuseSwitch")}</Text>
+            <Switch value={r.on} disabled={saving} onValueChange={onToggle} trackColor={{ true: colors.primary, false: colors.border }} />
+          </View>
+          {!r.on ? <Text style={[styles.legend, { color: colors.warning }]}>{t("atm_reuseOffNote")}</Text> : null}
+          <Text style={styles.cell}>{t("atm_reuseCounts", { photos: r.photos, hits: r.hits, saved: r.saved_calls })}</Text>
+        </>
+      ) : (
+        <Text style={[styles.legend, { color: colors.warning }]}>{t("atm_reuseNotReady")}</Text>
+      )}
+      <Text style={styles.legend}>{t("atm_reuseModel", { model: r.vision_model })}</Text>
+      <Text style={styles.legend}>{t("atm_reuseVersion", { ver: r.analysis_version })}</Text>
+      <Text style={styles.legend}>{t("atm_reuseExcluded")}</Text>
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
+  switchRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   card: { gap: space.sm },
   period: { color: colors.muted, fontSize: 13 },
   title: { color: colors.text, fontSize: font.title, fontWeight: "800" },
