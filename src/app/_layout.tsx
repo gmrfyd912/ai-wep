@@ -1,6 +1,6 @@
 import "@/i18n";
 
-import { Stack } from "expo-router";
+import { Stack, usePathname } from "expo-router";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
@@ -21,6 +21,7 @@ import { preloadYard } from "@/game/yardPreload";
 import { loadSavedLanguage } from "@/i18n";
 import { loadFontScale, onFontScale } from "@/lib/fontScale";
 import { listenPushTaps, registerPush } from "@/lib/push";
+import { forgetFeedbackOn, noteScreen } from "@/lib/feedback";
 import { SessionProvider, useSession } from "@/state/session";
 import { colors } from "@/theme";
 
@@ -59,6 +60,10 @@ function RootStack() {
     if (uid) registerPush(i18n.language);
   }, [uid, i18n.language]);
   useEffect(() => listenPushTaps(), []);
+  // 문의하기: 최근에 본 화면을 기억해 글에 함께 보낸다. 다른 사람이 로그인하면 켜짐 여부를 다시 읽음
+  const path = usePathname();
+  useEffect(() => noteScreen(path), [path]);
+  useEffect(() => forgetFeedbackOn(), [uid]);
   // 웰디 사용법 안내: 이 사람이 어떤 안내를 봤는지 읽어 둠
   const role = user?.role ?? null;
   useEffect(() => {
@@ -140,6 +145,10 @@ function RootStack() {
       <Stack.Screen name="notices" options={{ title: t("nb_title") }} />
       <Stack.Screen name="notice" options={{ title: t("nb_noticeTitle") }} />
       <Stack.Screen name="notice-edit" options={{ title: t("nb_writeTitle") }} />
+      <Stack.Screen name="feedback" options={{ title: t("fb_title") }} />
+      <Stack.Screen name="feedback-write" options={{ title: t("fb_writeTitle") }} />
+      <Stack.Screen name="feedback-view" options={{ title: t("fb_viewTitle") }} />
+      <Stack.Screen name="feedback-faq" options={{ title: t("fb_faqEditTitle") }} />
       <Stack.Screen name="event-edit" options={{ title: t("nb_eventTitle") }} />
       <Stack.Screen name="safety" options={{ title: t("sf_title") }} />
       <Stack.Screen name="safety-ppe" options={{ title: t("sf_ppeTitle") }} />

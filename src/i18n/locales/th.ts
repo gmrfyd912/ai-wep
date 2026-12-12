@@ -1,3 +1,4 @@
+import { fbEn, fbTh } from "./feedback";
 import { atimeEn } from "./atime";
 import type { Translation } from "./ko";
 import { costEn, costTh } from "./cost";
@@ -4956,6 +4957,7 @@ const th: Translation = {
   sh_colRange: "ขอบเขตคุณสมบัติ",
   ...costEn, ...costTh,
   ...atimeEn,
+  ...fbEn, ...fbTh,
 };
 
 export default th;

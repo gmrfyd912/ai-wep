@@ -1,3 +1,4 @@
+import { fbEn, fbEs } from "./feedback";
 import { atimeEn } from "./atime";
 import type { Translation } from "./ko";
 import { costEn, costEs } from "./cost";
@@ -4956,6 +4957,7 @@ const es: Translation = {
   sh_colRange: "Alcance de la calificación",
   ...costEn, ...costEs,
   ...atimeEn,
+  ...fbEn, ...fbEs,
 };
 
 export default es;

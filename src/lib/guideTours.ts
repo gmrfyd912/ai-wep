@@ -610,3 +610,31 @@ TOURS.push(
   one("admin.eventEdit", ["admin"], "nb_eventTitle", "/event-edit", ["gd_nbv_hello", "gd_nbv_holiday"]),
   one("admin.noticeSettings", ["admin"], "nb_setTitle", "/manage/notice", ["gd_nbs_hello"]),
 );
+
+// 문의하기: 오류 문의 · 개선·건의 · 자주 묻는 질문 (박사 승인 2026-12-12)
+const fbList = (role: Role): Tour => ({
+  id: `${role}.feedback`,
+  ver: 1,
+  roles: [role],
+  titleKey: "fb_title",
+  route: "/feedback",
+  steps: [
+    { key: "gd_fb_hello", spot: "fb.tabs" },
+    { key: "gd_fb_list", spot: "fb.list" },
+    { key: "gd_fb_write", spot: "fb.write" },
+    ...(role === "admin" || role === "staff" ? [{ key: "gd_fb_manage" }] : []),
+  ],
+});
+TOURS.push(
+  fbList("student"),
+  fbList("teacher"),
+  fbList("staff"),
+  fbList("admin"),
+  ...(["student", "teacher", "staff", "admin"] as Role[]).map((r) =>
+    one(`${r}.feedbackWrite`, [r], "fb_writeTitle", "/feedback-write", ["gd_fbw_hello", "gd_fbw_photo", "gd_fbw_next"]),
+  ),
+  ...(["student", "teacher"] as Role[]).map((r) => one(`${r}.feedbackView`, [r], "fb_viewTitle", "/feedback-view", ["gd_fbv_hello", "gd_fbv_vote"])),
+  ...(["staff", "admin"] as Role[]).map((r) => one(`${r}.feedbackView`, [r], "fb_viewTitle", "/feedback-view", ["gd_fbv_hello", "gd_fbv_manage"])),
+  one("admin.feedbackSettings", ["admin"], "fb_setTitle", "/manage/feedback", ["gd_fbs_hello"]),
+  one("admin.feedbackFaq", ["admin", "staff"], "fb_faqEditTitle", "/feedback-faq", ["gd_fbf_hello"]),
+);

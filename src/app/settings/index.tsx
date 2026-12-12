@@ -10,6 +10,7 @@ import { Spot } from "@/components/Guide";
 import { BusyOverlay, Card, ListRow, Screen } from "@/components/ui";
 import { LANGUAGES } from "@/i18n";
 import { useRoleGuide } from "@/lib/guide";
+import { useFeedbackOn } from "@/lib/feedback";
 import { applyNow, checkAndFetch, IS_INSTALLED, isPreview, setPreview, updateDebugLine, verLabel, type CheckResult } from "@/lib/appUpdate";
 import { useLogout, useSession } from "@/state/session";
 import { FLOAT_KEY, setFloatWeldy } from "@/components/FloatingWeldy";
@@ -21,6 +22,7 @@ import { colors, font, radius, space } from "@/theme";
 export default function SettingsScreen() {
   const { t, i18n } = useTranslation();
   const { user } = useSession();
+  const fb = useFeedbackOn(!!user);
   const { busy: loggingOut, failed: logoutFailed, logout } = useLogout();
   useRoleGuide("settings", true);
   const langName = LANGUAGES.find((l) => l.code === i18n.language)?.nativeName;
@@ -171,6 +173,11 @@ export default function SettingsScreen() {
             accessibilityLabel={t("settings_micDiag")}
           />
         </Card>
+      ) : null}
+      {fb?.on || user?.role === "admin" ? (
+        <Spot id="set.feedback">
+          <ListRow icon="chatbox-ellipses-outline" title={t("fb_title")} desc={fb?.on ? t("fb_desc") : t("fb_descOff")} onPress={() => router.push("/feedback")} />
+        </Spot>
       ) : null}
       <Spot id="set.guide">
         <ListRow icon="school-outline" title={t("gd_setTitle")} desc={t("gd_setDesc")} onPress={() => router.push("/settings/guide")} />

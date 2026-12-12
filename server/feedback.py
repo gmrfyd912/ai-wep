@@ -675,7 +675,7 @@ def _add_comment(p, kind, text, user_id, go=""):
     text = (text or "").strip()[:2000]
     row = store.insert_rows("feedback_comments", {"post_id": p["id"], "kind": kind, "body": text, "tr": {}, "go": go[:120],
                                                   "by_user": user_id, "created_at": _now().isoformat()})[0]
-    if text:
+    if text and kind not in ("status", "merged"):
         _translate_into("feedback_comments", row["id"], "", text, "ko")
     return row
 
@@ -711,7 +711,7 @@ def set_status(p, status, comment="", comment_kind="answer", go="", fixed_in="",
     if comment.strip():
         _add_comment(p, comment_kind, comment, by, go if comment_kind == "setting" else "")
     elif changed:
-        _add_comment(p, "status", "", by)
+        _add_comment(p, "status", status, by)   # 글 대신 바뀐 상태 이름 (앱이 그 사람 언어로 보여 줌)
     if notify and (changed or comment.strip()):
         kind = "feedback_fixed" if status in ("fixed", "done") and changed else "feedback_answer" if comment.strip() else "feedback_status"
         _notify(p, kind, skip=by)
@@ -759,7 +759,7 @@ def merge(pid: str, body: MergeBody, user=Depends(_need_manage)):
         store.patch("feedback_posts", {"id": f"eq.{t['id']}"}, {"photos": list(t.get("photos") or []) + list(p["photos"]),
                                                                  "updated_at": now})
         store.patch("feedback_posts", {"id": f"eq.{p['id']}"}, {"photos": []})
-    _add_comment(p, "merged", "", user["id"])
+    _add_comment(p, "merged", str(t.get("no") or ""), user["id"])   # 합친 글 번호
     n = _recount(t["id"])
     return {"ok": True, "into": t["id"], "votes": n}
 

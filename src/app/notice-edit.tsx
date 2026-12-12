@@ -21,14 +21,14 @@ const MAX_PHOTOS = 5;
 export default function NoticeEdit() {
   const { t } = useTranslation();
   const { user } = useSession();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, title: preTitle, body: preBody } = useLocalSearchParams<{ id?: string; title?: string; body?: string }>();  // title·body: 문의하기에서 [공지로 만들기]
   const editId = typeof id === "string" && id ? id : "";
   const staff = user?.role === "admin" || user?.role === "staff";
   const [courses, setCourses] = useState<CourseName[] | null>(null);
   const [scope, setScope] = useState<NoticeScope>(staff ? "all" : "courses");
   const [cids, setCids] = useState<string[]>([]);
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
+  const [title, setTitle] = useState(typeof preTitle === "string" ? preTitle : "");
+  const [body, setBody] = useState(typeof preBody === "string" ? preBody : "");
   const [pinned, setPinned] = useState(false);
   const [important, setImportant] = useState(false);
   const [later, setLater] = useState(false);
