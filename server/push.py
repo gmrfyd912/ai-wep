@@ -21,7 +21,7 @@ KST = timezone(timedelta(hours=9))
 EXPO_URL = "https://exp.host/--/api/v2/push/send"
 KINDS = ("live_ox", "daily", "launch", "lesson_summary", "lesson_note", "purge_soon", "photo_done", "attend", "cert", "safety_open", "safety_close", "safety_handover", "safety_ppe",
          "notice", "notice_important", "notice_remind", "schedule_eve", "schedule_am", "cost_budget", "cost_spike", "cost_month",
-         "feedback_new", "feedback_fixed", "feedback_answer", "feedback_status", "feedback_week")
+         "feedback_new", "feedback_fixed", "feedback_answer", "feedback_status", "feedback_week", "ai_optout")
 SAME_SETTING = {"lesson_note": "lesson_summary", "notice_important": "notice", "notice_remind": "notice",
                 "schedule_eve": "schedule", "schedule_am": "schedule",
                 "feedback_new": "feedback", "feedback_fixed": "feedback", "feedback_answer": "feedback",
@@ -260,6 +260,17 @@ TEXT = {
         "uz": ("Dars xulosasi keldi", "\"{name}\" darsining xulosasi keldi. O'qish uchun bosing."),
         "id": ("Ringkasan kelas tiba", "Ringkasan kelas \"{name}\" sudah ada. Ketuk untuk membaca."),
         "es": ("Llegó el resumen de la clase", "Ya está el resumen de \"{name}\". Toca para leerlo."),
+    },
+    # 관리자: 오늘 AI 학습 사진 사용에 동의하지 않은(끈) 사람 수 (하루 한 번 묶음, 설정과 상관없이 보냄). {name} = 사람 수
+    "ai_optout": {
+        "ko": ("AI 학습 동의 안 함", "오늘 AI 학습 사진 사용에 동의하지 않은 사람이 {name}명 있어요. 눌러서 명단을 확인하세요."),
+        "en": ("AI training not allowed", "{name} people did not allow AI training photo use today. Tap to see the list."),
+        "vi": ("Không đồng ý học AI", "Hôm nay có {name} người không đồng ý dùng ảnh cho AI học. Chạm để xem danh sách."),
+        "th": ("ไม่ยินยอมให้ AI เรียนรู้", "วันนี้มี {name} คนไม่ยินยอมให้ใช้รูปฝึก AI แตะเพื่อดูรายชื่อ"),
+        "fil": ("Hindi pumayag sa AI training", "{name} tao ang hindi pumayag na gamitin ang litrato sa AI training ngayon. I-tap para makita ang listahan."),
+        "uz": ("AI o'qitishga rozilik yo'q", "Bugun {name} kishi rasmlarini AI o'qitishda ishlatishga rozilik bermadi. Ro'yxatni ko'rish uchun bosing."),
+        "id": ("Tidak setuju pelatihan AI", "Hari ini {name} orang tidak setuju fotonya dipakai untuk pelatihan AI. Ketuk untuk melihat daftar."),
+        "es": ("Sin permiso para IA", "Hoy {name} personas no permitieron usar sus fotos para entrenar la IA. Toca para ver la lista."),
     },
     # 수료 1년 뒤 자동 삭제 7일 전 (설정과 상관없이 보냄: 개인정보 안내)
     "purge_soon": {

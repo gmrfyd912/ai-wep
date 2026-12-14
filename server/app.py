@@ -187,6 +187,7 @@ def health():
     push.maybe_daily()  # 매일 문제 알림: keep-awake 가 두드릴 때 시각이 지났으면 한 번
     cert.maybe_remind()  # 선급 시험 D-7·D-3·D-1 알림 (하루 한 번)
     privacy.maybe_purge()  # 수료 1년 뒤 자동 삭제 확인: 하루 한 번 (뒤에서)
+    privacy.maybe_ai_digest()  # AI 학습 동의 안 한 사람: 매일 18:00(예시) 뒤 관리자에게 묶어서 한 번
     notice.maybe_tick()  # 공지·일정: 예약 공지 올리기, 중요 공지 다음 날 아침 다시 알림, 일정 하루 전 저녁·당일 아침 알림
     costs.maybe_monthly()  # 매달 1일 09:00 뒤 지난달 비용 요약을 관리자에게 한 번
     feedback.maybe_tick()  # 문의하기: 매주 월요일 아침 요약 알림, 다 고친 글의 오래된 스크린샷 지우기
