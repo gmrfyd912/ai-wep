@@ -103,6 +103,48 @@ def main():
     assert s["total"] == 2 and s["done"] == 1 and s["todo"] == [{"id": lee["id"], "name": "이영희", "role": "student"}]
     assert s["ai_off"] == 1 and s["ai_on"] == 0
     assert c.get("/admin/privacy", headers=H).status_code == 403
+    # AI 학습 동의 안 한 사람 명단: 김민수는 가입 때 안 함 → 켬 → 설정에서 끔 = '나중에 끔'. 관리자만 볼 수 있다
+    a = c.get("/admin/privacy/ai-off", headers=HA).json()
+    assert a["ready"] and a["count"] == 1 and a["people"][0]["id"] == kim["id"], a
+    assert a["people"][0]["how"] == "later" and a["people"][0]["courses"] == ["뉴딜2기"] and a["people"][0]["at"]
+    assert c.get("/admin/privacy/ai-off", headers=H).status_code == 403
+    assert privacy._off_event([{"items": {"age14": True, "terms": True, "ai_training": False}, "created_at": "t1"}]) == ("t1", "signup")
+    assert privacy._off_event([{"items": {"ai_training": True}, "created_at": "t2"},
+                               {"items": {"ai_training": False}, "created_at": "t1"}]) == (None, None)
+
+    # 하루 한 번 묶음 알림: 새로 안 한 사람이 있으면 관리자에게 확인할 일 + 휴대폰 알림, 없으면 안 보냄
+    dsent = []
+    real_send = push._send
+    push._send = lambda ids, kind, name="", data=None, force=False: dsent.append((list(ids), kind, name, force)) or 1
+    t0 = datetime.now(timezone.utc) + timedelta(minutes=1)
+    assert privacy.run_ai_digest(t0) == 1
+    admin_id0 = next(x["id"] for x in db.TABLES["users"] if x["role"] == "admin")
+    assert dsent == [([admin_id0], "ai_optout", "1", True)]
+    it = [x for x in db.TABLES["inbox_items"] if x["kind"] == "ai_optout"]
+    assert len(it) == 1 and it[0]["user_id"] == admin_id0 and it[0]["data"]["n"] == 1
+    assert privacy.run_ai_digest(t0 + timedelta(days=1)) == 0 and len(dsent) == 1   # 새로 없으면 안 보냄
+    # 다시 켠 사람은 세지 않는다
+    c.put("/me/ai-training", headers=H, json={"on": True})
+    assert privacy.run_ai_digest(t0 + timedelta(days=2)) == 0 and len(dsent) == 1
+    c.put("/me/ai-training", headers=H, json={"on": False})
+    push._send = real_send
+    # 시각 전에는 안 하고, 시각 뒤에는 하루 한 번만
+    calls = []
+    real_dg = privacy.run_ai_digest
+    privacy.run_ai_digest = lambda n=None: calls.append(n)
+    kst9 = timezone(timedelta(hours=9))
+    db.TABLES["app_settings"] = [x for x in db.TABLES.get("app_settings", []) if x.get("key") != "privacy_ai_digest"]
+    privacy.maybe_ai_digest(datetime(2027, 1, 5, 17, 59, tzinfo=kst9))
+    privacy.maybe_ai_digest(datetime(2027, 1, 5, 18, 1, tzinfo=kst9))
+    import time as _t
+    _t.sleep(0.2)
+    assert len(calls) == 1, calls
+    db.SETTINGS["privacy_ai_digest"] = {"day": "2027-01-05"}
+    privacy.maybe_ai_digest(datetime(2027, 1, 5, 19, 0, tzinfo=kst9))
+    _t.sleep(0.2)
+    assert len(calls) == 1
+    privacy.run_ai_digest = real_dg
+    assert "ai_optout" in inbox.KINDS and "ai_optout" in push.TEXT
     lee["consent_version"] = V
 
     # 수료 1년 뒤 자동 삭제: 알림 → 7일 뒤 삭제. 활동 중인 사람·최근 접속한 수료생은 그대로

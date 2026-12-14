@@ -33,7 +33,7 @@ export default function ManagePrivacy() {
         <Text style={styles.small}>{t("pva_version", { version: d.version })}</Text>
         <View style={styles.stats}>
           <Stat label={t("pva_aiOn")} value={d.ai_on ?? 0} />
-          <Stat label={t("pva_aiOff")} value={d.ai_off ?? 0} />
+          <Stat label={t("pva_aiOff")} value={d.ai_off ?? 0} more={t("pva_seeList")} onPress={() => router.push("/manage/privacy-ai-off")} />
           <Stat label={t("pva_todo")} value={d.todo_count ?? 0} warn={!!d.todo_count} />
         </View>
         <Text style={styles.small}>{t("pva_aiHint")}</Text>
@@ -77,12 +77,19 @@ export default function ManagePrivacy() {
   );
 }
 
-function Stat({ label, value, warn }: { label: string; value: number; warn?: boolean }) {
-  return (
-    <View style={styles.stat}>
+function Stat({ label, value, warn, more, onPress }: { label: string; value: number; warn?: boolean; more?: string; onPress?: () => void }) {
+  const body = (
+    <>
       <Text style={[styles.statNum, warn && { color: colors.warning }]}>{value}</Text>
       <Text style={styles.small}>{label}</Text>
-    </View>
+      {more ? <Text style={styles.more}>{more} ›</Text> : null}
+    </>
+  );
+  if (!onPress) return <View style={styles.stat}>{body}</View>;
+  return (
+    <Pressable style={[styles.stat, styles.statTap]} onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label} ${value}`}>
+      {body}
+    </Pressable>
   );
 }
 
@@ -94,6 +101,8 @@ const styles = StyleSheet.create({
   fill: { height: 10, backgroundColor: colors.success },
   stats: { flexDirection: "row", gap: space.sm },
   stat: { flex: 1, alignItems: "center", padding: space.sm, borderRadius: radius.md, backgroundColor: colors.cardAlt },
+  statTap: { borderWidth: 1, borderColor: colors.primary },
+  more: { color: colors.primaryText, fontSize: 12, fontWeight: "800", marginTop: 2 },
   statNum: { color: colors.text, fontSize: 22, fontWeight: "900" },
   person: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border },
   name: { color: colors.text, fontSize: font.body, fontWeight: "700" },

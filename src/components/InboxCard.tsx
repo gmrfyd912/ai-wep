@@ -36,6 +36,7 @@ export const INBOX_ICON: Record<InboxKind, IconName> = {
   notice: "megaphone-outline",
   feedback_new: "chatbox-ellipses-outline",
   feedback_update: "chatbox-ellipses-outline",
+  ai_optout: "eye-off-outline",
 };
 const PREVIEW = 3; // 홈 카드에 미리 보여 줄 줄 수
 
@@ -78,6 +79,7 @@ export function goInbox(it: InboxItem, role?: string): boolean {
   else if (it.kind === "cert_help" && it.data.exam_id) router.push({ pathname: "/cert-exam", params: { id: String(it.data.exam_id) } });
   else if (it.kind === "cert_result") router.push("/cert");
   else if (it.kind === "backup_failed") router.push("/admin/ops");
+  else if (it.kind === "ai_optout") router.push("/manage/privacy-ai-off");
   else if (it.kind === "purge_soon") router.push({ pathname: "/manage/member/[id]", params: { id: it.ref_id } });
   else return false;
   return true;
