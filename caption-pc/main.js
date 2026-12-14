@@ -8,6 +8,8 @@ const fs = require("fs");
 const path = require("path");
 
 const API = "https://ai-wep-server.onrender.com";
+// 회사 인터넷(프록시)이 윈도우 로그인으로 통과시키는 곳이면, 브라우저처럼 이 프로그램도 자동으로 통과하게 한다 (1.0.2)
+app.commandLine.appendSwitch("auth-server-allowlist", "*");
 // 화면을 불러오는 곳: 앱 서버 먼저 (회사 PC는 github.io 가 막혀 있음, 2026-12-14), 안 되면 github.io, 그것도 안 되면 프로그램 안의 화면
 const REMOTES = [API + "/web/caption/pc/", "https://gmrfyd912.github.io/ai-wep/caption/pc/"];
 const WAIT_MS = 15000; // 한 곳이 이만큼 안 열리면 다음 곳으로
@@ -40,7 +42,7 @@ function saveCfg() {
   saveT = setTimeout(() => { try { fs.writeFileSync(CFG_FILE(), JSON.stringify(cfg)); } catch {} }, 300);
 }
 
-const state = () => ({ cfg, running, hidden, keys: { lock: "Ctrl+Shift+L", hide: "Ctrl+Shift+H" }, version: app.getVersion(), status: !running ? "off" : fails >= 3 ? "retry" : last ? last.status : "wait", course: last ? last.course : "" });
+const state = () => ({ cfg, running, hidden, keys: { lock: "Ctrl+Shift+L", hide: "Ctrl+Shift+H" }, version: app.getVersion(), status: !running ? "off" : fails >= 3 ? "retry" : last ? last.status : "wait", why: fails >= 3 ? lastWhy : "", course: last ? last.course : "" });
 const all = () => [control, oxWin, ...overlays.values()].filter((w) => w && !w.isDestroyed());
 function tell(ch, msg) { for (const w of all()) w.webContents.send(ch, msg); }
 function sync() { tell("state", state()); menu(); }
@@ -158,6 +160,24 @@ function ox(o) {
 
 // ---- 서버에서 자막 가져오기 ----
 
+// 연결 실패 이유를 짧은 우리말로 (화면에 "서버에 연결하지 못했어요" 뒤에 붙는다) — 1.0.2
+let lastWhy = "";
+function why(e) {
+  const m = String((e && e.message) || e || "");
+  const code = (m.match(/ERR_[A-Z_]+/) || [""])[0];
+  const http = (m.match(/^http (\d+)$/) || [])[1];
+  let ko = "";
+  if (http === "407" || /PROXY_AUTH/.test(code)) ko = "회사 프록시 로그인 필요";
+  else if (http) ko = "서버 응답 " + http;
+  else if (/PROXY|TUNNEL/.test(code)) ko = "회사 프록시 연결 실패";
+  else if (/CERT|SSL/.test(code)) ko = "보안 인증서 문제(회사 보안 프로그램일 수 있음)";
+  else if (/NAME_NOT_RESOLVED|NAME_RESOLUTION/.test(code)) ko = "주소를 찾지 못함";
+  else if (/BLOCKED/.test(code)) ko = "보안 프로그램이 막음";
+  else if (/RESET|REFUSED|CLOSED|ABORTED|TIMED_OUT|TIMEOUT/.test(code)) ko = "연결이 끊김(보안 프로그램이 막았을 수 있음)";
+  else if (/INTERNET_DISCONNECTED/.test(code)) ko = "인터넷 끊김";
+  return [ko, code || (http ? "" : m.slice(0, 80))].filter(Boolean).join(" · ") || "알 수 없음";
+}
+
 async function poll() {
   if (!running || busy) return;
   busy = true;
@@ -166,7 +186,7 @@ async function poll() {
     const r = await net.fetch((TEST || API) + "/caption/" + code + "?langs=" + cfg.langs.join(","), { cache: "no-store" });
     if (!running || code !== cfg.code) return;
     if (r.status === 404) return stop("notfound");
-    if (!r.ok) throw new Error(String(r.status));
+    if (!r.ok) throw new Error("http " + r.status);
     const d = await r.json();
     const was = fails;
     fails = 0;
@@ -175,8 +195,9 @@ async function poll() {
     tell("data", d);
     ox(d.ox);
     if (changed) sync();
-  } catch {
+  } catch (e) {
     fails += 1;
+    lastWhy = why(e);
     if (fails === 3) sync();
   } finally { busy = false; }
 }
@@ -187,8 +208,8 @@ async function start(code) {
   try {
     const r = await net.fetch((TEST || API) + "/caption/" + code, { cache: "no-store" });
     if (r.status === 404) return { ok: false, error: "notfound" };
-    if (!r.ok) throw new Error(String(r.status));
-  } catch { return { ok: false, error: "network" }; }
+    if (!r.ok) throw new Error("http " + r.status);
+  } catch (e) { lastWhy = why(e); return { ok: false, error: "network", why: lastWhy }; }
   cfg.code = code;
   running = true; hidden = false; last = null; fails = 0;
   reconcile();
@@ -282,6 +303,32 @@ function createControl() {
   control.on("closed", () => { control = null; if (!quitting) app.quit(); });
   page(control, "control.html", {});
 }
+
+// 회사 프록시가 아이디·비밀번호를 물으면 작은 입력 창을 띄운다 (1.0.2). 비밀번호는 저장하지 않고, 프로그램을 끄면 잊는다.
+let proxyAsk = null;
+function askProxy(info, cb) {
+  if (proxyAsk) { proxyAsk.cbs.push(cb); return; }
+  const w = new BrowserWindow({ width: 380, height: 300, resizable: false, minimizable: false, maximizable: false, alwaysOnTop: true, title: "회사 인터넷 로그인",
+    autoHideMenuBar: true, icon: path.join(__dirname, "icon.png"),
+    webPreferences: { preload: path.join(__dirname, "login-preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  proxyAsk = { w, cbs: [cb], done: false };
+  const finish = (u, p) => {
+    if (!proxyAsk || proxyAsk.done) return;
+    proxyAsk.done = true;
+    const cbs = proxyAsk.cbs; proxyAsk = null;
+    for (const f of cbs) { try { u ? f(u, p) : f(); } catch {} }
+    if (!w.isDestroyed()) w.close();
+  };
+  w.on("closed", () => finish());
+  ipcMain.removeHandler("proxy-login");
+  ipcMain.handle("proxy-login", (e, v) => { if (v && v.user) finish(String(v.user), String(v.pass || "")); else finish(); });
+  w.loadFile(path.join(__dirname, "login.html"), { query: { host: String(info.host || "") } }).catch(() => null);
+}
+app.on("login", (e, wc, details, info, cb) => {
+  if (!info || !info.isProxy) return; // 프록시가 아닌 곳의 로그인은 다루지 않는다
+  e.preventDefault();
+  askProxy(info, cb);
+});
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {

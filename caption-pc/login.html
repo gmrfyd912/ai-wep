@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>회사 인터넷 로그인</title>
+<style>
+body{font-family:"Malgun Gothic",sans-serif;background:#1E2A4A;color:#fff;margin:0;padding:18px;font-size:14px}
+p{margin:0 0 12px;line-height:1.5}
+input{width:100%;box-sizing:border-box;padding:8px;margin:0 0 10px;border-radius:6px;border:0;font-size:14px}
+button{padding:8px 14px;border:0;border-radius:6px;font-size:14px;cursor:pointer;margin-right:6px}
+#ok{background:#4F8CFF;color:#fff}
+small{opacity:.75}
+</style></head>
+<body>
+<p>회사 인터넷이 로그인을 요구해요. 회사 PC에 로그인할 때 쓰는 아이디와 비밀번호를 넣어 주세요.<br><small id="host"></small></p>
+<input id="u" placeholder="아이디" autocomplete="username">
+<input id="p" type="password" placeholder="비밀번호" autocomplete="current-password">
+<button id="ok">확인</button><button id="no">취소</button>
+<p style="margin-top:10px"><small>비밀번호는 저장하지 않아요. 프로그램을 끄면 잊어요.</small></p>
+<script>
+const q = new URLSearchParams(location.search);
+document.getElementById("host").textContent = q.get("host") ? "프록시: " + q.get("host") : "";
+const go = () => window.proxyLogin.send({ user: document.getElementById("u").value, pass: document.getElementById("p").value });
+document.getElementById("ok").onclick = go;
+document.getElementById("p").onkeydown = (e) => { if (e.key === "Enter") go(); };
+document.getElementById("no").onclick = () => window.proxyLogin.send(null);
+document.getElementById("u").focus();
+</script>
+</body></html>
