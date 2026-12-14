@@ -99,7 +99,7 @@ function apply(s) {
   $("run").style.display = s.running ? "block" : "none";
   const map = {live: ["live", "듣고 있어요"], paused: ["", "잠깐 멈춤"], ended: ["", "수업이 끝났어요"], retry: ["bad", "다시 연결하는 중"], wait: ["", "연결하는 중"], off: ["", ""]};
   const [cls, text] = map[s.status] || map.wait;
-  $("dot").className = cls; $("stt").textContent = text; $("course").textContent = s.course || "";
+  $("dot").className = cls; $("stt").textContent = text + (s.status === "retry" && s.why ? " (" + s.why + ")" : ""); $("course").textContent = s.course || "";
   $("lock").textContent = c.locked ? "잠금 풀기 (창 옮기기)" : "자막 창 잠그기";
   $("lock").classList.toggle("on", !!c.locked);
   $("lockhelp").textContent = c.locked ? "잠겨 있어요. 마우스가 자막을 통과해요. 창을 옮기려면 잠금을 풀어 주세요." : "지금은 자막 창을 끌어 옮길 수 있어요. 자리를 잡았으면 잠가 주세요.";
@@ -113,7 +113,7 @@ function apply(s) {
   $("bgv").textContent = c.bg > 0 ? Math.round(c.bg * 100) + "%" : "없음 (투명)";
   $("add").disabled = c.langs.length >= 5;
   $("add").style.opacity = c.langs.length >= 5 ? .4 : 1;
-  $("ver").textContent = "프로그램 ver " + s.version;
+  $("ver").textContent = "프로그램 ver " + s.version + " · 화면: " + (location.protocol === "file:" ? "프로그램 안" : location.host);
   const box = $("langs");
   box.innerHTML = "";
   c.langs.forEach((lang) => {
@@ -136,7 +136,7 @@ $("code").addEventListener("input", (e) => { e.target.value = fmt(e.target.value
 async function go() {
   $("msg").textContent = "연결하는 중이에요. 서버가 쉬고 있었다면 1분쯤 걸릴 수 있어요.";
   const r = await pc.start($("code").value);
-  $("msg").textContent = r.ok ? "" : ERR[r.error] || ERR.network;
+  $("msg").textContent = r.ok ? "" : (ERR[r.error] || ERR.network) + (r.why ? " (이유: " + r.why + ")" : "");
 }
 $("go").onclick = go;
 $("code").addEventListener("keydown", (e) => e.key === "Enter" && go());
