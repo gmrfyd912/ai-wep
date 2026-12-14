@@ -175,6 +175,110 @@ def admin_privacy(user=Depends(need_admin)):
             "purge_days": PURGE_DAYS, "warn_days": WARN_DAYS, "purge_soon": purge_candidates()[0]}
 
 
+# ---- 관리자: AI 학습 동의 안 한 사람 명단·하루 한 번 묶음 알림 (박사 요청 2026-12-14) ----
+# 명단 = 지금 판에 동의했지만 AI 학습을 켜지 않은 사람 (위 ai_off 숫자와 같은 사람들).
+# 언제·어떻게: 동의 기록(consent_log)에서 마지막으로 끈 줄. 약관 항목이 함께 있으면 '동의할 때 안 함', ai_training 만 있으면 '나중에 설정에서 끔'.
+# 관리자는 보기만 한다. 동의는 본인만 바꿀 수 있다.
+AI_DIGEST_TIME = "18:00"   # 묶음 알림 시각 (한국 시간, 예시 — 바꾸려면 이 값만)
+
+
+def _off_event(rows):
+    """한 사람의 동의 기록(새 것부터)에서 마지막으로 AI 학습을 끈 줄 → (언제, 'signup'|'later')."""
+    for r in rows:
+        items = r.get("items") or {}
+        if "ai_training" not in items:
+            continue
+        if items.get("ai_training") is True:
+            return None, None   # 마지막 기록이 켬이면 끈 기록 없음
+        return r.get("created_at"), ("signup" if "terms" in items else "later")
+    return None, None
+
+
+def ai_off_people():
+    rows = store.select_all("users", {"role": "neq.admin", "status": "in.(active,pending)",
+                                      "select": "id,name,role,consent_version,consented_at,ai_training", "order": "name.asc"})
+    off = [r for r in rows if r.get("consent_version") == accounts.CONSENT_VERSION and r.get("ai_training") is not True]
+    if not off:
+        return []
+    ids = [r["id"] for r in off]
+    logs, courses = {}, {}
+    for i in range(0, len(ids), 100):
+        part = ",".join(ids[i:i + 100])
+        for g in store.select("consent_log", {"user_id": f"in.({part})", "select": "user_id,items,created_at",
+                                              "order": "created_at.desc", "limit": "2000"}):
+            logs.setdefault(g["user_id"], []).append(g)
+        try:
+            for c in store.select("user_courses", {"user_id": f"in.({part})", "select": "user_id,courses(name,sort)"}):
+                if c.get("courses"):
+                    courses.setdefault(c["user_id"], []).append(c["courses"])
+        except Exception as e:  # noqa: BLE001
+            print("[privacy] 반 이름 읽기 실패", str(e)[:100], flush=True)
+    out = []
+    for r in off:
+        at, how = _off_event(logs.get(r["id"], []))
+        cs = sorted(courses.get(r["id"], []), key=lambda c: c.get("sort") or 0)
+        out.append({"id": r["id"], "name": r["name"], "role": r["role"], "courses": [c["name"] for c in cs],
+                    "at": at or r.get("consented_at"), "how": how or "signup"})
+    out.sort(key=lambda x: str(x.get("at") or ""), reverse=True)   # 최근에 안 한 사람부터
+    return out
+
+
+@router.get("/admin/privacy/ai-off")
+def admin_ai_off(user=Depends(need_admin)):
+    try:
+        people = ai_off_people()
+    except Exception as e:  # noqa: BLE001
+        print("[privacy] 학습 미동의 명단 실패", str(e)[:150], flush=True)
+        return {"ready": False, "people": []}
+    return {"ready": True, "count": len(people), "people": people, "digest_time": AI_DIGEST_TIME}
+
+
+def run_ai_digest(now=None):
+    """지난 알림 뒤로 새로 AI 학습을 안 한(끈) 사람이 있으면 관리자에게 묶어서 한 번 알린다. 다시 켠 사람은 빼고 센다."""
+    import inbox
+    import push
+    now = now or _now()
+    st = accounts._setting("privacy_ai_digest", {})
+    since = _when(st.get("last_run")) or (now - timedelta(days=1))
+    new = [p for p in ai_off_people() if (_when(p.get("at")) or since) > since and _when(p.get("at")) <= now]
+    day = now.astimezone(KST).date().isoformat()
+    if new:
+        admins = inbox.admins()
+        n = len(new)
+        inbox.add(admins, "ai_optout", day, str(n), {"n": n, "ids": [p["id"] for p in new][:50]}, wait=True)
+        push._send(admins, "ai_optout", str(n), force=True)
+    from admin_settings import _save_setting
+    _save_setting("privacy_ai_digest", {"last_run": now.isoformat(), "day": day, "n": len(new)})
+    return len(new)
+
+
+_ai_lock = threading.Lock()
+
+
+def maybe_ai_digest(now=None):
+    """/health 가 부를 때: 정한 시각이 지났고 오늘 아직 안 했으면 뒤에서 한 번 (매일, 주말 포함)."""
+    now = (now or _now())
+    kst = now.astimezone(KST)
+    if kst.strftime("%H:%M") < AI_DIGEST_TIME:
+        return
+    try:
+        if accounts._setting("privacy_ai_digest", {}).get("day") == kst.date().isoformat():
+            return
+    except Exception:  # noqa: BLE001
+        return
+    if not _ai_lock.acquire(blocking=False):
+        return
+
+    def work():
+        try:
+            run_ai_digest(now)
+        except Exception as e:  # noqa: BLE001
+            print("[privacy] 학습 미동의 알림 실패", str(e)[:150], flush=True)
+        finally:
+            _ai_lock.release()
+    threading.Thread(target=work, daemon=True).start()
+
+
 # ---- 수료 1년 뒤 자동 삭제 ----
 
 def _when(v):

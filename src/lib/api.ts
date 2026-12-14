@@ -809,6 +809,11 @@ export type AdminPrivacy = {
 export async function getAdminPrivacy(): Promise<AdminPrivacy> {
   return request<AdminPrivacy>("/admin/privacy", {}, AUTH_TIMEOUT);
 }
+/** AI 학습 사진 사용에 동의하지 않은 사람 (관리자 보기 전용). how: signup = 동의할 때 안 함, later = 나중에 설정에서 끔 */
+export type AiOffPerson = { id: string; name: string; role: Role; courses: string[]; at: string | null; how: "signup" | "later" };
+export async function getAdminAiOff(): Promise<{ ready: boolean; count?: number; people: AiOffPerson[]; digest_time?: string }> {
+  return request("/admin/privacy/ai-off", {}, AUTH_TIMEOUT);
+}
 
 /** 서버 오류 → 화면 문구 키 (auth_err_...) 와 값 */
 export function authErrorKey(e: unknown): { key: string; values: { min?: number; minutes?: number } } {
@@ -3561,7 +3566,8 @@ export type InboxKind =
   | "cert_help" | "cert_result"
   | "safety_open_miss" | "safety_close_miss" | "safety_ppe_missing" | "safety_report"
   | "notice"
-  | "feedback_new" | "feedback_update";
+  | "feedback_new" | "feedback_update"
+  | "ai_optout";
 export type InboxOxQ = { question: string; answer: number; explanation?: string; tr?: Record<string, { question?: string | null; explanation?: string | null }> };
 export type InboxItem = {
   id: string; kind: InboxKind; ref_id: string; name: string; created_at: string | null;
