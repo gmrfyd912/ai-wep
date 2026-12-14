@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>AI W.E.P 자막</title>
+<!-- PC용 투명 자막 프로그램의 설정 창. 프로그램(caption-pc) 안에서만 쓴다. -->
+<style>
+:root{--bg:#0b1020;--panel:#162038;--mute:#9fb0d0;--arc:#3BA7FF;--fire:#FF8A3D;--ok:#5fd39a;--bad:#ff6b6b}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:#fff;font-family:"Malgun Gothic","Noto Sans KR","Segoe UI",system-ui,sans-serif;font-size:15px;padding:16px}
+h1{font-size:22px;margin:0 0 4px}
+p{color:var(--mute);margin:6px 0;line-height:1.55}
+button,select,input{font:inherit;color:inherit}
+button{background:#24335a;border:0;border-radius:10px;padding:9px 14px;cursor:pointer}
+button:hover{background:#2f4273}
+button.on{background:var(--arc);color:#06223d;font-weight:700}
+button.big{background:var(--fire);color:#3a1500;font-weight:700;font-size:18px;width:100%;padding:12px}
+button.stop{background:#3a2330;color:#ffb3b3;width:100%}
+select{background:#24335a;border:0;border-radius:8px;padding:7px 8px;flex:1}
+.card{background:var(--panel);border-radius:14px;padding:14px;margin-top:12px}
+.card h2{font-size:15px;margin:0 0 8px;color:var(--arc)}
+.row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.row .sp{flex:1}
+#code{font-size:34px;letter-spacing:.2em;text-align:center;width:100%;background:#0f1730;border:2px solid #2a3a66;border-radius:12px;padding:8px 0 8px .2em;outline:none;margin:6px 0 10px}
+#code:focus{border-color:var(--arc)}
+#msg{min-height:1.5em;color:var(--fire)}
+#st{display:flex;gap:8px;align-items:center}
+#dot{width:10px;height:10px;border-radius:50%;background:var(--mute)}
+#dot.live{background:var(--ok)}#dot.bad{background:var(--bad)}
+kbd{background:#24335a;border-radius:6px;padding:1px 7px;font-family:inherit;font-size:13px;white-space:nowrap}
+input[type=range]{flex:1}
+#run{display:none}
+small{color:var(--mute)}
+</style>
+</head>
+<body>
+<h1>AI W.E.P 투명 자막</h1>
+<p>PPT 같은 다른 프로그램 위에 자막을 띄워요. 창은 언어마다 하나씩이에요.</p>
+
+<div class="card" id="join">
+  <h2>자막 코드</h2>
+  <p>교사 휴대폰의 수업 듣기 화면에 나오는 숫자 6자리를 넣어 주세요.</p>
+  <input id="code" inputmode="numeric" maxlength="7" placeholder="000 000" autocomplete="off" aria-label="자막 코드">
+  <button class="big" id="go">자막 띄우기</button>
+  <p id="msg"></p>
+</div>
+
+<div class="card" id="run">
+  <div id="st"><span id="dot"></span><b id="stt"></b><span id="course" style="color:var(--mute)"></span></div>
+  <div class="row">
+    <button id="lock"></button>
+    <button id="hide"></button>
+  </div>
+  <p id="lockhelp"></p>
+  <div class="row"><button class="stop" id="stop">자막 끄기</button></div>
+</div>
+
+<div class="card">
+  <h2>언어 창</h2>
+  <div id="langs"></div>
+  <div class="row"><button id="add">언어 창 더하기</button><button id="ko">한국어 창</button></div>
+</div>
+
+<div class="card">
+  <h2>모양</h2>
+  <div class="row"><span>글자 크기 (모든 창)</span><span class="sp"></span><button id="fm">글자 −</button><b id="fsv"></b><button id="fp">글자 ＋</button></div>
+  <div class="row"><span>글자 뒤 어두운 바탕</span><input id="bg" type="range" min="0" max="90" step="5"><b id="bgv" style="width:92px;text-align:right"></b></div>
+  <p><small>바탕이 "없음"이면 글자만 떠요. 글자에는 검은 테두리가 있어서 밝은 슬라이드 위에서도 읽혀요.</small></p>
+  <div class="row"><button id="group"></button><button id="reset">창 자리 처음으로</button></div>
+  <p><small>묶어서 옮기기를 켜면 한 창을 끌 때 모든 자막 창이 같이 움직여요. <kbd>Ctrl</kbd>을 누른 채 끌면 그때만 반대로 돼요.</small></p>
+</div>
+
+<div class="card">
+  <h2>쓰는 법</h2>
+  <p>1. 자막 창을 끌어서 자리를 잡고, 오른쪽 아래 모서리를 끌어 크기를 바꿔요.<br>
+  2. <kbd>Ctrl+Shift+L</kbd>로 잠그면 점선이 사라지고, 마우스가 자막을 통과해서 PPT를 그대로 누를 수 있어요. 다시 누르면 풀려요.<br>
+  3. <kbd>Ctrl+Shift+H</kbd>는 자막을 잠깐 숨기고 다시 띄워요.<br>
+  4. 잠그지 않은 동안 자막 위에서 마우스 휠을 위로 올리면 지난 자막이 보여요. 맨 아래로 내리거나 창을 한 번 누르고 <kbd>Enter</kbd>를 누르면 지금 자막으로 돌아와요.<br>
+  5. 이 창은 작게 줄여 두세요(최소화). 이 창을 닫으면 프로그램이 끝나요.</p>
+  <p><small id="ver"></small></p>
+</div>
+
+<script>
+const LANGS = {en:"English", vi:"Tiếng Việt", th:"ไทย", fil:"Filipino", uz:"Oʻzbekcha", id:"Bahasa Indonesia", es:"Español"};
+const pc = window.capPC;
+const $ = (id) => document.getElementById(id);
+let st = null, filled = false;
+const ERR = {format: "숫자 6자리를 넣어 주세요.", notfound: "코드가 맞지 않거나 수업이 끝났어요. 휴대폰의 자막 코드를 확인해 주세요.", network: "서버에 연결하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요."};
+const fmt = (d) => d.length > 3 ? d.slice(0, 3) + " " + d.slice(3) : d;
+
+function apply(s) {
+  st = s;
+  const c = s.cfg;
+  if (!filled && c.code) { $("code").value = fmt(c.code); }
+  filled = true;
+  $("join").style.display = s.running ? "none" : "block";
+  $("run").style.display = s.running ? "block" : "none";
+  const map = {live: ["live", "듣고 있어요"], paused: ["", "잠깐 멈춤"], ended: ["", "수업이 끝났어요"], retry: ["bad", "다시 연결하는 중"], wait: ["", "연결하는 중"], off: ["", ""]};
+  const [cls, text] = map[s.status] || map.wait;
+  $("dot").className = cls; $("stt").textContent = text; $("course").textContent = s.course || "";
+  $("lock").textContent = c.locked ? "잠금 풀기 (창 옮기기)" : "자막 창 잠그기";
+  $("lock").classList.toggle("on", !!c.locked);
+  $("lockhelp").textContent = c.locked ? "잠겨 있어요. 마우스가 자막을 통과해요. 창을 옮기려면 잠금을 풀어 주세요." : "지금은 자막 창을 끌어 옮길 수 있어요. 자리를 잡았으면 잠가 주세요.";
+  $("hide").textContent = s.hidden ? "자막 다시 띄우기" : "자막 잠깐 숨기기";
+  $("hide").classList.toggle("on", !!s.hidden);
+  $("ko").classList.toggle("on", !!c.ko);
+  $("group").textContent = "묶어서 옮기기 " + (c.group ? "켜짐" : "꺼짐");
+  $("group").classList.toggle("on", !!c.group);
+  $("fsv").textContent = c.fs;
+  $("bg").value = Math.round(c.bg * 100);
+  $("bgv").textContent = c.bg > 0 ? Math.round(c.bg * 100) + "%" : "없음 (투명)";
+  $("add").disabled = c.langs.length >= 5;
+  $("add").style.opacity = c.langs.length >= 5 ? .4 : 1;
+  $("ver").textContent = "프로그램 ver " + s.version;
+  const box = $("langs");
+  box.innerHTML = "";
+  c.langs.forEach((lang) => {
+    const row = document.createElement("div"); row.className = "row";
+    const sel = document.createElement("select");
+    for (const [code, name] of Object.entries(LANGS)) {
+      if (code !== lang && c.langs.includes(code)) continue;
+      const o = document.createElement("option"); o.value = code; o.textContent = name; o.selected = code === lang; sel.appendChild(o);
+    }
+    sel.onchange = () => pc.send("patch", {langs: c.langs.map((l) => l === lang ? sel.value : l)});
+    const rm = document.createElement("button"); rm.textContent = "창 지우기";
+    rm.onclick = () => pc.send("patch", {langs: c.langs.filter((l) => l !== lang)});
+    row.append(sel, rm);
+    box.appendChild(row);
+  });
+  if (!c.langs.length) box.innerHTML = "<p>번역 창이 없어요. [언어 창 더하기]를 눌러 주세요.</p>";
+}
+
+$("code").addEventListener("input", (e) => { e.target.value = fmt(e.target.value.replace(/\D/g, "").slice(0, 6)); });
+async function go() {
+  $("msg").textContent = "연결하는 중이에요. 서버가 쉬고 있었다면 1분쯤 걸릴 수 있어요.";
+  const r = await pc.start($("code").value);
+  $("msg").textContent = r.ok ? "" : ERR[r.error] || ERR.network;
+}
+$("go").onclick = go;
+$("code").addEventListener("keydown", (e) => e.key === "Enter" && go());
+$("stop").onclick = () => pc.send("stop");
+$("lock").onclick = () => pc.send("patch", {locked: !st.cfg.locked});
+$("hide").onclick = () => pc.send("hidden", !st.hidden);
+$("ko").onclick = () => pc.send("patch", {ko: !st.cfg.ko});
+$("add").onclick = () => { const l = Object.keys(LANGS).find((c) => !st.cfg.langs.includes(c)); if (l) pc.send("patch", {langs: [...st.cfg.langs, l]}); };
+$("fm").onclick = () => pc.send("patch", {fs: st.cfg.fs - 4, fsAll: true});
+$("fp").onclick = () => pc.send("patch", {fs: st.cfg.fs + 4, fsAll: true});
+$("bg").oninput = (e) => pc.send("patch", {bg: Number(e.target.value) / 100});
+$("group").onclick = () => pc.send("patch", {group: !st.cfg.group});
+$("reset").onclick = () => pc.send("reset");
+
+if (pc) {
+  pc.on("state", apply);
+  pc.on("stopped", (why) => { $("msg").textContent = ERR[why] || ""; });
+  pc.state().then(apply);
+} else document.body.insertAdjacentHTML("afterbegin", "<p style='color:#ff8a3d'>이 화면은 PC용 자막 프로그램 안에서만 쓸 수 있어요.</p>");
+</script>
+</body>
+</html>
