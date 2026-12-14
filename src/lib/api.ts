@@ -3188,8 +3188,8 @@ export type GlossaryInfo = { items: GlossaryItem[]; langs: string[]; max: number
 export const getGlossary = () => request<GlossaryInfo>("/manage/glossary");
 export const saveGlossary = (items: GlossaryItem[]) => request<GlossaryInfo>("/manage/glossary", jsonInit("PUT", { items }), 20000);
 export const fillGlossary = () => request<GlossaryInfo & { filled: number }>("/manage/glossary/fill", { method: "POST" }, 150000);
-/** 교실 PC 에서 여는 자막 주소 */
-export const CAPTION_URL = "gmrfyd912.github.io/ai-wep/caption";
+/** 교실 PC 에서 여는 자막 주소. 회사 PC는 github.io 가 막혀서 앱 서버 주소로 연다 (같은 페이지가 github.io 에도 있음) */
+export const CAPTION_URL = "ai-wep-server.onrender.com/web/caption";
 /** 교육생 휴대폰 자막: 자기 언어 한 가지만, 지난번 뒤로 늘어난 글만 받는다 (로그인 확인 없이 코드로, 2초마다) */
 export type CaptionStream = { text: string; n: number; partial: string; mode: "ko" | "rt" | "slow"; delta?: boolean; off?: number };
 export type CaptionRead = { status: "live" | "paused" | "ended"; course: string; streams: Record<string, CaptionStream> };
@@ -3222,7 +3222,7 @@ export const getLessonMarks = (id: string) => request<{ marks: LessonMark[]; stu
 // 앱 설치 페이지 (안드로이드 설치 파일 + 아이폰 웹 버전 안내)
 export const INSTALL_URL = "https://gmrfyd912.github.io/ai-wep/";
 // PC용 투명 자막 프로그램(윈도우) 받는 곳
-export const CAPTION_PC_URL = "gmrfyd912.github.io/ai-wep/caption/pc";
+export const CAPTION_PC_URL = "ai-wep-server.onrender.com/web/caption/pc";
 export const sendLessonLines = (id: string, lines: LessonLine[], seconds: number) =>
   request<{ saved: number; over: boolean }>(`/lessons/${id}/lines`, jsonInit("POST", { lines, seconds }), 15000);
 export const endLesson = (id: string, seconds: number) => request<Lesson>(`/lessons/${id}/end`, jsonInit("POST", { seconds }));

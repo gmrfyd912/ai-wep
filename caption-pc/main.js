@@ -8,7 +8,9 @@ const fs = require("fs");
 const path = require("path");
 
 const API = "https://ai-wep-server.onrender.com";
-const REMOTE = "https://gmrfyd912.github.io/ai-wep/caption/pc/";
+// 화면을 불러오는 곳: 앱 서버 먼저 (회사 PC는 github.io 가 막혀 있음, 2026-12-14), 안 되면 github.io, 그것도 안 되면 프로그램 안의 화면
+const REMOTES = [API + "/web/caption/pc/", "https://gmrfyd912.github.io/ai-wep/caption/pc/"];
+const WAIT_MS = 15000; // 한 곳이 이만큼 안 열리면 다음 곳으로
 const LANGS = ["en", "vi", "th", "fil", "uz", "id", "es"];
 const MAX_LANGS = 5;
 const KEY_LOCK = "Control+Shift+L";
@@ -46,15 +48,30 @@ function sync() { tell("state", state()); menu(); }
 function page(win, name, query) {
   const local = () => win.loadFile(path.join(LOCAL, name), { query }).catch(() => null);
   if (TEST || !app.isPackaged) return local();
-  let fell = false;
-  win.webContents.on("did-fail-load", (e, code, desc, url, main) => { if (main && !fell && url.startsWith(REMOTE)) { fell = true; local(); } });
-  win.loadURL(REMOTE + name + "?" + new URLSearchParams(query), { extraHeaders: "pragma: no-cache\n" }).catch(() => null);
+  const qs = "?" + new URLSearchParams(query);
+  let i = -1, timer = null, done = false;
+  const next = () => {
+    clearTimeout(timer);
+    if (done || win.isDestroyed()) return;
+    i += 1;
+    if (i >= REMOTES.length) { done = true; return local(); }
+    const at = i;
+    timer = setTimeout(() => { if (i === at) next(); }, WAIT_MS);
+    win.loadURL(REMOTES[at] + name + qs, { extraHeaders: "pragma: no-cache\n" }).catch(() => null);
+  };
+  const remote = (url) => i >= 0 && i < REMOTES.length && url.startsWith(REMOTES[i]);
+  // 인터넷이 안 되거나 막힘 → 다음 곳
+  win.webContents.on("did-fail-load", (e, code, desc, url, main) => { if (main && !done && remote(url)) next(); });
+  // 열렸지만 페이지가 없음(404 등) → 다음 곳
+  win.webContents.on("did-navigate", (e, url, status) => { if (!done && remote(url) && status >= 400) next(); });
+  win.webContents.on("did-finish-load", () => { if (!done && remote(win.webContents.getURL())) { done = true; clearTimeout(timer); } });
+  next();
 }
 
 function guard(win) {
   // 이 창들은 자막 화면만 보여 준다. 다른 주소로는 가지 않고, 바깥 링크는 기본 브라우저로 연다.
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: "deny" }; });
-  win.webContents.on("will-navigate", (e, url) => { if (!url.startsWith(REMOTE) && !url.startsWith("file:")) e.preventDefault(); });
+  win.webContents.on("will-navigate", (e, url) => { if (!REMOTES.some((r) => url.startsWith(r)) && !url.startsWith("file:")) e.preventDefault(); });
 }
 
 const PREFS = { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false };

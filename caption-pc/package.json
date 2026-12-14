@@ -1,7 +1,7 @@
 {
   "name": "ai-wep-caption",
   "productName": "AI W.E.P 자막",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "AI W.E.P 교실 투명 자막 (윈도우)",
   "author": "AI W.E.P",
   "private": true,

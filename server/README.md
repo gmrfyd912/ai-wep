@@ -193,3 +193,9 @@ A4에 '실제 크기(100%)'로 인쇄하고 100mm 눈금선으로 인쇄 크기�
 - 결과마다 `result.fingerprint` {photo_hash, vision_model, analysis_version, reused}. 비드 인식을 부른 횟수는 `result.detections.vision_calls`. 다시 쓴 분석은 `result.timing.reused` 이고 분석 시간 통계·평소 시간에서 뺀다.
 - 표: `analysis_cache` (SQL step56). 표가 없으면 지금처럼 매번 새로 분석한다. 관리자 스위치: app_settings `analysis_reuse` {on}, `PUT /admin/analysis-reuse`, 분석 시간 화면에서 켜고 끈다(기본 켬). `GET /admin/analyze-time`의 `reuse`에 스위치·지금 모델·분석 버전·저장된 사진 수·다시 쓴 횟수·아낀 비드 인식 횟수.
 - 시험: `python -m tests.reuse_check`
+
+## 교실 자막 웹 (서버 주소, 회사 PC용)
+- 회사 PC는 github.io 가 막혀 있어서, 교실 자막 웹을 서버에서도 연다: `https://ai-wep-server.onrender.com/web/caption/` (투명 자막 프로그램 안내 `/web/caption/pc/`).
+- 원본은 `download-page/caption/` 이고, 고친 뒤 `bash tools/web/sync-server-web.sh` 로 `server/web/` 에 복사한다 (`web.py`, 정해 둔 파일만 내준다).
+- PC용 투명 자막 프로그램(1.0.1부터)도 화면을 서버 주소에서 먼저 불러오고, 안 되면 github.io, 그다음 프로그램 안의 화면을 쓴다.
+- 시험: `python -m tests.web_check` (download-page 와 같은지도 확인)
