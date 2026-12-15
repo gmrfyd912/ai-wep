@@ -166,6 +166,7 @@ const id: Translation = {
   stage_marker: "Mencari marker & meluruskan",
   stage_roboflow: "AI mengenali manik las",
   stage_measure: "Mengukur lebar, kelurusan & cacat",
+  stage_measure_h: "Mengukur lebar, kelurusan, tinggi & cacat",
   stage_save_result: "Menyimpan hasil",
   result_betaNote: "Lebar manik pelat sudah diverifikasi dalam ±1 mm. Nilai pipa dan fillet masih nilai uji coba.",
   records_empty: "Belum ada analisis. Tambahkan foto pertama dari tab Analisis.",

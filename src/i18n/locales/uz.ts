@@ -166,6 +166,7 @@ const uz: Translation = {
   stage_marker: "Markerni topish va tekislash",
   stage_roboflow: "AI chokni aniqlash",
   stage_measure: "Kenglik, to'g'rilik va nuqsonlarni o'lchash",
+  stage_measure_h: "Kenglik, to'g'rilik, balandlik va nuqsonlarni o'lchash",
   stage_save_result: "Natijani saqlash",
   result_betaNote: "Plastina choki kengligi ±1 mm ichida tekshirilgan. Quvur va burchak choki qiymatlari hali sinov qiymatlari.",
   records_empty: "Hali tahlil yo'q. Birinchi rasmni Tahlil bo'limidan qo'shing.",

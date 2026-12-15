@@ -166,6 +166,7 @@ const en: Translation = {
   stage_marker: "Finding marker & straightening",
   stage_roboflow: "AI bead recognition",
   stage_measure: "Measuring width, straightness & defects",
+  stage_measure_h: "Measuring width, straightness, height & defects",
   stage_save_result: "Saving results",
   result_betaNote: "Plate bead width is verified within ±1 mm. Pipe and fillet values are still trial values.",
   records_empty: "No analyses yet. Add your first photo from the Analyze tab.",

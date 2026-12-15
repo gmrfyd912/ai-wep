@@ -166,6 +166,7 @@ const es: Translation = {
   stage_marker: "Buscando el marcador y enderezando",
   stage_roboflow: "Reconocimiento del cordón con IA",
   stage_measure: "Midiendo ancho, rectitud y defectos",
+  stage_measure_h: "Midiendo ancho, rectitud, altura y defectos",
   stage_save_result: "Guardando resultados",
   result_betaNote: "El ancho del cordón en placa está verificado dentro de ±1 mm. Los valores de tubería y filete aún son de prueba.",
   records_empty: "Aún no hay análisis. Agrega tu primera foto desde la pestaña Analizar.",

@@ -166,6 +166,7 @@ const fil: Translation = {
   stage_marker: "Hinahanap ang marker at itinutuwid",
   stage_roboflow: "AI na pagkilala sa bead",
   stage_measure: "Sinusukat ang lapad, pagkatuwid at depekto",
+  stage_measure_h: "Sinusukat ang lapad, pagkatuwid, taas at depekto",
   stage_save_result: "Sine-save ang resulta",
   result_betaNote: "Napatunayan na ang lapad ng bead sa plate sa loob ng ±1 mm. Pansubok pa ang mga halaga para sa pipe at fillet.",
   records_empty: "Wala pang pagsusuri. Idagdag ang unang larawan sa tab na Suriin.",
