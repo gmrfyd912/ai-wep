@@ -128,6 +128,7 @@ const en: Translation = {
   result_tryAgain: "Retake",
   result_measureNote: "Inspected: both ends excluded (10 mm each). Average width excludes the top and bottom 10% of values.",
   result_tapToZoom: "Tap the image to enlarge (pinch to zoom, double-tap to reset)",
+  result_photoView: "View the photo you took",
   result_atPos: "{{mm}} mm from start",
   legend_title: "Image colors",
   legend_outline: "Bead outline (green dot = start)",

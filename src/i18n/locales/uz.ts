@@ -128,6 +128,7 @@ const uz: Translation = {
   result_tryAgain: "Qayta suratga olish",
   result_measureNote: "Tekshirilgan qism: ikki uchidan 10 mm dan chiqarilgan. O'rtacha kenglik eng katta va eng kichik 10% qiymatlarsiz hisoblangan.",
   result_tapToZoom: "Kattalashtirish uchun rasmga bosing (ikki barmoq bilan yaqinlashtiring, ikki marta bosib asl holiga qaytaring)",
+  result_photoView: "Olingan rasmni ko‘rish",
   result_atPos: "Boshidan {{mm}} mm",
   legend_title: "Rasm ranglari",
   legend_outline: "Chok konturi (yashil nuqta = boshi)",
