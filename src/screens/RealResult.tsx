@@ -135,7 +135,7 @@ export function RealResult({ id, focus, sec }: { id: string; focus?: string; sec
             {timing?.queued ? <Text style={styles.timeNote}>{t("result_timeQueued")}</Text> : null}
             {timeRows.map((x) => (
               <View key={x.stage} style={styles.timeRow}>
-                <Text style={styles.timeLabel}>{t(`stage_${x.stage}`)}</Text>
+                <Text style={styles.timeLabel}>{t(x.stage === "measure" && data.result?.height ? "stage_measure_h" : `stage_${x.stage}`)}</Text>
                 <Text style={styles.timeValue}>{x.ms < 1000 ? t("upload_secUnder1") : t("upload_sec", { n: Math.round(x.ms / 1000) })}</Text>
               </View>
             ))}

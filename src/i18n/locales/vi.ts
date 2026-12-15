@@ -166,6 +166,7 @@ const vi: Translation = {
   stage_marker: "Tìm điểm đánh dấu & chỉnh thẳng",
   stage_roboflow: "AI nhận diện đường hàn",
   stage_measure: "Đo bề rộng, độ thẳng & khuyết tật",
+  stage_measure_h: "Đo bề rộng, độ thẳng, chiều cao & khuyết tật",
   stage_save_result: "Lưu kết quả",
   result_betaNote: "Độ rộng đường hàn tấm phẳng đã được kiểm chứng trong ±1 mm. Giá trị ống và mối hàn góc vẫn đang thử nghiệm.",
   records_empty: "Chưa có kết quả phân tích. Hãy thêm ảnh đầu tiên ở tab Phân tích ảnh.",

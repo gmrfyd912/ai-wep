@@ -696,7 +696,8 @@ export default function UploadScreen() {
                     const cur = stages.indexOf(stage);
                     const done = i < cur;
                     const now = i === cur;
-                    const label = t(`stage_${s}`) + (s === "upload" && now ? ` ${uploadPct}%` : "");
+                    // 비드 높이(레이저)를 켜고 분석하면 측정 단계에서 높이도 같이 잰다
+                    const label = t(s === "measure" && laser ? "stage_measure_h" : `stage_${s}`) + (s === "upload" && now ? ` ${uploadPct}%` : "");
                     // 끝난 단계는 걸린 초로 고정, 지금 단계는 1초, 2초… 올라간다
                     const from = enteredAt.current[s];
                     const to = done ? enteredAt.current[stages[i + 1]] : clock;

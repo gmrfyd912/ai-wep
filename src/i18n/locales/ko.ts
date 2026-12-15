@@ -175,6 +175,7 @@ const ko = {
   stage_marker: "마커 찾기·기울기 보정",
   stage_roboflow: "AI 비드 인식",
   stage_measure: "폭·직진도·결함 측정",
+  stage_measure_h: "폭·직진도·높이·결함 측정",
   stage_save_result: "결과 저장",
   result_betaNote: "평판 비드 폭은 ±1mm 안으로 확인했어요. 배관·필렛 값은 아직 시험 중인 값이에요.",
   records_empty: "아직 분석 기록이 없어요. 사진 분석 탭에서 첫 사진을 올려 보세요.",
