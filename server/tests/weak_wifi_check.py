@@ -66,13 +66,26 @@ def main():
     # 2) 처음 것이 아직 분석 중이면 409 still_processing (휴대폰은 조금 뒤 다시), 5분 넘게 멈췄으면 새로 분석
     stuck = db.insert_rows("submissions", {"user_id": s1, "status": "processing", "job_id": "job-stuck000-00000000",
                                            "created_at": iso(seconds=-30), "photo_path": "x"})[0]
+    server.PROGRESS["job-stuck000-00000000"] = ("measure", time.time())   # 이 서버가 아직 분석 중
     r = upload(S1, job="job-stuck000-00000000")
     assert r.status_code == 409 and r.json()["detail"]["code"] == "still_processing", r.text
     srow = next(x for x in subs() if x["id"] == stuck["id"])
     srow["created_at"] = iso(minutes=-10)
     r = upload(S1, job="job-stuck000-00000000")
     assert r.status_code == 200 and r.json()["id"] != stuck["id"], r.text
-    assert srow["job_id"] is None
+    assert srow["job_id"] is None and srow["status"] == "error" and srow["hidden"] is True
+
+    # 2-1) 서버가 다시 시작돼 분석이 끊긴 기록 (진행 단계 기록 없음): 5분을 기다리지 않고 바로 새로 분석 (박사 승인 2026-12-15)
+    lost = db.insert_rows("submissions", {"user_id": s1, "status": "processing", "job_id": "job-lost0000-00000000",
+                                          "created_at": iso(seconds=-30), "photo_path": "x"})[0]
+    server.PROGRESS.pop("job-lost0000-00000000", None)
+    r = upload(S1, job="job-lost0000-00000000")
+    assert r.status_code == 200 and r.json()["id"] != lost["id"], r.text
+    lrow = next(x for x in subs() if x["id"] == lost["id"])
+    assert lrow["job_id"] is None and lrow["status"] == "error" and lrow["hidden"] is True
+    # 같은 번호로 또 오면 새 기록의 결과를 그대로 (두 번 기록하지 않음)
+    r2 = upload(S1, job="job-lost0000-00000000")
+    assert r2.status_code == 200 and r2.json()["id"] == r.json()["id"], r2.text
 
     # 3) 보관했다 올린 사진: 본인 확인할 일에 '분석 끝'
     r = upload(S1, job="job-queued00-00000001", queued=True, taken=iso(minutes=-20))
