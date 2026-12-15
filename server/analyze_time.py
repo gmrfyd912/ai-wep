@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 import accounts
+import mem_log
 import store
 
 router = APIRouter()
@@ -36,17 +37,23 @@ class Recorder:
         self.cur = None
         self.at = self.t0
         self.ms = {}
+        self.mem = mem_log.Meter()   # 단계별 서버 메모리 (재 보기 기간에만)
 
     def stage(self, name):
         now = time.time()
         if self.cur:
             self.ms[self.cur] = self.ms.get(self.cur, 0) + int((now - self.at) * 1000)
+            self.mem.stage_end(self.cur)
         self.cur = name if name in SERVER_STAGES else None
         self.at = now
 
     def result(self):
         self.stage(None)
-        return {"server": dict(self.ms), "server_ms": int((time.time() - self.t0) * 1000)}
+        out = {"server": dict(self.ms), "server_ms": int((time.time() - self.t0) * 1000)}
+        mem = self.mem.result()
+        if mem:
+            out["mem"] = mem
+        return out
 
 
 def _ms(v):
