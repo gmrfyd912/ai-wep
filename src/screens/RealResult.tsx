@@ -239,7 +239,7 @@ export function RealResult({ id, focus, sec }: { id: string; focus?: string; sec
       {tab === "report" ? null : view.status !== "ok" ? (
         <>
           <Card>
-            <Text style={styles.error}>{t(statusKey(view.status))}</Text>
+            <Text style={styles.error}>{t(statusKey(view.status, data.created_at))}</Text>
             {res?.hint === "laser_on_marker" ? <Body>{t("laser_onMarker")}</Body> : null}
           </Card>
           <PhotoCheckCard check={res?.photo_check} />

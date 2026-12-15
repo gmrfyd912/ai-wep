@@ -375,7 +375,7 @@ async def analyze(
     # (사진은 들어왔는데 대답만 끊긴 경우, 휴대폰이 다시 보내도 두 번 기록되지 않게)
     if job_id:
         dup = await run_in_threadpool(_by_job, user["id"], job_id)
-        if dup is not None and not await run_in_threadpool(_release_stuck, dup):
+        if dup is not None and not await run_in_threadpool(_release_stuck, dup, job_id):
             return await run_in_threadpool(_dup_reply, dup, user)
     from_box = queued == "1"   # 휴대폰의 "보낼 사진함"에 보관했다가 올린 사진
     clock = analyze_time.Recorder()   # 단계마다 걸린 시간 (기록의 result.timing 에 남긴다)
@@ -535,17 +535,31 @@ def _by_job(user_id, job_id):
 JOB_STUCK_SEC = 300   # 이보다 오래 "분석 중"이면 그때 분석이 중간에 멈춘 것으로 보고 새로 분석한다
 
 
-def _release_stuck(row):
-    """멈춘 예전 기록에서 번호를 떼어 낸다. 떼어 냈으면 True (새로 분석)."""
+def _release_stuck(row, job_id=""):
+    """멈춘 예전 기록에서 번호를 떼어 낸다. 떼어 냈으면 True (새로 분석).
+    - 이 서버가 지금 그 번호를 분석하고 있지 않으면(진행 단계 기록이 없음 = 서버가 다시 시작돼 분석이 끊김) 바로 뗀다
+      (박사 승인 2026-12-15: 메모리 넘침으로 서버가 다시 시작되면 5분을 기다리지 않게).
+    - 진행 중이어도 5분 넘게 "분석 중"이면 멈춘 것으로 본다.
+    떼어 낸 예전 기록은 "분석 실패"로 바꾸고 내 기록에서 숨긴다 (같은 사진이 새 기록으로 다시 분석되므로).
+    평가 사진이면 횟수를 쓰지 않게 평가에서 뺀다."""
     if row.get("status") != "processing":
         return False
+    alive = bool(job_id) and job_id in PROGRESS
+    if alive:
+        try:
+            made = datetime.fromisoformat(str(row.get("created_at")).replace("Z", "+00:00"))
+        except ValueError:
+            return False
+        if (datetime.now(timezone.utc) - made).total_seconds() < JOB_STUCK_SEC:
+            return False
+    fields = {"job_id": None, "status": "error", "hidden": True}
+    if row.get("eval_id"):
+        fields["eval_status"] = "excluded"
     try:
-        made = datetime.fromisoformat(str(row.get("created_at")).replace("Z", "+00:00"))
-    except ValueError:
-        return False
-    if (datetime.now(timezone.utc) - made).total_seconds() < JOB_STUCK_SEC:
-        return False
-    store.patch("submissions", {"id": f"eq.{row['id']}"}, {"job_id": None})
+        store.patch("submissions", {"id": f"eq.{row['id']}"}, fields)
+    except Exception as e:  # noqa: BLE001 - 정리가 안 돼도 번호만은 떼어 새로 분석한다
+        print("[analyze] 멈춘 기록 정리 실패", str(e)[:150], flush=True)
+        store.patch("submissions", {"id": f"eq.{row['id']}"}, {"job_id": None})
     return True
 
 

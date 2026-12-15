@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 
 import { AppButton, Body, Card, EmptyView, Screen } from "@/components/ui";
 import { assessErrorKey, shortTime } from "@/lib/assess";
-import { isOld, pendingOf, removeFromOutbox, retryOutbox, runOutbox, useOutbox, webPhotoUrl, type OutboxItem } from "@/lib/outbox";
+import { isOld, pendingOf, removeFromOutbox, retryOutbox, runOutbox, useOutbox, useOutboxRun, webPhotoUrl, type OutboxItem, type OutboxRun } from "@/lib/outbox";
 import { colors, font, radius, space } from "@/theme";
 
 export default function OutboxScreen() {
@@ -18,6 +18,10 @@ export default function OutboxScreen() {
   const list = useOutbox();
   const pending = pendingOf(list);
   const ordered = [...pending, ...list.filter((x) => x.state === "done").reverse()];
+  const run = useOutboxRun();
+  // [지금 보내기]를 누른 뒤에만 "지금 하는 일"을 보여 준다 (자동으로 보낼 때는 각 사진의 상태로 충분)
+  const [pressed, setPressed] = useState(false);
+  const runText = pressed ? runLine(t, run) : null;
 
   return (
     <Screen>
@@ -27,9 +31,17 @@ export default function OutboxScreen() {
         <AppButton
           label={t("ob_sendNow", { n: pending.length })}
           icon="cloud-upload-outline"
-          disabled={pending.every((x) => x.state === "sending")}
-          onPress={() => (pending.some((x) => x.state === "problem") ? retryOutbox() : runOutbox(true))}
+          onPress={() => {
+            setPressed(true);
+            void (pending.some((x) => x.state === "problem") ? retryOutbox() : runOutbox(true));
+          }}
         />
+      ) : null}
+      {runText ? (
+        <View style={styles.runRow} accessibilityLiveRegion="polite">
+          <Ionicons name={runText.icon} size={16} color={runText.color} />
+          <Text style={[styles.runText, { color: runText.color }]}>{runText.text}</Text>
+        </View>
       ) : null}
       {!ordered.length ? <EmptyView icon="cloud-done-outline" text={t("ob_empty")} /> : null}
       {ordered.map((x) => (
@@ -37,6 +49,28 @@ export default function OutboxScreen() {
       ))}
     </Screen>
   );
+}
+
+/** [지금 보내기]를 누른 뒤 보여 줄 "지금 하는 일" 한 줄 */
+function runLine(t: TFunction, r: OutboxRun): { text: string; icon: "sync-outline" | "cloud-offline-outline" | "checkmark-circle-outline" | "time-outline" | "log-in-outline"; color: string } | null {
+  switch (r.phase) {
+    case "waking":
+      return { text: t("ob_runWaking"), icon: "sync-outline", color: colors.primaryText };
+    case "sending":
+      return { text: t("ob_runSending", { n: r.n, total: r.total }), icon: "sync-outline", color: colors.primaryText };
+    case "restart":
+      return { text: t("ob_runRestart"), icon: "sync-outline", color: colors.primaryText };
+    case "offline":
+      return { text: t("ob_runOffline"), icon: "cloud-offline-outline", color: colors.warning };
+    case "later":
+      return { text: t("ob_runLater"), icon: "time-outline", color: colors.warning };
+    case "login":
+      return { text: t("ob_runLogin"), icon: "log-in-outline", color: colors.warning };
+    case "done":
+      return { text: t("ob_runDone"), icon: "checkmark-circle-outline", color: colors.success };
+    default:
+      return null;
+  }
 }
 
 function Row({ x }: { x: OutboxItem }) {
@@ -132,6 +166,8 @@ function problemText(t: TFunction, code: string) {
 
 const styles = StyleSheet.create({
   hint: { fontSize: font.min, color: colors.muted },
+  runRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  runText: { fontSize: font.sub, fontWeight: "600", flexShrink: 1 },
   row: { flexDirection: "row", gap: space.md },
   thumb: { width: 72, height: 72, borderRadius: radius.sm, backgroundColor: colors.cardAlt },
   thumbEmpty: { alignItems: "center", justifyContent: "center" },
