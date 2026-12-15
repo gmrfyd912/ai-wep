@@ -128,6 +128,7 @@ const fil: Translation = {
   result_tryAgain: "Kumuha ulit",
   result_measureNote: "Sinuri: hindi kasama ang 10 mm sa bawat dulo. Ang karaniwang lapad ay hindi kasama ang pinakamataas at pinakamababang 10%.",
   result_tapToZoom: "Pindutin ang larawan para lumaki (dalawang daliri para mag-zoom, dalawang pindot para ibalik)",
+  result_photoView: "Tingnan ang kinunang larawan",
   result_atPos: "{{mm}} mm mula sa simula",
   legend_title: "Kahulugan ng mga kulay",
   legend_outline: "Balangkas ng bead (berdeng tuldok = simula)",

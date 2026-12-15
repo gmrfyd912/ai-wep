@@ -36,6 +36,7 @@ export function RealResult({ id, focus, sec }: { id: string; focus?: string; sec
   const [data, setData] = useState<Submission | null>(null);
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(false);
+  const [photoZoom, setPhotoZoom] = useState(false);
   const [timeOpen, setTimeOpen] = useState(false);
   const [history, setHistory] = useState<SubmissionListItem[] | null>(null);
   const [report, setReport] = useState<ReportResponse | null>(null);
@@ -97,6 +98,24 @@ export function RealResult({ id, focus, sec }: { id: string; focus?: string; sec
   ]
     .filter(Boolean)
     .join(" · ");
+  // 찍을 때 넣은 값 한 줄 (사진 보기 아래): 공정 · 자세 · 재질 · 기준 쇳조각 두께(높이를 잰 기록만)
+  const blockMm = view.result?.height?.block_mm;
+  const inputLine = [
+    data.process ? `${t("upload_process")} ${data.process}` : null,
+    data.position ? `${t("upload_position")} ${data.position}` : null,
+    data.material ? `${t("upload_material")} ${data.material}` : null,
+    blockMm ? `${t("laser_block")} ${blockMm} mm` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  // 찍은 사진(화면용으로 줄인 사진) 크게 보기: 정면·이면 중 지금 보고 있는 쪽
+  const photoView = view.photo_url ? (
+    <>
+      <AppButton label={t("result_photoView")} icon="image-outline" variant="secondary" onPress={() => setPhotoZoom(true)} />
+      {inputLine ? <Text style={styles.note}>{inputLine}</Text> : null}
+      <ZoomImage uri={view.photo_url} visible={photoZoom} onClose={() => setPhotoZoom(false)} />
+    </>
+  ) : null;
   // 다시 찍기: 내 실습 사진일 때만 (교사가 학생 결과를 볼 때·예시·평가 사진은 빼고)
   const canRetake = !data.owner_name && !sample && !data.eval;
   const retake = () => router.replace(user?.role === "teacher" ? "/teacher/upload" : "/student/upload");
@@ -244,6 +263,7 @@ export function RealResult({ id, focus, sec }: { id: string; focus?: string; sec
           </Card>
           <PhotoCheckCard check={res?.photo_check} />
           {view.photo_url ? <Image source={{ uri: view.photo_url }} style={styles.image} contentFit="contain" /> : null}
+          {inputLine ? <Text style={styles.note}>{inputLine}</Text> : null}
           {!data.owner_name ? (
             <AppButton
               label={t("result_tryAgain")}
@@ -299,6 +319,7 @@ export function RealResult({ id, focus, sec }: { id: string; focus?: string; sec
               <ZoomImage uri={view.check_url} visible={zoom} onClose={() => setZoom(false)} />
             </>
           ) : null}
+          {photoView}
           {hasCrack ? (
             <Card style={styles.crackCard}>
               <Text style={styles.crackTitle}>{t("crack_checkTitle")}</Text>

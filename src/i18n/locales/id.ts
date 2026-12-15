@@ -128,6 +128,7 @@ const id: Translation = {
   result_tryAgain: "Foto ulang",
   result_measureNote: "Area diperiksa: 10 mm di tiap ujung tidak dihitung. Lebar rata-rata tanpa 10% nilai terbesar dan terkecil.",
   result_tapToZoom: "Ketuk gambar untuk memperbesar (cubit untuk zoom, ketuk dua kali untuk kembali)",
+  result_photoView: "Lihat foto yang diambil",
   result_atPos: "{{mm}} mm dari awal",
   legend_title: "Arti warna gambar",
   legend_outline: "Garis tepi manik (titik hijau = awal)",

@@ -128,6 +128,7 @@ const es: Translation = {
   result_tryAgain: "Tomar de nuevo",
   result_measureNote: "Zona inspeccionada: se excluyen 10 mm en cada extremo. El ancho medio excluye el 10% de valores más altos y más bajos.",
   result_tapToZoom: "Toca la imagen para ampliarla (pellizca para hacer zoom, doble toque para volver)",
+  result_photoView: "Ver la foto tomada",
   result_atPos: "A {{mm}} mm del inicio",
   legend_title: "Colores de la imagen",
   legend_outline: "Contorno del cordón (punto verde = inicio)",

@@ -137,6 +137,7 @@ const ko = {
   result_tryAgain: "다시 찍기",
   result_measureNote: "검사 구간: 양 끝 10mm 제외. 폭 평균은 가장 큰 값·작은 값 10%씩 빼고 계산.",
   result_tapToZoom: "그림을 누르면 크게 볼 수 있어요 (두 손가락으로 확대, 두 번 톡 치면 원래대로)",
+  result_photoView: "찍은 사진 보기",
   result_atPos: "시작에서 {{mm}}mm",
   legend_title: "그림 색 설명",
   legend_outline: "비드 윤곽 (초록 점 = 시작)",

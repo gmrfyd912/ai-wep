@@ -128,6 +128,7 @@ const vi: Translation = {
   result_tryAgain: "Chụp lại",
   result_measureNote: "Vùng kiểm tra: bỏ 10 mm ở mỗi đầu. Bề rộng trung bình bỏ 10% giá trị lớn nhất và nhỏ nhất.",
   result_tapToZoom: "Chạm vào ảnh để phóng to (chụm hai ngón để zoom, chạm hai lần để về như cũ)",
+  result_photoView: "Xem ảnh đã chụp",
   result_atPos: "Cách điểm đầu {{mm}} mm",
   legend_title: "Ý nghĩa màu trong ảnh",
   legend_outline: "Đường viền đường hàn (chấm xanh = điểm đầu)",
