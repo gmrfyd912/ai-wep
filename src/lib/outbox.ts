@@ -11,7 +11,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 
-import { analyzePhoto, saveTiming, isConnectionError, NetworkError, wakeServer } from "@/lib/api";
+import { analyzePhoto, getProgress, saveTiming, isConnectionError, NetworkError, wakeServer } from "@/lib/api";
 import { isOnline } from "@/lib/netStatus";
 
 export type OutboxInfo = {
@@ -65,6 +65,58 @@ let items: OutboxItem[] = [];
 let loaded = false;
 let running = false;
 const subs = new Set<(list: OutboxItem[]) => void>();
+
+/** 보내는 중인 전송이 이만큼 아무 진행이 없으면 멈춘 것으로 보고 끊은 뒤 같은 번호로 다시 보낸다 (예시, 박사 승인 2026-12-15).
+ * 진행 = 사진이 올라가는 숫자가 움직이거나, 서버가 이 사진을 분석하고 있다고 대답함. */
+export const STUCK_MS = 30000;
+/** 서버 깨우기는 잠들어 있으면 1분쯤 걸려서 더 기다린다 (예시) */
+const WAKE_STUCK_MS = 90000;
+/** 보내는 동안 서버에 "이 사진 분석 중이에요?"를 묻는 간격 */
+const PROBE_MS = 5000;
+
+/** 지금 보내고 있는 것 (끊을 수 있게) */
+let cur: { ctrl: AbortController; lastMove: number; phase: "waking" | "sending" } | null = null;
+/** 멈춘 전송을 끊었으니 끝나자마자 다시 */
+let again = false;
+
+/** 사진함 화면에 보여 줄 "지금 하는 일" */
+export type OutboxRun =
+  | { phase: "idle" }
+  | { phase: "waking" }
+  | { phase: "sending"; n: number; total: number }
+  | { phase: "restart" }
+  | { phase: "offline" }
+  | { phase: "later" }
+  | { phase: "login" }
+  | { phase: "done" };
+let run: OutboxRun = { phase: "idle" };
+const runSubs = new Set<(r: OutboxRun) => void>();
+function setRun(r: OutboxRun) {
+  run = r;
+  runSubs.forEach((f) => f(r));
+}
+export function useOutboxRun() {
+  const [r, setR] = useState(run);
+  useEffect(() => {
+    setR(run);
+    runSubs.add(setR);
+    return () => {
+      runSubs.delete(setR);
+    };
+  }, []);
+  return r;
+}
+
+/** 보내는 중인 전송이 멈췄으면 끊는다 (끊었으면 true). 끝나는 대로 다시 보낸다. */
+function kickIfStuck(): boolean {
+  if (!cur) return false;
+  const limit = cur.phase === "waking" ? WAKE_STUCK_MS : STUCK_MS;
+  if (Date.now() - cur.lastMove < limit) return false;
+  again = true;
+  setRun({ phase: "restart" });
+  cur.ctrl.abort();
+  return true;
+}
 
 const key = (uid: string) => `outbox:v1:${uid}`;
 const emit = () => subs.forEach((f) => f(items));
@@ -252,26 +304,48 @@ export async function retryOutbox(id?: string) {
   return runOutbox(true);
 }
 
-/** 기다리는 사진을 한 장씩 올린다. force: 끊김으로 알고 있어도 해 본다 */
+/** 기다리는 사진을 한 장씩 올린다. force: 끊김으로 알고 있어도 해 본다.
+ * 이미 보내는 중이면: 그 전송이 멈춰 있을 때만 끊고 다시 보낸다 (연결이 돌아옴·30초마다·[지금 보내기]). */
 export async function runOutbox(force = false): Promise<void> {
-  if (running || !userId) return;
-  if (!items.some((x) => x.state === "wait")) return;
+  if (!userId) return;
+  if (running) {
+    kickIfStuck();
+    return;
+  }
+  // 아무것도 보내고 있지 않은데 "보내는 중"으로 남은 것은 다시 기다림으로 (어떤 경우에도 계속 "보내는 중"으로 남지 않게)
+  if (items.some((x) => x.state === "sending")) {
+    items = items.map((x) => (x.state === "sending" ? { ...x, state: "wait" } : x));
+    await persist();
+  }
+  if (!items.some((x) => x.state === "wait")) {
+    if (force) setRun({ phase: "done" });
+    return;
+  }
   running = true;
   const me = userId;
+  const ctrl0 = new AbortController();
+  cur = { ctrl: ctrl0, lastMove: Date.now(), phase: "waking" };
+  setRun({ phase: "waking" });
   try {
     // 서버 깨우기 (잠들어 있으면 1분쯤). 여기서 실패하면 아직 연결이 안 된 것
     // 걸린 시간도 잰다: 깨우기 시간은 이번에 처음 올리는 사진에 넣는다
     const wakeFrom = Date.now();
     try {
-      await wakeServer();
+      await wakeServer(ctrl0.signal);
     } catch {
+      if (!again) setRun({ phase: "offline" });
       return;
     }
     let wakeMs = Date.now() - wakeFrom;
-    for (const x of items.filter((i) => i.state === "wait")) {
+    const list = items.filter((i) => i.state === "wait");
+    let n = 0;
+    for (const x of list) {
+      n += 1;
       if (userId !== me) return; // 그 사이 로그아웃·다른 사람
+      if (!items.some((i) => i.id === x.id && i.state === "wait")) continue; // 그 사이 지움
       patch(x.id, { state: "sending" });
       await persist();
+      setRun({ phase: "sending", n, total: list.length });
       let front: string | null = x.uri ?? null;
       let back: string | null = x.back_uri ?? null;
       if (Platform.OS === "web") {
@@ -283,6 +357,22 @@ export async function runOutbox(force = false): Promise<void> {
         await persist();
         continue;
       }
+      const ctrl = new AbortController();
+      const me2 = { ctrl, lastMove: Date.now(), phase: "sending" as const };
+      cur = me2;
+      // 사진을 다 올린 뒤(분석 중)에는 서버에 이 사진을 분석하고 있는지 물어서, 대답하면 진행 중으로 본다
+      let probing = false;
+      const probe = setInterval(() => {
+        if (probing) return;
+        probing = true;
+        void getProgress(x.id)
+          .then((st) => {
+            if (st && st !== "done") me2.lastMove = Date.now();
+          })
+          .finally(() => {
+            probing = false;
+          });
+      }, PROBE_MS);
       try {
         const from = Date.now();
         let uploaded = 0;
@@ -290,8 +380,13 @@ export async function runOutbox(force = false): Promise<void> {
           jobId: x.id,
           backUri: back,
           queued: { takenAt: x.taken_at },
+          signal: ctrl.signal,
           onUploadProgress: (r) => {
+            me2.lastMove = Date.now();
             if (r >= 1 && !uploaded) uploaded = Date.now();
+          },
+          onSent: () => {
+            me2.lastMove = Date.now();
           },
         });
         // 결과 화면에 "분석 시간 총 N초"로 보이게 기록에 남긴다 (실패해도 넘어감)
@@ -305,34 +400,48 @@ export async function runOutbox(force = false): Promise<void> {
         }
         await persist();
       } catch (e) {
-        const tries = x.tries + 1;
+        const tries = (items.find((i) => i.id === x.id)?.tries ?? x.tries) + 1;
         if (isConnectionError(e)) {
           patch(x.id, { state: "wait", tries });
           await persist();
-          return; // 다시 끊김: 다음 차례에
+          if (!again) setRun({ phase: "offline" });
+          return; // 다시 끊김(또는 멈춰서 끊음): 다음 차례에
         }
         const status = e instanceof NetworkError ? e.status : 0;
         const code = e instanceof NetworkError ? (e.detail?.code ?? `server_${status}`) : "app";
         if (status === 401) {
           patch(x.id, { state: "wait", tries }); // 다시 로그인하면 올라간다
           await persist();
+          setRun({ phase: "login" });
           return;
         }
-        const again = status >= 500 && tries < MAX_SERVER_TRIES;
-        patch(x.id, { state: again ? "wait" : "problem", tries, error: code });
+        const later = status >= 500 && tries < MAX_SERVER_TRIES;
+        patch(x.id, { state: later ? "wait" : "problem", tries, error: code });
         await persist();
-        if (again) return;
+        if (later) {
+          setRun({ phase: "later" });
+          return;
+        }
       } finally {
+        clearInterval(probe);
         if (Platform.OS === "web") {
           if (front) URL.revokeObjectURL(front);
           if (back) URL.revokeObjectURL(back);
         }
       }
     }
+    setRun({ phase: "done" });
   } finally {
     running = false;
-    // 아직 남았는데 연결이 된다면 곧 다시
-    if (!force && isOnline() && items.some((x) => x.state === "wait")) setTimeout(() => void runOutbox(), RETRY_MS);
+    cur = null;
+    // 멈춘 전송을 끊었으면 바로 다시 (같은 번호로 보내서 두 번 기록되지 않는다)
+    if (again) {
+      again = false;
+      setTimeout(() => void runOutbox(true), 500);
+    } else if (!force && isOnline() && items.some((x) => x.state === "wait")) {
+      // 아직 남았는데 연결이 된다면 곧 다시
+      setTimeout(() => void runOutbox(), RETRY_MS);
+    }
   }
 }
 

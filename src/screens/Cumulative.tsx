@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { Image } from "expo-image";
 import { BarList, LineChart, type YBand } from "@/components/charts";
 import { Card, Chips, SectionTitle } from "@/components/ui";
-import type { SubmissionListItem } from "@/lib/api";
+import { isStaleProcessing, type SubmissionListItem } from "@/lib/api";
 import { defectName } from "@/lib/defects";
 import { SIGNAL_RULES, defectSignal, isCrack, straightSignal, widthSignal, type Signal } from "@/lib/signals";
 import { SignalDot } from "@/screens/ResultCharts";
@@ -318,7 +318,7 @@ export function RecordRow({ r, current, showInfo = true }: { r: Row; current?: b
             <Text style={styles.meta}>{r.width_mean_mm != null ? `${t("dot_width")} ${Number(r.width_mean_mm).toFixed(1)} mm` : ""}</Text>
           </View>
         ) : (
-          <Text style={styles.bad}>{t(r.status === "processing" ? "status_processing" : "status_short_failed")}</Text>
+          <Text style={styles.bad}>{t(r.status === "processing" && !isStaleProcessing(r.status, r.created_at) ? "status_processing" : "status_short_failed")}</Text>
         )}
       </View>
     </Card>

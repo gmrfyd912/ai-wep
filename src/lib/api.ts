@@ -322,11 +322,16 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 3000
   const started = Date.now();
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  // 밖에서 끊을 수 있게 (보낼 사진함: 멈춘 전송 끊기)
+  const outer = init.signal;
+  const cancel = () => ctrl.abort();
+  outer?.addEventListener("abort", cancel);
   let res: Response;
   try {
     const headers = { ...authHeaders(), ...((init.headers as Record<string, string>) ?? {}) };
     res = await fetch(`${API_URL}${path}`, { ...init, headers, signal: ctrl.signal });
   } catch (e) {
+    if (outer?.aborted) throw new NetworkError(`${step}: cancelled`); // 일부러 끊음: 끊김으로 표시하지 않는다
     const err = e as Error;
     const secs = Math.round((Date.now() - started) / 1000);
     const msg = err?.message ?? String(e);
@@ -340,6 +345,7 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 3000
     throw new NetworkError(code);
   } finally {
     clearTimeout(timer);
+    outer?.removeEventListener("abort", cancel);
   }
   setOnline(true);
   if (!res.ok) {
@@ -415,8 +421,8 @@ export const getAnalyzeOptions = () => request<AnalyzeOptions>("/analyze/options
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** 서버가 잠들어 있으면 깨운다 (무료 서버는 15분 쉬면 잠들고, 깨는 데 1분쯤 걸림). */
-export async function wakeServer(): Promise<void> {
-  await request<{ ok: boolean }>("/health", {}, 120000);
+export async function wakeServer(signal?: AbortSignal): Promise<void> {
+  await request<{ ok: boolean }>("/health", signal ? { signal } : {}, 120000);
 }
 
 /** 사진을 서버로 보내 분석한다.
@@ -442,6 +448,10 @@ export async function analyzePhoto(
     backUri?: string | null;
     /** 보낼 사진함에서 올림: 찍은 시각(ISO)을 같이 보낸다 (마감 뒤 도착한 평가 사진 인정, 분석 끝 알림) */
     queued?: { takenAt: string };
+    /** 밖에서 끊기 (보낼 사진함: 멈춘 전송을 끊고 다시 보낼 때) */
+    signal?: AbortSignal;
+    /** 서버가 대답을 시작함 (사진은 다 올라가고 분석 중) */
+    onSent?: () => void;
   } = {},
 ): Promise<Submission> {
   const form = new FormData();
@@ -483,6 +493,23 @@ export async function analyzePhoto(
     let lastMove = Date.now();
     let sent = false;
     let stalled = false;
+    let cancelled = false;
+    if (opts.signal) {
+      if (opts.signal.aborted) {
+        reject(new NetworkError(`analyze: cancelled 0s`));
+        return;
+      }
+      opts.signal.addEventListener("abort", () => {
+        cancelled = true;
+        // abort 이벤트가 안 와도 바로 끝나게 먼저 알린다
+        reject(new NetworkError(`analyze: cancelled ${secs()}s`));
+        try {
+          xhr.abort();
+        } catch {
+          /* 이미 끝남 */
+        }
+      });
+    }
     const watch = setInterval(() => {
       if (!sent && Date.now() - lastMove > STALL_MS) {
         stalled = true;
@@ -500,15 +527,19 @@ export async function analyzePhoto(
       };
       xhr.upload.onload = () => {
         sent = true;
+        opts.onSent?.();
       };
     }
     xhr.onreadystatechange = () => {
-      if (xhr.readyState >= 2) sent = true; // 서버가 대답을 시작함 = 사진은 다 올라감 (분석 중)
+      if (xhr.readyState >= 2 && !sent) {
+        sent = true; // 서버가 대답을 시작함 = 사진은 다 올라감 (분석 중)
+        opts.onSent?.();
+      }
     };
     xhr.onabort = () => {
       stop();
-      setOnline(false);
-      reject(new NetworkError(`analyze: ${stalled ? "stalled" : "aborted"} ${secs()}s`));
+      if (!cancelled) setOnline(false);
+      reject(new NetworkError(`analyze: ${cancelled ? "cancelled" : stalled ? "stalled" : "aborted"} ${secs()}s`));
     };
     xhr.onload = () => {
       stop();
@@ -601,8 +632,18 @@ export async function getReport(sid: string, lang: string): Promise<ReportRespon
   );
 }
 
+/** "분석 중"이 이만큼 넘게 이어지면 분석이 중간에 멈춘 것으로 보고 "분석 실패, 다시 올려 주세요"로 보여 준다 (예시, 박사 승인 2026-12-15) */
+export const STALE_PROCESSING_MS = 10 * 60000;
+/** 분석이 끝나지 않고 멈춘 기록인지 (created_at = 기록이 생긴 시각) */
+export function isStaleProcessing(s: Status, createdAt?: string | null): boolean {
+  if (s !== "processing" || !createdAt) return false;
+  const at = Date.parse(createdAt);
+  return Number.isFinite(at) && Date.now() - at > STALE_PROCESSING_MS;
+}
+
 /** 상태 코드 → 번역 키 */
-export function statusKey(s: Status): string {
+export function statusKey(s: Status, createdAt?: string | null): string {
+  if (isStaleProcessing(s, createdAt)) return "status_stale";
   if (s === "processing") return "status_processing";
   if (s === "marker_not_found" || s === "no_bead" || s === "roboflow_failed") return `status_${s}`;
   return "status_error";
