@@ -83,6 +83,7 @@ def _view():
                     "overlap": d.get("overlap", 10), "spatter": d.get("spatter", 0),
                     "other": c["defects"].get("deduct_default", 10)},
         "height": {k: c["height"][k] for k in ("enabled", "points", "block_mm", "limit_a", "limit_b", "limit_max")},
+        "fillet": {k: c["fillet"][k] for k in Fillet.model_fields},
         "crack_fail": "crack" in [x.lower() for x in c.get("fail_types") or []],
         "fail_score_cap": int(c.get("fail_score_cap", 59)),
         "report_daily_limit": int(c.get("report_daily_limit", 5)),
@@ -121,12 +122,23 @@ class Height(BaseModel):
     limit_max: float = 7.0
 
 
+class Fillet(BaseModel):
+    """평판 필렛 기준 (모두 예시, 박사 2026-12-16). 선급규정 세트에 필릿 식이 있으면 부등각장·볼록·과다는 그 식을 쓴다."""
+    plate_mm: float = 12.0
+    target_throat_mm: float = 5.0
+    short_mm: float = 4.5
+    over_mm: float = 7.0
+    unequal_mm: float = 2.0
+    concave_mm: float = 1.5
+
+
 class SettingsBody(BaseModel):
     pass_score: int
     width: Rule
     straight: Rule
     defects: Defects
     height: Height | None = None  # 예전 앱은 보내지 않음 → 그대로 둔다
+    fillet: Fillet | None = None  # 예전 앱은 보내지 않음 → 그대로 둔다
     crack_fail: bool = True
     fail_score_cap: int = 59
     report_daily_limit: int
@@ -161,6 +173,11 @@ def put_settings(body: SettingsBody, user=Depends(need_admin)):
     if (h.points < 0 or not 1 <= h.block_mm <= 20 or not 0 <= h.limit_a <= 10
             or not 0 <= h.limit_b <= 1 or not 0.5 <= h.limit_max <= 20):
         _err(400, "bad_value")
+    f = body.fillet
+    if f is not None and (not 1 <= f.plate_mm <= 100 or not 0.5 <= f.target_throat_mm <= 30
+                          or not 0 <= f.short_mm <= f.target_throat_mm or not f.target_throat_mm <= f.over_mm <= 40
+                          or not 0 <= f.unequal_mm <= 20 or not 0 <= f.concave_mm <= 20):
+        _err(400, "bad_value")
     if not 0 <= body.pass_score <= 100 or not 0 <= body.fail_score_cap <= 100:
         _err(400, "bad_value")
     if not 0 <= body.report_daily_limit <= 100:
@@ -188,6 +205,8 @@ def put_settings(body: SettingsBody, user=Depends(need_admin)):
         "straight": body.straight.model_dump(),
         "defects": {"points": d.points, "deduct": deduct, "deduct_default": d.other},
         "height": {**(cur.get("height") if isinstance(cur.get("height"), dict) else {}), **h.model_dump()},
+        **({"fillet": {**(cur.get("fillet") if isinstance(cur.get("fillet"), dict) else {}), **f.model_dump()}}
+           if f is not None else {}),
         "fail_types": fail_types,
         "fail_score_cap": body.fail_score_cap,
         "report_daily_limit": body.report_daily_limit,
