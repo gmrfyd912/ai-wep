@@ -12,7 +12,7 @@ from tests.back_check import photo
 
 def check_recorder():
     r = analyze_time.Recorder()
-    r.stage("save_photo"); r.stage("marker"); r.stage("roboflow"); r.stage("measure"); r.stage("back"); r.stage("save_result")
+    r.stage("save_photo"); r.stage("marker"); r.stage("roboflow"); r.stage("measure"); r.stage("fillet"); r.stage("back"); r.stage("save_result")
     out = r.result()
     assert set(out["server"]) == set(analyze_time.SERVER_STAGES) and out["server_ms"] >= 0
     # 이상한 값은 버린다

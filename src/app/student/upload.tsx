@@ -14,7 +14,7 @@ import { ShotGuide, type ShotKind } from "@/components/ShotGuide";
 import { AppButton, Body, Card, Chips, Label, Screen } from "@/components/ui";
 import { Spot } from "@/components/Guide";
 import { useGuide } from "@/lib/guide";
-import { analyzePhoto, getAnalyzeOptions, getOpenEvals, getSafetyMe, getProgress, isConnectionError, NetworkError, newJobId, saveTiming, STAGES, STAGES_WITH_BACK, wakeServer, type PracticeEval, type Stage, type UsualTime } from "@/lib/api";
+import { analyzePhoto, getAnalyzeOptions, getOpenEvals, getSafetyMe, getProgress, isConnectionError, NetworkError, newJobId, saveTiming, STAGES, STAGES_FILLET, STAGES_WITH_BACK, wakeServer, type PracticeEval, type Stage, type UsualTime } from "@/lib/api";
 import { assessErrorKey, evalCondition, untilTime } from "@/lib/assess";
 import { isOnline } from "@/lib/netStatus";
 import { addToOutbox } from "@/lib/outbox";
@@ -31,14 +31,24 @@ const LASER_ON_KEY = "laser_on:v1";
 
 // 긴 변을 이 크기로 줄여 보낸다: 측정에 필요한 선명도는 남기고 전송만 빠르게.
 const SEND_LONG_SIDE = 3000;
+// 평판 필렛은 레이저 선 계산이 원본 크기(약 4000px) 기준이라 덜 줄여 보낸다 (3000으로 줄이면 각장이 틀어졌다, 12-16 시험)
+const SEND_LONG_SIDE_FILLET = 4000;
 
-type Photo = { uri: string; width: number; height: number };
+/** focal35: 사진 정보의 35mm 환산 초점거리 (평판 필렛만, 초광각 렌즈 알아보기) */
+type Photo = { uri: string; width: number; height: number; focal35?: number };
 
-async function shrink(p: Photo): Promise<Photo> {
+/** 사진 정보(EXIF)에서 35mm 환산 초점거리. 없으면 undefined */
+function focal35Of(exif: Record<string, unknown> | null | undefined): number | undefined {
+  if (!exif) return undefined;
+  const v = Number(exif.FocalLengthIn35mmFilm ?? exif.FocalLenIn35mmFilm ?? exif["FocalLengthIn35mmFormat"]);
+  return Number.isFinite(v) && v >= 5 && v <= 300 ? v : undefined;
+}
+
+async function shrink(p: Photo, side = SEND_LONG_SIDE): Promise<Photo> {
   const long = Math.max(p.width, p.height);
   const ctx = ImageManipulator.manipulate(p.uri);
-  if (long > SEND_LONG_SIDE) {
-    ctx.resize(p.width >= p.height ? { width: SEND_LONG_SIDE } : { height: SEND_LONG_SIDE });
+  if (long > side) {
+    ctx.resize(p.width >= p.height ? { width: side } : { height: side });
   }
   const ref = await ctx.renderAsync();
   const out = await ref.saveAsync({ compress: 0.92, format: SaveFormat.JPEG });
@@ -233,7 +243,9 @@ export default function UploadScreen() {
   // 레이저 비드 높이: 평판 맞대기만 (배관·필렛은 아직 못 잼)
   const laser = laserOn && canBack;
   const back = canBack ? backPhoto : null;
-  const stages: readonly Stage[] = back ? STAGES_WITH_BACK : STAGES;
+  // 평판 필렛: 레이저 단면으로 각장·목두께·오목·볼록도 잰다
+  const plateFillet = work === "plate" && pos.endsWith("F");
+  const stages: readonly Stage[] = back ? STAGES_WITH_BACK : plateFillet ? STAGES_FILLET : STAGES;
   /** 다음 단계로: 건너뛴 단계(1초 안에 끝나 못 본 단계)도 같은 시각에 들어간 것으로 적는다. 뒤로는 안 간다 */
   const advance = (to: Stage) => {
     const from = stages.indexOf(stageNow.current);
@@ -256,11 +268,12 @@ export default function UploadScreen() {
       setError(t("upload_permissionDenied"));
       return;
     }
-    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 1, exif: false };
+    // 평판 필렛은 사진 정보(렌즈)를 같이 읽는다: 초광각으로 찍혔는지 알아보고 카메라 값을 맞춘다
+    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 1, exif: plateFillet && side === "front" };
     const r = fromCamera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
     if (r.canceled || !r.assets?.[0]) return;
     const a = r.assets[0];
-    const p = { uri: a.uri, width: a.width, height: a.height };
+    const p: Photo = { uri: a.uri, width: a.width, height: a.height, focal35: plateFillet ? focal35Of(a.exif as Record<string, unknown> | null) : undefined };
     if (side === "back") {
       setBackPhoto(p);
       setBackFromCam(fromCamera);
@@ -325,7 +338,7 @@ export default function UploadScreen() {
       // 1) 사진 줄이기: 실패하면 원본 그대로 보낸다
       let send = photo;
       try {
-        send = await shrink(photo);
+        send = await shrink(photo, plateFillet ? SEND_LONG_SIDE_FILLET : SEND_LONG_SIDE);
       } catch (e) {
         console.warn("[upload] 사진 줄이기 실패, 원본으로 보냄:", e);
       }
@@ -344,6 +357,7 @@ export default function UploadScreen() {
         work_type: work,
         pipe_od_mm: od.replace(",", "."),
         ...(laser ? { block_mm: String(blockMm) } : {}),
+        ...(plateFillet && photo.focal35 ? { focal35: String(photo.focal35) } : {}),
         ...(ev ? { eval_id: ev.id, specimen_no: specimen.trim() } : {}),
       };
       const jobId = newJobId();
@@ -494,7 +508,7 @@ export default function UploadScreen() {
         <Card style={styles.step}>
           <StepHead n={1} title={t("upload_step1")} done={!!photo} />
           <Spot id="upload.shot">
-            <ShotGuide current={shot} onPick={pickShot} />
+            <ShotGuide current={shot} onPick={pickShot} tipKey={plateFillet ? "shot_filletPlateTip" : undefined} />
           </Spot>
           {laser ? (
             <View style={styles.backBox}>
@@ -761,7 +775,7 @@ export default function UploadScreen() {
 
 /** 단계 머리: 번호 동그라미(다 되면 초록 체크) + 제목 */
 /** 평소 값이 아직 없을 때 쓰는 기준(초): 이보다 오래 한 단계에 머물면 이유를 알려 준다 */
-const SLOW_SEC: Record<Stage, number> = { wake: 6, upload: 12, save_photo: 6, marker: 6, roboflow: 12, measure: 12, back: 20, save_result: 8 };
+const SLOW_SEC: Record<Stage, number> = { wake: 6, upload: 12, save_photo: 6, marker: 6, roboflow: 12, measure: 12, back: 20, fillet: 15, save_result: 8 };
 
 /** 지금 단계가 평소보다 오래 걸리나: 평소의 2배 + 3초(평소 값이 없으면 정해 둔 기준)를 넘으면 */
 function isSlow(stage: Stage, sec: number, usual: UsualTime | null) {

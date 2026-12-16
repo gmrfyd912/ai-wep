@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 
 import { Avatar } from "@/components/Avatar";
 import { ClassJudgmentCard } from "@/components/ClassJudgmentCard";
+import { FilletCard } from "@/components/FilletCard";
 import { Spot } from "@/components/Guide";
 import { AppButton, Body, Card, Chips, Screen, SectionTitle } from "@/components/ui";
 import { ZoomImage } from "@/components/ZoomImage";
@@ -126,6 +127,8 @@ export function RealResult({ id, focus, sec }: { id: string; focus?: string; sec
   const hasCrack = !!res?.defects?.some((d) => d.type.toLowerCase().includes("crack"));
   // 같은 사진이라 저장된 결과를 다시 쓴 분석인지, 어느 모델·분석 버전으로 분석했는지 (교사·행정·관리자에게만 버전)
   const fp = res?.fingerprint;
+  // 평판 필렛 레이저 단면 (정면만)
+  const filletCard = side === "front" && res?.fillet ? <FilletCard f={res.fillet} onRetake={canRetake ? retake : undefined} /> : null;
 
   return (
     <Screen scrollRef={scrollRef}>
@@ -261,6 +264,7 @@ export function RealResult({ id, focus, sec }: { id: string; focus?: string; sec
             <Text style={styles.error}>{t(statusKey(view.status, data.created_at))}</Text>
             {res?.hint === "laser_on_marker" ? <Body>{t("laser_onMarker")}</Body> : null}
           </Card>
+          {filletCard}
           <PhotoCheckCard check={res?.photo_check} />
           {view.photo_url ? <Image source={{ uri: view.photo_url }} style={styles.image} contentFit="contain" /> : null}
           {inputLine ? <Text style={styles.note}>{inputLine}</Text> : null}
@@ -281,6 +285,7 @@ export function RealResult({ id, focus, sec }: { id: string; focus?: string; sec
               {data.position?.endsWith("F") ? <Text style={styles.pipeWarn}>{t("pipe_filletTemp")}</Text> : null}
             </Card>
           ) : null}
+          {filletCard}
           <PhotoCheckCard check={res?.photo_check} onRetake={canRetake ? retake : undefined} />
           {res?.detections?.laser_retry === "found" || res?.detections?.crop_retry === "found" || res?.detections?.marker_laser === "found" ? (
             <Card style={styles.noticeCard}>

@@ -9,7 +9,7 @@ from . import laser_height, marker as mk
 from . import edges, measure, photo_check, rectify, review_image, roboflow_client, visualize
 from .config import Config
 
-ENGINE_VERSION = "0.5.4"
+ENGINE_VERSION = "0.6.0"
 
 
 _calls = threading.local()   # 이번 분석에서 비드 인식(Roboflow)을 부른 횟수 (분석은 한 스레드에서 돈다)
@@ -104,14 +104,14 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     marker_laser = None  # 레이저 선이 마커를 덮어 못 찾았을 때 선을 지우고 다시 찾은 기록
     try:
-        corners = mk.detect_marker(gray, cfg)
+        corners = mk.detect_marker(gray, cfg, tilted_ok)
     except mk.MarkerNotFound as e:
         corners = None
         if laser_height.has_laser(img):
             # 레이저 선이 마커를 덮으면 마커를 못 찾는다 → 선을 좁게 지운 흑백 사진으로 한 번 더 (모서리·테두리 확인 포함)
             marker_laser = "not_found"
             try:
-                found = laser_height.find_marker_under_laser(img, lambda g: mk.detect_marker(g, cfg))
+                found = laser_height.find_marker_under_laser(img, lambda g: mk.detect_marker(g, cfg, tilted_ok))
                 if found is not None:
                     corners, gray = found
                     marker_laser = "found"

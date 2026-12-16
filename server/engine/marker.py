@@ -29,8 +29,9 @@ def _dictionary(name):
     return cv2.aruco.getPredefinedDictionary(getattr(cv2.aruco, attr))
 
 
-def detect_marker(gray, cfg):
-    """마커 네 꼭짓점(px, 서브픽셀) 반환. 순서: 좌상, 우상, 우하, 좌하 (마커 기준)."""
+def detect_marker(gray, cfg, pick_largest=False):
+    """마커 네 꼭짓점(px, 서브픽셀) 반환. 순서: 좌상, 우상, 우하, 좌하 (마커 기준).
+    pick_largest: 평판 필렛은 아래판·세운판에 마커를 1개씩 붙이므로 (박사 2026-12-16) 두 개가 보이면 크게 찍힌 쪽을 쓴다."""
     params = cv2.aruco.DetectorParameters()
     params.cornerRefinementMethod = cv2.aruco.CORNER_REFINE_SUBPIX
     params.cornerRefinementWinSize = 5
@@ -43,7 +44,9 @@ def detect_marker(gray, cfg):
     found = [c.reshape(4, 2) for c, i in zip(corners, ids.flatten()) if int(i) == cfg.marker_id]
     if not found:
         raise MarkerNotFound(f"마커 {cfg.marker_id}번을 찾지 못했습니다 (찾은 번호: {sorted(set(ids.flatten().tolist()))}).")
-    if len(found) > 1:
+    if len(found) > 1 and pick_largest:
+        found.sort(key=lambda c: -abs(cv2.contourArea(c.astype(np.float32))))
+    elif len(found) > 1:
         raise MarkerNotFound("같은 번호 마커가 두 개 이상 보입니다.")
     return found[0].astype(np.float64)
 

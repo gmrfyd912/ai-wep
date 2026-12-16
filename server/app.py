@@ -93,9 +93,11 @@ import exam_grade
 import final_report
 from engine.analyze import ENGINE_VERSION, analyze_image
 from engine.config import Config
+from engine import fillet as fillet_engine
 
 MAX_BYTES = 15 * 1024 * 1024
-MAX_SIDE = 4000  # 이보다 큰 사진은 줄여서 분석 (앱은 약 3000px로 보낸다)
+MAIN_SIDE = 3000  # 평판 필렛: 폭·결함 분석은 이 크기로 (레이저 단면만 원본 4000px)
+MAX_SIDE = 4000  # 이보다 큰 사진은 줄여서 분석 (앱은 약 3000px, 평판 필렛은 4000px로 보낸다)
 DEVICE_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 CODE_RE = re.compile(r"^[A-Za-z0-9]{1,8}$")
 # 6-5: 평판/배관 자세 (박사 확정 2026-11-21). 평판·배관 기록은 섞지 않는다
@@ -261,6 +263,14 @@ async def _read_photo(photo):
     return img
 
 
+def _fit(img, side):
+    h, w = img.shape[:2]
+    if max(h, w) <= side:
+        return img
+    s = side / max(h, w)
+    return cv2.resize(img, (round(w * s), round(h * s)), interpolation=cv2.INTER_AREA)
+
+
 def _jpg(img, quality):
     return cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, quality])[1].tobytes()
 
@@ -340,6 +350,21 @@ def _laser_opts(work_type, fillet, block_mm):
     return {"block_mm": round(b, 2)}
 
 
+def _fillet(img, focal35):
+    """필렛 분석 (사진 1장). 계산이 실패해도 분석 전체는 멈추지 않는다."""
+    try:
+        return fillet_engine.analyze(img, focal35)
+    except Exception as e:  # noqa: BLE001
+        print("[fillet] 실패", type(e).__name__, str(e)[:200], flush=True)
+        return {"status": "error", "reason": "error"}
+    finally:
+        try:   # 계산에 쓴 메모리를 바로 돌려준다 (서버 512MB)
+            import ctypes
+            ctypes.CDLL("libc.so.6").malloc_trim(0)
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def _status_of(res):
     status = res.get("status", "error")
     return "no_bead" if status == "ok" and not res.get("bead") else status
@@ -366,6 +391,7 @@ async def analyze(
     queued: str = Form(""),
     taken_at: str = Form(""),
     block_mm: str = Form(""),
+    focal35: str = Form(""),
     user=Depends(accounts.current_user),
 ):
     device_id = _device_or_none(device_id)
@@ -446,9 +472,18 @@ async def analyze(
     # 정면 분석
     fillet = (position or "").upper().endswith("F")
     laser = _laser_opts(work_type, fillet, block_mm)
-    res, vis, check_path, check_thumb_path, mem = await _side(img, od, stage, fillet, laser, user["id"], sid, "front")
+    plate_fillet = fillet and work_type == "plate"
+    # 평판 필렛 사진은 레이저 단면용으로 4000px로 온다. 폭·결함 분석은 지금처럼 약 3000px로 줄여서 (메모리·속도)
+    main_img = _fit(img, MAIN_SIDE) if plate_fillet else img
+    res, vis, check_path, check_thumb_path, mem = await _side(main_img, od, stage, fillet, laser, user["id"], sid, "front")
+    del main_img
     reused = mem is None and (res.get("fingerprint") or {}).get("reused")
     saved = [("front", mem, res)]
+
+    # 평판 필렛: 레이저 단면으로 각장·목두께·오목·볼록 (박사 2026-12-16). 실패해도 폭·결함 결과는 그대로 낸다
+    if plate_fillet:
+        stage("fillet")
+        res["fillet"] = await run_in_threadpool(_fillet, img, focal35)
 
     # 이면 분석 (올렸을 때만). 결과는 정면 기록의 result.back 안에 함께 둔다 (따로 기록을 만들지 않음)
     if back_img is not None:
