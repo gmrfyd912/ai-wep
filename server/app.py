@@ -10,6 +10,8 @@
 6-1단계부터 로그인한 계정으로 기록을 저장·조회한다 (accounts.py).
 device_id 는 로그인 전 기록을 계정으로 가져올 때와, 한도 없는 시험용 휴대폰 확인에만 쓴다.
 """
+import ctypes
+import gc
 import json
 import os
 
@@ -98,6 +100,12 @@ from engine import fillet as fillet_engine
 MAX_BYTES = 15 * 1024 * 1024
 FILLET_MIN_SIDE = 3500  # 평판 필렛: 이보다 작은 사진(줄인 사진·예전 앱)은 각장을 내지 않고 다시 찍기 (박사 2026-12-17)
 FILLET_MIN_QUALITY = 85  # 평판 필렛: JPEG 화질이 이보다 낮게 다시 저장된 사진(메신저 등)도 다시 찍기. 예시 (화질 80~98 시험)
+# 메모리 덩어리(arena)를 2개로 줄인다: 분석은 여러 스레드에서 돌아 스레드마다 따로 쌓이던 남은 메모리를 줄인다 (2026-12-17)
+try:
+    _LIBC = ctypes.CDLL("libc.so.6")
+    _LIBC.mallopt(-8, 2)  # M_ARENA_MAX
+except OSError:  # 리눅스가 아니면 (시험 컴퓨터) 건너뜀
+    _LIBC = None
 MAIN_SIDE = 3000  # 평판 필렛: 폭·결함 분석은 이 크기로 (레이저 단면만 원본 4000px)
 MAX_SIDE = 4000  # 이보다 큰 사진은 줄여서 분석 (앱은 약 3000px, 평판 필렛은 4000px로 보낸다)
 DEVICE_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
@@ -279,10 +287,21 @@ def _jpg(img, quality):
     return cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, quality])[1].tobytes()
 
 
+def _free_memory():
+    """분석에 쓰고 놓은 메모리를 운영체제에 바로 돌려준다 (서버 512MB, 2026-12-17).
+    안 하면 분석할 때마다 쓰고 남은 메모리가 쌓여 원본(4000px) 맞대기 사진에서 526MB까지 올라 서버가 다시 켜졌다."""
+    try:
+        gc.collect()
+        _LIBC.malloc_trim(0)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 async def _analyze_side(img, od, on_stage, fillet=False, laser=None):
     """한 면(정면 또는 이면) 분석 + 윤곽 2차 검토. (결과, 확인 그림) 을 돌려준다.
     fillet: 필렛 자세(F)면 일부러 기울여 찍으므로 사진 검사의 '기울어짐'을 보지 않는다.
     laser: {"block_mm": 기준 쇳조각 두께} 면 레이저 선으로 비드 높이도 잰다 (평판 맞대기 정면만)."""
+    _free_memory()  # 앞 분석이 남긴 메모리부터 돌려준다
     extras = {}
     res, vis, _ = await _step("analyze", analyze_image, img, Config(), None, on_stage, od, extras, fillet, laser)
     # 윤곽 2차 검토 (Claude 비전): 측정에 쓴 가장자리가 비드 끝을 따라가는지. 실패해도 결과는 그대로 저장
@@ -292,6 +311,8 @@ async def _analyze_side(img, od, on_stage, fillet=False, laser=None):
         except Exception as e:  # noqa: BLE001
             print("[analyze] 윤곽 검토 실패", str(e)[:200], flush=True)
             res["outline_review"] = {"status": "failed", "error": "exception"}
+    del extras
+    _free_memory()
     return res, vis
 
 
