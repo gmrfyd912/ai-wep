@@ -70,13 +70,14 @@ function Art({ kind }: { kind: ShotKind }) {
       <Rect x={26} y={24} width={8} height={38} fill="#C9D0DA" stroke={STEEL_DARK} />
       <Path d="M34 62 L34 52 Q36 60 45 62 Z" fill={BEAD} />
       <Marker x={58} y={56} s={6} />
+      <Marker x={27} y={36} s={6} />
       <Path d="M62 40 A26 26 0 0 1 70 62" fill="none" stroke={STEEL_DARK} strokeWidth={1} />
     </Svg>
   );
 }
 
 /** 사진 분석 ①: 촬영 그림 3장. 지금 고른 종류(평판·배관·필렛)를 주황 테두리로 */
-export function ShotGuide({ current, onPick }: { current: ShotKind; onPick?: (k: ShotKind) => void }) {
+export function ShotGuide({ current, onPick, tipKey }: { current: ShotKind; onPick?: (k: ShotKind) => void; tipKey?: string }) {
   const { t } = useTranslation();
   const kinds: ShotKind[] = ["plate", "pipe", "fillet"];
   return (
@@ -94,7 +95,7 @@ export function ShotGuide({ current, onPick }: { current: ShotKind; onPick?: (k:
           );
         })}
       </View>
-      <Text style={styles.tip}>{t(`shot_${current}Tip`)}</Text>
+      <Text style={styles.tip}>{t(tipKey ?? `shot_${current}Tip`)}</Text>
     </View>
   );
 }

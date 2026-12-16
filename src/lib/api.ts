@@ -208,6 +208,29 @@ export type LaserHeight = {
   warp_deg?: { left: number | null; right: number | null };
 };
 
+/** 평판 필렛 레이저 단면 (서버 engine/fillet.py). 기준값은 모두 예시 */
+export type FilletResult = {
+  status: "ok" | "retake" | "error";
+  /** retake 이유: 마커 2개를 못 찾음 · 레이저 선을 못 찾음 */
+  reason?: "markers" | "lines" | "error";
+  /** 렌즈: 1배(main) · 초광각(ultrawide) · 모름 */
+  lens?: "main" | "ultrawide" | "unknown";
+  leg_flange?: number;
+  leg_web?: number;
+  leg_diff?: number;
+  throat?: number | null;
+  throat_normal?: number;
+  throat_short?: number | null;
+  convex?: number;
+  convex_limit?: number;
+  width?: number;
+  unequal?: boolean;
+  concave?: boolean;
+  convex_over?: boolean;
+  lines?: number;
+  criteria?: { unequal_mm: number; concave_mm: number; convex_base_mm: number; convex_k: number; convex_max_mm: number };
+};
+
 /** 사진 지문 (같은 사진은 같은 결과). 교육생에게는 reused 만, 교사·행정·관리자에게는 모델·분석 버전도 */
 export type Fingerprint = {
   reused: boolean;
@@ -223,6 +246,8 @@ export type EngineResult = {
   timing?: AnalyzeTiming;
   fingerprint?: Fingerprint;
   height?: LaserHeight;
+  /** 평판 필렛: 각장·목두께·오목·볼록 */
+  fillet?: FilletResult;
   /** AI에 다시 물어본 기록: 마커 주변 잘라서(crop_retry) · 레이저 선 지우고(laser_retry). found = 그렇게 해서 비드를 찾음 */
   detections?: {
     crop_retry?: "found" | "not_found" | "failed" | null;
@@ -388,7 +413,7 @@ export const saveTiming = (sid: string, body: { wake_ms: number; upload_ms: numb
 export function timingStages(tm: AnalyzeTiming | null | undefined): { stage: Stage; ms: number }[] {
   if (!tm) return [];
   const all: Record<string, number | undefined> = { wake: tm.wake_ms, upload: tm.upload_ms, ...(tm.server ?? {}) };
-  return STAGES_WITH_BACK.filter((s) => typeof all[s] === "number").map((s) => ({ stage: s, ms: all[s] as number }));
+  return ALL_STAGES.filter((s) => typeof all[s] === "number").map((s) => ({ stage: s, ms: all[s] as number }));
 }
 export type AnalyzeTimeStat = { n: number; avg_ms: number; median_ms: number; max_ms: number };
 export type AnalyzeTimeStats = {
@@ -441,6 +466,8 @@ export async function analyzePhoto(
     specimen_no?: string;
     /** 레이저 비드 높이: 기준 쇳조각 두께 (mm) */
     block_mm?: string;
+    /** 평판 필렛: 사진 정보의 35mm 환산 초점거리 (초광각 렌즈 알아보기·카메라 값) */
+    focal35?: string;
   },
   opts: {
     jobId?: string;
@@ -467,6 +494,7 @@ export async function analyzePhoto(
   form.append("work_type", info.work_type);
   if (info.work_type === "pipe") form.append("pipe_od_mm", info.pipe_od_mm ?? "");
   if (info.block_mm) form.append("block_mm", info.block_mm);
+  if (info.focal35) form.append("focal35", info.focal35);
   if (info.eval_id) {
     form.append("eval_id", info.eval_id);
     form.append("specimen_no", info.specimen_no ?? "");
@@ -596,7 +624,11 @@ export function isConnectionError(e: unknown): boolean {
 export const STAGES = ["wake", "upload", "save_photo", "marker", "roboflow", "measure", "save_result"] as const;
 /** 이면 사진도 올렸을 때: 정면 측정 다음에 '이면 분석' 단계가 들어간다 */
 export const STAGES_WITH_BACK = ["wake", "upload", "save_photo", "marker", "roboflow", "measure", "back", "save_result"] as const;
-export type Stage = (typeof STAGES_WITH_BACK)[number];
+/** 평판 필렛: 폭·결함 측정 다음에 '각장·목두께 측정'(레이저 단면) 단계가 들어간다 */
+export const STAGES_FILLET = ["wake", "upload", "save_photo", "marker", "roboflow", "measure", "fillet", "save_result"] as const;
+/** 화면에 보이는 모든 단계 (순서대로) */
+export const ALL_STAGES = ["wake", "upload", "save_photo", "marker", "roboflow", "measure", "back", "fillet", "save_result"] as const;
+export type Stage = (typeof ALL_STAGES)[number];
 
 export function newJobId(): string {
   const hex = () => Math.floor(Math.random() * 0x10000).toString(16).padStart(4, "0");

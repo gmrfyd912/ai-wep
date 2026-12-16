@@ -24,6 +24,8 @@ export type OutboxInfo = {
   specimen_no?: string;
   /** 레이저 비드 높이: 기준 쇳조각 두께 (mm) */
   block_mm?: string;
+  /** 평판 필렛: 렌즈 35mm 환산 초점거리 (사진 EXIF) */
+  focal35?: string;
 };
 
 export type OutboxState = "wait" | "sending" | "done" | "problem";
