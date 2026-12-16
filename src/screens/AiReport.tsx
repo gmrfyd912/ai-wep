@@ -164,12 +164,30 @@ function ScoreCard({ sc }: { sc: ScoreInfo }) {
       {sc.fail_low_score ? (
         <Text style={styles.error}>{t("report_failLowScore", { pass: sc.pass_score ?? 80 })}</Text>
       ) : null}
-      <Part
-        label={t("report_partWidth")}
-        sub={t("report_partWidthSub", { mm: sc.parts.width.value_mm.toFixed(1) })}
-        points={sc.parts.width.points}
-        max={sc.parts.width.max}
-      />
+      {sc.kind === "fillet" && sc.parts.size ? (
+        <Part
+          label={t("flt_tabSize")}
+          sub={t("flt_sizeSub", { th: sc.parts.size.throat_mm.toFixed(1), lo: sc.parts.size.short_mm, hi: sc.parts.size.over_mm })}
+          points={sc.parts.size.points}
+          max={sc.parts.size.max}
+        />
+      ) : null}
+      {sc.kind === "fillet" && sc.parts.shape ? (
+        <Part
+          label={t("flt_tabShape")}
+          sub={sc.parts.shape.issues.length ? sc.parts.shape.issues.map((k) => t(`flt_issue_${k}`)).join(", ") : t("flt_shapeOk")}
+          points={sc.parts.shape.points}
+          max={sc.parts.shape.max}
+        />
+      ) : null}
+      {sc.parts.width.max > 0 ? (
+        <Part
+          label={t("report_partWidth")}
+          sub={t("report_partWidthSub", { mm: sc.parts.width.value_mm.toFixed(1) })}
+          points={sc.parts.width.points}
+          max={sc.parts.width.max}
+        />
+      ) : null}
       <Part
         label={t("report_partStraight")}
         sub={t("report_partStraightSub", { mm: sc.parts.straight.value_mm.toFixed(1) })}

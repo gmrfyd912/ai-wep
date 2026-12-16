@@ -96,7 +96,8 @@ from engine.config import Config
 from engine import fillet as fillet_engine
 
 MAX_BYTES = 15 * 1024 * 1024
-FILLET_MIN_SIDE = 3500  # 이보다 작은 사진은 레이저 단면 계산을 하지 않는다 (예전 앱)
+FILLET_MIN_SIDE = 3500  # 평판 필렛: 이보다 작은 사진(줄인 사진·예전 앱)은 각장을 내지 않고 다시 찍기 (박사 2026-12-17)
+FILLET_MIN_QUALITY = 85  # 평판 필렛: JPEG 화질이 이보다 낮게 다시 저장된 사진(메신저 등)도 다시 찍기. 예시 (화질 80~98 시험)
 MAIN_SIDE = 3000  # 평판 필렛: 폭·결함 분석은 이 크기로 (레이저 단면만 원본 4000px)
 MAX_SIDE = 4000  # 이보다 큰 사진은 줄여서 분석 (앱은 약 3000px, 평판 필렛은 4000px로 보낸다)
 DEVICE_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
@@ -240,7 +241,7 @@ def _list_item(row, show_outline=False):
     st = row.get("outline_status") or (((row.get("result") or {}).get("outline_review") or {}).get("status"))
     if show_outline and st == "check":
         out["outline_check"] = True
-    for k in ("width_std_mm", "width_min_mm", "width_max_mm", "height_summary"):
+    for k in ("width_std_mm", "width_min_mm", "width_max_mm", "height_summary", "fillet_summary"):
         out[k] = row.get(k)
     out["defect_types"] = [d.get("type") for d in (row.get("defect_types") or []) if isinstance(d, dict)]
     sc = scoring.score_of_row(out | {"status": row.get("status")})
@@ -249,8 +250,8 @@ def _list_item(row, show_outline=False):
     return out
 
 
-async def _read_photo(photo):
-    """올린 사진을 읽어 너무 크면 줄인다."""
+async def _read_photo(photo, want_quality=False):
+    """올린 사진을 읽어 너무 크면 줄인다. want_quality 면 (사진, JPEG 저장 화질 추정) 을 돌려준다."""
     data = await photo.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise HTTPException(413, "photo_too_large")
@@ -261,6 +262,8 @@ async def _read_photo(photo):
     if max(h, w) > MAX_SIDE:
         s = MAX_SIDE / max(h, w)
         img = cv2.resize(img, (round(w * s), round(h * s)), interpolation=cv2.INTER_AREA)
+    if want_quality:
+        return img, media.jpeg_quality(data)
     return img
 
 
@@ -437,7 +440,7 @@ async def analyze(
     if eval_id:  # 평가로 올리기: 기간·조건·횟수 확인 (평가 E1)
         ev = await run_in_threadpool(assessment.check_upload, user, eval_id, work_type, process, position, material,
                                      back_photo is not None, taken_at if from_box else "")
-    img = await _read_photo(photo)
+    img, img_quality = await _read_photo(photo, want_quality=True)
     back_img = await _read_photo(back_photo) if back_photo is not None else None
 
     sid = str(uuid.uuid4())
@@ -482,10 +485,16 @@ async def analyze(
     saved = [("front", mem, res)]
 
     # 평판 필렛: 레이저 단면으로 각장·목두께·오목·볼록 (박사 2026-12-16). 실패해도 폭·결함 결과는 그대로 낸다
-    # 새 앱은 평판 필렛 사진을 4000px로 보낸다. 예전 앱(약 3000px)은 단면 값이 틀어지므로 계산하지 않는다
-    if plate_fillet and max(img.shape[:2]) > FILLET_MIN_SIDE:
-        stage("fillet")
-        res["fillet"] = await run_in_threadpool(_fillet, img, focal35)
+    # 새 앱은 평판 필렛 사진을 찍은 원본 그대로(4000px 이하) 보낸다
+    # 줄이거나 화질을 낮춰 다시 저장한 사진은 각장 값이 틀어진다 (12-16 시험) → 값을 내지 않고 다시 찍기 안내
+    if plate_fillet:
+        if max(img.shape[:2]) <= FILLET_MIN_SIDE:
+            res["fillet"] = {"status": "retake", "reason": "small", "size": int(max(img.shape[:2]))}
+        elif img_quality is not None and img_quality < FILLET_MIN_QUALITY:
+            res["fillet"] = {"status": "retake", "reason": "quality", "quality": img_quality}
+        else:
+            stage("fillet")
+            res["fillet"] = await run_in_threadpool(_fillet, img, focal35)
 
     # 이면 분석 (올렸을 때만). 결과는 정면 기록의 result.back 안에 함께 둔다 (따로 기록을 만들지 않음)
     if back_img is not None:

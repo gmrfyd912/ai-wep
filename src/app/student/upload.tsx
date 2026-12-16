@@ -35,6 +35,8 @@ const LASER_ON_KEY = "laser_on:v1";
 const SEND_LONG_SIDE = 4000;
 // 평판 필렛은 레이저 선 계산이 원본 크기(약 4000px) 기준이라 덜 줄여 보낸다 (3000으로 줄이면 각장이 틀어졌다, 12-16 시험)
 const SEND_LONG_SIDE_FILLET = 4000;
+/** 평판 필렛 촬영 안내 중 꼭 지킬 것 (빨간색, 박사 2026-12-17) */
+const FILLET_WARN_KEYS = ["shot_filletWarn1", "shot_filletWarn2", "shot_filletWarn3"];
 
 /** focal35: 사진 정보의 35mm 환산 초점거리 (평판 필렛만, 초광각 렌즈 알아보기) */
 type Photo = { uri: string; width: number; height: number; focal35?: number; jpeg?: boolean };
@@ -50,6 +52,18 @@ function focal35Of(exif: Record<string, unknown> | null | undefined): number | u
   if (!exif) return undefined;
   const v = Number(exif.FocalLengthIn35mmFilm ?? exif.FocalLenIn35mmFilm ?? exif["FocalLengthIn35mmFormat"]);
   return Number.isFinite(v) && v >= 5 && v <= 300 ? v : undefined;
+}
+
+/** 평판 필렛: 크기가 맞으면 찍은 파일을 그대로 보낸다 (다시 저장하면 레이저 선 값이 틀어졌다, 12-16 시험).
+ *  더 크면 줄이되 화질은 최고로 저장한다. */
+async function fitFillet(p: Photo): Promise<Photo> {
+  const long = Math.max(p.width, p.height);
+  if (long <= SEND_LONG_SIDE_FILLET) return p;
+  const ctx = ImageManipulator.manipulate(p.uri);
+  ctx.resize(p.width >= p.height ? { width: SEND_LONG_SIDE_FILLET } : { height: SEND_LONG_SIDE_FILLET });
+  const ref = await ctx.renderAsync();
+  const out = await ref.saveAsync({ compress: 1, format: SaveFormat.JPEG });
+  return { uri: out.uri, width: out.width, height: out.height, focal35: p.focal35 };
 }
 
 async function shrink(p: Photo, side = SEND_LONG_SIDE): Promise<Photo> {
@@ -347,7 +361,7 @@ export default function UploadScreen() {
       // 1) 사진 줄이기: 실패하면 원본 그대로 보낸다
       let send = photo;
       try {
-        send = await shrink(photo, plateFillet ? SEND_LONG_SIDE_FILLET : SEND_LONG_SIDE);
+        send = plateFillet ? await fitFillet(photo) : await shrink(photo, SEND_LONG_SIDE);
       } catch (e) {
         console.warn("[upload] 사진 줄이기 실패, 원본으로 보냄:", e);
       }
@@ -517,7 +531,7 @@ export default function UploadScreen() {
         <Card style={styles.step}>
           <StepHead n={1} title={t("upload_step1")} done={!!photo} />
           <Spot id="upload.shot">
-            <ShotGuide current={shot} onPick={pickShot} tipKey={plateFillet ? "shot_filletPlateTip" : undefined} />
+            <ShotGuide current={shot} onPick={pickShot} tipKey={plateFillet ? "shot_filletPlateTip" : undefined} warnKeys={plateFillet ? FILLET_WARN_KEYS : undefined} />
           </Spot>
           {laser ? (
             <View style={styles.backBox}>

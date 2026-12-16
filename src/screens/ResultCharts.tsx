@@ -19,7 +19,9 @@ import {
 } from "@/lib/signals";
 import { colors, space } from "@/theme";
 
-type Tab = "width" | "straight" | "height" | "signal";
+import { FilletShapePanel, FilletSizePanel } from "./FilletCharts";
+
+type Tab = "width" | "straight" | "height" | "signal" | "fsize" | "fshape";
 
 // 확인 그림과 같은 색
 const C = { width: "#3CDC3C", mean: "#FF8A1F", min: "#FF0000", max: "#FF00FF", center: "#FFE600", base: "#0078FF", dev: "#FFFFFF", height: "#4FC3F7", limit: "#F5A524" };
@@ -45,11 +47,14 @@ const mean = (vs: number[]) => vs.reduce((a, b) => a + b, 0) / vs.length;
  * 탭마다 같은 모양: 숫자 3칸(+점수) → 막대그래프 → 선그래프 → 확인 그림 (가로축을 모두 맞춤, 박사 2026-12-10). */
 export function ResultCharts({ result, checkUrl, score }: { result: EngineResult; checkUrl?: string | null; score?: ScoreInfo | null }) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<Tab>("width");
+  // 평판 필렛 (점수가 필렛 방식일 때): 치수 · 형상 · 직진도 · 결함 (박사 2026-12-16)
+  const fillet = score?.kind === "fillet" && result.fillet?.status === "ok" ? result.fillet : null;
+  const [tab, setTab] = useState<Tab>(fillet ? "fsize" : "width");
   const bead = result.bead;
   if (!bead) return null;
-  const height = result.height;
-  const cur: Tab = tab === "height" && !height ? "width" : tab;
+  const height = fillet ? undefined : result.height;
+  const cur: Tab =
+    tab === "height" && !height ? "width" : fillet && tab === "width" ? "fsize" : !fillet && (tab === "fsize" || tab === "fshape") ? "width" : tab;
   const layout = checkUrl ? result.check_layout ?? null : null;
   const L = bead.length_mm;
   const xr = layout ? { xMin: layout.x_start_mm, xMax: layout.x_end_mm } : { xMin: 0, xMax: L };
@@ -84,15 +89,26 @@ export function ResultCharts({ result, checkUrl, score }: { result: EngineResult
   const straightColor = (v: number) =>
     v <= SIGNAL_RULES.straight.green ? SIGNAL_COLORS.green : v <= SIGNAL_RULES.straight.yellow ? SIGNAL_COLORS.yellow : SIGNAL_COLORS.red;
 
-  const tabs: { value: Tab; label: string }[] = [
-    { value: "width", label: t("chart_tabWidthShort") },
-    { value: "straight", label: t("chart_tabStraightShort") },
-    ...(height ? [{ value: "height" as Tab, label: t("chart_tabHeight") }] : []),
-    { value: "signal", label: t("chart_tabSignal") },
-  ];
+  const tabs: { value: Tab; label: string }[] = fillet
+    ? [
+        { value: "fsize", label: t("flt_tabSize") },
+        { value: "fshape", label: t("flt_tabShape") },
+        { value: "straight", label: t("chart_tabStraightShort") },
+        { value: "signal", label: t("flt_tabDefects") },
+      ]
+    : [
+        { value: "width", label: t("chart_tabWidthShort") },
+        { value: "straight", label: t("chart_tabStraightShort") },
+        ...(height ? [{ value: "height" as Tab, label: t("chart_tabHeight") }] : []),
+        { value: "signal", label: t("chart_tabSignal") },
+      ];
 
   let body: ReactNode = null;
-  if (cur === "width") {
+  if (cur === "fsize" && fillet) {
+    body = <FilletSizePanel f={fillet} part={parts?.size} />;
+  } else if (cur === "fshape" && fillet) {
+    body = <FilletShapePanel f={fillet} part={parts?.shape} />;
+  } else if (cur === "width") {
     const prof = bead.width.profile ?? [];
     // 막대 = 10mm 구간 평균 폭. 색은 전체 평균과의 차이 (한 점짜리 최소·최대는 선그래프·사진의 점으로만)
     const wm = bead.width.mean_mm;
@@ -279,16 +295,16 @@ export function ResultCharts({ result, checkUrl, score }: { result: EngineResult
       );
     }
   } else {
-    body = <SignalPanel result={result} height={hp} />;
+    body = <SignalPanel result={result} height={hp} fillet={!!fillet} />;
   }
 
   return (
     <Card>
       <Chips<Tab> options={tabs} value={cur} onChange={setTab} />
       {body}
-      {layout && checkUrl && cur !== "signal" ? (
+      {layout && checkUrl && cur !== "signal" && cur !== "fshape" ? (
         <>
-          <AlignedImage uri={checkUrl} layout={layout} guides={cur === "height" ? [] : guides} />
+          <AlignedImage uri={checkUrl} layout={layout} guides={cur === "height" || cur === "fsize" ? [] : guides} />
           {/* 사진 색 설명: 이 탭에 필요한 색만 (따로 있던 '그림 색 설명' 칸 대신) */}
           <Legend
             items={[
@@ -371,7 +387,7 @@ function AlignedImage({ uri, layout, guides }: { uri: string; layout: CheckLayou
   );
 }
 
-function SignalPanel({ result, height }: { result: EngineResult; height?: HeightPart | null }) {
+function SignalPanel({ result, height, fillet }: { result: EngineResult; height?: HeightPart | null; fillet?: boolean }) {
   const { t } = useTranslation();
   const b = result.bead!;
   const defects = result.defects ?? [];
@@ -379,12 +395,14 @@ function SignalPanel({ result, height }: { result: EngineResult; height?: Height
   const R = SIGNAL_RULES;
   return (
     <View style={{ gap: space.md }}>
-      <SignalRow
-        signal={widthSignal(b.width.min_mm, b.width.max_mm)}
-        title={t("signal_width")}
-        value={`${range.toFixed(1)} mm`}
-        rule={t("signal_widthRule", { g: R.widthRange.green, y: R.widthRange.yellow })}
-      />
+      {fillet ? null : (
+        <SignalRow
+          signal={widthSignal(b.width.min_mm, b.width.max_mm)}
+          title={t("signal_width")}
+          value={`${range.toFixed(1)} mm`}
+          rule={t("signal_widthRule", { g: R.widthRange.green, y: R.widthRange.yellow })}
+        />
+      )}
       <SignalRow
         signal={straightSignal(b.straightness.max_dev_mm)}
         title={t("signal_straight")}
