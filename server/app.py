@@ -240,7 +240,7 @@ def _list_item(row, show_outline=False):
     st = row.get("outline_status") or (((row.get("result") or {}).get("outline_review") or {}).get("status"))
     if show_outline and st == "check":
         out["outline_check"] = True
-    for k in ("width_std_mm", "width_min_mm", "width_max_mm", "height_summary"):
+    for k in ("width_std_mm", "width_min_mm", "width_max_mm", "height_summary", "fillet_summary"):
         out[k] = row.get(k)
     out["defect_types"] = [d.get("type") for d in (row.get("defect_types") or []) if isinstance(d, dict)]
     sc = scoring.score_of_row(out | {"status": row.get("status")})

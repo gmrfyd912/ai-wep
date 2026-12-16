@@ -44,6 +44,18 @@ function focal35Of(exif: Record<string, unknown> | null | undefined): number | u
   return Number.isFinite(v) && v >= 5 && v <= 300 ? v : undefined;
 }
 
+/** 평판 필렛: 크기가 맞으면 찍은 파일을 그대로 보낸다 (다시 저장하면 레이저 선 값이 틀어졌다, 12-16 시험).
+ *  더 크면 줄이되 화질은 최고로 저장한다. */
+async function fitFillet(p: Photo): Promise<Photo> {
+  const long = Math.max(p.width, p.height);
+  if (long <= SEND_LONG_SIDE_FILLET) return p;
+  const ctx = ImageManipulator.manipulate(p.uri);
+  ctx.resize(p.width >= p.height ? { width: SEND_LONG_SIDE_FILLET } : { height: SEND_LONG_SIDE_FILLET });
+  const ref = await ctx.renderAsync();
+  const out = await ref.saveAsync({ compress: 1, format: SaveFormat.JPEG });
+  return { uri: out.uri, width: out.width, height: out.height, focal35: p.focal35 };
+}
+
 async function shrink(p: Photo, side = SEND_LONG_SIDE): Promise<Photo> {
   const long = Math.max(p.width, p.height);
   const ctx = ImageManipulator.manipulate(p.uri);
@@ -338,7 +350,7 @@ export default function UploadScreen() {
       // 1) 사진 줄이기: 실패하면 원본 그대로 보낸다
       let send = photo;
       try {
-        send = await shrink(photo, plateFillet ? SEND_LONG_SIDE_FILLET : SEND_LONG_SIDE);
+        send = plateFillet ? await fitFillet(photo) : await shrink(photo, SEND_LONG_SIDE);
       } catch (e) {
         console.warn("[upload] 사진 줄이기 실패, 원본으로 보냄:", e);
       }

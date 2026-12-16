@@ -14,7 +14,8 @@ import gc
 import cv2
 import numpy as np
 
-from . import marker as mk
+import sys; sys.path.insert(0,'/home/user/ai-wep/server')
+from engine import marker as mk
 
 # ---- 판정 기준 (예시) ----
 UNEQUAL_MM = 2.0          # 아래판·세운판 각장 차이가 이 이상이면 부등각장
@@ -132,16 +133,23 @@ def _subpix(row, x0, w):
 
 
 def _trace(G, x0, y0, thr, ystop, w=6, maxgap=25):
-    pts = [(x0, y0)]
+    """레이저 선을 위로 따라간다 (최근 25점 직선으로 다음 자리를 예상)."""
+    xs, ys = [float(x0)], [float(y0)]
     gap = 0
     y = y0
     while y > ystop:
         y -= 1
-        if len(pts) >= 8:
-            P = np.array(pts[-25:])
-            pred = np.polyval(np.polyfit(P[:, 1], P[:, 0], 1), y)
+        n = len(xs)
+        if n >= 8:
+            k = min(25, n)
+            X = np.array(xs[-k:])
+            Y = np.array(ys[-k:])
+            ym, xm = Y.mean(), X.mean()
+            dy = Y - ym
+            den = (dy * dy).sum()
+            pred = xm + ((dy * (X - xm)).sum() / den) * (y - ym) if den > 0 else xm
         else:
-            pred = pts[-1][0]
+            pred = xs[-1]
         x, m = _subpix(G[y], pred, w)
         if x is None:
             break
@@ -151,8 +159,9 @@ def _trace(G, x0, y0, thr, ystop, w=6, maxgap=25):
                 break
             continue
         gap = 0
-        pts.append((x, y))
-    return np.array(pts)
+        xs.append(x)
+        ys.append(y)
+    return np.array([xs, ys], float).T
 
 
 def _linefit(P):
@@ -211,6 +220,30 @@ def _flange_line(P):
     return k, n
 
 
+def _refine_web(G, kw, y_end, ytop, thr, Ptail, n=150):
+    """세운판 레이저 선을 실제 빛 점으로 다시 맞춘다 (허프 선은 화질에 따라 흔들린다).
+    따라간 선이 세운판까지 올라갔으면 그 점도 쓴다."""
+    near = Ptail[np.abs(_dist(kw, Ptail)) < 3]
+    pts = [tuple(p) for p in near]
+    for y in range(y_end - 2, max(ytop, y_end - 2 - n), -1):
+        x, m = _subpix(G[y], np.polyval(kw, y), 5)
+        if x is not None and m >= thr:
+            pts.append((x, y))
+    if len(pts) < 30:
+        return None, None
+    P = np.array(pts, float)
+    k = _linefit(P)
+    for _ in range(2):
+        r = np.abs(_dist(k, P))
+        keep = r < max(1.0, 2.5 * np.median(r))
+        if keep.sum() < 20:
+            return None, None
+        k = _linefit(P[keep])
+    P = P[np.abs(_dist(k, P)) < 2.0]
+    P = P[P[:, 1] < y_end - 1]   # 따라간 선과 겹치는 점은 빼고 위쪽만 덧붙인다
+    return k, P
+
+
 def _sections(img, Km, m1, m2):
     """레이저 선마다 단면 (hF: 아래판 위 높이, hW: 세운판에서 거리) 목록."""
     Ki = np.linalg.inv(Km)
@@ -247,19 +280,17 @@ def _sections(img, Km, m1, m2):
             continue
         seen.append(xr)
         nPf = _bp_plane(Km, _hline(kf))
-        for j, kw in enumerate(W):
-            near = np.where(np.abs(_dist(kw, P[nf:])) < 3)[0]
-            if len(near) < 3:
-                continue
-            dd = np.abs(_dist(kw, P))
-            end = len(P)
-            for i in range(nf + near[0], len(P)):
-                if dd[i] > 6:
-                    end = i
-                    break
-            Q = P[:end]
-            y_end = int(Q[-1, 1])
-            Q = np.vstack([Q, np.array([[np.polyval(kw, y), y] for y in range(y_end - 1, y_end - 60, -1)])])
+        if not W:
+            continue
+        de = [abs(_dist(kw, P[-1:])[0]) for kw in W]
+        j = int(np.argmin(de))
+        if de[j] > 10:
+            continue
+        kw, wp = _refine_web(G, W[j], int(P[-1, 1]), ytop, thr * 0.5, P[nf:])
+        if kw is None:
+            continue
+        if True:
+            Q = np.vstack([P, wp])
             nPw = _bp_plane(Km, _hline(kw))
             dw = np.cross(nPw, n2)
             dw /= np.linalg.norm(dw)
@@ -267,9 +298,13 @@ def _sections(img, Km, m1, m2):
             nL = np.cross(dw, np.cross(n1, nPf))
             nL /= np.linalg.norm(nL)
             dL = -nL @ p0
-            X = np.array([(-dL / (nL @ r)) * r for r in (_ray(Ki, u, v) for u, v in Q)])
+            Rr = (Ki @ np.c_[Q, np.ones(len(Q))].T).T
+            Rr /= np.linalg.norm(Rr, axis=1, keepdims=True)
+            X = (-dL / (Rr @ nL))[:, None] * Rr
             dF0 = -np.median(X[5:nf] @ n1)
-            cands.append(dict(x=xr, j=j, X=X, dF0=dF0))
+            dc = np.cross(n1, n2)
+            dc /= np.linalg.norm(dc)
+            cands.append(dict(x=xr, j=j, X=X, dF0=dF0, pos=float(abs((p0 - t1) @ dc))))
     del G
     if len(cands) < 2:
         return []
@@ -289,64 +324,106 @@ def _sections(img, Km, m1, m2):
             if best is None or sc > best[0]:
                 best = (sc, sl, ic)
     if not best:
-        return []
+        best = (0, 0.0, float(np.median(offs)))
     _, sl, ic = best
-    good = sorted([c for c in cands if abs(c["dF0"] - d1m - (sl * c["x"] + ic)) < 1.2],
-                  key=lambda c: abs(c["dF0"] - d1m - (sl * c["x"] + ic)))
-    out, usedx, usedj = [], set(), set()
-    for c in good:
-        if c["x"] in usedx or c["j"] in usedj:
-            continue
-        usedx.add(c["x"])
-        usedj.add(c["j"])
-        out.append(dict(x=c["x"], hF=c["X"] @ n1 + c["dF0"], hW=c["X"] @ n2 + d2))
+    out = []
+    for c in cands:
+        r = c["dF0"] - d1m - (sl * c["x"] + ic)
+        out.append(dict(x=c["x"], j=c["j"], res=float(r), pos=c["pos"], hF=c["X"] @ n1 + c["dF0"], hW=c["X"] @ n2 + d2))
     return sorted(out, key=lambda c: c["x"])
 
 
 # ---------- 단면 하나 재기 ----------
-def _flat(h, c, step, keep, thr, n):
-    rng = range(c, keep - 1, -1) if step < 0 else range(c, n - keep + 1)
-    for i in rng:
-        w = h[i - keep + 1:i + 1] if step < 0 else h[i:i + keep]
-        if np.all(np.abs(w) < thr):
-            return i
-    return None
+# 토우(비드 끝) 찾기: 판 바깥쪽 20% 를 판으로 보고, 바깥에서 안으로 가며 판에서 t 이상 떨어진 칸이 K 칸 이어지는 첫 곳.
+# t = max(0.3mm, 판 부분 흔들림 × 4). 다시 저장한 사진(JPEG 화질)에도 흔들리지 않게 (박사 2026-12-16 점검)
+TOE_T_MIN = 0.3
+TOE_K = 6
+TOE_SIG = 4.0
+RES_MAX = 1.5      # 아래판 평면에서 이만큼(mm) 넘게 벗어난 단면은 버림
+TN_WIN = 1.5       # 두 각장 삼각형 목두께가 잰 목두께와 이만큼 넘게 다르면 토우를 잘못 찾은 단면
 
 
-def measure_section(hF, hW, thr=0.2, keep=8):
-    """비드 끝(토우): 가운데에서 바깥으로 가며 판 높이가 thr mm 안으로 keep 칸 이어지는 첫 곳."""
-    hF, hW = np.asarray(hF), np.asarray(hW)
-    n = len(hF)
-    core = np.minimum(hF, hW)
-    c = int(np.argmax(core))
-    if core[c] < thr:
+def _median7(r):
+    p = np.pad(r, 3, mode="edge")
+    return np.median(np.lib.stride_tricks.sliding_window_view(p, 7), axis=1)
+
+
+def _side(r, nb):
+    s = _median7(r)
+    b = s[:nb]
+    off = float(np.median(b))
+    sig = 1.4826 * float(np.median(np.abs(b - off)))
+    t = max(TOE_T_MIN, TOE_SIG * sig)
+    above = (s - off) > t
+    run = 0
+    for i in range(len(s)):
+        run = run + 1 if above[i] else 0
+        if run >= TOE_K:
+            return i - TOE_K + 1, off
+    return None, off
+
+
+def measure_section(hF, hW):
+    """단면 하나 → 아래판 각장 z1, 세운판 각장 z2, 목두께(45° 선), 볼록, 단면 점 (mm)."""
+    hW = np.asarray(hW, float)
+    hF = np.asarray(hF, float)
+    n = len(hW)
+    if n < 60:
         return None
-    i0 = _flat(hF, c, -1, keep, thr, n)
-    i1 = _flat(hW, c, 1, keep, thr, n)
-    if i0 is None or i1 is None or i1 <= i0:
+    nb = max(15, int(0.2 * n))
+    i0, offF = _side(hF, nb)
+    j, offW = _side(hW[::-1], nb)
+    if i0 is None or j is None:
         return None
-    z1, z2 = float(hW[i0]), float(hF[i1])     # z1 아래판 각장, z2 세운판 각장
+    i1 = n - 1 - j
+    if i1 <= i0 + 3:
+        return None
+    F = hF - offF
+    W = hW - offW
+
+    def toe(a, b, idx, step):
+        seg = [k for k in range(idx, idx + step * 15, step) if 0 <= k < n]
+        A, B = a[seg], b[seg]
+        if len(seg) < 4 or np.ptp(A) < 1e-6:
+            return float(b[idx])
+        return float(np.polyval(np.polyfit(A, B, 1), 0.0))
+
+    z1 = toe(F, W, i0, 1)    # 아래판: F=0 일 때 W
+    z2 = toe(W, F, i1, -1)   # 세운판: W=0 일 때 F
     if not (0.5 < z1 < 40 and 0.5 < z2 < 40):
         return None
-    dd = hW - hF
+    dd = W - F
     k = [i for i in np.where(np.diff(np.sign(dd)) != 0)[0] if i0 <= i <= i1]
-    throat = float(np.hypot(hW[k[0]], hF[k[0]])) if k else float("nan")
-    S = np.c_[hW[i0:i1 + 1], hF[i0:i1 + 1]]
+    throat = float(np.hypot(W[k[0]], F[k[0]])) if k else float("nan")
+    S = np.c_[W[i0:i1 + 1], F[i0:i1 + 1]]
     A = np.array([z1, 0.0])
     cv = np.array([-z1, z2])
     nrm = np.array([cv[1], -cv[0]]) / np.linalg.norm(cv)
     if nrm @ (-A) > 0:
         nrm = -nrm
     conv = float(((S - A) @ nrm).max())
-    return dict(z1=z1, z2=z2, throat=throat, conv=conv)
+    return dict(z1=z1, z2=z2, throat=throat, conv=conv, pts=S)
 
 
-def _clean(ls):
+def _rob(v):
+    v = np.asarray(v, float)
+    m = np.median(v)
+    s = max(0.5, 1.4826 * float(np.median(np.abs(v - m))))
+    keep = np.abs(v - m) <= 2.5 * s
+    return float(np.median(v[keep])), keep
+
+
+def _pick(ls):
+    """믿을 만한 단면만 남김: 판 평면에 맞고, 목두께가 무리와 같고, 두 각장이 목두께와 맞는 것."""
+    ls = [m for m in ls if m and abs(m.get("res", 0.0)) < RES_MAX and m["throat"] == m["throat"]]
+    ls = [m for m in ls if 0.9 * m["throat"] <= min(m["z1"], m["z2"]) and max(m["z1"], m["z2"]) <= 3.0 * m["throat"] + 2]
     if not ls:
-        return []
-    z1 = np.median([m["z1"] for m in ls])
-    z2 = np.median([m["z2"] for m in ls])
-    return [m for m in ls if abs(m["z1"] - z1) < 0.45 * z1 + 1 and abs(m["z2"] - z2) < 0.45 * z2 + 1]
+        return [], None
+    th = [m["throat"] for m in ls]
+    t = _rob(th)[0] if len(ls) >= 3 else float(np.median(th))
+    ls = [m for m in ls if abs(m["throat"] - t) <= 1.0]
+    ok = [m for m in ls if abs(m["z1"] * m["z2"] / np.hypot(m["z1"], m["z2"]) - t) <= TN_WIN]
+    return (ok if len(ok) >= 2 else ls), t
 
 
 def _r(v, d=1):
@@ -405,26 +482,44 @@ def analyze(img, focal35=None):
     secs = _sections(roi, Km, m1 - [x0, y0], m2 - [x0, y0])
     del roi
     gc.collect()
-    ls = _clean([m for m in (measure_section(s["hF"], s["hW"]) for s in secs) if m])
+    ms = []
+    for s in secs:
+        m = measure_section(s["hF"], s["hW"])
+        if m:
+            m["res"] = s["res"]
+            m["pos"] = s.get("pos")
+            ms.append(m)
+    ls, _t = _pick(ms)
     if len(ls) < MIN_LINES:
         out["reason"] = "lines"
         return out
-    med = lambda k: float(np.nanmedian([m[k] for m in ls]))  # noqa: E731
-    z1, z2 = med("z1"), med("z2")
-    throat = med("throat") if any(m["throat"] == m["throat"] for m in ls) else float("nan")
+    z1 = _rob([m["z1"] for m in ls])[0]
+    z2 = _rob([m["z2"] for m in ls])[0]
+    throat = float(np.median([m["throat"] for m in ls]))
     tn = z1 * z2 / np.hypot(z1, z2)
     width = float(np.hypot(z1, z2))
-    conv = med("conv")
+    conv = float(np.median([m["conv"] for m in ls]))
     climit = min(CONVEX_MAX_MM, CONVEX_BASE_MM + CONVEX_K * width)
-    short = tn - throat if throat == throat else float("nan")
+    short = tn - throat
+    # 대표 단면 (목두께가 가운데값에 가장 가까운 것) → 형상 탭 그림
+    rep = min(ls, key=lambda m: abs(m["throat"] - throat))
+    P = rep["pts"]
+    P = P[np.linspace(0, len(P) - 1, min(len(P), 60)).astype(int)]
+    lines = sorted([m for m in ls if m.get("pos") is not None], key=lambda m: m["pos"])
     out.update({
         "status": "ok",
         "leg_flange": _r(z1), "leg_web": _r(z2), "leg_diff": _r(z1 - z2),
         "throat": _r(throat), "throat_normal": _r(tn), "throat_short": _r(short),
         "convex": _r(max(conv, 0.0)), "convex_limit": _r(climit), "width": _r(width),
         "unequal": abs(z1 - z2) >= UNEQUAL_MM,
-        "concave": bool(short == short and short >= CONCAVE_MM),
+        "concave": bool(short >= CONCAVE_MM),
         "convex_over": conv > climit,
         "lines": len(ls),
+        # 점수(scoring.py)·결과 화면이 쓰는 값
+        "summary": {"leg_flange": _r(z1, 2), "leg_web": _r(z2, 2), "throat": _r(throat, 2),
+                    "throats": [_r(m["throat"], 2) for m in ls], "convex": _r(max(conv, 0.0), 2), "width": _r(width, 2)},
+        "per_line": [{"pos_mm": _r(m["pos"]), "leg_flange": _r(m["z1"]), "leg_web": _r(m["z2"]), "throat": _r(m["throat"])}
+                     for m in lines],
+        "section": {"pts": [[_r(a), _r(b)] for a, b in P], "toe_flange": _r(rep["z1"]), "toe_web": _r(rep["z2"])},
     })
     return out
