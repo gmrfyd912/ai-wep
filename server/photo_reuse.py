@@ -44,7 +44,7 @@ SETTING_TTL = 60          # 스위치 값을 이만큼(초) 기억
 # 이 상태로 끝난 분석만 저장한다 (인터넷·키 오류처럼 다시 하면 달라질 수 있는 실패는 저장하지 않음)
 KEEP_STATUS = ("ok", "no_bead")
 # 결과 안에서 사진 분석 자체가 아닌 값 (기록마다 다름) — 다시 쓸 때 빼고 복사한다
-NOT_RESULT = ("timing", "back", "fingerprint")
+NOT_RESULT = ("timing", "back", "fingerprint", "fillet")   # 필렛은 렌즈 정보에 따라 달라서 매번 새로
 
 _switch = {"at": 0.0, "on": True}
 

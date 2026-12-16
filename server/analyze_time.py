@@ -21,7 +21,7 @@ import store
 
 router = APIRouter()
 
-SERVER_STAGES = ("save_photo", "marker", "roboflow", "measure", "back", "save_result")
+SERVER_STAGES = ("save_photo", "marker", "roboflow", "measure", "back", "fillet", "save_result")
 STAGES = ("wake", "upload") + SERVER_STAGES
 MAX_MS = 15 * 60 * 1000   # 이보다 큰 값은 잘못 잰 것으로 보고 받지 않는다
 RECENT = 200              # 평균을 낼 때 보는 최근 기록 수
