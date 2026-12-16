@@ -17,6 +17,7 @@
 import copy
 import time
 
+import fillet_score
 import store
 
 DEFAULT_CRITERIA = {
@@ -41,6 +42,8 @@ DEFAULT_CRITERIA = {
         "spread_full_mm": 0.5,    # 줄끼리 높이 차이가 이 이하면 고르기 만점
         "spread_zero_mm": 2.0,    # 이 이상이면 0점
     },
+    # 평판 필렛 (박사 2026-12-16): 치수 25 · 형상 25 · 직진도 25 · 결함 25. 기준값은 모두 예시 (fillet_score.py)
+    "fillet": copy.deepcopy(fillet_score.DEFAULT),
     "fail_types": ["crack"],
     "fail_score_cap": 59,
     # 이 점수 미만이면 불합격
@@ -129,13 +132,26 @@ def height_part(height, hc):
             "limits_mm": [round(height_limit(w, hc), 2) for _, w in hw]}
 
 
-def score(width_min, width_max, straight_max_dev, defect_types, crit=None, height=None):
+def _rule_limits():
+    try:
+        import rules
+        return fillet_score.rule_limits(rules.active_set())
+    except Exception as e:  # noqa: BLE001 - 규정 세트가 없어도 기본값으로
+        print("[scoring] 선급 필릿 한도 못 읽음:", type(e).__name__, str(e)[:200], flush=True)
+        return {}
+
+
+def score(width_min, width_max, straight_max_dev, defect_types, crit=None, height=None, fillet=None, joint=None, rl=None):
     """측정값 → {score, verdict, parts, fail_reasons}. 값이 없으면 None.
     defect_types = 검사구간 결함 이름 목록 (끝 구간 결함은 이미 빠져 있음).
-    height = 레이저 높이 요약 (result.height.summary). 없으면 폭·직진도·결함을 100점으로 환산."""
+    height = 레이저 높이 요약 (result.height.summary). 없으면 폭·직진도·결함을 100점으로 환산.
+    fillet = 평판 필렛 단면 요약 (result.fillet.summary). 있으면 치수·형상·직진도·결함 4×25.
+    joint = "fillet" 이면 높이 점수를 쓰지 않는다 (필렛은 높이를 재지 않음)."""
     if width_min is None or width_max is None or straight_max_dev is None:
         return None
     c = crit or criteria()
+    if isinstance(fillet, dict) and fillet.get("throat") is not None:
+        return _fillet_score(width_min, width_max, straight_max_dev, defect_types, c, fillet, rl)
     wr = max(0.0, float(width_max) - float(width_min))
     sd = abs(float(straight_max_dev))
     w_pts = _linear(wr, c["width"])
@@ -153,7 +169,7 @@ def score(width_min, width_max, straight_max_dev, defect_types, crit=None, heigh
 
     fail_reasons = sorted({t for t in types if any(_is(f, t) for f in c["fail_types"])})
     hc = _merge(DEFAULT_CRITERIA["height"], c.get("height") if isinstance(c.get("height"), dict) else None)
-    hp = height_part(height, hc)
+    hp = height_part(height, hc) if joint != "fillet" else None
     got = w_pts + s_pts + d_pts + (hp["points"] if hp else 0.0)
     full = float(c["width"]["points"]) + float(c["straight"]["points"]) + float(d["points"]) + (hp["max"] if hp else 0.0)
     total = round(got * 100.0 / full) if full > 0 else 0
@@ -172,7 +188,60 @@ def score(width_min, width_max, straight_max_dev, defect_types, crit=None, heigh
             "straight": {"points": round(s_pts, 1), "max": c["straight"]["points"], "value_mm": round(sd, 2)},
             "defects": {"points": round(d_pts, 1), "max": d["points"], "items": items},
             # 높이: 잰 사진만. 못 쟀으면 measured=False (나머지 세 항목을 100점으로 환산했다는 뜻)
-            "height": hp if hp else {"measured": False, "enabled": bool(hc.get("enabled"))},
+            "height": hp if hp else {"measured": False, "enabled": bool(hc.get("enabled")) and joint != "fillet"},
+        },
+        "scaled": bool(abs(full - 100.0) > 0.01),
+    }
+
+
+def _defect_part(types, c, points):
+    d = c["defects"]
+    items = []
+    for t in types:
+        minus = next((v for k, v in d["deduct"].items() if _is(k, t)), d["deduct_default"])
+        if any(_is(f, t) for f in c["fail_types"]):
+            minus = 0
+        items.append({"type": t, "minus": minus})
+    return max(0.0, float(points) - sum(i["minus"] for i in items)), items
+
+
+def _fillet_score(width_min, width_max, straight_max_dev, defect_types, c, summary, rl=None):
+    fc = _merge(fillet_score.DEFAULT, c.get("fillet") if isinstance(c.get("fillet"), dict) else None)
+    rl = _rule_limits() if rl is None else rl
+    got = fillet_score.size_shape(summary, fc, rl)
+    if not got:
+        return None
+    size, shape = got
+    pts = fc["points"]
+    sd = abs(float(straight_max_dev))
+    st = {"points": pts["straight"], "full_mm": c["straight"]["full_mm"], "zero_mm": c["straight"]["zero_mm"]}
+    s_pts = _linear(sd, st)
+    types = [t for t in (defect_types or []) if t]
+    d_pts, items = _defect_part(types, c, pts["defects"])
+    fail_reasons = sorted({t for t in types if any(_is(f, t) for f in c["fail_types"])})
+    got_pts = size["points"] + shape["points"] + s_pts + d_pts
+    full = float(pts["size"]) + float(pts["shape"]) + float(pts["straight"]) + float(pts["defects"])
+    total = round(got_pts * 100.0 / full) if full > 0 else 0
+    if fail_reasons:
+        total = min(total, int(c["fail_score_cap"]))
+    pass_score = int(c.get("pass_score", 80))
+    low = total < pass_score
+    wr = max(0.0, float(width_max) - float(width_min))
+    return {
+        "score": int(total),
+        "verdict": "fail" if fail_reasons or low else "pass",
+        "fail_reasons": fail_reasons,
+        "fail_low_score": low,
+        "pass_score": pass_score,
+        "kind": "fillet",
+        "parts": {
+            "size": size,
+            "shape": shape,
+            "straight": {"points": round(s_pts, 1), "max": pts["straight"], "value_mm": round(sd, 2)},
+            "defects": {"points": round(d_pts, 1), "max": pts["defects"], "items": items},
+            # 예전 앱이 읽는 칸 (필렛은 폭 점수가 없어 0/0)
+            "width": {"points": 0.0, "max": 0, "value_mm": round(wr, 2)},
+            "height": {"measured": False, "enabled": False},
         },
         "scaled": bool(abs(full - 100.0) > 0.01),
     }
@@ -189,9 +258,17 @@ def score_of_row(row, crit=None):
         st = bead.get("straightness") or {}
         types = [x.get("type") for x in (res.get("defects") or []) if isinstance(x, dict)]
         h = res.get("height") if isinstance(res.get("height"), dict) else {}
+        fl = res.get("fillet") if isinstance(res.get("fillet"), dict) else {}
         return score(w.get("min_mm"), w.get("max_mm"), st.get("max_dev_mm"), types, crit,
-                     h.get("summary") if h.get("status") == "ok" else None)
+                     h.get("summary") if h.get("status") == "ok" else None,
+                     fillet=fl.get("summary") if fl.get("status") == "ok" else None, joint=_joint(row))
     types = row.get("defect_types") or []
     types = [x.get("type") if isinstance(x, dict) else x for x in types]
     return score(row.get("width_min_mm"), row.get("width_max_mm"), row.get("straight_max_dev_mm"), types, crit,
-                 row.get("height_summary"))
+                 row.get("height_summary"), fillet=row.get("fillet_summary"), joint=_joint(row))
+
+
+def _joint(row):
+    """자세 이름 끝이 F면 필렛 (높이 점수를 쓰지 않음). 자세를 모르면 None (지금까지와 같음)."""
+    p = (row.get("position") or "").upper()
+    return None if not p else "fillet" if p.endswith("F") else "butt"
