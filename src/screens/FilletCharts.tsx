@@ -119,7 +119,7 @@ export function FilletShapePanel({ f, part }: { f: FilletResult; part?: FilletSh
       ))}
       {issues.size ? <Text style={styles.warn}>{t("fl_gauge")}</Text> : null}
       {part?.rule_set ? <Text style={styles.note}>{t("flt_ruleSet")}</Text> : null}
-      {f.lens === "ultrawide" ? <Text style={styles.note}>{t("fl_ultrawide")}</Text> : null}
+      {f.lens === "ultrawide" ? <Text style={styles.red}>{t("fl_ultrawide")}</Text> : null}
       <Text style={styles.note}>{t("fl_example")}</Text>
     </View>
   );
@@ -195,6 +195,7 @@ const styles = StyleSheet.create({
   axis: { color: colors.muted, fontSize: 13 },
   empty: { color: colors.muted, fontSize: 14, lineHeight: 20, paddingVertical: space.lg, textAlign: "center" },
   note: { color: colors.faint, fontSize: 13, lineHeight: 18 },
+  red: { color: colors.danger, fontSize: 13, lineHeight: 18, fontWeight: "700" },
   warn: { color: colors.warning, fontSize: 13, lineHeight: 19 },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 4 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 4 },

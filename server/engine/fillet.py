@@ -30,7 +30,8 @@ MARKER_T_MM = 2.0         # 마커 두께 (세운판 면 = 마커 면에서 이�
 ULTRAWIDE_F35 = 18.0      # 35mm 환산 초점거리가 이보다 작으면 초광각
 ULTRAWIDE_F_PX = 2400.0   # 초광각일 때 카메라 값 (사진 대각선 5000px 기준). 사진 정보 값은 맞지 않았다 (시험 5~9번)
 DEFAULT_F35 = 23.0        # 렌즈 정보가 없으면 1배 카메라로 본다
-MIN_LINES = 1
+MIN_LINES = 2             # 서로 맞는 레이저 선이 이만큼은 있어야 값을 낸다 (1줄이면 틀린 값이 나왔다: 시범_45도·7-마커비뚤게)
+AGREE_MM = 2.0            # 각장이 무리 가운데값에서 이만큼 안이면 '서로 맞는 선' 예시
 SEED_DY = (0, -50, 50, -100)   # 레이저 선을 찾기 시작하는 줄 (마커 위 기준 px)
 PRE_SIG = 1.5   # 사진 잡티(JPEG 다시 저장 흔적)를 먼저 살짝 지우는 세기 (px). 화질 80~98 다시 저장 시험으로 고름
 BASE_SHARE = 0.4   # 판 부분으로 볼 바깥쪽 길이 비율 (판 길이 mm 기준). 0.2·0.3·0.4 비교로 고름
@@ -514,6 +515,9 @@ def analyze(img, focal35=None):
         for m, r in zip(ms, _plane_res([m["x"] for m in ms], [m["off"] for m in ms])):
             m["res"] = float(r)
     ls, _t = _pick(ms)
+    if len(ls) >= 2:   # 각장도 서로 맞는 선만
+        c1, c2 = _rob([m["z1"] for m in ls])[0], _rob([m["z2"] for m in ls])[0]
+        ls = [m for m in ls if abs(m["z1"] - c1) <= AGREE_MM and abs(m["z2"] - c2) <= AGREE_MM]
     if len(ls) < MIN_LINES:
         out["reason"] = "lines"
         return out

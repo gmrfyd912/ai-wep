@@ -33,6 +33,8 @@ const LASER_ON_KEY = "laser_on:v1";
 const SEND_LONG_SIDE = 3000;
 // 평판 필렛은 레이저 선 계산이 원본 크기(약 4000px) 기준이라 덜 줄여 보낸다 (3000으로 줄이면 각장이 틀어졌다, 12-16 시험)
 const SEND_LONG_SIDE_FILLET = 4000;
+/** 평판 필렛 촬영 안내 중 꼭 지킬 것 (빨간색, 박사 2026-12-17) */
+const FILLET_WARN_KEYS = ["shot_filletWarn1", "shot_filletWarn2", "shot_filletWarn3"];
 
 /** focal35: 사진 정보의 35mm 환산 초점거리 (평판 필렛만, 초광각 렌즈 알아보기) */
 type Photo = { uri: string; width: number; height: number; focal35?: number };
@@ -520,7 +522,7 @@ export default function UploadScreen() {
         <Card style={styles.step}>
           <StepHead n={1} title={t("upload_step1")} done={!!photo} />
           <Spot id="upload.shot">
-            <ShotGuide current={shot} onPick={pickShot} tipKey={plateFillet ? "shot_filletPlateTip" : undefined} />
+            <ShotGuide current={shot} onPick={pickShot} tipKey={plateFillet ? "shot_filletPlateTip" : undefined} warnKeys={plateFillet ? FILLET_WARN_KEYS : undefined} />
           </Spot>
           {laser ? (
             <View style={styles.backBox}>

@@ -216,7 +216,7 @@ export type LaserHeight = {
 export type FilletResult = {
   status: "ok" | "retake" | "error";
   /** retake 이유: 마커 2개를 못 찾음 · 레이저 선을 못 찾음 */
-  reason?: "markers" | "lines" | "error";
+  reason?: "markers" | "lines" | "small" | "quality" | "error";
   /** 렌즈: 1배(main) · 초광각(ultrawide) · 모름 */
   lens?: "main" | "ultrawide" | "unknown";
   leg_flange?: number;

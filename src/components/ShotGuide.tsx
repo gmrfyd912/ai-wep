@@ -77,7 +77,8 @@ function Art({ kind }: { kind: ShotKind }) {
 }
 
 /** 사진 분석 ①: 촬영 그림 3장. 지금 고른 종류(평판·배관·필렛)를 주황 테두리로 */
-export function ShotGuide({ current, onPick, tipKey }: { current: ShotKind; onPick?: (k: ShotKind) => void; tipKey?: string }) {
+/** warnKeys: 꼭 지켜야 하는 촬영 안내 (빨간색). 평판 필렛: 1배 카메라 · 레이저 끊김 없이 · 원본 사진 (박사 2026-12-17) */
+export function ShotGuide({ current, onPick, tipKey, warnKeys }: { current: ShotKind; onPick?: (k: ShotKind) => void; tipKey?: string; warnKeys?: string[] }) {
   const { t } = useTranslation();
   const kinds: ShotKind[] = ["plate", "pipe", "fillet"];
   return (
@@ -96,6 +97,12 @@ export function ShotGuide({ current, onPick, tipKey }: { current: ShotKind; onPi
         })}
       </View>
       <Text style={styles.tip}>{t(tipKey ?? `shot_${current}Tip`)}</Text>
+      {(warnKeys ?? []).map((k) => (
+        <Text key={k} style={styles.warn}>
+          {"• "}
+          {t(k)}
+        </Text>
+      ))}
     </View>
   );
 }
@@ -107,4 +114,5 @@ const styles = StyleSheet.create({
   art: { width: "100%", aspectRatio: 1.25 },
   name: { color: colors.muted, fontSize: font.min, fontWeight: "700", marginTop: 2, textAlign: "center" },
   tip: { color: colors.text, fontSize: font.sub, lineHeight: 20 },
+  warn: { color: colors.danger, fontSize: font.sub, lineHeight: 20, fontWeight: "700" },
 });

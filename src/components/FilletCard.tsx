@@ -13,11 +13,16 @@ export function FilletCard({ f, onRetake }: { f: FilletResult; onRetake?: () => 
   const mm = (v: number | null | undefined) => (v == null ? "-" : v.toFixed(1));
 
   if (f.status !== "ok") {
-    const key = f.reason === "markers" ? "fl_retake_markers" : f.reason === "lines" ? "fl_retake_lines" : "fl_error";
+    const key =
+      f.reason === "markers" ? "fl_retake_markers"
+      : f.reason === "lines" ? "fl_retake_lines"
+      : f.reason === "small" ? "fl_retake_small"
+      : f.reason === "quality" ? "fl_retake_quality"
+      : "fl_error";
     return (
-      <Card style={{ ...styles.card, borderColor: colors.warning }}>
+      <Card style={{ ...styles.card, borderColor: colors.danger }}>
         <Text style={styles.title}>{t("fl_title")}</Text>
-        <Text style={styles.warnText}>{t(key)}</Text>
+        <Text style={styles.redText}>{t(key)}</Text>
         {onRetake ? (
           <Text style={styles.link} onPress={onRetake} accessibilityRole="button">
             {t("result_tryAgain")}
@@ -68,7 +73,7 @@ export function FilletCard({ f, onRetake }: { f: FilletResult; onRetake?: () => 
         {f.unequal ? <Text style={styles.note}>{t("fl_throatRef")}</Text> : null}
       </View>
       {any ? <Text style={styles.warnText}>{t("fl_gauge")}</Text> : null}
-      {f.lens === "ultrawide" ? <Text style={styles.note}>{t("fl_ultrawide")}</Text> : null}
+      {f.lens === "ultrawide" ? <Text style={styles.redText}>{t("fl_ultrawide")}</Text> : null}
       <Text style={styles.note}>{t("fl_example")}</Text>
     </Card>
   );
@@ -84,5 +89,6 @@ const styles = StyleSheet.create({
   ref: { color: colors.text, fontSize: 14 },
   note: { color: colors.muted, fontSize: 12, lineHeight: 18 },
   warnText: { color: colors.warning, fontSize: 13, lineHeight: 19 },
+  redText: { color: colors.danger, fontSize: 13, lineHeight: 19, fontWeight: "700" },
   link: { color: colors.primaryText, fontWeight: "700", fontSize: 14 },
 });

@@ -47,6 +47,20 @@ def score_checks():
     assert scoring.score_of_row(row, crit)["kind"] == "fillet"
 
 
+def quality_checks():
+    """다시 저장한 사진 알아보기: JPEG 화질 추정 (app.py 가 85 아래면 다시 찍기)"""
+    import cv2
+    import media
+    img = np.random.default_rng(1).integers(0, 255, (64, 64, 3), np.uint8)
+    for q in (95, 92, 85, 70):
+        got = media.jpeg_quality(cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, q])[1].tobytes())
+        assert abs(got - q) <= 1, (q, got)
+    assert media.jpeg_quality(cv2.imencode(".png", img)[1].tobytes()) is None
+    assert media.jpeg_quality(b"") is None
+    import app
+    assert app.FILLET_MIN_SIDE == 3500 and app.FILLET_MIN_QUALITY == 85
+
+
 def main():
     blank = np.full((3000, 4000, 3), 120, np.uint8)
     r = fillet.analyze(blank, "26")
@@ -57,6 +71,7 @@ def main():
     assert r["status"] == "retake", r
     assert fillet.UNEQUAL_MM == 2.0 and fillet.CONCAVE_MM == 1.5 and fillet.CONVEX_MAX_MM == 4.0
     score_checks()
+    quality_checks()
     print("평판 필렛 시험 통과")
 
 

@@ -155,3 +155,36 @@ def backfill(rows):
         finally:
             with _lock:
                 _busy.discard(r["id"])
+
+
+_STD_LUMA_SUM = 3688.0  # JPEG 표준 밝기 양자화표 64칸 합
+
+
+def jpeg_quality(data: bytes):
+    """JPEG 파일의 저장 화질 추정 (1~100). JPEG 가 아니거나 못 읽으면 None.
+    파일 머리의 첫 양자화표(밝기)를 표준표와 견줘 계산한다 (libjpeg 화질 식의 거꾸로)."""
+    try:
+        if len(data) < 4 or data[0] != 0xFF or data[1] != 0xD8:
+            return None
+        i = 2
+        n = len(data)
+        while i + 4 <= n:
+            if data[i] != 0xFF:
+                return None
+            mk = data[i + 1]
+            if mk in (0xD9, 0xDA):   # 끝 / 그림 자료 시작: 표를 못 찾음
+                return None
+            ln = (data[i + 2] << 8) | data[i + 3]
+            if mk == 0xDB and ln >= 67:
+                pq = data[i + 4] >> 4
+                if pq:   # 16비트 표 (드묾)
+                    vals = [(data[i + 5 + 2 * k] << 8) | data[i + 6 + 2 * k] for k in range(64)]
+                else:
+                    vals = list(data[i + 5:i + 69])
+                s = sum(vals) * 100.0 / _STD_LUMA_SUM
+                q = 100 - s / 2 if s <= 100 else 5000 / s
+                return round(max(1.0, min(100.0, q)), 1)
+            i += 2 + ln
+        return None
+    except Exception:  # noqa: BLE001
+        return None
