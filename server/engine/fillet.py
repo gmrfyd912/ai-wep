@@ -31,6 +31,9 @@ ULTRAWIDE_F35 = 18.0      # 35mm 환산 초점거리가 이보다 작으면 초�
 ULTRAWIDE_F_PX = 2400.0   # 초광각일 때 카메라 값 (사진 대각선 5000px 기준). 사진 정보 값은 맞지 않았다 (시험 5~9번)
 DEFAULT_F35 = 23.0        # 렌즈 정보가 없으면 1배 카메라로 본다
 MIN_LINES = 1
+SEED_DY = (0, -50, 50, -100)   # 레이저 선을 찾기 시작하는 줄 (마커 위 기준 px)
+PRE_SIG = 1.5   # 사진 잡티(JPEG 다시 저장 흔적)를 먼저 살짝 지우는 세기 (px). 화질 80~98 다시 저장 시험으로 고름
+BASE_SHARE = 0.4   # 판 부분으로 볼 바깥쪽 길이 비율 (판 길이 mm 기준). 0.2·0.3·0.4 비교로 고름
 
 
 # ---------- 마커 ----------
@@ -94,6 +97,8 @@ def _ray(Ki, u, v):
 
 # ---------- 레이저 선 ----------
 def _greenness(img):
+    if PRE_SIG > 0:
+        img = cv2.GaussianBlur(img, (0, 0), PRE_SIG)
     b, g, r = cv2.split(img)
     gr = cv2.subtract(g, cv2.max(r, b))
     del b, r
@@ -244,6 +249,28 @@ def _refine_web(G, kw, y_end, ytop, thr, Ptail, n=150):
     return k, P
 
 
+def _plane_res(xs, offs):
+    """아래판 선들은 한 평면 위: 마커 면에서 떨어진 값이 x 에 따라 곧게 변하는 가장 큰 무리를 찾고, 그 직선에서 벗어난 값."""
+    xs = np.asarray(xs, float)
+    offs = np.asarray(offs, float)
+    best = None
+    for i in range(len(xs)):
+        for k in range(i + 1, len(xs)):
+            if xs[i] == xs[k]:
+                continue
+            sl = (offs[k] - offs[i]) / (xs[k] - xs[i])
+            ic = offs[i] - sl * xs[i]
+            if abs(sl) * 1000 > 8:
+                continue
+            sc = len(set(xs[np.abs(offs - (sl * xs + ic)) < 1.2]))
+            if best is None or sc > best[0]:
+                best = (sc, sl, ic)
+    if not best:
+        best = (0, 0.0, float(np.median(offs)) if len(offs) else 0.0)
+    _, sl, ic = best
+    return offs - (sl * xs + ic)
+
+
 def _sections(img, Km, m1, m2):
     """레이저 선마다 단면 (hF: 아래판 위 높이, hW: 세운판에서 거리) 목록."""
     Ki = np.linalg.inv(Km)
@@ -260,7 +287,7 @@ def _sections(img, Km, m1, m2):
     prof = G[ys, x_lo:x_hi]
     thr = max(25, 0.3 * np.percentile(prof, 99.5))
     seeds = []
-    for dy in (0, -50, 50, -100):
+    for dy in SEED_DY:
         yy = ys + dy
         if 0 < yy < G.shape[0]:
             seeds += [(x_lo + p, yy) for p in _peaks(G[yy, x_lo:x_hi], thr)]
@@ -269,16 +296,21 @@ def _sections(img, Km, m1, m2):
     if ybot - ytop < 100:
         return []
     W = _web_lines(G, thr * 0.5, int(max(0, m1[:, 0].min())), int(m2[:, 0].min()), ytop, ybot)
-    cands, seen = [], []
+    # 레이저 선마다 자취 하나 (먼저 찾은 것)
+    best = []
     for x, yy in seeds:
+        if any(abs(x - b[3]) < 6 and abs(yy - b[4]) < 6 for b in best):
+            continue
         P = _trace(G, x, yy, thr * 0.5, max(50, yy - 1500))
         if len(P) < 80:
             continue
         kf, nf = _flange_line(P)
         xr = float(np.polyval(kf, ys))
-        if any(abs(xr - q) < 20 for q in seen):
-            continue
-        seen.append(xr)
+        k = next((i for i, b in enumerate(best) if abs(b[0] - xr) < 20), None)
+        if k is None:
+            best.append([xr, P, (kf, nf), x, yy])
+    cands = []
+    for xr, P, (kf, nf), _x, _y in best:
         nPf = _bp_plane(Km, _hline(kf))
         if not W:
             continue
@@ -308,28 +340,13 @@ def _sections(img, Km, m1, m2):
     del G
     if len(cands) < 2:
         return []
-    # 아래판 선들은 한 평면 위: 마커 면에서 떨어진 값이 x 에 따라 곧게 변하는 무리만 쓴다
-    xs = np.array([c["x"] for c in cands], float)
-    offs = np.array([c["dF0"] - d1m for c in cands])
-    best = None
-    for i in range(len(cands)):
-        for k in range(i + 1, len(cands)):
-            if xs[i] == xs[k]:
-                continue
-            sl = (offs[k] - offs[i]) / (xs[k] - xs[i])
-            ic = offs[i] - sl * xs[i]
-            if abs(sl) * 1000 > 8:
-                continue
-            sc = len(set(xs[np.abs(offs - (sl * xs + ic)) < 1.2]))
-            if best is None or sc > best[0]:
-                best = (sc, sl, ic)
-    if not best:
-        best = (0, 0.0, float(np.median(offs)))
-    _, sl, ic = best
+    xs = [c["x"] for c in cands]
+    offs = [c["dF0"] - d1m for c in cands]
+    res = _plane_res(xs, offs)
     out = []
-    for c in cands:
-        r = c["dF0"] - d1m - (sl * c["x"] + ic)
-        out.append(dict(x=c["x"], j=c["j"], res=float(r), pos=c["pos"], hF=c["X"] @ n1 + c["dF0"], hW=c["X"] @ n2 + d2))
+    for c, o, r in zip(cands, offs, res):
+        out.append(dict(x=c["x"], j=c["j"], off=float(o), res=float(r), pos=c["pos"],
+                        hF=c["X"] @ n1 + c["dF0"], hW=c["X"] @ n2 + d2))
     return sorted(out, key=lambda c: c["x"])
 
 
@@ -370,9 +387,11 @@ def measure_section(hF, hW):
     n = len(hW)
     if n < 60:
         return None
-    nb = max(15, int(0.2 * n))
-    i0, offF = _side(hF, nb)
-    j, offW = _side(hW[::-1], nb)
+    # 판 부분 = 판 쪽 바깥 끝에서 그 판 길이(mm)의 BASE_SHARE 안쪽까지 (점 개수 비율로 하면 세운판 선이 길 때 비드가 섞임: 시험 5-2)
+    nbF = max(15, int(np.sum(hW >= hW[0] - BASE_SHARE * max(hW[0], 1.0))))
+    nbW = max(15, int(np.sum(hF >= hF[-1] - BASE_SHARE * max(hF[-1], 1.0))))
+    i0, offF = _side(hF, min(nbF, n // 2))
+    j, offW = _side(hW[::-1], min(nbW, n // 2))
     if i0 is None or j is None:
         return None
     i1 = n - 1 - j
@@ -488,7 +507,12 @@ def analyze(img, focal35=None):
         if m:
             m["res"] = s["res"]
             m["pos"] = s.get("pos")
+            m["x"], m["off"] = s["x"], s["off"]
             ms.append(m)
+    # 평면 무리는 잴 수 있었던 단면끼리 다시 찾는다 (못 잰 선이 무리를 차지하면 좋은 단면을 버리게 됨: 시험 6-2·7-2·8-1)
+    if len(ms) >= 2:
+        for m, r in zip(ms, _plane_res([m["x"] for m in ms], [m["off"] for m in ms])):
+            m["res"] = float(r)
     ls, _t = _pick(ms)
     if len(ls) < MIN_LINES:
         out["reason"] = "lines"
