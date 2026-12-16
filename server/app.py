@@ -96,6 +96,7 @@ from engine.config import Config
 from engine import fillet as fillet_engine
 
 MAX_BYTES = 15 * 1024 * 1024
+FILLET_MIN_SIDE = 3500  # 이보다 작은 사진은 레이저 단면 계산을 하지 않는다 (예전 앱)
 MAIN_SIDE = 3000  # 평판 필렛: 폭·결함 분석은 이 크기로 (레이저 단면만 원본 4000px)
 MAX_SIDE = 4000  # 이보다 큰 사진은 줄여서 분석 (앱은 약 3000px, 평판 필렛은 4000px로 보낸다)
 DEVICE_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
@@ -481,7 +482,8 @@ async def analyze(
     saved = [("front", mem, res)]
 
     # 평판 필렛: 레이저 단면으로 각장·목두께·오목·볼록 (박사 2026-12-16). 실패해도 폭·결함 결과는 그대로 낸다
-    if plate_fillet:
+    # 새 앱은 평판 필렛 사진을 4000px로 보낸다. 예전 앱(약 3000px)은 단면 값이 틀어지므로 계산하지 않는다
+    if plate_fillet and max(img.shape[:2]) > FILLET_MIN_SIDE:
         stage("fillet")
         res["fillet"] = await run_in_threadpool(_fillet, img, focal35)
 
