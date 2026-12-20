@@ -401,4 +401,19 @@ def scout(body: ScoutBody, user=Depends(need_player)):
     else:
         _err(400, "bad_kind")
     res["scouts"] = {"used": used, "max": int(st["scout_day_max"])}
+    if game.land_mode(user):
+        _land_scout(res)
     return res
+
+
+def _land_scout(res):
+    """땅 전체 공격이 켜진 사람: 정찰 미니지도도 실제 전투 배치로 (바다 건물·숨은 함정 뺌, 박사 2026-12-20)."""
+    import game_land as gland
+    keep = ("type", "level", "x", "y", "w", "h")
+    if res["kind"] == "pirate":
+        lb = gland.pirate_land(res["stage"])
+        res["grid"] = {"w": gland.PIRATE_W, "h": gland.PIRATE_H, "land": gland.PIRATE_W}
+    else:
+        g = res["grid"]["w"]
+        lb = [o for o in res["buildings"] if o["x"] >= 0 and o["y"] >= 0 and o["x"] + o["w"] <= g and o["y"] + o["h"] <= g]
+    res["buildings"] = [{k: o[k] for k in keep} for o in lb if o["type"] != "mine"]

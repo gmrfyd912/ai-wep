@@ -1885,7 +1885,8 @@ function GameScreenInner() {
       {planStage && pirate ? (
         <PlanScreen
           newArt={newArt}
-          target={{ kind: "pirate", title: planStage === 7 ? t("gm_fl_planTitle") : t("gm_lv_title", { n: planStage }), base: pirate.stages[planStage - 1].base, map: pirate.map, stage: planStage }}
+          target={{ kind: "pirate", title: planStage === 7 ? t("gm_fl_planTitle") : t("gm_lv_title", { n: planStage }), base: (data?.land_battle && pirate.stages[planStage - 1].land_base) || pirate.stages[planStage - 1].base,
+            map: (data?.land_battle && pirate.land_map) || pirate.map, stage: planStage }}
           pirate={pirate}
           data={data}
           busy={busy}
@@ -1908,8 +1909,9 @@ function GameScreenInner() {
         <PlanScreen
           newArt={newArt}
           target={{
-            kind: "user", title: t(raid.revenge ? "gm_rd_revengeTitle" : "gm_rd_planTitle", { name: raid.target.name }), base: raid.target.base,
-            map: raid.target.map, loot: raid.target.loot, lootHalf: raid.target.loot_half, block: raid.target.block, morale: raid.target.morale,
+            kind: "user", title: t(raid.revenge ? "gm_rd_revengeTitle" : "gm_rd_planTitle", { name: raid.target.name }),
+            base: (data?.land_battle && raid.target.land_base) || raid.target.base,
+            map: (data?.land_battle && raid.target.land_map) || raid.target.map, loot: raid.target.loot, lootHalf: raid.target.loot_half, block: raid.target.block, morale: raid.target.morale,
           }}
           pirate={pirate}
           data={data}

@@ -9,7 +9,7 @@ import { PanZoom } from "@/components/PanZoom";
 import { CREW_COLOR } from "@/components/CrewFigure";
 import { BattleCanvas } from "@/game/BattleCanvas";
 import { battleGeom } from "@/game/battleGeom";
-import { blocked, canDrop, landView, liveScore, outline } from "@/game/landView";
+import { blocked, canDrop, dockingView, landView, liveScore, outline, SEA_PAD } from "@/game/landView";
 import { CREW_KINDS, type CrewKind, type GameBattle, type LandDrop } from "@/lib/api";
 import { fx } from "@/lib/fx";
 import { fixedStyles } from "@/lib/fontScale";
@@ -30,7 +30,11 @@ export type LandCtl = {
 type Card = CrewKind | "gun";
 const FLUSH_MS = 400;     // 이만큼 모아서 한 번에 보냄 (예시)
 const HOLD_MS = 250;      // 길게 누르면 이 간격마다 1명씩 (예시)
-const INTRO_MS = 3000;    // 접안 장면 (예시)
+const INTRO_MS = 4200;    // 접안 장면 전체 (예시)
+const SAIL_MS = 2800;     // 배가 먼바다에서 부두까지 (예시)
+const PAN_AT = 1700;      // 이때부터 화면이 바다에서 상대 땅으로 옮겨 감 (예시)
+const PAN_MS = 1700;
+const FILL = 0.96;        // 처음 화면: 상대 땅 가로가 화면 가로의 이만큼 (예시)
 
 export function LandBattle({ battle: first, ctl, onDone, onClose }: {
   battle: GameBattle; ctl: LandCtl; onDone: (r: GameBattle) => void; onClose: () => void;
@@ -40,9 +44,13 @@ export function LandBattle({ battle: first, ctl, onDone, onClose }: {
   const insets = useSafeAreaInsets();
   const [raw, setRaw] = useState(first);
   const battle = useMemo(() => landView(raw), [raw]);
+  const docking = useMemo(() => dockingView(landView(first)), [first]);
+  const [sail, setSail] = useState(0);         // 접안 장면: 0 = 먼바다, 1 = 부두로
   const startAt = useRef(Date.now());
   const [k, setK] = useState(0);               // 지금 시계 칸
   const [intro, setIntro] = useState(true);
+  const introRef = useRef(true);
+  introRef.current = intro;
   const [card, setCard] = useState<Card | null>(null);
   const qRef = useRef<LandDrop[]>([]);        // 아직 안 보낸 내리기 (화면에 먼저 그림)
   const sending = useRef<LandDrop[]>([]);       // 보냈지만 아직 답을 못 받은 것
@@ -54,14 +62,30 @@ export function LandBattle({ battle: first, ctl, onDone, onClose }: {
   const [msg, setMsg] = useState("");
   const ending = useRef(false);
   const [zoom, setZoom] = useState(1);
+  const [focus, setFocus] = useState<{ x: number; y: number; n: number; ms?: number } | null>(null);
+  const landFocus = useRef<(ms: number) => { x: number; y: number; n: number; ms?: number } | null>(() => null);
+  const [zoomNonce, setZoomNonce] = useState(0);   // 처음 배율은 되돌리지 않고 바로 보이게
   const moving = useRef({ on: false, at: 0 });
 
   // 시계: 서버가 전투를 시작한 때부터 0.5초마다 한 칸
   useEffect(() => {
     const id = setInterval(() => setK(Math.floor((Date.now() - startAt.current) / (raw.tick_sec * 1000))), 100);
-    const it = setTimeout(() => setIntro(false), INTRO_MS);
-    return () => { clearInterval(id); clearTimeout(it); };
+    return () => clearInterval(id);
   }, [raw.tick_sec]);
+  // 접안 장면: 뱃고동 → 배들이 물보라를 남기며 들어옴 → 화면이 상대 땅으로 → 부두에 닿으면 상륙 소리. 누르면 건너뜀
+  const introT = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const skipIntro = () => { introT.current.forEach(clearTimeout); introT.current = []; setIntro(false); setFocus(landFocus.current(300)); };
+  useEffect(() => {
+    fx("horn");
+    introT.current = [
+      setTimeout(() => setSail(1), 120),
+      setTimeout(() => fx("splash"), 900),
+      setTimeout(() => setFocus(landFocus.current(PAN_MS)), PAN_AT),
+      setTimeout(() => fx("landing"), SAIL_MS + 100),
+      setTimeout(() => setIntro(false), INTRO_MS),
+    ];
+    return () => introT.current.forEach(clearTimeout);
+  }, []);
 
   const n = battle.frames.length;
   const i = Math.max(0, Math.min(k, n - 1));
@@ -137,14 +161,27 @@ export function LandBattle({ battle: first, ctl, onDone, onClose }: {
     return true;
   };
 
-  // 지도 그림 크기 (BattleReplay 와 같은 방법: 정해진 크기로 한 번 그리고 끌기·확대는 화면 변환)
-  const areaW = width - insets.left - insets.right, areaH = Math.max(160, height - insets.top - insets.bottom - 132);
+  // 지도 그림 크기: 화면 전체를 지도로 씀 (박사 2026-12-20 "지도가 너무 좁고 작아"). 위 정보·아래 카드는 지도 위에 반투명으로 겹침.
+  // 정해진 크기로 한 번 그리고 끌기·확대는 화면 변환 (BattleReplay 와 같은 방법)
+  const areaW = width, areaH = height;
   const geo = useMemo(() => battleGeom(battle.map.w, battle.map.h, areaW / areaH), [battle.map.w, battle.map.h, areaW, areaH]);
   const isoFit = areaW / geo.one.width;
   const iso = geo.size(isoFit * zoom);
   const artCell = Math.max(isoFit, Math.min(isoFit * 2.5, Math.floor(3072 / PixelRatio.get() / Math.max(geo.one.width, geo.one.height))));
   const art = geo.size(artCell);
   const P = geo.P(isoFit * zoom);
+  // 처음 배율: 상대 땅(마름모)의 가로가 화면 가로를 거의 채우게, 그 가운데가 화면 가운데에 오게
+  useEffect(() => {
+    const z0 = Math.min(2.5, Math.max(1, (areaW * FILL) / (((W0 + H0) / 2) * isoFit)));
+    setZoom(z0);
+    setZoomNonce((v) => v + 1);
+    const PZ = geo.P(isoFit * z0);
+    landFocus.current = (ms: number) => { const c = PZ(W0 / 2, H0 / 2); return { x: c[0], y: c[1], n: Date.now(), ms }; };
+    // 접안 장면 동안은 배가 들어오는 바다부터 보여 주고, 끝나면(또는 화면을 돌리면) 상대 땅 가운데
+    const c = introRef.current ? PZ(W0 + SEA_PAD * 0.55, H0 / 2) : PZ(W0 / 2, H0 / 2);
+    setFocus({ x: c[0], y: c[1], n: Date.now(), ms: 0 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [areaW, areaH]);
   const cellAt = (e: { nativeEvent: unknown }) => {
     const ne = e.nativeEvent as { locationX?: number; locationY?: number; offsetX?: number; offsetY?: number };
     const px = ne.locationX ?? ne.offsetX, py = ne.locationY ?? ne.offsetY;
@@ -161,123 +198,132 @@ export function LandBattle({ battle: first, ctl, onDone, onClose }: {
   const clock = prep ? t("gm_ld_prep", { s: sec }) : t("gm_ld_left", { m: Math.floor(sec / 60), s: String(sec % 60).padStart(2, "0") });
   const showNo = no && Date.now() - no.at < 900;
 
+  const res = raw.loot ?? raw.reward;
   return (
-    <View style={[StyleSheet.absoluteFill, styles.bg, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }]}>
-      <View style={styles.top}>
+    <View style={[StyleSheet.absoluteFill, styles.bg]}>
+      <View style={{ width: areaW, height: areaH, overflow: "hidden" }}>
+      <PanZoom width={areaW} height={areaH} contentW={iso.width} contentH={iso.height} zoom={zoom} minZoom={1} maxZoom={5} edge={0} focus={focus} zoomNonce={zoomNonce}
+        onZoom={(z) => setZoom(Math.min(5, Math.max(1, z)))} onMove={(on) => { moving.current = { on, at: Date.now() }; if (on) stopHold(); }}>
+        <View style={{ width: iso.width, height: iso.height }}>
+          <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: art.width, height: art.height,
+            transform: [{ translateX: (iso.width - art.width) / 2 }, { translateY: (iso.height - art.height) / 2 }, { scale: iso.width / art.width }] }}>
+            <BattleCanvas width={art.width} height={art.height} W={artCell} battle={intro ? docking : battle} i={intro ? sail : i} cheer={0} tickMs={intro ? SAIL_MS : raw.tick_sec * 1000} />
+          </View>
+          <Svg pointerEvents="none" width={iso.width} height={iso.height} style={StyleSheet.absoluteFill}>
+            {card !== "gun" ? <Path d={segs.map(([a, b, c, d]) => { const p = P(a, b), q = P(c, d); return `M${p[0]} ${p[1]}L${q[0]} ${q[1]}`; }).join("")}
+              stroke={showNo ? "#FF2D2D" : "#FF6B57"} strokeWidth={showNo ? 3 : 2} fill="none" /> : null}
+            {[...queue, ...sending.current].map((d, j) => {
+              const p = P(d.x, d.y);
+              return d.kind === "gun"
+                ? <Circle key={`q${j}`} cx={p[0]} cy={p[1]} r={9} fill="none" stroke="#FFD166" strokeWidth={3} />
+                : <Circle key={`q${j}`} cx={p[0]} cy={p[1] - 6} r={6} fill={CREW_COLOR[d.kind as CrewKind]} stroke="#0B2033" strokeWidth={1.5} />;
+            })}
+            {showNo && no ? (() => { const p = P(no.x, no.y), r = 8; return (
+              <>
+                <Line x1={p[0] - r} y1={p[1] - r} x2={p[0] + r} y2={p[1] + r} stroke="#FF2D2D" strokeWidth={4} />
+                <Line x1={p[0] + r} y1={p[1] - r} x2={p[0] - r} y2={p[1] + r} stroke="#FF2D2D" strokeWidth={4} />
+              </>); })() : null}
+          </Svg>
+          <Pressable style={StyleSheet.absoluteFill} delayLongPress={350}
+            onPress={(e) => {
+              if (moving.current.on || Date.now() - moving.current.at < 250) return;
+              const c = cellAt(e);
+              if (c) tryDrop(c.x, c.y);
+            }}
+            onLongPress={(e) => {
+              const c = cellAt(e);
+              if (!c || card === "gun") return;
+              stopHold();
+              if (tryRef.current(c.x, c.y)) hold.current = setInterval(() => { if (!tryRef.current(c.x, c.y)) stopHold(); }, HOLD_MS);
+            }}
+            onPressOut={stopHold}
+            accessibilityLabel={t("gm_ld_hint")} />
+        </View>
+      </PanZoom>
+      </View>
+      {/* 위: 약탈(보상) 자원 · 시간 · 부순 정도 — 지도 위에 반투명으로 */}
+      {!intro ? <>
+      <View pointerEvents="none" style={[styles.top, { top: 6 + insets.top, left: 10 + insets.left, right: 10 + insets.right }]}>
         <View style={styles.box}>
           <Text style={styles.boxHead}>{raw.kind === "raid" ? t("gm_ld_loot") : t("gm_ld_reward")}</Text>
-          <Text style={styles.boxText}>{t("gm_ld_res", { s: (raw.loot ?? raw.reward)?.steel ?? 0, r: (raw.loot ?? raw.reward)?.rods ?? 0 })}</Text>
+          <Text style={styles.boxText}>{t("gm_ld_res", { s: res?.steel ?? 0, r: res?.rods ?? 0 })}</Text>
         </View>
-        <View style={[styles.box, { alignItems: "center" }]}><Text style={styles.clock}>{clock}</Text></View>
+        <Text style={styles.clock}>{clock}</Text>
         <View style={[styles.box, { alignItems: "flex-end" }]}><Text style={styles.boxText}>{t("gm_ld_pct", { pct: score.pct, stars: score.stars })}</Text></View>
       </View>
-      <View style={{ width: areaW, height: areaH, overflow: "hidden" }}>
-        <PanZoom width={areaW} height={areaH} contentW={iso.width} contentH={iso.height} zoom={zoom} minZoom={1} maxZoom={5} edge={0}
-          onZoom={(z) => setZoom(Math.min(5, Math.max(1, z)))} onMove={(on) => { moving.current = { on, at: Date.now() }; if (on) stopHold(); }}>
-          <View style={{ width: iso.width, height: iso.height }}>
-            <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: art.width, height: art.height,
-              transform: [{ translateX: (iso.width - art.width) / 2 }, { translateY: (iso.height - art.height) / 2 }, { scale: iso.width / art.width }] }}>
-              <BattleCanvas width={art.width} height={art.height} W={artCell} battle={battle} i={i} cheer={0} tickMs={raw.tick_sec * 1000} />
-            </View>
-            <Svg pointerEvents="none" width={iso.width} height={iso.height} style={StyleSheet.absoluteFill}>
-              {card !== "gun" ? <Path d={segs.map(([a, b, c, d]) => { const p = P(a, b), q = P(c, d); return `M${p[0]} ${p[1]}L${q[0]} ${q[1]}`; }).join("")}
-                stroke={showNo ? "#FF2D2D" : "#FF6B57"} strokeWidth={showNo ? 3 : 2} fill="none" /> : null}
-              {[...queue, ...sending.current].map((d, j) => {
-                const p = P(d.x, d.y);
-                return d.kind === "gun"
-                  ? <Circle key={`q${j}`} cx={p[0]} cy={p[1]} r={9} fill="none" stroke="#FFD166" strokeWidth={3} />
-                  : <Circle key={`q${j}`} cx={p[0]} cy={p[1] - 6} r={6} fill={CREW_COLOR[d.kind as CrewKind]} stroke="#0B2033" strokeWidth={1.5} />;
-              })}
-              {showNo && no ? (() => { const p = P(no.x, no.y), r = 8; return (
-                <>
-                  <Line x1={p[0] - r} y1={p[1] - r} x2={p[0] + r} y2={p[1] + r} stroke="#FF2D2D" strokeWidth={4} />
-                  <Line x1={p[0] + r} y1={p[1] - r} x2={p[0] - r} y2={p[1] + r} stroke="#FF2D2D" strokeWidth={4} />
-                </>); })() : null}
-            </Svg>
-            <Pressable style={StyleSheet.absoluteFill} delayLongPress={350}
-              onPress={(e) => {
-                if (moving.current.on || Date.now() - moving.current.at < 250) return;
-                const c = cellAt(e);
-                if (c) tryDrop(c.x, c.y);
-              }}
-              onLongPress={(e) => {
-                const c = cellAt(e);
-                if (!c || card === "gun") return;
-                stopHold();
-                if (tryRef.current(c.x, c.y)) hold.current = setInterval(() => { if (!tryRef.current(c.x, c.y)) stopHold(); }, HOLD_MS);
-              }}
-              onPressOut={stopHold}
-              accessibilityLabel={t("gm_ld_hint")} />
-          </View>
-        </PanZoom>
-        {intro ? <Docking ships={raw.ships.length} text={t("gm_ld_docking")} /> : null}
-      </View>
-      <Text style={[styles.hint, msg ? { color: "#FF8A80" } : null]} numberOfLines={1}>
+      <Text pointerEvents="none" style={[styles.hint, { bottom: 70 + insets.bottom }, msg ? { color: "#FF8A80" } : null]} numberOfLines={1}>
         {msg || (card === "gun" ? t("gm_ld_gunHint") : t("gm_ld_hint"))}
       </Text>
-      <View style={[styles.bar, { paddingBottom: 6 + insets.bottom }]}>
+      {/* 아래: 전투 끝내기 · 대원 카드 — 지도 위에 반투명 띠 */}
+      <View style={[styles.bar, { paddingBottom: 6 + insets.bottom, paddingLeft: 8 + insets.left, paddingRight: 8 + insets.right }]}>
         <Pressable onPress={() => void finish(k)} style={styles.end} disabled={intro}>
           <Text style={styles.endText}>{t("gm_ld_end")}</Text>
         </Pressable>
-        {cards.map((c) => {
-          const left = leftOf(c), on = card === c;
-          return (
-            <Pressable key={c} onPress={() => setCard(c)} disabled={left <= 0} style={[styles.card, on && styles.cardOn, left <= 0 && { opacity: 0.4 }]}>
-              {c === "gun" ? <Ionicons name="flame" size={16} color="#E0483A" /> : <View style={[styles.dot, { backgroundColor: CREW_COLOR[c] }]} />}
-              <Text style={styles.cardName} numberOfLines={1}>{c === "gun" ? t("gm_ld_gun") : t(`gm_crew_${c}`)}</Text>
-              <Text style={styles.cardN}>×{left}</Text>
-            </Pressable>
-          );
-        })}
-        <Pressable onPress={onClose} style={styles.close} hitSlop={8} accessibilityLabel={t("common_back")} disabled={!intro && !ending.current}>
+        <View style={styles.cards}>
+          {cards.map((c) => {
+            const left = leftOf(c), on = card === c;
+            return (
+              <Pressable key={c} onPress={() => setCard(c)} disabled={left <= 0} style={[styles.card, on && styles.cardOn, left <= 0 && { opacity: 0.4 }]}>
+                {c === "gun" ? <Ionicons name="flame" size={18} color="#E0483A" /> : <View style={[styles.dot, { backgroundColor: CREW_COLOR[c] }]} />}
+                <Text style={styles.cardName} numberOfLines={1}>{c === "gun" ? t("gm_ld_gun") : t(`gm_crew_${c}`)}</Text>
+                <Text style={styles.cardN}>×{left}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Pressable onPress={onClose} style={[styles.close, !intro && !ending.current && { opacity: 0 }]} hitSlop={8} accessibilityLabel={t("common_back")} disabled={!intro && !ending.current}>
           <Ionicons name="close" size={18} color="#fff" />
         </Pressable>
       </View>
+      </> : null}
+      {intro ? (
+        <Pressable style={StyleSheet.absoluteFill} onPress={skipIntro} accessibilityLabel={t("gm_ld_skip")}>
+          <Banner text={t("gm_ld_docking")} />
+          <Text style={[styles.skip, { bottom: 14 + insets.bottom, right: 16 + insets.right }]}>{t("gm_ld_skip")}</Text>
+          <Pressable onPress={onClose} style={[styles.close, { position: "absolute", top: 12 + insets.top, left: 12 + insets.left }]} hitSlop={8} accessibilityLabel={t("common_back")}>
+            <Ionicons name="close" size={18} color="#fff" />
+          </Pressable>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
-/** 접안 장면: 바다에서 배들이 해안(왼쪽)으로 들어와 멈춤 */
-function Docking({ ships, text }: { ships: number; text: string }) {
+/** 접안 장면 위쪽 글씨: 천천히 나타났다가 그대로 */
+function Banner({ text }: { text: string }) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.timing(v, { toValue: 1, duration: INTRO_MS - 400, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    Animated.timing(v, { toValue: 1, duration: 700, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [v]);
-  const x = v.interpolate({ inputRange: [0, 1], outputRange: [260, 0] });
+  const y = v.interpolate({ inputRange: [0, 1], outputRange: [-20, 0] });
   return (
-    <View style={[StyleSheet.absoluteFill, styles.dock]}>
-      <View style={styles.dockLand} />
-      <View style={styles.dockSea}>
-        {Array.from({ length: Math.max(1, Math.min(6, ships)) }, (_, k) => (
-          <Animated.View key={k} style={{ transform: [{ translateX: x }], marginVertical: 4 }}>
-            <Ionicons name="boat" size={34} color="#F4F8FB" />
-          </Animated.View>
-        ))}
-      </View>
-      <Text style={styles.dockText}>{text}</Text>
-    </View>
+    <Animated.View pointerEvents="none" style={[styles.banner, { opacity: v, transform: [{ translateY: y }] }]}>
+      <Text style={styles.bannerText}>{text}</Text>
+    </Animated.View>
   );
 }
 
 const styles = fixedStyles({
   bg: { backgroundColor: "#0B2033" },
-  top: { flexDirection: "row", gap: 6, paddingHorizontal: 8, paddingVertical: 4 },
-  box: { flex: 1, backgroundColor: "#12304D", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4, justifyContent: "center" },
-  boxHead: { color: "#FFD166", fontSize: 11, fontWeight: "800" },
-  boxText: { color: "#fff", fontSize: 12, fontWeight: "700" },
-  clock: { color: "#fff", fontSize: 15, fontWeight: "800" },
-  hint: { color: "#FFD166", fontSize: 12, textAlign: "center", paddingVertical: 2 },
-  bar: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8, paddingTop: 4, backgroundColor: "#12304D" },
-  end: { backgroundColor: "#C0392B", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 10 },
-  endText: { color: "#fff", fontWeight: "800", fontSize: 12 },
-  card: { flex: 1, maxWidth: 96, alignItems: "center", backgroundColor: "#FFFFFF", borderRadius: 10, paddingVertical: 4, borderWidth: 2, borderColor: "transparent" },
+  top: { position: "absolute", flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 8 },
+  box: { minWidth: 120, backgroundColor: "#0B203399", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5 },
+  boxHead: { color: "#FFD166", fontSize: 12, fontWeight: "800" },
+  boxText: { color: "#fff", fontSize: 14, fontWeight: "800" },
+  clock: { color: "#fff", fontSize: 20, fontWeight: "900", textShadowColor: "#000000AA", textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 }, marginTop: 2 },
+  hint: { position: "absolute", left: 0, right: 0, color: "#FFFFFF", fontSize: 14, fontWeight: "800", textAlign: "center",
+    textShadowColor: "#000000CC", textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
+  bar: { position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 6, backgroundColor: "#0B203380" },
+  cards: { flex: 1, flexDirection: "row", justifyContent: "center", gap: 6 },
+  end: { backgroundColor: "#C0392BEE", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12 },
+  endText: { color: "#fff", fontWeight: "800", fontSize: 13 },
+  card: { width: 74, alignItems: "center", backgroundColor: "#FFFFFFE6", borderRadius: 10, paddingVertical: 4, borderWidth: 2, borderColor: "transparent" },
   cardOn: { backgroundColor: "#FFD166", borderColor: "#0B2033" },
   cardName: { color: "#12304D", fontSize: 11, fontWeight: "800" },
-  cardN: { color: "#40525A", fontSize: 11 },
-  dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 1.5, borderColor: "#0B2033" },
+  cardN: { color: "#40525A", fontSize: 12, fontWeight: "700" },
+  dot: { width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, borderColor: "#0B2033" },
   close: { width: 30, height: 30, borderRadius: 15, backgroundColor: "#FFFFFF22", alignItems: "center", justifyContent: "center" },
-  dock: { flexDirection: "row", backgroundColor: "#2487CC", alignItems: "center" },
-  dockLand: { position: "absolute", left: 0, top: 0, bottom: 0, width: "38%", backgroundColor: "#BFE3A0" },
-  dockSea: { position: "absolute", left: "38%", top: 0, bottom: 0, justifyContent: "center", paddingLeft: 8 },
-  dockText: { position: "absolute", bottom: 16, left: 0, right: 0, textAlign: "center", color: "#fff", fontSize: 16, fontWeight: "800" },
+  banner: { position: "absolute", top: 18, left: 0, right: 0, alignItems: "center" },
+  bannerText: { color: "#fff", fontSize: 22, fontWeight: "900", textShadowColor: "#000000CC", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 },
+    backgroundColor: "#0B203366", paddingHorizontal: 18, paddingVertical: 6, borderRadius: 12, overflow: "hidden" },
+  skip: { position: "absolute", color: "#FFFFFFCC", fontSize: 12, fontWeight: "700", textShadowColor: "#000000AA", textShadowRadius: 3 },
 });

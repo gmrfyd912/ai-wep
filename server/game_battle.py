@@ -375,7 +375,19 @@ def pirate_state(user=Depends(need_player)):
     out["typhoon"] = typhoon_view(uid, rows, base, got["buildings"])
     out["crews"] = game_raid.crew_view(base, got["buildings"])   # G2c-2 상륙 대원
     out["map"] = {"w": MAP_W, "h": MAP_H, "land": LAND_W, "lanes": LANES}
+    if game.land_mode(user):
+        # 땅 전체 공격이 켜진 사람: 작전 짜기 미니지도도 실제 전투 배치 그대로 (박사 2026-12-20 "미니지도랑 실제 지도가 달라")
+        import game_land as gland
+        for stg in out["stages"]:
+            lb = gland.fleet_land(game.season_key()) if stg.get("monthly") else gland.pirate_land(stg["no"])
+            stg["land_base"] = _plan_base(lb)
+        out["land_map"] = {"w": gland.PIRATE_W + 3, "h": gland.PIRATE_H, "land": gland.PIRATE_W}
     return out
+
+
+def _plan_base(base):
+    """미니지도용 배치: 숨은 함정(기뢰)은 공격하는 쪽이 모르므로 뺌."""
+    return [{k: o[k] for k in ("id", "type", "level", "x", "y", "w", "h")} for o in base if o["type"] != "mine"]
 
 
 @router.get("/game/battle/{bid}")
