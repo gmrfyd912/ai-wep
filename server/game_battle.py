@@ -381,6 +381,13 @@ def pirate_state(user=Depends(need_player)):
         for stg in out["stages"]:
             lb = gland.fleet_land(game.season_key()) if stg.get("monthly") else gland.pirate_land(stg["no"])
             stg["land_base"] = _plan_base(lb)
+            # 단계 카드의 시설 수·세기도 실제 땅 기지로 (숨은 함정은 세지 않음)
+            counts = {}
+            for o in lb[1:]:
+                if o["type"] != "mine":
+                    counts[o["type"]] = counts.get(o["type"], 0) + 1
+            stg["counts"] = counts
+            stg["power"] = max(o["level"] for o in lb[1:])
         out["land_map"] = {"w": gland.PIRATE_W + 3, "h": gland.PIRATE_H, "land": gland.PIRATE_W}
     return out
 

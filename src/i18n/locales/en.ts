@@ -1896,6 +1896,7 @@ const en: Translation = {
   gm_sc_tip_pirate_win: "Your fleet could go for 3 stars!",
   gm_sc_tip_pirate_hard: "Too hard for your fleet now. Research weapons or build more warships.",
   gm_sc_tip_pirate_try: "Worth a try. Plan well: HQ first or defenses first?",
+  gm_sc_tip_pirate_land: "New attack style. Drop crews in two or three places and use gun support to knock out batteries first.",
   gm_sc_tip_user_weak: "Much weaker than you. Loot is halved.",
   gm_sc_tip_user_hard: "Stronger than you. Maybe look for another target.",
   gm_sc_tip_user_easy: "A bit weaker than you.",

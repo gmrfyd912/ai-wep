@@ -413,6 +413,10 @@ def _land_scout(res):
     if res["kind"] == "pirate":
         lb = gland.pirate_land(res["stage"])
         res["grid"] = {"w": gland.PIRATE_W, "h": gland.PIRATE_H, "land": gland.PIRATE_W}
+        # 예상 별은 바다 방식 계산이라 땅 전투와 안 맞음 → 빼고, 웰디 말은 땅 작전으로
+        res["expect"] = None
+        if res.get("tip") != "pirate_noships":
+            res["tip"] = "pirate_land"
     else:
         g = res["grid"]["w"]
         lb = [o for o in res["buildings"] if o["x"] >= 0 and o["y"] >= 0 and o["x"] + o["w"] <= g and o["y"] + o["h"] <= g]

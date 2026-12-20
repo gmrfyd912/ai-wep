@@ -1896,6 +1896,7 @@ const fil: Translation = {
   gm_sc_tip_pirate_win: "Kaya ng fleet mo ang 3 star!",
   gm_sc_tip_pirate_hard: "Mahirap pa ngayon. Mag-research ng armas o gumawa pa ng barko.",
   gm_sc_tip_pirate_try: "Subukan mo. Magplano: HQ muna o depensa muna?",
+  gm_sc_tip_pirate_land: "Bagong paraan ng atake. Ibaba ang tauhan sa dalawa o tatlong lugar at gamitin ang suportang kanyon para unahin ang mga kanyon.",
   gm_sc_tip_user_weak: "Mas mahina sa iyo. Kalahati lang ang makukuha.",
   gm_sc_tip_user_hard: "Mas malakas sa iyo. Maghanap ng iba.",
   gm_sc_tip_user_easy: "Medyo mas mahina sa iyo.",

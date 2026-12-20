@@ -544,10 +544,16 @@ def _pirate_defs(stage):
     return out
 
 
+# 땅 전체 공격 난이도 맞추기 (박사 2026-12-20 5단계): 단계별 방어 시설 세기·본부 체력 배수. 7 = 이달의 해적 선단 (예시)
+LAND_POWER = {5: 0.75, 6: 0.6, 7: 0.65}
+LAND_HQ = {5: 1.0, 6: 1.0, 7: 1.0}
+
+
 def pirate_land(stage):
     """해적 기지 구조물 목록 (0번 = 본부)."""
     st = gb.PIRATE_STAGES[min(stage, len(gb.PIRATE_STAGES)) - 1]
-    return _make_base(stage, _pirate_defs(min(stage, 6)), st["power"], st["hq_hp"])
+    return _make_base(stage, _pirate_defs(min(stage, 6)), st["power"] * LAND_POWER.get(stage, 1.0),
+                      int(st["hq_hp"] * LAND_HQ.get(stage, 1.0)))
 
 
 def fleet_land(month):
@@ -562,7 +568,7 @@ def fleet_land(month):
         if fy:
             y = PIRATE_H - y - h
         defs.append((t, min(lv + 1, 5) if t in ("battery", "missile", "asw") else lv, x, y))
-    return _make_base(6, defs, gb.FLEET["power"], gb.FLEET["hq_hp"])
+    return _make_base(6, defs, gb.FLEET["power"] * LAND_POWER.get(7, 1.0), int(gb.FLEET["hq_hp"] * LAND_HQ.get(7, 1.0)))
 
 
 def _make_base(level, defs, power, hq_hp):
