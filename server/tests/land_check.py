@@ -156,7 +156,7 @@ def api_checks():
                                    "password_hash": accounts.hash_password("p")})[0]
     A = H(c.post("/auth/login", json={"login_id": "ad", "password": "p"}).json()["token"])
     assert adm["id"]
-    defense_checks(c, S, uid, A)
+    defense_checks(c, S, uid, A, adm["id"])
     # 저장 표에서 다시 불러와도 같은 계산 (서버가 다시 켜진 경우)
     row = {"id": "x", "user_id": uid, "kind": "pirate", "deploys": gl._live[sid]["deploys"],
            "data": {**{k: gl._live[sid][k] for k in ("base", "ships", "loads", "map", "info", "defenders", "mode", "crews")},
@@ -168,7 +168,7 @@ def api_checks():
     return fin
 
 
-def defense_checks(c, S, uid, A):
+def defense_checks(c, S, uid, A, aid):
     """2단계: 땅 방어 배치 (관리자 스위치). 저장된 자리는 안 바꾸고, 바다 장벽·기뢰 = 보관함."""
     import game_pvp as gp
     grid = 32
@@ -230,6 +230,23 @@ def defense_checks(c, S, uid, A):
                                                            {"type": "hq", "level": 1, "x": 4, "y": 4, "w": 3, "h": 3}]}
     game_sea._land_scout(su)
     assert [o["type"] for o in su["buildings"]] == ["hq"]
+    # 관리자 시험 출동: 관리자만, 1~7단계 모두 열림, 시험 군대로 출동, 별·보상·기록은 안 남김
+    assert all(x["open"] for x in pa["stages"]) and pa["test_armies"] == ["mid", "big", "max"]
+    assert "test_armies" not in ps and not ps["stages"][5]["open"]
+    assert code(c.post("/game/land/pirate/start", headers=S, json={"stage": 6, "ships": [], "test_army": "max"})) == "bad_plan"
+    assert code(c.post("/game/land/pirate/start", headers=A, json={"stage": 6, "ships": [], "test_army": "huge"})) == "bad_plan"
+    led0 = len(db.select("game_ledger", {"user_id": f"eq.{aid}"}))
+    bt0 = len(db.select("game_battles", {"user_id": f"eq.{aid}"}))
+    r = c.post("/game/land/pirate/start", headers=A, json={"stage": 6, "ships": [], "test_army": "max"})
+    assert r.status_code == 200, r.text
+    tb = r.json()
+    assert len(tb["battle"]["ships"]) == 6 and sum(tb["battle"]["left"].values()) == 42 and tb["battle"]["test"]
+    r = c.post("/game/land/drop", headers=A, json={"id": tb["id"], "drops": [{"t": 0, "kind": "welder", "x": 1.5, "y": 11.5}] * 5})
+    assert r.status_code == 200, r.text
+    fin_t = c.post("/game/live/end", headers=A, json={"id": tb["id"]}).json()
+    assert fin_t["battle"]["test"] and not any(fin_t["battle"]["got"].values()), fin_t["battle"].get("got")
+    assert len(db.select("game_ledger", {"user_id": f"eq.{aid}"})) == led0
+    assert len(db.select("game_battles", {"user_id": f"eq.{aid}"})) == bt0
     # 옛 앱(바다 방식 출동)으로 들어오면 새 앱을 받으라고 막음. 교육생(스위치 꺼짐)은 그대로 출동됨
     assert code(c.post("/game/live/pirate/start", headers=A, json={"stage": 1, "ships": [], "loads": {}})) == "app_old"
     assert code(c.post("/game/live/raid/start", headers=A, json={"target": str(uuid.uuid4()), "ships": [], "loads": {}})) == "app_old"

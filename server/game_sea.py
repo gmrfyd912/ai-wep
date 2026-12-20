@@ -236,11 +236,12 @@ def sea_view(user):
                         "grad": p in grads})
     rows = game.ledger(uid)
     best = game_battle._stage_best(rows)
+    tester = user.get("role") == "admin" and game.land_mode(user)   # 관리자 시험 출동: 해적 섬 모두 열림
     pirates = []
     for sp in pirate_spots:
         no = sp["stage"]
         sc = pirate_score(no)
-        pirates.append({**sp, "stars": best.get(no, 0), "open": no == 1 or best.get(no - 1, 0) >= 1,
+        pirates.append({**sp, "stars": best.get(no, 0), "open": tester or no == 1 or best.get(no - 1, 0) >= 1,
                         "score": sc, "tier": tier(sc, my_score)})
     used, mx = scouts_left(uid, st)
     return {"size": {"w": MAP_W, "h": MAP_H}, "bays": out_bays, "islands": islands, "pirates": pirates,
@@ -302,11 +303,11 @@ def _counts(items):
     return out
 
 
-def scout_pirate(uid, stage, st):
+def scout_pirate(uid, stage, st, tester=False):
     base, _ = game._base(uid)
     rows = game.ledger(uid)
     best = game_battle._stage_best(rows)
-    if stage > 1 and best.get(stage - 1, 0) < 1:
+    if stage > 1 and best.get(stage - 1, 0) < 1 and not tester:
         _err(400, "stage_locked")
     fleet = [f for f in game._fleet(uid) if not int(f.get("damage") or 0) and not f.get("repair_until")]
     wl = game.weapon_levels(base)
@@ -390,7 +391,7 @@ def scout(body: ScoutBody, user=Depends(need_player)):
         used, mx = scouts_left(user["id"], st)
         if mx and used >= mx and not _seen(user["id"], f"pirate:{stage}"):
             _err(400, "scout_limit", n=mx)
-        res = scout_pirate(user["id"], stage, st)
+        res = scout_pirate(user["id"], stage, st, tester=user.get("role") == "admin" and game.land_mode(user))
         used = _count_scout(user["id"], f"pirate:{stage}", st)
     elif body.kind == "user":
         used, mx = scouts_left(user["id"], st)

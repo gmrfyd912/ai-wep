@@ -58,6 +58,27 @@ class PirateBody(BaseModel):
     stage: int
     ships: list[str]
     crews: dict[str, int] = {}
+    test_army: str | None = None   # 관리자 시험 출동: "mid" | "big" | "max"
+
+
+# 관리자 시험 군대 (박사 2026-12-20): 5단계 숫자 맞추기에 쓴 군대와 같음 (예시)
+_D = {"kind": "destroyer", "max_hp": 480, "attack": 102, "weapons": ["gun"]}
+_L = {"kind": "landing", "max_hp": 600, "attack": 70, "weapons": ["gun"]}
+TEST_ARMIES = {
+    "mid": ([_D, _L], {"welder": 10, "fitter": 4, "forklift": 2}),
+    "big": ([_D, _L, _L], {"welder": 12, "fitter": 4, "forklift": 2, "crane": 2, "safety": 2}),
+    "max": ([_D, _D, _D, _L, _L, _L], {"welder": 24, "fitter": 6, "forklift": 4, "crane": 4, "safety": 4}),
+}
+
+
+def can_test(user):
+    """관리자 시험 출동을 쓸 수 있나: 관리자이고 새 공격 방식이 켜졌을 때만."""
+    return user.get("role") == "admin" and game.land_mode(user)
+
+
+def _test_ships(army):
+    ships, crews = TEST_ARMIES[army]
+    return [{**s, "id": f"test-{k}"} for k, s in enumerate(ships)], dict(crews)
 
 
 @router.post("/game/land/pirate/start")
@@ -66,23 +87,30 @@ def pirate_start(body: PirateBody, user=Depends(need_player)):
     if not 1 <= body.stage <= gb.FLEET_STAGE:
         _err(400, "bad_stage")
     gl._finish_old(uid)
-    with _lock(uid):
-        now = game._now()
-        base, _ = game._prep(uid, now)
-        best = gb._stage_best(game.ledger(uid))
-        if body.stage > 1 and best.get(body.stage - 1, 0) < 1:
-            _err(400, "stage_locked")
-        if body.stage == gb.FLEET_STAGE and not game.settings()["season_on"]:
-            _err(400, "stage_locked")
-        ships = _ships(uid, base, body.ships)
-        crews = _crews(base, ships, body.crews)
-        game.mark_todo(uid, "battle")
+    test = body.test_army
+    if test is not None and (test not in TEST_ARMIES or not can_test(user)):
+        _err(400, "bad_plan")
+    if test:
+        ships, crews = _test_ships(test)   # 단계 잠금·내 배·내 대원과 상관없이, 기록도 안 남김
+    else:
+        with _lock(uid):
+            now = game._now()
+            base, _ = game._prep(uid, now)
+            best = gb._stage_best(game.ledger(uid))
+            if body.stage > 1 and best.get(body.stage - 1, 0) < 1:
+                _err(400, "stage_locked")
+            if body.stage == gb.FLEET_STAGE and not game.settings()["season_on"]:
+                _err(400, "stage_locked")
+            ships = _ships(uid, base, body.ships)
+            crews = _crews(base, ships, body.crews)
+            game.mark_todo(uid, "battle")
     stage, month = body.stage, game.season_key()
-    extra = {"user": gl._who(user), "stage": stage, "month": month}
+    extra = {"user": gl._who(user), "stage": stage, "month": month, **({"test": True} if test else {})}
     tbase = gland.fleet_land(month) if stage == gb.FLEET_STAGE else gland.pirate_land(stage)
     s = {"id": str(uuid.uuid4()), "uid": uid, "at": time.time(), "base": tbase, "ships": ships, "loads": [], "crews": crews,
          "deploys": [], "map": (gland.PIRATE_W, gland.PIRATE_H, gland.PIRATE_W), "mode": "land",
-         "info": {"stage": stage, "reward": {} if stage == gb.FLEET_STAGE else gb.PIRATE_STAGES[stage - 1]["reward"]},
+         "info": {"stage": stage, "reward": {} if stage == gb.FLEET_STAGE else gb.PIRATE_STAGES[stage - 1]["reward"],
+                  **({"test": True} if test else {})},
          "defenders": gr.PIRATE_CREWS.get(stage), "finish": gl._make_finish("pirate", extra)}
     return {"id": s["id"], "battle": _start(s, "pirate", extra)}
 
