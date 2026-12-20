@@ -273,21 +273,22 @@ export function BattleReplay({ battle: first, onClose, onService, defense = fals
         <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: art.width, height: art.height,
           transform: [{ translateX: (W - art.width) / 2 }, { translateY: (H - art.height) / 2 }, { scale: W / art.width }] }}>
           <BattleCanvas width={art.width} height={art.height} W={artCell} battle={battle} i={i} cheer={cheer} tickMs={(battle.tick_sec * 1000) / (liveOn ? 1 : speed)} />
+          {battle.land ? (
+            // 땅 전체 공격 다시 보기: 대원·함포 지원을 내린 자리 (그때가 지나면 표시).
+            // 지도 그림판과 같은 크기로 고정해 함께 늘려 보임 (박사 2026-12-20 확대하면 앱 꺼짐)
+            <Svg pointerEvents="none" width={art.width} height={art.height} style={{ position: "absolute", left: 0, top: 0 }}>
+              {(battle.drops ?? []).filter((d) => d.t <= i).map((d, k) => {
+                const sc = W / art.width, p = geo.P(artCell)(d.x, d.y), r = Math.max(4 / sc, artCell * 0.16);
+                return d.kind === "gun"
+                  ? <Circle key={k} cx={p[0]} cy={p[1]} r={r * 1.4} fill="none" stroke="#FFD166" strokeWidth={2 / sc} opacity={0.85} />
+                  : <G key={k} opacity={0.8}>
+                      <Line x1={p[0]} y1={p[1]} x2={p[0]} y2={p[1] - r * 3} stroke="#FFFFFF" strokeWidth={1.5 / sc} />
+                      <Polygon points={`${p[0]},${p[1] - r * 3} ${p[0] + r * 1.8},${p[1] - r * 2.4} ${p[0]},${p[1] - r * 1.8}`} fill={CREW_COLOR[d.kind as keyof typeof CREW_COLOR] ?? "#FFD166"} stroke="#0B2033" strokeWidth={1 / sc} />
+                    </G>;
+              })}
+            </Svg>
+          ) : null}
         </View>
-      ) : null}
-      {newArt && battle.land ? (
-        // 땅 전체 공격 다시 보기: 대원·함포 지원을 내린 자리 (그때가 지나면 표시)
-        <Svg pointerEvents="none" width={W} height={H} style={{ position: "absolute", left: 0, top: 0 }}>
-          {(battle.drops ?? []).filter((d) => d.t <= i).map((d, k) => {
-            const p = geo.P(isoFit * zoom)(d.x, d.y), r = Math.max(4, isoFit * zoom * 0.16);
-            return d.kind === "gun"
-              ? <Circle key={k} cx={p[0]} cy={p[1]} r={r * 1.4} fill="none" stroke="#FFD166" strokeWidth={2} opacity={0.85} />
-              : <G key={k} opacity={0.8}>
-                  <Line x1={p[0]} y1={p[1]} x2={p[0]} y2={p[1] - r * 3} stroke="#FFFFFF" strokeWidth={1.5} />
-                  <Polygon points={`${p[0]},${p[1] - r * 3} ${p[0] + r * 1.8},${p[1] - r * 2.4} ${p[0]},${p[1] - r * 1.8}`} fill={CREW_COLOR[d.kind as keyof typeof CREW_COLOR] ?? "#FFD166"} stroke="#0B2033" strokeWidth={1} />
-                </G>;
-          })}
-        </Svg>
       ) : null}
       {newArt ? null : (
       <Svg width={W} height={H}>
