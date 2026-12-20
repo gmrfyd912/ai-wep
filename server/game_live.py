@@ -607,6 +607,8 @@ def _finish(s, end_tick):
 @router.post("/game/live/pirate/start")
 def pirate_start(body: LoadBody, user=Depends(need_player)):
     uid = user["id"]
+    if game.land_mode(user):
+        _err(400, "app_old")   # 땅 전체 공격이 켜졌는데 옛 앱(바다 방식)으로 출동: 앱을 새로 받아야 함
     if not 1 <= body.stage <= gb.FLEET_STAGE:
         _err(400, "bad_stage")
     _finish_old(uid)
@@ -773,6 +775,8 @@ def _busy(target, uid):
 def raid_start(body: RaidLoadBody, user=Depends(need_player)):
     import game_pvp as pv
     uid = user["id"]
+    if game.land_mode(user):
+        _err(400, "app_old")   # 땅 전체 공격이 켜졌는데 옛 앱(바다 방식)으로 출동: 앱을 새로 받아야 함
     try:
         uuid.UUID(body.target)
     except ValueError:

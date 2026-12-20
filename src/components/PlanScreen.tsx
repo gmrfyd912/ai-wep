@@ -33,19 +33,23 @@ import { gameColors as colors, radius, space } from "@/theme";
 const BUDDY = require("../../assets/buddy/m0.png");
 const GUIDE_KEY = "aiwep_live_guide_v1";
 const GUIDE_STEPS = ["gm_lg_1", "gm_lg_2", "gm_lg_3"] as const;
+// 땅 전체 공격(박사 승인 2026-12-20): 안내 3장도 새 방식으로. 새 방식을 처음 쓸 때 한 번 더 보여 줌
+const LAND_GUIDE_KEY = "aiwep_land_guide_v1";
+const LAND_GUIDE_STEPS = ["gm_lg_land_1", "gm_lg_land_2", "gm_lg_land_3"] as const;
 
 /** 처음 출동할 때 웰디가 3장으로 알려 주는 출동 방법 (다 보면 기억, 출동 준비 화면에서 다시 볼 수 있음) */
-function LiveGuide({ onDone }: { onDone: () => void }) {
+function LiveGuide({ onDone, land }: { onDone: () => void; land: boolean }) {
   const { t } = useTranslation();
   const [i, setI] = useState(0);
-  const last = i === GUIDE_STEPS.length - 1;
+  const steps = land ? LAND_GUIDE_STEPS : GUIDE_STEPS;
+  const last = i === steps.length - 1;
   return (
     <View style={[StyleSheet.absoluteFill, styles.guideBg]}>
       <View style={styles.guideBox}>
         <Image source={BUDDY} style={styles.guideBuddy} resizeMode="contain" />
         <View style={{ flex: 1, gap: space.sm }}>
-          <Text style={styles.guideStep}>{t("gm_lg_title")} {i + 1}/{GUIDE_STEPS.length}</Text>
-          <Text style={styles.guideText}>{t(GUIDE_STEPS[i])}</Text>
+          <Text style={styles.guideStep}>{t("gm_lg_title")} {i + 1}/{steps.length}</Text>
+          <Text style={styles.guideText}>{t(steps[i])}</Text>
           <View style={{ flexDirection: "row", gap: space.sm, justifyContent: "flex-end" }}>
             {i > 0 ? <AppButton label={t("gm_lg_prev")} variant="secondary" onPress={() => setI(i - 1)} /> : null}
             <AppButton label={last ? t("gm_lg_ok") : t("gm_lg_next")} onPress={() => (last ? onDone() : setI(i + 1))} />
@@ -149,6 +153,7 @@ export function PlanScreen({
   const st = target;
   const map = target.map;
   const user = target.kind === "user";
+  const land = !!data.land_battle;
   const short = user ? SHORT_USER : SHORT;
   const crews = pirate.crews;
   const ships = data.fleet?.ships ?? [];
@@ -198,14 +203,14 @@ export function PlanScreen({
   const [guide, setGuide] = useState<null | (() => void)>(null);
   const [seen, setSeen] = useState(true);
   useEffect(() => {
-    AsyncStorage.getItem(GUIDE_KEY).then((v) => setSeen(v === "1")).catch(() => undefined);
-  }, []);
+    AsyncStorage.getItem(land ? LAND_GUIDE_KEY : GUIDE_KEY).then((v) => setSeen(v === "1")).catch(() => undefined);
+  }, [land]);
   const withGuide = (go: () => void) => () => (seen ? go() : setGuide(() => go));
   const guideDone = () => {
     const go = guide;
     setGuide(null);
     setSeen(true);
-    AsyncStorage.setItem(GUIDE_KEY, "1").catch(() => undefined);
+    AsyncStorage.setItem(land ? LAND_GUIDE_KEY : GUIDE_KEY, "1").catch(() => undefined);
     go?.();
   };
 
@@ -217,7 +222,7 @@ export function PlanScreen({
         </Pressable>
         <Text style={styles.title} numberOfLines={1}>{target.title}</Text>
         <Text style={styles.hint} numberOfLines={2}>
-          {t(user ? "gm_lv_prepHintUser" : "gm_lv_prepHint")}
+          {t(land ? (user ? "gm_ld_prepHintUser" : "gm_ld_prepHint") : user ? "gm_lv_prepHintUser" : "gm_lv_prepHint")}
         </Text>
       </View>
       <View style={[styles.body, { paddingLeft: 8 + insets.left }]}>
@@ -360,7 +365,7 @@ export function PlanScreen({
           )}
         </ScrollView>
       </View>
-      {guide ? <LiveGuide onDone={guideDone} /> : null}
+      {guide ? <LiveGuide onDone={guideDone} land={land} /> : null}
     </View>
   );
 }

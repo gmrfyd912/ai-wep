@@ -228,6 +228,14 @@ def defense_checks(c, S, uid, A):
                                                            {"type": "hq", "level": 1, "x": 4, "y": 4, "w": 3, "h": 3}]}
     game_sea._land_scout(su)
     assert [o["type"] for o in su["buildings"]] == ["hq"]
+    # 옛 앱(바다 방식 출동)으로 들어오면 새 앱을 받으라고 막음. 교육생(스위치 꺼짐)은 그대로 출동됨
+    assert code(c.post("/game/live/pirate/start", headers=A, json={"stage": 1, "ships": [], "loads": {}})) == "app_old"
+    assert code(c.post("/game/live/raid/start", headers=A, json={"target": str(uuid.uuid4()), "ships": [], "loads": {}})) == "app_old"
+    assert code(c.post("/game/live/pirate/start", headers=S, json={"stage": 1, "ships": [], "loads": {}})) != "app_old"
+    # 방어 기록 웰디 한 줄: 땅 방식이면 바다·해안 대신 땅 방어로
+    assert gp.defense_tip([], land=True)["id"] == "land_none" and gp.defense_tip([])["id"] == "none"
+    assert gp.defense_tip([{"stars": 3, "lane": None}, {"stars": 2, "lane": None}])["id"] == "land_more"
+    assert gp.defense_tip([{"stars": 3, "lane": "north"}, {"stars": 2, "lane": "north"}])["id"] == "lane"
     c.put("/admin/game-settings", headers=A, json={"land_test": False})
     # 끄면 켠 날도 지워지고 보호막도 없어짐
     r = c.put("/admin/game-settings", headers=A, json={"land_battle": False})

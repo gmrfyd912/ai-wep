@@ -490,8 +490,8 @@ def note_of(res):
     if len(xs) >= 6 and max(_dist(a, xs[0]) for a in xs) < 2.5:
         return {"id": "onespot"}
     if not res["hq_down"]:
-        return {"id": "hq"}
-    return {"id": "more"}
+        return {"id": "land_hq"}
+    return {"id": "land_more"}
 
 
 # ---- 해적 기지 (땅 기지, 24×24칸, 예시) ----

@@ -445,15 +445,20 @@ def apply_raid_locked(user, target, tg, base, buildings, have, tcrews, res, mora
 
 # ---- 방어 기록 ----
 
-def defense_tip(log):
-    """방어 기록으로 웰디 한 줄 (규칙). 같은 길로 2번 이상 뚫렸으면 그 길을 알려 줌."""
+def defense_tip(log, land=False):
+    """방어 기록으로 웰디 한 줄 (규칙). 같은 길로 2번 이상 뚫렸으면 그 길을 알려 줌.
+    land = 땅 전체 공격이 켜진 사람: 바다·해안 대신 땅 방어로 알려 줌 (땅 전투 기록은 길이 없음)."""
     lost = [b for b in log if b["stars"] >= 2]
     if not log:
-        return {"id": "none"}
+        return {"id": "land_none" if land else "none"}
     if not lost:
         return {"id": "strong"}
+    if land or not any(b.get("lane") for b in lost):
+        return {"id": "land_more"}
     lanes = {}
     for b in lost:
+        if not b.get("lane"):
+            continue
         lanes[b["lane"]] = lanes.get(b["lane"], 0) + 1
     lane, n = max(lanes.items(), key=lambda kv: (kv[1], kv[0]))
     if n >= 2:
@@ -493,7 +498,7 @@ def defense_log(user=Depends(need_player)):
             item["revenge_block"] = code
             item["revenge_info"] = extra
         log.append(item)
-    return {"log": log, "unseen": sum(1 for b in log if not b["seen"]), "tip": defense_tip(log),
+    return {"log": log, "unseen": sum(1 for b in log if not b["seen"]), "tip": defense_tip(log, game.land_mode(user)),
             "shield": shield_left(base), "ready": True}
 
 
