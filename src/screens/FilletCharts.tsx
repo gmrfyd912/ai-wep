@@ -5,6 +5,7 @@ import Svg, { Line, Path, Polyline, Text as SvgText } from "react-native-svg";
 import { useTranslation } from "react-i18next";
 
 import { LineChart, PLOT_BG } from "@/components/charts";
+import { Card, Chips } from "@/components/ui";
 import type { FilletResult, FilletShapePart, FilletSizePart } from "@/lib/api";
 import { colors, radius, space } from "@/theme";
 
@@ -192,6 +193,8 @@ function Legend({ items }: { items: [string, string][] }) {
 }
 
 const styles = StyleSheet.create({
+  laserOnlyTitle: { color: colors.text, fontWeight: "700", fontSize: 15 },
+  laserOnlyNote: { color: colors.danger, fontWeight: "700", fontSize: 13 },
   axis: { color: colors.muted, fontSize: 13 },
   empty: { color: colors.muted, fontSize: 14, lineHeight: 20, paddingVertical: space.lg, textAlign: "center" },
   note: { color: colors.faint, fontSize: 13, lineHeight: 18 },
@@ -213,3 +216,24 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: 6, alignItems: "flex-start" },
   rowText: { flex: 1, color: colors.text, fontSize: 14, lineHeight: 20 },
 });
+
+/** 비드를 못 찾은 평판 필렛: 레이저로 잰 치수·형상 탭만 (직진도·결함·총점은 확인 못 함, 박사 2026-12-20) */
+export function FilletLaserTabs({ f, parts }: { f: FilletResult; parts: { size?: FilletSizePart; shape?: FilletShapePart } }) {
+  const { t } = useTranslation();
+  const [tab, setTab] = useState<"fsize" | "fshape">("fsize");
+  return (
+    <Card style={{ gap: space.sm }}>
+      <Text style={styles.laserOnlyTitle}>{t("flt_laserOnlyTitle")}</Text>
+      <Text style={styles.laserOnlyNote}>{t("flt_laserOnlyNote")}</Text>
+      <Chips<"fsize" | "fshape">
+        options={[
+          { value: "fsize", label: t("flt_tabSize") },
+          { value: "fshape", label: t("flt_tabShape") },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === "fsize" ? <FilletSizePanel f={f} part={parts.size} /> : <FilletShapePanel f={f} part={parts.shape} />}
+    </Card>
+  );
+}

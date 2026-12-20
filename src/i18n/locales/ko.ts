@@ -4885,6 +4885,8 @@ const ko = {
   crit_heightMax: "허용 높이 최대",
   flt_tabSize: "치수",
   flt_tabShape: "형상",
+  flt_laserOnlyTitle: "레이저로 잰 치수·형상",
+  flt_laserOnlyNote: "비드를 찾지 못해 직진도·결함과 총점은 확인하지 못했어요. 레이저로 잰 각장·목두께와 형상만 보여 드려요.",
   flt_tabDefects: "결함",
   flt_sizeSub: "목두께 {{th}} mm (허용 {{lo}}~{{hi}} mm)",
   flt_shapeOk: "부등각장·오목·볼록·목두께 과다 없음",

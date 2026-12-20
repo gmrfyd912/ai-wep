@@ -4872,6 +4872,8 @@ const en: Translation = {
   crit_heightMax: "Allowed height max",
   flt_tabSize: "Size",
   flt_tabShape: "Shape",
+  flt_laserOnlyTitle: "Size and shape from the laser",
+  flt_laserOnlyNote: "The bead wasn't found, so straightness, defects and the total score weren't checked. Only the leg lengths, throat and shape measured by the laser are shown.",
   flt_tabDefects: "Defects",
   flt_sizeSub: "Throat {{th}} mm (allowed {{lo}}–{{hi}} mm)",
   flt_shapeOk: "No unequal legs, concavity, excess convexity or excess throat",

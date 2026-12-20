@@ -4872,6 +4872,8 @@ const es: Translation = {
   crit_heightMax: "Altura permitida máxima",
   flt_tabSize: "Tamaño",
   flt_tabShape: "Forma",
+  flt_laserOnlyTitle: "Tamaño y forma medidos con láser",
+  flt_laserOnlyNote: "No se encontró el cordón, así que no se revisaron la rectitud, los defectos ni la puntuación total. Solo se muestran los catetos, la garganta y la forma medidos con el láser.",
   flt_tabDefects: "Defectos",
   flt_sizeSub: "Garganta {{th}} mm (permitido {{lo}}–{{hi}} mm)",
   flt_shapeOk: "Sin catetos desiguales, concavidad, convexidad excesiva ni garganta excesiva",

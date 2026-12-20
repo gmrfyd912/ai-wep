@@ -4872,6 +4872,8 @@ const fil: Translation = {
   crit_heightMax: "Pinakamataas na pinapayagan",
   flt_tabSize: "Sukat",
   flt_tabShape: "Hugis",
+  flt_laserOnlyTitle: "Sukat at hugis mula sa laser",
+  flt_laserOnlyNote: "Hindi nakita ang bead kaya hindi nasuri ang tuwid, mga depekto at kabuuang iskor. Ang leg, throat at hugis lang na sinukat ng laser ang ipinapakita.",
   flt_tabDefects: "Depekto",
   flt_sizeSub: "Throat {{th}} mm (puwede {{lo}}–{{hi}} mm)",
   flt_shapeOk: "Walang hindi pantay na leg, concave, sobrang convex o sobrang throat",

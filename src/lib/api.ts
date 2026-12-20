@@ -338,6 +338,8 @@ export type Submission = SubmissionSummary & {
   owner_avatar_url?: string | null;
   owner_avatar_key?: string | null;
   score?: ScoreInfo | null;
+  /** 평판 필렛인데 비드를 못 찾았을 때: 레이저로 잰 치수·형상 점수만 (총점·직진도·결함 없음) */
+  laser_score?: { kind: "fillet"; laser_only: true; parts: { size?: FilletSizePart; shape?: FilletShapePart } } | null;
   /** 6-4b: 적용 중인 선급규정으로 본 예비판정 (없으면 카드 숨김) */
   class_judgment?: ClassJudgment;
   result: EngineResult | null;

@@ -4872,6 +4872,8 @@ const id: Translation = {
   crit_heightMax: "Tinggi maksimum diizinkan",
   flt_tabSize: "Ukuran",
   flt_tabShape: "Bentuk",
+  flt_laserOnlyTitle: "Ukuran dan bentuk dari laser",
+  flt_laserOnlyNote: "Manik las tidak ditemukan, jadi kelurusan, cacat, dan skor total tidak diperiksa. Hanya panjang kaki, tebal leher, dan bentuk yang diukur laser yang ditampilkan.",
   flt_tabDefects: "Cacat",
   flt_sizeSub: "Leher {{th}} mm (diizinkan {{lo}}–{{hi}} mm)",
   flt_shapeOk: "Tidak ada kaki tidak sama, cekung, cembung berlebih atau leher berlebih",
