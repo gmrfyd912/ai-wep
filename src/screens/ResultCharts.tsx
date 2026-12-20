@@ -3,11 +3,12 @@ import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Line } from "react-native-svg";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 
 import { ColumnChart, LineChart, PAD, type VLine } from "@/components/charts";
 import { ZoomImage } from "@/components/ZoomImage";
 import { Card, Chips } from "@/components/ui";
-import { heightMeasured, type CheckLayout, type EngineResult, type HeightPart, type ScoreInfo } from "@/lib/api";
+import { heightMeasured, type CheckLayout, type EngineResult, type HeightPart, type OverlapLaserCheck, type ScoreInfo } from "@/lib/api";
 import { defectName } from "@/lib/defects";
 import {
   SIGNAL_COLORS,
@@ -422,12 +423,26 @@ function SignalPanel({ result, height, fillet }: { result: EngineResult; height?
         signal={defectSignal(defects.map((d) => d.type))}
         title={t("signal_defects")}
         value={t("signal_count", { count: defects.length })}
-        detail={defects.length ? defects.map((d) => defectName(d.type)).join(", ") : undefined}
+        detail={
+          defects.length
+            ? [defects.map((d) => defectName(d.type)).join(", "), ...defects.filter((d) => d.laser_check).map((d) => overlapLine(t, d.laser_check!))].join("\n")
+            : undefined
+        }
         rule={t("signal_defectRule")}
       />
       <Text style={styles.note}>{t("signal_note")}</Text>
     </View>
   );
+}
+
+/** 오버랩 레이저 확인 한 줄 (박사 2026-12-20) */
+function overlapLine(t: TFunction, c: OverlapLaserCheck): string {
+  const deg = c.deg != null ? Math.round(c.deg) : "-";
+  const step = c.step_mm != null ? c.step_mm.toFixed(1) : "-";
+  if (c.status === "confirmed") return t("ovl_confirmed", { deg, step });
+  if (c.status === "not_confirmed") return t("ovl_notConfirmed", { deg, step });
+  if (c.status === "no_line") return t("ovl_noLine");
+  return t("ovl_noLaser");
 }
 
 export function SignalDot({ signal, size = 14 }: { signal: Signal | null; size?: number }) {

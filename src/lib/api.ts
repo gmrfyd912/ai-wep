@@ -311,7 +311,7 @@ export type EngineResult = {
     /** 6-5 배관: 외경, 꼭대기 위치, 검사 구간 원둘레 길이 */
     pipe?: { od_mm: number; top_pos_mm: number; zone_arc_mm: number };
   };
-  defects?: { type: string; length_mm: number | null; confidence: number; pos_along_bead_mm?: number | null }[];
+  defects?: { type: string; length_mm: number | null; confidence: number; pos_along_bead_mm?: number | null; laser_check?: OverlapLaserCheck }[];
 };
 
 /** 이면(뒷면) 결과: 정면과 같은 분석. 이면 사진을 올린 기록에만 있다 */
@@ -1135,6 +1135,15 @@ export function getRanking(q: { process: string; position: string; period: RankP
 // ---- 6-4: 시스템관리자 설정·학습용 사진 받기 ----
 
 export type ScoreRule = { points: number; full_mm: number; zero_mm: number };
+/** 오버랩을 레이저 토우로 한 번 더 확인한 결과 (서버 엔진 0.8.0~) */
+export type OverlapLaserCheck = {
+  status: "confirmed" | "not_confirmed" | "no_line" | "no_laser";
+  side?: "left" | "right";
+  deg?: number;
+  step_mm?: number | null;
+  pos_mm?: number;
+};
+
 export type AdminSettings = {
   pass_score: number;
   width: ScoreRule;
@@ -1159,6 +1168,8 @@ export type AdminSettings = {
   /** 비드 높이 (레이저): 켜기, 배점, 기준 쇳조각 기본 두께, 허용 높이 = a + b × 비드 폭 (최대 max) */
   height?: { enabled: boolean; points: number; block_mm: number; limit_a: number; limit_b: number; limit_max: number };
   fillet?: { plate_mm: number; target_throat_mm: number; short_mm: number; over_mm: number; unequal_mm: number; concave_mm: number };
+  /** 오버랩 레이저 확인 (기준값은 예시) */
+  overlap_check?: { enabled: boolean; toe_deg: number; step_mm: number; drop_unconfirmed: boolean };
 };
 export type OutlineMode = "off" | "staff" | "all";
 export const getAdminSettings = () => request<AdminSettings>("/admin/settings", {}, BOARD_TIMEOUT);

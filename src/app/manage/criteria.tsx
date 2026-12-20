@@ -41,10 +41,14 @@ const NUM_KEYS = [
   "fillet.over_mm",
   "fillet.unequal_mm",
   "fillet.concave_mm",
+  "overlap_check.toe_deg",
+  "overlap_check.step_mm",
 ] as const;
 
 const HEIGHT_DEFAULT = { enabled: false, points: 25, block_mm: 5.8, limit_a: 1, limit_b: 0.15, limit_max: 7 };
 // 평판 필렛 기본값 (모두 예시, 박사 2026-12-16: 모재 12mm, 교육원 목표 없음 → 추천값)
+// 오버랩 레이저 확인 기본값 (예시, 박사 2026-12-20)
+const OVERLAP_DEFAULT = { enabled: true, toe_deg: 75, step_mm: 0.5, drop_unconfirmed: true };
 const FILLET_DEFAULT = { plate_mm: 12, target_throat_mm: 5, short_mm: 4.5, over_mm: 7, unequal_mm: 2, concave_mm: 1.5 };
 
 function get(o: AdminSettings, key: string): number {
@@ -55,14 +59,16 @@ function get(o: AdminSettings, key: string): number {
 
 function toForm(s: AdminSettings): Form {
   const f = {} as Form;
-  s = { ...s, height: s.height ?? HEIGHT_DEFAULT, fillet: s.fillet ?? FILLET_DEFAULT };
+  s = { ...s, height: s.height ?? HEIGHT_DEFAULT, fillet: s.fillet ?? FILLET_DEFAULT, overlap_check: s.overlap_check ?? OVERLAP_DEFAULT };
   NUM_KEYS.forEach((k) => (f[k] = String(get(s, k) ?? (k === "tutor_daily_limit" ? 50 : ""))));
   return f;
 }
 
 const n = (v: string) => Number(String(v).replace(",", "."));
 
-function fromForm(f: Form, crack: boolean, outline: OutlineMode, aiMark: boolean, finalAi: boolean, examTr: boolean, heightOn: boolean): AdminSettings | null {
+type OverlapSw = { enabled: boolean; drop_unconfirmed: boolean };
+
+function fromForm(f: Form, crack: boolean, outline: OutlineMode, aiMark: boolean, finalAi: boolean, examTr: boolean, heightOn: boolean, ov: OverlapSw): AdminSettings | null {
   if (NUM_KEYS.some((k) => f[k].trim() === "" || !Number.isFinite(n(f[k])))) return null;
   return {
     pass_score: Math.round(n(f.pass_score)),
@@ -101,6 +107,7 @@ function fromForm(f: Form, crack: boolean, outline: OutlineMode, aiMark: boolean
       unequal_mm: n(f["fillet.unequal_mm"]),
       concave_mm: n(f["fillet.concave_mm"]),
     },
+    overlap_check: { ...ov, toe_deg: n(f["overlap_check.toe_deg"]), step_mm: n(f["overlap_check.step_mm"]) },
   };
 }
 
@@ -116,6 +123,7 @@ export default function CriteriaScreen() {
   const [finalAi, setFinalAi] = useState(false);
   const [examTr, setExamTr] = useState(false);
   const [heightOn, setHeightOn] = useState(false);
+  const [ovSw, setOvSw] = useState<OverlapSw>({ enabled: true, drop_unconfirmed: true });
   const [meta, setMeta] = useState<{ at?: string | null; by?: string | null }>({});
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
@@ -129,6 +137,7 @@ export default function CriteriaScreen() {
     setFinalAi(!!s.final_ai);
     setExamTr(!!s.exam_translate);
     setHeightOn(!!s.height?.enabled);
+    setOvSw({ enabled: s.overlap_check?.enabled ?? true, drop_unconfirmed: s.overlap_check?.drop_unconfirmed ?? true });
     setMeta({ at: s.updated_at, by: s.updated_by });
   };
 
@@ -166,7 +175,7 @@ export default function CriteriaScreen() {
   const totalOk = Math.abs(total - 100) < 0.01;
 
   const doSave = async () => {
-    const body = fromForm(form, crack, outline, aiMark, finalAi, examTr, heightOn);
+    const body = fromForm(form, crack, outline, aiMark, finalAi, examTr, heightOn, ovSw);
     if (!body) return setError(t("crit_errNumbers"));
     setBusy(true);
     setError("");
@@ -250,6 +259,24 @@ export default function CriteriaScreen() {
         {num("defects.spatter", t("defect_spatter"), t("crit_unitMinus"))}
         {num("defects.other", t("crit_otherDefect"), t("crit_unitMinus"))}
       </Block>
+      <Card>
+        <View style={styles.switchRow}>
+          <Text style={[styles.blockTitle, { flex: 1 }]}>{t("crit_overlapCheck")}</Text>
+          <Switch value={ovSw.enabled} onValueChange={(v) => (setMsg(""), setOvSw({ ...ovSw, enabled: v }))} trackColor={{ true: colors.primary, false: colors.border }} />
+        </View>
+        <Text style={styles.hint}>{t("crit_overlapCheckHint")}</Text>
+        {ovSw.enabled ? (
+          <>
+            {num("overlap_check.toe_deg", t("crit_overlapToeDeg"), "°")}
+            {num("overlap_check.step_mm", t("crit_overlapStep"), "mm")}
+            <View style={styles.switchRow}>
+              <Text style={styles.numLabel}>{t("crit_overlapDrop")}</Text>
+              <Switch value={ovSw.drop_unconfirmed} onValueChange={(v) => (setMsg(""), setOvSw({ ...ovSw, drop_unconfirmed: v }))} trackColor={{ true: colors.primary, false: colors.border }} />
+            </View>
+            <Text style={styles.hint}>{t("crit_overlapExample")}</Text>
+          </>
+        ) : null}
+      </Card>
 
       <SectionTitle>{t("crit_fillet")}</SectionTitle>
       <Block title={t("crit_filletSize")} hint={t("crit_filletHint")}>

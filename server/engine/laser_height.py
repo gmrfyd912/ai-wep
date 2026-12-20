@@ -350,6 +350,7 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
             continue
         ys, inb, base = L["ys"], L["inb"], L["base"]
         dev = np.where(inb, sign * (base - ys), np.nan)
+        zf = sign * (base - ys) / kk  # 비드 밖 판 위까지 (토우 턱: 바로 바깥 판과 바로 안쪽 비드의 높이 차)
         ii = np.flatnonzero(inb)
         med = [np.nanmedian(dev[i - 7:i + 8]) if np.isfinite(dev[i - 7:i + 8]).sum() >= 8 else np.nan for i in ii]
         if not np.isfinite(med).any():
@@ -364,7 +365,7 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
         res_lines.append({"pos_mm": round(pos, 1), "h_mm": round(crest / kk, 2),
                           "gauge_mm": round(float(np.mean(sides)) / kk, 2), "width_mm": round(width, 2),
                           # 토우: 비드 양쪽 끝에서 비드 면이 판에서 솟는 각도·턱 (오버랩 확인용, 2026-12-20)
-                          "toe": {"left": _toe(x, dev / kk, L["xL"], 1), "right": _toe(x, dev / kk, L["xR"], -1)},
+                          "toe": {"left": _toe(x, dev / kk, L["xL"], 1, zf), "right": _toe(x, dev / kk, L["xR"], -1, zf)},
                           # 비드 좌표(비드 중심선에서 mm): 오버랩 범위가 어느 쪽 토우에 있는지 볼 때 쓴다
                           "xl_mm": round(float(L["xL"] - OW), 2), "xr_mm": round(float(L["xR"] - OW), 2)})
         # 판 기울기 (바깥쪽으로 올라가면 +): 높이 기울기 = 선 기울기 × sign / k
@@ -390,7 +391,7 @@ TOE_WIN = 1.5    # 토우 각도를 보는 범위: 토우에서 비드 안쪽으
 TOE_STEP = 0.4   # 턱 높이를 보는 범위: 토우에서 이만큼 안쪽까지 (mm)
 
 
-def _toe(x, z, x0, d):
+def _toe(x, z, x0, d, zfull=None):
     """토우 한쪽: 비드 면이 판에서 얼마나 가파르게 솟는지.
     x: 열 위치(mm), z: 판 기준 높이(mm, 비드 밖은 nan), x0: 토우 위치, d: 비드 안쪽 방향(+1 왼쪽 토우, -1 오른쪽).
     반환 {deg: 솟는 각도(0=판과 나란, 90=수직), step_mm: 토우 바로 안쪽 높이(턱), n: 쓴 점 수} 또는 None.
@@ -402,6 +403,13 @@ def _toe(x, z, x0, d):
     tt, zz = t[m], z[m]
     near = tt <= TOE_STEP
     step = float(np.median(zz[near])) if near.sum() >= 2 else None
+    if step is not None and zfull is not None:
+        # AI 비드 윤곽이 실제 토우보다 안쪽이면 '토우'에서 이미 높이가 있다 → 바로 바깥 판 높이를 빼서
+        # 레이저가 끊기며 뛰는 턱(오버랩)만 남긴다
+        to = (x - x0) * d
+        mo = (to >= -0.8) & (to <= -0.1) & np.isfinite(zfull)
+        if mo.sum() >= 3:
+            step -= float(np.median(zfull[mo]))
     p = _robust_line(tt, zz)
     if p is None:
         p = np.polyfit(tt, zz, 1)
