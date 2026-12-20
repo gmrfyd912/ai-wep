@@ -51,7 +51,7 @@ export function PanZoom({
   /** 지도를 톡 누른 곳 (지도 그림 안 좌표). 놓기 모드에서 누른 칸으로 옮길 때 (그림 칸 누르기가 안 먹는 휴대폰이 있어서) */
   onTapAt?: (x: number, y: number) => void;
   /** 지도 그림 안의 이 점(x, y)이 화면 가운데에 오게 부드럽게 옮김 (n 이 바뀔 때마다) */
-  focus?: { x: number; y: number; n: number } | null;
+  focus?: { x: number; y: number; n: number; ms?: number } | null;
   /** 지도 그림 끝을 넘어 더 끌 수 있는 여유 (화면 크기 비율). 0 = 그림 끝이 화면 끝에 닿으면 멈춤 */
   edge?: number;
   children: ReactNode;
@@ -125,8 +125,9 @@ export function PanZoom({
   useEffect(() => {
     if (!focus) return;
     const sc = s.value;
-    tx.value = withTiming(clampX(-(focus.x - contentW / 2) * sc, sc), { duration: 350 });
-    ty.value = withTiming(clampY(-(focus.y - contentH / 2) * sc, sc), { duration: 350 });
+    const ms = focus.ms ?? 350;
+    tx.value = ms ? withTiming(clampX(-(focus.x - contentW / 2) * sc, sc), { duration: ms }) : clampX(-(focus.x - contentW / 2) * sc, sc);
+    ty.value = ms ? withTiming(clampY(-(focus.y - contentH / 2) * sc, sc), { duration: ms }) : clampY(-(focus.y - contentH / 2) * sc, sc);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus?.n]);
 

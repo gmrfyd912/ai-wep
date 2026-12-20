@@ -2394,6 +2394,8 @@ export type GamePirate = {
     reward: { steel: number; rods: number; tech: number; fame: number }; counts: Record<string, number>; power: number;
     /** 작전 짜기 지도용 배치 (id = 목표 순서 번호) */
     base: { id: number; type: string; level: number; x: number; y: number; w: number; h: number }[];
+    /** 땅 전체 공격이 켜진 사람: 실제 전투와 같은 땅 배치 (숨은 함정 뺌) */
+    land_base?: { id: number; type: string; level: number; x: number; y: number; w: number; h: number }[];
     guards?: Partial<Record<CrewKind, number>>;
   }[];
   ready: number;
@@ -2403,6 +2405,8 @@ export type GamePirate = {
   typhoon: { done_today: boolean; wall_pct: number; wall_part: number; quiz: number; steel: number; rods: number; tech: number };
   crews: GameCrews;
   map: GameRaidMap;
+  /** 땅 전체 공격이 켜진 사람: 미니지도 크기 (land 오른쪽 3칸 = 배가 닿는 바다) */
+  land_map?: GameRaidMap;
 };
 /** 작전 짜기·상륙 전투 지도 (lanes = 바닷길 y 위치) */
 export type GameRaidMap = { w: number; h: number; land: number; lanes?: Record<GameLane, number> };
@@ -2423,6 +2427,9 @@ export type GameRaidTarget = {
   block_info: Record<string, number | string>;
   morale: number;
   guards?: Partial<Record<CrewKind, number>>;
+  /** 땅 전체 공격이 켜진 사람: 실제 전투와 같은 땅 배치·지도 */
+  land_base?: { id: number; type: string; level: number; x: number; y: number; w: number; h: number }[];
+  land_map?: GameRaidMap;
 };
 /** 방어 기록 한 줄 */
 export type GameDefenseRow = {

@@ -8,6 +8,7 @@ import { artH, artName } from "@/screens/GameMap";
 import { battleGeom } from "./battleGeom";
 import META from "./yardArt.json";
 import { useSlowClock, useYardImages } from "./YardCanvasImpl";
+import { CrewActor } from "./CrewActor";
 import { YardFx } from "./YardFx";
 
 /**
@@ -79,6 +80,41 @@ function Mover({ from, to, t0, dur, clock, bob = 0, hop = 0, phase = 0, children
     return [{ translateX: fx + (tx - fx) * p }, { translateY: fy + (ty - fy) * p + b + h }];
   }, [fx, fy, tx, ty, t0, dur, bob, hop, phase]);
   return <Group transform={tf}>{children}</Group>;
+}
+
+/** 배가 나아갈 때 뒤로 남는 물보라 자국 (V 모양 하얀 물결, 출렁임) */
+function Wake({ W, clock, t0, dur, back }: { W: number; clock: SharedValue<number>; t0: number; dur: number; back: [number, number] }) {
+  const [bx, by] = back, px = -by, py = bx;   // 뒤쪽 방향과 그 옆 방향
+  const L = W * 2.4;
+  // 다 와서 멈추면 물보라도 잦아듦
+  const o = useDerivedValue(() => { const q = Math.min(1, Math.max(0, (clock.value - t0) / dur)); return (0.55 + 0.2 * Math.sin(clock.value / 140)) * (1 - q * q * q); }, [t0, dur]);
+  const sway = useDerivedValue(() => [{ translateX: Math.sin(clock.value / 160) * W * 0.03 }]);
+  const v = `M${(bx * W * 0.3).toFixed(1)} ${(by * W * 0.3).toFixed(1)} L${(bx * L + px * W * 0.7).toFixed(1)} ${(by * L + py * W * 0.7).toFixed(1)} `
+    + `M${(bx * W * 0.3).toFixed(1)} ${(by * W * 0.3).toFixed(1)} L${(bx * L - px * W * 0.7).toFixed(1)} ${(by * L - py * W * 0.7).toFixed(1)}`;
+  const mid = `M${(bx * W * 0.4).toFixed(1)} ${(by * W * 0.4).toFixed(1)} L${(bx * L * 0.8).toFixed(1)} ${(by * L * 0.8).toFixed(1)}`;
+  return (
+    <Group transform={sway} opacity={o}>
+      <Path path={mid} color="#DFF3FF" style="stroke" strokeWidth={W * 0.35} strokeCap="round" opacity={0.35} />
+      <Path path={v} color="#FFFFFF" style="stroke" strokeWidth={Math.max(1, W * 0.07)} strokeCap="round" />
+      <Oval x={-bx * W * 0.5 - W * 0.35} y={-by * W * 0.5 - W * 0.12} width={W * 0.7} height={W * 0.24} color="#FFFFFF" opacity={0.6} />
+    </Group>
+  );
+}
+
+/** 맞은 건물: 잠깐 흔들리고 하얗게 번쩍 */
+function Shake({ t0, clock, W, children }: { t0: number; clock: SharedValue<number>; W: number; children: React.ReactNode }) {
+  const tf = useDerivedValue(() => {
+    const q = (clock.value - t0) / 260;
+    const a = q < 0 || q > 1 ? 0 : (1 - q) * W * 0.05;
+    return [{ translateX: Math.sin(clock.value / 18) * a }, { translateY: Math.cos(clock.value / 23) * a * 0.4 }];
+  }, [t0, W]);
+  const o = useDerivedValue(() => { const q = (clock.value - t0) / 180; return q < 0 || q > 1 ? 0 : 0.45 * (1 - q); }, [t0]);
+  return (
+    <Group transform={tf}>
+      {children}
+      <Circle cx={0} cy={-W * 0.4} r={W * 0.45} color="#FFFFFF" opacity={o} />
+    </Group>
+  );
 }
 
 /** 날아가는 포탄: 쏜 곳의 불빛 → 꼬리 달린 빛이 날아감 → 맞은 곳의 작은 불꽃 */
@@ -207,6 +243,7 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
 
   const { w: MW, h: MH, land } = battle.map;
   const pvp = battle.kind === "raid";
+  const landMode = !!battle.land;
   const P = useMemo(() => battleGeom(MW, MH, width / height).P(W), [MW, MH, W, width, height]);
   const n = battle.frames.length;
   const cur = Math.min(i, n - 1);
@@ -246,7 +283,8 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
       z: o.x + o.w + o.y + o.h - (alive ? 0 : 0.5),
       el: (
         <Group key={`b${o.id}`} transform={[{ translateX: c[0] }, { translateY: c[1] }]}>
-          <Sprite images={images} name={name} W={W} />
+          {landMode && alive && o.type !== "mine" && hp < (pf.b[o.id] ?? hp) ? <Shake t0={t0} clock={clock} W={W}><Sprite images={images} name={name} W={W} /></Shake>
+            : <Sprite images={images} name={name} W={W} />}
           {alive && o.type !== "wall" && o.type !== "mine" && hp < o.max ? <Hp y={-top - W * 0.55} w={Math.max(W * 0.7, o.w * W * 0.55)} v={hp / o.max} color="#E0483A" W={W} /> : null}
         </Group>
       ),
@@ -260,6 +298,7 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
       z: sv[0] + sv[1] + 1,
       el: (
         <Mover key={`s${k}`} from={P(ps[0], ps[1])} to={P(sv[0], sv[1])} t0={t0} dur={tickMs} clock={clock} bob={W * 0.035} phase={k * 1.7}>
+          {landMode && (ps[0] !== sv[0] || ps[1] !== sv[1]) ? <Wake W={W} clock={clock} t0={t0} dur={tickMs} back={[Math.sign(ps[0] - sv[0]) * 0.894, Math.sign(ps[0] - sv[0]) * 0.447]} /> : null}
           <Oval x={-W * 0.7} y={-W * 0.12} width={W * 1.4} height={W * 0.5} color="#FFFFFF" opacity={out ? 0.08 : 0.22} />
           <Sprite images={images} name={`atk_${sh.kind}`} W={W} scale={SHIP_SCALE[sh.kind] ?? 1} opacity={out ? 0.4 : sh.kind === "submarine" ? 0.75 : 1} flip={out} />
           {!out ? <Hp y={-W * 0.85} w={W * 0.9} v={sv[2] / sh.max_hp} color="#5FD07A" W={W} /> : null}
@@ -267,6 +306,13 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
       ),
     });
   });
+  // 땅 전체 공격: 이 장면에서 누가 어디를 때리는지 (대원 공격 동작에 씀)
+  const hitC = new Map<number, Pt>(), hitD = new Map<number, Pt>();
+  if (landMode) for (const [who, a, b] of fr.f) {
+    if (who === "c" && battle.base[b]) hitC.set(a, C(battle.base[b]));
+    else if (who === "cg" && fr.d?.[b]) hitC.set(a, P(fr.d[b][0], fr.d[b][1]));
+    else if (who === "gc" && fr.c?.[b]) hitD.set(a, P(fr.c[b][0], fr.c[b][1]));
+  }
   const crew = (list: [number, number, number, number][] | undefined, before: [number, number, number, number][] | undefined, guard: boolean) =>
     (list ?? []).forEach(([x, y, hp, ki], k) => {
       const down = hp <= 0;
@@ -275,6 +321,18 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
       const b = before?.[k] ?? [x, y, hp, ki];
       const kind = CREW_KINDS[ki];
       const big = kind === "forklift" || kind === "transporter" || kind === "crane";
+      if (landMode) {
+        const mates = guard ? list : fr.c;
+        const heal = kind === "safety" && !down && !!mates?.some((o, j) => j !== k && o[2] > 0 && Math.abs(o[0] - x) + Math.abs(o[1] - y) < 2.2);
+        items.push({
+          z: x + dx + y + dy + 0.6,
+          el: <CrewActor key={`${guard ? "d" : "c"}${k}`} images={images} kind={kind} W={W} scale={big ? 1.05 : 1.25}
+            from={P(b[0] + dx, b[1] + dy)} to={P(x + dx, y + dy)} t0={t0} dur={tickMs} clock={clock}
+            hit={(guard ? hitD : hitC).get(k) ?? null} heal={heal} down={down} guard={guard}
+            hop={!guard && cheer > 0 && !down ? W * 0.28 : 0} phase={k * 0.9 + (guard ? 5 : 0)} />,
+        });
+        return;
+      }
       items.push({
         z: x + dx + y + dy + 0.6,
         el: (
@@ -300,6 +358,7 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
   const shots = (cheer ? [] : fr.f).map(([who, a, b], k) => {
     let from: Pt | null = null, to: Pt | null = null, color = "#FFD166", r = W * 0.09, arc = W * 0.5;
     const lift = (p: Pt, h: number): Pt => [p[0], p[1] - h * W];
+    if (landMode && (who === "c" || who === "cg" || who === "gc")) return null;   // 땅 전체 공격: 대원 공격은 대원 동작으로 보여 줌
     if (who === "c") {
       const m = fr.c?.[a];
       if (m) { from = lift(P(m[0], m[1]), 0.3); to = lift(C(battle.base[b]), 0.3); color = "#9EE6FF"; r = W * 0.05; arc = W * 0.1; }
