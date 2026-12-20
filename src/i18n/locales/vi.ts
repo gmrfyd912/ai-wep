@@ -1896,6 +1896,7 @@ const vi: Translation = {
   gm_sc_tip_pirate_win: "Hạm đội có thể giành 3 sao!",
   gm_sc_tip_pirate_hard: "Hơi khó với hạm đội hiện tại. Nghiên cứu vũ khí hoặc đóng thêm tàu.",
   gm_sc_tip_pirate_try: "Đáng thử. Lên kế hoạch: đánh trụ sở trước hay phòng thủ trước?",
+  gm_sc_tip_pirate_land: "Kiểu tấn công mới. Thả đội viên ở hai, ba chỗ và dùng hỗ trợ pháo phá pháo đài trước.",
   gm_sc_tip_user_weak: "Yếu hơn bạn nhiều. Chiến lợi phẩm giảm một nửa.",
   gm_sc_tip_user_hard: "Mạnh hơn bạn. Có thể tìm mục tiêu khác.",
   gm_sc_tip_user_easy: "Yếu hơn bạn một chút.",

@@ -1909,6 +1909,7 @@ const ko = {
   gm_sc_tip_pirate_win: "지금 함대로 별 3개도 노려 볼 만해요!",
   gm_sc_tip_pirate_hard: "지금 함대로는 어려워요. 무기를 연구하거나 전투함을 더 만들어 봐요.",
   gm_sc_tip_pirate_try: "해볼 만해요. 본부를 먼저 노릴지, 방어 시설부터 칠지 작전을 잘 짜 봐요.",
+  gm_sc_tip_pirate_land: "새 공격 방식이에요. 대원을 두세 곳에 나눠 내리고, 함포 지원으로 포대부터 부숴 봐요.",
   gm_sc_tip_user_weak: "나보다 많이 약한 상대예요. 가져올 수 있는 자원이 절반이에요.",
   gm_sc_tip_user_hard: "나보다 강해요. 다른 곳을 찾아보는 것도 좋아요.",
   gm_sc_tip_user_easy: "나보다 약한 편이에요.",

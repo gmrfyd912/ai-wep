@@ -1896,6 +1896,7 @@ const es: Translation = {
   gm_sc_tip_pirate_win: "¡Tu flota puede ir por 3 estrellas!",
   gm_sc_tip_pirate_hard: "Muy difícil por ahora. Investiga armas o construye más buques.",
   gm_sc_tip_pirate_try: "Vale la pena. Planea: ¿sede primero o defensas primero?",
+  gm_sc_tip_pirate_land: "Nuevo modo de ataque. Baja tripulantes en dos o tres lugares y usa el apoyo de cañón para derribar primero las baterías.",
   gm_sc_tip_user_weak: "Mucho más débil que tú. El botín es la mitad.",
   gm_sc_tip_user_hard: "Más fuerte que tú. Quizá busca otro objetivo.",
   gm_sc_tip_user_easy: "Algo más débil que tú.",

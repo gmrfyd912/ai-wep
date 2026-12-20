@@ -1896,6 +1896,7 @@ const uz: Translation = {
   gm_sc_tip_pirate_win: "Flotingiz 3 yulduzga intilishi mumkin!",
   gm_sc_tip_pirate_hard: "Hozircha qiyin. Qurol tadqiq qiling yoki ko'proq kema quring.",
   gm_sc_tip_pirate_try: "Urinib ko'ring. Avval bosh bino yoki mudofaa — yaxshi reja tuzing.",
+  gm_sc_tip_pirate_land: "Yangi hujum usuli. Xodimlarni ikki-uch joyga tushiring va avval to'p yordami bilan to'plarni buzing.",
   gm_sc_tip_user_weak: "Sizdan ancha kuchsiz. O'lja yarmiga kamayadi.",
   gm_sc_tip_user_hard: "Sizdan kuchli. Boshqa nishon izlang.",
   gm_sc_tip_user_easy: "Sizdan biroz kuchsiz.",

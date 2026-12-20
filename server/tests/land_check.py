@@ -218,11 +218,13 @@ def defense_checks(c, S, uid, A):
     assert pa["land_map"] == {"w": gland.PIRATE_W + 3, "h": gland.PIRATE_H, "land": gland.PIRATE_W}
     real = [o for o in gland.pirate_land(3) if o["type"] != "mine"]
     assert [(o["type"], o["x"], o["y"]) for o in pa["stages"][2]["land_base"]] == [(o["type"], o["x"], o["y"]) for o in real]
+    assert pa["stages"][2]["counts"].get("mine") is None and pa["stages"][2]["counts"]["wall"] == sum(o["type"] == "wall" for o in real)
     assert [(o["type"], o["x"], o["y"]) for o in pa["stages"][6]["land_base"]] == [(o["type"], o["x"], o["y"]) for o in gland.fleet_land(game.season_key()) if o["type"] != "mine"]
     import game_sea
-    sc = {"kind": "pirate", "stage": 3, "buildings": [], "grid": {}}
+    sc = {"kind": "pirate", "stage": 3, "buildings": [], "grid": {}, "expect": 2, "tip": "pirate_try"}
     game_sea._land_scout(sc)
     assert len(sc["buildings"]) == len(real) and sc["grid"]["land"] == gland.PIRATE_W
+    assert sc["expect"] is None and sc["tip"] == "pirate_land"
     su = {"kind": "user", "grid": {"w": 10}, "buildings": [{"type": "wall", "level": 1, "x": 11, "y": 2, "w": 1, "h": 1},
                                                            {"type": "mine", "level": 1, "x": 2, "y": 2, "w": 1, "h": 1},
                                                            {"type": "hq", "level": 1, "x": 4, "y": 4, "w": 3, "h": 3}]}
@@ -271,8 +273,12 @@ def main():
     t0 = time.time()
     sim_checks()
     fin = api_checks()
-    for st, *res in table():
+    rows = table()
+    for st, *res in rows:
         print(f"해적 {st}단계: " + " / ".join(f"별 {a} {b}%" for a, b in res))
+    # 난이도 곡선 (5단계 숫자 맞추기, 예시): 가장 큰 군대는 어느 단계든 별을 따고, 작은 군대는 5단계부터 별 3개가 어려움
+    assert all(r[3][0] >= 1 for r in rows), rows
+    assert all(r[1][0] <= 1 for r in rows if r[0] >= 5), rows
     print("land_check OK", fin["stars"], fin["pct"], f"{time.time() - t0:.1f}s")
 
 

@@ -1896,6 +1896,7 @@ const id: Translation = {
   gm_sc_tip_pirate_win: "Armadamu bisa mengincar 3 bintang!",
   gm_sc_tip_pirate_hard: "Masih terlalu sulit. Riset senjata atau bangun kapal lagi.",
   gm_sc_tip_pirate_try: "Layak dicoba. Rencanakan: markas dulu atau pertahanan dulu?",
+  gm_sc_tip_pirate_land: "Cara serang baru. Turunkan kru di dua atau tiga tempat dan pakai bantuan meriam untuk menghancurkan meriam lawan dulu.",
   gm_sc_tip_user_weak: "Jauh lebih lemah. Rampasan jadi setengah.",
   gm_sc_tip_user_hard: "Lebih kuat darimu. Coba cari target lain.",
   gm_sc_tip_user_easy: "Sedikit lebih lemah darimu.",
