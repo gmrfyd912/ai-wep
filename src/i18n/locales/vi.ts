@@ -4128,6 +4128,7 @@ const vi: Translation = {
   ob_runDone: "Đã gửi hết các ảnh có thể gửi.",
   dq_held: "Đã lưu câu trả lời. Sẽ chấm khi có internet",
   push_photoDone: "Đã phân tích ảnh đã lưu",
+  push_signup: "Đăng ký mới (gửi quản trị hệ thống, mọi đăng ký)",
   ib_photo_done: "Ảnh thực hành đã lưu đã được phân tích xong",
   at_checkBtn: "Điểm danh",
   at_takeTitle: "Điểm danh lớp",

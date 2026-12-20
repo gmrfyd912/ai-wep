@@ -4128,6 +4128,7 @@ const fil: Translation = {
   ob_runDone: "Naipadala na ang lahat ng larawang maipapadala.",
   dq_held: "Na-save ang sagot mo. Mamarkahan ito kapag may internet",
   push_photoDone: "Nasuri na ang na-save na larawan",
+  push_signup: "Bagong sign-up (sa system admin, bawat sign-up)",
   ib_photo_done: "Nasuri na ang na-save mong larawan ng pagsasanay",
   at_checkBtn: "Mag-attendance",
   at_takeTitle: "Kumuha ng attendance",

@@ -4128,6 +4128,7 @@ const uz: Translation = {
   ob_runDone: "Yuborish mumkin bo'lgan barcha rasmlar yuborildi.",
   dq_held: "Javobingiz saqlandi. Internet ulanganda baholanadi",
   push_photoDone: "Saqlangan rasm tahlil qilindi",
+  push_signup: "Yangi ro'yxatdan o'tish (har biri tizim adminiga)",
   ib_photo_done: "Saqlangan amaliyot rasmingiz tahlil qilindi",
   at_checkBtn: "Davomatga belgilanish",
   at_takeTitle: "Davomat olish",

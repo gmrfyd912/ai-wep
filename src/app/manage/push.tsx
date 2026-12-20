@@ -51,12 +51,12 @@ export default function PushSettingsScreen() {
     }
   };
 
-  const row = (key: "live_ox" | "daily" | "launch" | "lesson_summary" | "photo_done", label: string) =>
+  const row = (key: "live_ox" | "daily" | "launch" | "lesson_summary" | "photo_done" | "signup", label: string) =>
     v ? (
       <View style={styles.row}>
         <Text style={styles.label}>{label}</Text>
         <Switch
-          value={v[key]}
+          value={v[key] ?? true}
           onValueChange={(b) => setV({ ...v, [key]: b })}
           trackColor={{ true: colors.primary, false: colors.border }}
           thumbColor={colors.card}
@@ -77,6 +77,7 @@ export default function PushSettingsScreen() {
             {row("launch", t("push_launch"))}
             {row("lesson_summary", t("push_lessonSummary"))}
             {"photo_done" in v ? row("photo_done", t("push_photoDone")) : null}
+            {"signup" in v ? row("signup", t("push_signup")) : null}
           </Card>
           <Card style={styles.card}>
             <Field label={t("push_dailyTime")} value={v.daily_time} onChangeText={(s) => setV({ ...v, daily_time: s })} maxLength={5} />
