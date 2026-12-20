@@ -275,6 +275,18 @@ export type EngineResult = {
   timing?: AnalyzeTiming;
   fingerprint?: Fingerprint;
   height?: LaserHeight;
+  /** 이면 비드 요약 (참고값, 서버 back_bead.py): 좁아진 곳 = 용입 부족 의심, 못 찾음, 레이저 이면 높이 */
+  back_check?: {
+    status: "ok" | "narrow" | "not_found";
+    width_mean_mm?: number | null;
+    width_min_mm?: number | null;
+    narrow?: { from_mm: number; to_mm: number; min_mm: number }[];
+    narrow_limit_mm?: number;
+    height_mean_mm?: number | null;
+    height_max_mm?: number | null;
+    height_min_mm?: number | null;
+    height_status?: string;
+  };
   /** 평판 필렛: 각장·목두께·오목·볼록 */
   fillet?: FilletResult;
   /** AI에 다시 물어본 기록: 마커 주변 잘라서(crop_retry) · 레이저 선 지우고(laser_retry). found = 그렇게 해서 비드를 찾음 */
