@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, Image, PixelRatio, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Animated, Easing, Image, PixelRatio, Pressable, StyleSheet, Text, useWindowDimensions, View, Platform } from "react-native";
 import Svg, { Circle, Line, Path } from "react-native-svg";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -36,6 +36,9 @@ const PAN_AT = 1700;      // 이때부터 화면이 바다에서 상대 땅으�
 const PAN_MS = 1700;
 const BUDDY = require("../../assets/buddy/m0.png");
 const FILL = 0.96;        // 처음 화면: 상대 땅 가로가 화면 가로의 이만큼 (예시)
+
+/** 지도 그림판 최대 크기(px): 안드로이드는 메모리를 덜 쓰게 줄임 (박사 2026-12-20 하얀 화면, 예시) */
+const ART_PX = Platform.OS === "android" ? 2048 : 3072;
 
 export function LandBattle({ battle: first, ctl, onDone, onClose }: {
   battle: GameBattle; ctl: LandCtl; onDone: (r: GameBattle) => void; onClose: () => void;
@@ -168,7 +171,7 @@ export function LandBattle({ battle: first, ctl, onDone, onClose }: {
   const geo = useMemo(() => battleGeom(battle.map.w, battle.map.h, areaW / areaH), [battle.map.w, battle.map.h, areaW, areaH]);
   const isoFit = areaW / geo.one.width;
   const iso = geo.size(isoFit * zoom);
-  const artCell = Math.max(isoFit, Math.min(isoFit * 2.5, Math.floor(3072 / PixelRatio.get() / Math.max(geo.one.width, geo.one.height))));
+  const artCell = Math.max(isoFit, Math.min(isoFit * 2.5, Math.floor(ART_PX / PixelRatio.get() / Math.max(geo.one.width, geo.one.height))));
   const art = geo.size(artCell);
   const P = geo.P(isoFit * zoom);
   // 처음 배율: 상대 땅(마름모)의 가로가 화면 가로를 거의 채우게, 그 가운데가 화면 가운데에 오게

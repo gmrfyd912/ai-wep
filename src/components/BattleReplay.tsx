@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { PixelRatio, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { PixelRatio, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, Platform } from "react-native";
 import Svg, { Circle, G, Line, Polygon, Rect, Text as SvgText } from "react-native-svg";
 import { useTranslation } from "react-i18next";
 
@@ -32,6 +32,9 @@ export type LiveCtl = {
   /** 끝내기 (t 없으면 끝까지) → 별·보상까지 담긴 결과 */
   end: (t?: number) => Promise<GameBattle | null>;
 };
+
+/** 땅 전체 공격 다시 보기의 지도 그림판 최대 크기(px): 안드로이드는 메모리를 덜 쓰게 줄임 (박사 2026-12-20 하얀 화면, 예시) */
+const ART_PX = Platform.OS === "android" ? 2048 : 3072;
 
 export function BattleReplay({ battle: first, onClose, onService, defense = false, live, newArt = true, atEnd = false }: {
   /** 끝난 화면(결과 창)부터 보여 줌 (땅 전체 공격을 막 끝낸 뒤) */
@@ -200,7 +203,7 @@ export function BattleReplay({ battle: first, onClose, onService, defense = fals
   const geo = useMemo(() => battleGeom(MW, MH, areaW / areaH), [MW, MH, areaW, areaH]);
   const isoFit = areaW / geo.one.width;
   const iso = geo.size(isoFit * zoom);
-  const artCell = Math.max(isoFit, Math.min(isoFit * 2.5, Math.floor(3072 / PixelRatio.get() / Math.max(geo.one.width, geo.one.height))));
+  const artCell = Math.max(isoFit, Math.min(isoFit * 2.5, Math.floor((battle.land ? ART_PX : 3072) / PixelRatio.get() / Math.max(geo.one.width, geo.one.height))));
   const art = geo.size(artCell);
   const maxZoom = newArt ? 5 : 3;
   const W = newArt ? iso.width : cell * MW, H = newArt ? iso.height : cell * MH;
