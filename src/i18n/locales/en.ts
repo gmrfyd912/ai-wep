@@ -2366,7 +2366,7 @@ const en: Translation = {
   gm_ss_myBadges: "My badges",
   gm_ss_badgeLine: "{{y}}-{{m}} · #{{rank}} · fame {{fame}}",
   gm_ss_join: "Participation",
-  gm_fl_chip: "Monthly fleet",
+  gm_fl_chip: "Stage 7 · Monthly fleet",
   gm_fl_title: "Month {{m}} pirate fleet · defenses up to level {{lv}}",
   gm_fl_info: "The next challenge after earning a star on pirate stage 6. The layout changes on the 1st of each month (flipped, mine rows, wall gap), and you get fame for each star you earn for the first time that month. You can earn it again next month.",
   gm_fl_reward: "Fame for each first star this month ★{{a}} · ★★{{b}} · ★★★{{c}}",

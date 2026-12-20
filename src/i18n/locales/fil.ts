@@ -2366,7 +2366,7 @@ const fil: Translation = {
   gm_ss_myBadges: "Mga badge ko",
   gm_ss_badgeLine: "{{y}}-{{m}} · #{{rank}} · kasikatan {{fame}}",
   gm_ss_join: "Pagsali",
-  gm_fl_chip: "Buwanang fleet",
+  gm_fl_chip: "Stage 7 · Buwanang fleet",
   gm_fl_title: "Pirata ng buwan {{m}} · depensa hanggang level {{lv}}",
   gm_fl_info: "Ang susunod na hamon pagkatapos makakuha ng bituin sa pirata stage 6. Nagbabago ang ayos tuwing ika-1 ng buwan (baliktad, hanay ng mina, puwang sa pader), at may kasikatan sa bawat unang bituin sa buwang iyon. Makukuha ulit sa susunod na buwan.",
   gm_fl_reward: "Kasikatan sa bawat unang bituin ngayong buwan ★{{a}} · ★★{{b}} · ★★★{{c}}",
