@@ -5,11 +5,11 @@ import time
 import cv2
 import numpy as np
 
-from . import laser_height, marker as mk
+from . import bead_extra, laser_height, marker as mk
 from . import edges, measure, photo_check, rectify, review_image, roboflow_client, visualize
 from .config import Config
 
-ENGINE_VERSION = "0.8.0"
+ENGINE_VERSION = "0.9.0"
 
 
 _calls = threading.local()   # 이번 분석에서 비드 인식(Roboflow)을 부른 횟수 (분석은 한 스레드에서 돈다)
@@ -217,6 +217,19 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
         defects.append((measure.measure_defect(p, pts, geom, cfg), pts))
     res["defects"] = [d for d, _ in defects if not d["in_end_zone"]]
     res["defects_end_zone"] = [d for d, _ in defects if d["in_end_zone"]]
+    if geom is not None and not pipe_od_mm and res.get("bead"):
+        # 4단계 참고값 (점수에 안 들어감): 물결 간격 · 양 끝 처리
+        extra = {}
+        try:
+            extra["ripple"] = bead_extra.ripple(img, H, k, geom)
+        except Exception as e:  # noqa: BLE001
+            print("[bead_extra] 물결 실패", type(e).__name__, str(e)[:200], flush=True)
+        try:
+            extra["ends"] = bead_extra.ends(res["bead"], res["defects_end_zone"], float(geom["length"]))
+        except Exception as e:  # noqa: BLE001
+            print("[bead_extra] 양 끝 실패", type(e).__name__, str(e)[:200], flush=True)
+        if extra:
+            res["bead_extra"] = extra
 
     # 보정 이미지: 마커 + 비드 + 결함을 감싸는 영역
     region = [marker_mm] + ([bead_mm] if bead_mm is not None else []) + [p for _, p in defects]
