@@ -268,6 +268,25 @@ def counted_types(defects, crit=None):
     return out
 
 
+def fillet_laser_parts(row, crit=None):
+    """평판 필렛인데 로보플로우가 비드를 못 찾은 기록: 레이저로 잰 치수·형상 점수만 (박사 2026-12-20 "추천대로 진행해").
+    직진도·결함·총점은 비드가 있어야 재므로 내지 않는다. 해당 없으면 None."""
+    if row.get("status") != "no_bead":
+        return None
+    res = row.get("result") if isinstance(row.get("result"), dict) else {}
+    fl = res.get("fillet") if isinstance(res.get("fillet"), dict) else {}
+    summary = fl.get("summary") if fl.get("status") == "ok" else None
+    if not isinstance(summary, dict) or summary.get("throat") is None:
+        return None
+    c = crit or criteria()
+    fc = _merge(fillet_score.DEFAULT, c.get("fillet") if isinstance(c.get("fillet"), dict) else None)
+    got = fillet_score.size_shape(summary, fc, _rule_limits())
+    if not got:
+        return None
+    size, shape = got
+    return {"kind": "fillet", "laser_only": True, "parts": {"size": size, "shape": shape}}
+
+
 def score_of_row(row, crit=None):
     """submissions 행(전체 result 포함) 또는 목록 행(width_min_mm 등 꺼낸 값)에서 점수 계산."""
     if row.get("status") != "ok":

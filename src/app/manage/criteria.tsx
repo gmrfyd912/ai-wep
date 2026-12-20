@@ -289,6 +289,17 @@ export default function CriteriaScreen() {
         <Text style={styles.hint}>{t("crit_filletRuleHint")}</Text>
       </Block>
 
+      <SectionTitle>{t("crit_fillet")}</SectionTitle>
+      <Block title={t("crit_filletSize")} hint={t("crit_filletHint")}>
+        {num("fillet.plate_mm", t("crit_filletPlate"), "mm")}
+        {num("fillet.target_throat_mm", t("crit_filletTarget"), "mm")}
+        {num("fillet.short_mm", t("crit_filletShort"), "mm")}
+        {num("fillet.over_mm", t("crit_filletOver"), "mm")}
+        {num("fillet.unequal_mm", t("crit_filletUnequal"), "mm")}
+        {num("fillet.concave_mm", t("crit_filletConcave"), "mm")}
+        <Text style={styles.hint}>{t("crit_filletRuleHint")}</Text>
+      </Block>
+
       <SectionTitle>{t("crit_report")}</SectionTitle>
       <Card>
         {num("report_daily_limit", t("crit_reportLimit"), t("crit_unitCount"))}
