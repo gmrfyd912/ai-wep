@@ -58,6 +58,7 @@ import game_raid
 import game_pvp
 import game_preset
 import game_live
+import game_land_api
 import game_contest
 import game_gift
 import web
@@ -142,6 +143,7 @@ app.include_router(game_raid.router)
 app.include_router(game_pvp.router)
 app.include_router(game_preset.router)
 app.include_router(game_live.router)
+app.include_router(game_land_api.router)
 app.include_router(game_gift.router)
 app.include_router(game_contest.router)
 app.include_router(game_season.router)
