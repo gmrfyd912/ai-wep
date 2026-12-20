@@ -9,6 +9,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
 
 import { PipeOdTable } from "@/components/PipeOdTable";
+import { CameraSetupGuide, PhotoWarn, cameraGuideSeen, markCameraGuideSeen } from "@/components/PhotoCheck";
 import { OutboxBanner } from "@/components/OutboxBanner";
 import { ShotGuide, type ShotKind } from "@/components/ShotGuide";
 import { AppButton, Body, Card, Chips, Label, Screen } from "@/components/ui";
@@ -19,6 +20,7 @@ import { assessErrorKey, evalCondition, untilTime } from "@/lib/assess";
 import { isOnline } from "@/lib/netStatus";
 import { addToOutbox } from "@/lib/outbox";
 import { getBlockMm, parseBlockMm, setBlockMm } from "@/lib/laser";
+import { checkPhoto, focal35Of, type PhotoIssue } from "@/lib/photoCheck";
 import { useSession } from "@/state/session";
 import { PROCESSES, WORK_TYPES, getLastWeld, getLastWorkType, positionsOf, setLastWeld, setLastWorkType, type WorkType } from "@/lib/weld";
 import { colors, font, radius, space } from "@/theme";
@@ -45,13 +47,6 @@ type Photo = { uri: string; width: number; height: number; focal35?: number; jpe
 function isJpeg(a: { uri: string; mimeType?: string | null }): boolean {
   if (a.mimeType) return /jpe?g/i.test(a.mimeType);
   return /\.jpe?g($|\?)/i.test(a.uri);
-}
-
-/** 사진 정보(EXIF)에서 35mm 환산 초점거리. 없으면 undefined */
-function focal35Of(exif: Record<string, unknown> | null | undefined): number | undefined {
-  if (!exif) return undefined;
-  const v = Number(exif.FocalLengthIn35mmFilm ?? exif.FocalLenIn35mmFilm ?? exif["FocalLengthIn35mmFormat"]);
-  return Number.isFinite(v) && v >= 5 && v <= 300 ? v : undefined;
 }
 
 /** 평판 필렛: 크기가 맞으면 찍은 파일을 그대로 보낸다 (다시 저장하면 레이저 선 값이 틀어졌다, 12-16 시험).
@@ -118,6 +113,11 @@ export default function UploadScreen() {
   const [backPicking, setBackPicking] = useState(false);
   // 약한 와이파이 대비: 사진을 찍은(고른) 시각, 방금 보낼 사진함에 보관했다는 안내
   const [photoAt, setPhotoAt] = useState<string>(() => new Date().toISOString());
+  // 잘못 찍힌 사진(초광각·작은 사진) 안내: 앞면·뒷면 따로. '그대로 쓰기'를 누르면 사라진다
+  const [frontIssue, setFrontIssue] = useState<PhotoIssue | null>(null);
+  const [backIssue, setBackIssue] = useState<PhotoIssue | null>(null);
+  // 카메라 설정 안내: open = 보이는지, then = '확인'을 누르면 이어서 열 카메라(앞/뒤), 없으면 보기만
+  const [camGuide, setCamGuide] = useState<{ then: "front" | "back" | null } | null>(null);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -282,6 +282,16 @@ export default function UploadScreen() {
   const odNum = Number(od.replace(",", "."));
   const odOk = work === "plate" || (Number.isFinite(odNum) && odNum >= 10 && odNum <= 2000);
 
+  /** 카메라로 찍기: 처음 한 번은 카메라 설정 안내를 먼저 보여 준다 */
+  async function takePhoto(side: "front" | "back" = "front") {
+    // 처음 한 번 카메라 설정 안내: 지금은 평판 필렛만 (맞대기는 1배·초광각 비교 시험 뒤에 넓힌다)
+    if (plateFillet && !(await cameraGuideSeen())) {
+      setCamGuide({ then: side });
+      return;
+    }
+    await choose(true, side);
+  }
+
   async function choose(fromCamera: boolean, side: "front" | "back" = "front") {
     setError(null);
     const perm = fromCamera
@@ -291,17 +301,21 @@ export default function UploadScreen() {
       setError(t("upload_permissionDenied"));
       return;
     }
-    // 평판 필렛은 사진 정보(렌즈)를 같이 읽는다: 초광각으로 찍혔는지 알아보고 카메라 값을 맞춘다
-    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 1, exif: plateFillet && side === "front" };
+    // 사진 정보(렌즈)를 같이 읽는다: 초광각으로 찍혔는지 알아보고(모든 사진), 평판 필렛은 카메라 값도 맞춘다
+    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 1, exif: true };
     const r = fromCamera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
     if (r.canceled || !r.assets?.[0]) return;
     const a = r.assets[0];
-    const p: Photo = { uri: a.uri, width: a.width, height: a.height, focal35: plateFillet ? focal35Of(a.exif as Record<string, unknown> | null) : undefined, jpeg: isJpeg(a) };
+    const p: Photo = { uri: a.uri, width: a.width, height: a.height, focal35: focal35Of(a.exif as Record<string, unknown> | null), jpeg: isJpeg(a) };
+    const issue = checkPhoto(p, plateFillet);
+    if (issue) console.warn("[upload] 잘못 찍힌 사진:", side, JSON.stringify(issue), "focal35", p.focal35);
     if (side === "back") {
+      setBackIssue(issue);
       setBackPhoto(p);
       setBackFromCam(fromCamera);
       setBackPicking(false);
     } else {
+      setFrontIssue(issue);
       setPhoto(p);
       setFromCam(fromCamera);
       setPhotoAt(new Date().toISOString());
@@ -314,6 +328,8 @@ export default function UploadScreen() {
   function clearForm() {
     setPhoto(null);
     setBackPhoto(null);
+    setFrontIssue(null);
+    setBackIssue(null);
     setBackPicking(false);
     if (ev) {
       setEvalId(null);
@@ -533,6 +549,23 @@ export default function UploadScreen() {
           <Spot id="upload.shot">
             <ShotGuide current={shot} onPick={pickShot} tipKey={plateFillet ? "shot_filletPlateTip" : undefined} warnKeys={plateFillet ? FILLET_WARN_KEYS : undefined} />
           </Spot>
+          {plateFillet ? (
+            <Pressable onPress={() => setCamGuide({ then: null })} style={styles.camHelp} accessibilityRole="button" hitSlop={6}>
+              <Ionicons name="settings-outline" size={18} color={colors.primary} />
+              <Text style={styles.camHelpText}>{t("camset_link")}</Text>
+            </Pressable>
+          ) : null}
+          <CameraSetupGuide
+            visible={!!camGuide}
+            okLabelKey={camGuide?.then ? "camset_okOpen" : "camset_ok"}
+            onClose={() => (setCamGuide(null), void markCameraGuideSeen())}
+            onOk={() => {
+              const then = camGuide?.then ?? null;
+              setCamGuide(null);
+              void markCameraGuideSeen();
+              if (then) setTimeout(() => void choose(true, then), 250);
+            }}
+          />
           {laser ? (
             <View style={styles.backBox}>
               <View style={styles.stepHead}>
@@ -595,7 +628,7 @@ export default function UploadScreen() {
                 <Text style={styles.pairLabel}>{t("side_back")}</Text>
                 {!busy ? (
                   <Pressable
-                    onPress={() => setBackPhoto(null)}
+                    onPress={() => (setBackPhoto(null), setBackIssue(null))}
                     style={styles.pairRemove}
                     accessibilityRole="button"
                     accessibilityLabel={t("upload_backRemove")}
@@ -610,10 +643,28 @@ export default function UploadScreen() {
             <Image source={{ uri: photo.uri }} style={styles.preview} contentFit="contain" />
           ) : null}
 
+          {photo && frontIssue ? (
+            <PhotoWarn
+              issue={frontIssue}
+              disabled={busy}
+              onRetake={() => takePhoto("front")}
+              onKeep={() => setFrontIssue(null)}
+              onHelp={() => setCamGuide({ then: null })}
+            />
+          ) : null}
+          {back && backIssue ? (
+            <PhotoWarn
+              issue={backIssue}
+              disabled={busy}
+              onRetake={() => takePhoto("back")}
+              onKeep={() => setBackIssue(null)}
+              onHelp={() => setCamGuide({ then: null })}
+            />
+          ) : null}
           {photo && back ? <Text style={styles.hint}>{t("upload_frontChange")}</Text> : null}
           <Spot id="upload.photo" style={{ flexDirection: "row", gap: space.sm }}>
             <View style={{ flex: 1 }}>
-              <AppButton label={t("upload_takePhoto")} icon="camera-outline" variant="secondary" disabled={busy} onPress={() => choose(true)} />
+              <AppButton label={t("upload_takePhoto")} icon="camera-outline" variant="secondary" disabled={busy} onPress={() => takePhoto()} />
             </View>
             {!ev ? (
               <View style={{ flex: 1 }}>
@@ -630,7 +681,7 @@ export default function UploadScreen() {
                 <Text style={styles.hint}>{t("upload_backHint")}</Text>
                 <View style={{ flexDirection: "row", gap: space.sm }}>
                   <View style={{ flex: 1 }}>
-                    <AppButton label={t("upload_takePhoto")} icon="camera-outline" variant="secondary" disabled={busy} onPress={() => choose(true, "back")} />
+                    <AppButton label={t("upload_takePhoto")} icon="camera-outline" variant="secondary" disabled={busy} onPress={() => takePhoto("back")} />
                   </View>
                   {!ev ? (
                     <View style={{ flex: 1 }}>
@@ -869,6 +920,8 @@ const styles = StyleSheet.create({
   backBox: { gap: space.sm, backgroundColor: colors.cardAlt, borderRadius: radius.md, padding: space.md },
   footer: { padding: space.md, paddingBottom: space.md + 18, backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.border },
   hint: { color: colors.muted, fontSize: 13, lineHeight: 18 },
+  camHelp: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", paddingVertical: 2 },
+  camHelpText: { color: colors.primary, fontSize: 14, fontWeight: "700", textDecorationLine: "underline" },
   workRow: { flexDirection: "row", gap: space.sm },
   workBtn: {
     flex: 1,
