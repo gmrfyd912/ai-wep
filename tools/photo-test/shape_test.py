@@ -89,8 +89,9 @@ def main():
         row = {"사진": name, "결과": (res or {}).get("status"), "높이": h.get("status"), "줄": len(lines),
                "단차_mm": sh.get("misalign_mm"), "단차_줄차이_mm": sh.get("misalign_spread_mm"),
                "줄별_단차": ";".join(f"{m:+.2f}" for m in mis),
-               "각변형_deg": sh.get("distortion_deg"), "왼쪽판_deg": (h.get("warp_deg") or {}).get("left"),
-               "오른쪽판_deg": (h.get("warp_deg") or {}).get("right"),
+               "각변형_deg": sh.get("distortion_deg"), "왼쪽판_deg": (sh.get("plate_deg") or {}).get("left"),
+               "오른쪽판_deg": (sh.get("plate_deg") or {}).get("right"),
+               "좁은_왼쪽_deg": (h.get("warp_deg") or {}).get("left"), "좁은_오른쪽_deg": (h.get("warp_deg") or {}).get("right"),
                "토우_왼쪽": (sh.get("toe_deg") or {}).get("left"), "토우_오른쪽": (sh.get("toe_deg") or {}).get("right"),
                "토우_가장나쁜": (sh.get("toe_deg") or {}).get("worst"),
                "게이지_단차": _f(r.get("misalign_mm")), "게이지_각변형": _f(r.get("distortion_deg"))}

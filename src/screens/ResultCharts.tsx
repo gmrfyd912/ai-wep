@@ -250,6 +250,7 @@ export function ResultCharts({ result, checkUrl, score }: { result: EngineResult
       const pts = lines.map((l) => [l.pos_mm, l.h_mm] as [number, number]);
       const lim = limits ? lines.map((l, i) => [l.pos_mm, limits[i]] as [number, number]) : [];
       const warp = height.warp_deg;
+      const shape = height.shape;   // 2단계 형상 (참고값, 점수에 안 들어감)
       body = (
         <>
           <Stats
@@ -291,6 +292,21 @@ export function ResultCharts({ result, checkUrl, score }: { result: EngineResult
             <Text style={styles.note}>{t("laser_warp", { l: f1(warp.left == null ? null : Math.abs(warp.left)), r: f1(warp.right == null ? null : Math.abs(warp.right)) })}</Text>
           ) : null}
           <Text style={styles.note}>{t("laser_blockUsed", { mm: height.block_mm })}</Text>
+          {shape && (shape.misalign_mm != null || shape.distortion_deg != null || shape.toe_deg) ? (
+            <View style={styles.shapeBox}>
+              <Text style={styles.shapeTitle}>{t("shape_title")}</Text>
+              {shape.misalign_mm != null ? <Text style={styles.shapeRow}>{t("shape_misalign", { mm: f1(shape.misalign_mm) })}</Text> : null}
+              {shape.distortion_deg != null ? (
+                <Text style={styles.shapeRow}>
+                  {t("shape_distortion", { deg: f1(Math.abs(shape.distortion_deg)), w: shape.plate_w_mm ?? 150, lift: f1(shape.lift_mm) })}
+                </Text>
+              ) : null}
+              {shape.toe_deg && (shape.toe_deg.left != null || shape.toe_deg.right != null) ? (
+                <Text style={styles.shapeRow}>{t("shape_toe", { l: f1(shape.toe_deg.left), r: f1(shape.toe_deg.right) })}</Text>
+              ) : null}
+              <Text style={styles.note}>{t("shape_note", { n: shape.lines })}</Text>
+            </View>
+          ) : null}
         </>
       );
     }
@@ -506,6 +522,9 @@ const styles = StyleSheet.create({
   zoomHint: { color: colors.faint, fontSize: 13, textAlign: "center", marginTop: 4 },
   empty: { color: colors.muted, fontSize: 14, lineHeight: 20, paddingVertical: space.lg, textAlign: "center" },
   note: { color: colors.faint, fontSize: 13 },
+  shapeBox: { gap: 4, marginTop: space.sm, padding: space.sm, borderRadius: 8, borderWidth: 1, borderColor: colors.border },
+  shapeTitle: { color: colors.text, fontSize: 14, fontWeight: "600" },
+  shapeRow: { color: colors.text, fontSize: 14, lineHeight: 20 },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 4 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 4 },
   swatch: { width: 10, height: 10, borderRadius: 5, borderWidth: 1, borderColor: "#555" },

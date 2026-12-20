@@ -273,7 +273,9 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
         cover = float(np.isfinite(ys[inb]).mean()) if inb.any() else 0.0
         base = yL + (yR - yL) * (x - xL) / max(xR - xL, 1e-6)
         line = {"y": float((yL + yR) / 2), "xL": xL, "xR": xR, "cover": cover, "pl": pl, "pr": pr, "ys": ys,
-                "base": base, "inb": inb}
+                "base": base, "inb": inb,
+                # 각변형용: 판 기울기를 토우에서 더 멀리(5~60mm, 예시)까지 보고 맞춘 직선 (짧은 구간은 흔들림이 큼)
+                "plw": _fit(tl, xL - WARP_FAR, xL - WARP_NEAR), "prw": _fit(tr, xR + WARP_NEAR, xR + WARP_FAR)}
         # 이 줄에 걸린 쇳조각: 조각 양 끝 바로 바깥에 판 위 선이 있고, 양쪽이 같은 높이로 '계단'처럼 떨어져야 한다
         for a, b, yb in segs:
             near = (xL - 100 < b < xL) or (xR < a < xR + 100)
@@ -341,7 +343,7 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
     kk = float(np.median(ks))
     out["k"] = round(kk, 3)
 
-    res_lines, warp_l, warp_r = [], [], []
+    res_lines, warp_l, warp_r, wide_l, wide_r = [], [], [], [], []
     st = np.asarray(geom["stations"])
     x = np.arange(w) / S
     for L in lines:
@@ -374,6 +376,9 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
         # 판 기울기 (바깥쪽으로 올라가면 +): 높이 기울기 = 선 기울기 × sign / k
         warp_l.append(np.degrees(np.arctan(sign * L["pl"][0] / kk)))
         warp_r.append(np.degrees(np.arctan(-sign * L["pr"][0] / kk)))
+        if L.get("plw") is not None and L.get("prw") is not None:
+            wide_l.append(np.degrees(np.arctan(sign * L["plw"][0] / kk)))
+            wide_r.append(np.degrees(np.arctan(-sign * L["prw"][0] / kk)))
     if not res_lines:
         return {**out, "status": "unclear"}
     res_lines.sort(key=lambda r: r["pos_mm"])
@@ -384,7 +389,7 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
         "mean_mm": round(float(hs.mean()), 2), "max_mm": round(float(hs.max()), 2), "min_mm": round(float(hs.min()), 2),
         "gauge_mean_mm": round(float(np.mean([r["gauge_mm"] for r in res_lines])), 2),
         "warp_deg": {"left": round(float(np.median(warp_l)), 1), "right": round(float(np.median(warp_r)), 1)},
-        "shape": _shape(res_lines, warp_l, warp_r),
+        "shape": _shape(res_lines, wide_l or warp_l, wide_r or warp_r, bool(wide_l)),
         # 점수 계산용 요약 (목록 화면에서도 꺼내 쓰기 좋게 작게): [높이, 그 자리 폭] 목록
         "summary": {"hw": [[r["h_mm"], r["width_mm"]] for r in res_lines]},
     })
@@ -393,7 +398,8 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
 
 TOE_WIN = 1.5    # 토우 각도를 보는 범위: 토우에서 비드 안쪽으로 (mm)
 TOE_STEP = 0.4   # 턱 높이를 보는 범위: 토우에서 이만큼 안쪽까지 (mm)
-PLATE_W_MM = 150.0   # 각변형을 '판 끝이 들린 높이'로 바꿀 때 쓰는 판 폭 (예시)
+PLATE_W_MM = 150.0
+WARP_NEAR, WARP_FAR = 5.0, 60.0   # 각변형용 판 직선을 맞추는 범위: 토우 바깥 (mm, 예시)   # 각변형을 '판 끝이 들린 높이'로 바꿀 때 쓰는 판 폭 (예시)
 
 
 def _toe(x, z, x0, d, zfull=None):
@@ -419,7 +425,7 @@ def _toe(x, z, x0, d, zfull=None):
     return {"deg": round(deg, 1), "step_mm": None if step is None else round(step, 2), "n": int(m.sum())}
 
 
-def _shape(res_lines, warp_l, warp_r):
+def _shape(res_lines, warp_l, warp_r, wide=False):
     """2단계 형상 값 요약 (참고값, 2026-12-20 박사 "2단계 만들어"). 줄마다 값의 가운데값.
     - misalign_mm: 부재 단차 크기 (부호 없이), misalign_side: 높은 쪽 판
     - distortion_deg: 각변형 = 왼쪽 판 기울기 + 오른쪽 판 기울기 (V자로 들리면 +), lift_mm: 판 폭(예시) 끝이 들린 높이
@@ -432,7 +438,8 @@ def _shape(res_lines, warp_l, warp_r):
                     "misalign_spread_mm": round(float(np.max(mis) - np.min(mis)), 2)})
     if warp_l and warp_r:
         dist = float(np.median(warp_l)) + float(np.median(warp_r))
-        out.update({"distortion_deg": round(dist, 1),
+        out.update({"distortion_deg": round(dist, 1), "distortion_wide": wide,
+                    "plate_deg": {"left": round(float(np.median(warp_l)), 1), "right": round(float(np.median(warp_r)), 1)},
                     "lift_mm": round(float(PLATE_W_MM * np.tan(np.radians(abs(dist)))), 1), "plate_w_mm": PLATE_W_MM})
     toe = {}
     for side in ("left", "right"):

@@ -210,6 +210,16 @@ export type LaserHeight = {
   gauge_mean_mm?: number;
   /** 판이 휜 각도 (°) */
   warp_deg?: { left: number | null; right: number | null };
+  /** 2단계 형상 (참고값, 엔진 0.8.0~): 부재 단차·각변형·토우 각도 */
+  shape?: {
+    lines: number;
+    misalign_mm?: number;
+    misalign_spread_mm?: number;
+    distortion_deg?: number;
+    lift_mm?: number;
+    plate_w_mm?: number;
+    toe_deg?: { left?: number; right?: number; left_worst?: number; right_worst?: number; worst?: number };
+  };
 };
 
 /** 평판 필렛 레이저 단면 (서버 engine/fillet.py). 기준값은 모두 예시 */
