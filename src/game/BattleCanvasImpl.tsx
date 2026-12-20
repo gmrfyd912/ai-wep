@@ -260,6 +260,8 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
   const pvp = battle.kind === "raid";
   const landMode = !!battle.land;
   const lite = getLite();   // 관리자용 가볍게 보기 (원인 찾기용)
+  // 공격 효과 깜빡임: 지도 전체에 계산 하나 (박사 2026-12-20 land14)
+  const blink = useDerivedValue(() => 0.45 + 0.55 * Math.abs(Math.sin(clock.value / 90)));
   const P = useMemo(() => battleGeom(MW, MH, width / height).P(W), [MW, MH, W, width, height]);
   const n = battle.frames.length;
   const cur = Math.min(i, n - 1);
@@ -356,7 +358,7 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
           el: <CrewActor key={`${guard ? "d" : "c"}${k}`} images={images} kind={kind} W={W} scale={big ? 1.05 : 1.25}
             from={P(b[0] + dx, b[1] + dy)} to={P(x + dx, y + dy)} t0={t0} dur={tickMs} clock={clock}
             hit={(guard ? hitD : hitC).get(k) ?? null} heal={heal} down={down} guard={guard} fx={fxOn(guard, k, down)}
-            hop={!guard && cheer > 0 && !down ? W * 0.28 : 0} phase={k * 0.9 + (guard ? 5 : 0)} />,
+            hop={!guard && cheer > 0 && !down ? W * 0.28 : 0} phase={k * 0.9 + (guard ? 5 : 0)} blink={blink} />,
         });
         return;
       }
