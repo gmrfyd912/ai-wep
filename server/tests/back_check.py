@@ -52,7 +52,27 @@ def check_rules():
     assert rules.judgment_for(row, "back", rs) is None
 
 
+def check_summary():
+    """이면 요약: 좁아진 곳(예시 2mm 미만 또는 가운데의 절반 미만, 3mm 이상 이어짐), 못 찾음, 레이저 높이."""
+    import back_bead
+    prof = [[float(p), 4.0] for p in range(0, 101)]
+    for p in range(40, 46):
+        prof[p][1] = 1.2          # 40~45mm 좁음 (6mm)
+    prof[70][1] = 1.0             # 한 점만 좁음 → 표시 안 함
+    bres = {"bead": {"length_mm": 100, "width": {"mean_mm": 3.9, "min_mm": 1.0, "profile": prof}},
+            "height": {"status": "ok", "mean_mm": 1.2, "max_mm": 1.6, "min_mm": 0.9}}
+    s = back_bead.summarize("ok", bres)
+    assert s["status"] == "narrow" and s["narrow"] == [{"from_mm": 40.0, "to_mm": 45.0, "min_mm": 1.2}], s
+    assert s["narrow_limit_mm"] == 2.0 and s["height_max_mm"] == 1.6
+    assert back_bead.summarize("no_bead", {}) == {"status": "not_found"}
+    assert back_bead.summarize("marker_not_found", {}) is None
+    for p in range(40, 46):
+        prof[p][1] = 4.0
+    assert back_bead.summarize("ok", bres)["status"] == "ok"
+
+
 def main():
+    check_summary()
     check_rules()
     front, fpts = photo(8.0, 2)
     back, bpts = photo(4.0, 3)
@@ -117,6 +137,20 @@ def main():
     assert len(lst) == 1 and lst[0]["has_back"] is True
     d = c.get(f"/submissions/{js['id']}", headers=H).json()
     assert d["back"]["status"] == "ok"
+    # 3단계 이면 요약 (참고값): 고른 4mm 이면 → 좁은 곳 없음, 레이저 없으면 높이 없음
+    bc = d["back"]["result"]["back_check"]
+    assert bc["status"] == "ok" and not bc["narrow"] and abs(bc["width_mean_mm"] - 4.0) < 0.5 and "height_mean_mm" not in bc, bc
+
+    # 이면 레이저 높이는 이면 점수에 넣지 않는다 (높이 점수를 켜도)
+    import scoring
+    real_crit = scoring.criteria
+    scoring.criteria = lambda: scoring._merge(scoring.DEFAULT_CRITERIA, {"height": {"enabled": True}})
+    row2 = {**row, "result": {**row["result"], "back": {**row["result"]["back"], "result": {
+        **row["result"]["back"]["result"], "height": {"status": "ok", "mean_mm": 9.0, "summary": {"hw": [[9.0, 4.0]]}}}}}}
+    bd = server._back_detail(row2, None)
+    assert bd["score"]["parts"]["height"]["measured"] is False, bd["score"]["parts"]["height"]
+    assert bd["result"]["height"]["mean_mm"] == 9.0   # 화면에는 이면 높이를 보여 준다
+    scoring.criteria = real_crit
 
     # 이면 없이 올리면 지금과 같다
     r = c.post("/analyze", headers=H, data={"position": "1G"}, files={"photo": ("a.jpg", front, "image/jpeg")}).json()

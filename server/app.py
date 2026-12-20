@@ -84,6 +84,7 @@ import privacy
 import attendance
 import safety
 import notice
+import back_bead
 import feedback
 import cert
 import portfolio
@@ -542,8 +543,17 @@ async def analyze(
     # 이면 분석 (올렸을 때만). 결과는 정면 기록의 result.back 안에 함께 둔다 (따로 기록을 만들지 않음)
     if back_img is not None:
         stage("back")
-        bres, bvis, bcheck, _, bmem = await _side(back_img, od, lambda name: None, False, None, user["id"], sid, "back")
+        # 3단계 (박사 2026-12-20): 이면에도 레이저를 비췄으면 이면 높이를 잰다 (정면과 같은 기준 쇳조각 설정)
+        bres, bvis, bcheck, _, bmem = await _side(back_img, od, lambda name: None, False, laser, user["id"], sid, "back")
         saved.append(("back", bmem, bres))
+        if isinstance(bres.get("height"), dict):
+            bres["height"].pop("shape", None)   # 단차·각변형·토우는 정면 값만 (이면에서는 뜻이 다름)
+        try:
+            bsum = back_bead.summarize(_status_of(bres), bres)
+            if bsum:
+                bres["back_check"] = bsum   # 이면 비드 요약 (참고값, 점수에 안 들어감)
+        except Exception as e:  # noqa: BLE001
+            print("[analyze] 이면 요약 실패", str(e)[:150], flush=True)
         back = {"status": _status_of(bres), "photo_path": back_photo_path, "check_path": bcheck}
         if bvis is not None:
             back["check_path"] = f"{user['id']}/{sid}_back_check.jpg"
@@ -701,7 +711,8 @@ def _back_detail(row, user):
         "width_mean_mm": (bead.get("width") or {}).get("mean_mm"),
         "straight_max_dev_mm": (bead.get("straightness") or {}).get("max_dev_mm"),
         "defect_count": len(bres.get("defects") or []),
-        "score": scoring.score_of_row({"status": status, "result": bres}),
+        # 이면 높이(레이저)는 정면 덧살 기준과 달라 점수에 넣지 않는다 (참고값)
+        "score": scoring.score_of_row({"status": status, "result": {k: v for k, v in bres.items() if k != "height"}}),
     }
     cj = rules.judgment_for(row, "back") if status == "ok" else None
     if cj:
