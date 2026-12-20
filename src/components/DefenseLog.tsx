@@ -67,7 +67,7 @@ export function DefenseLog({
             <View key={r.id} style={[styles.card, !r.seen && { borderColor: "#FFD166" }]}>
               <View style={styles.rowBetween}>
                 <Text style={styles.textB} numberOfLines={1}>
-                  {t("gm_df_row", { name: r.by, lane: r.lane ? t(`gm_bt_lane_${r.lane}`) : "" })}
+                  {r.lane ? t("gm_df_row", { name: r.by, lane: t(`gm_bt_lane_${r.lane}`) }) : r.by}
                 </Text>
                 <Text style={styles.small}>{when(r.at)}</Text>
               </View>

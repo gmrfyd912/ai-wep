@@ -225,7 +225,9 @@ export function BattleReplay({ battle: first, onClose, onService, defense = fals
             : battle.stage === 7 ? t("gm_fl_battleTitle") : t("gm_bt_title", { n: battle.stage })}
         </Text>
         <Text style={styles.small}>
-          {battle.live
+          {battle.land
+            ? t("gm_ld_sub", { n: (battle.drops ?? []).filter((d) => d.kind !== "gun").length, g: (battle.drops ?? []).filter((d) => d.kind === "gun").length })
+            : battle.live
             ? t("gm_lv_sentN", { n: battle.ships.filter((s) => s.sent).length, total: battle.ships.length })
             : `${t(`gm_bt_lane_${battle.lane}`)} · ${battle.raid ? t("gm_pl_pierAt", { n: (battle.landing ?? 0) + 1 }) : t(battle.target === "hq" ? "gm_bt_tgtHq" : "gm_bt_tgtDef")}`}
         </Text>
@@ -268,7 +270,22 @@ export function BattleReplay({ battle: first, onClose, onService, defense = fals
           transform: [{ translateX: (W - art.width) / 2 }, { translateY: (H - art.height) / 2 }, { scale: W / art.width }] }}>
           <BattleCanvas width={art.width} height={art.height} W={artCell} battle={battle} i={i} cheer={cheer} tickMs={(battle.tick_sec * 1000) / (liveOn ? 1 : speed)} />
         </View>
-      ) : (
+      ) : null}
+      {newArt && battle.land ? (
+        // 땅 전체 공격 다시 보기: 대원·함포 지원을 내린 자리 (그때가 지나면 표시)
+        <Svg pointerEvents="none" width={W} height={H} style={{ position: "absolute", left: 0, top: 0 }}>
+          {(battle.drops ?? []).filter((d) => d.t <= i).map((d, k) => {
+            const p = geo.P(isoFit * zoom)(d.x, d.y), r = Math.max(4, isoFit * zoom * 0.16);
+            return d.kind === "gun"
+              ? <Circle key={k} cx={p[0]} cy={p[1]} r={r * 1.4} fill="none" stroke="#FFD166" strokeWidth={2} opacity={0.85} />
+              : <G key={k} opacity={0.8}>
+                  <Line x1={p[0]} y1={p[1]} x2={p[0]} y2={p[1] - r * 3} stroke="#FFFFFF" strokeWidth={1.5} />
+                  <Polygon points={`${p[0]},${p[1] - r * 3} ${p[0] + r * 1.8},${p[1] - r * 2.4} ${p[0]},${p[1] - r * 1.8}`} fill={CREW_COLOR[d.kind as keyof typeof CREW_COLOR] ?? "#FFD166"} stroke="#0B2033" strokeWidth={1} />
+                </G>;
+          })}
+        </Svg>
+      ) : null}
+      {newArt ? null : (
       <Svg width={W} height={H}>
         <Rect x={0} y={0} width={land * cell} height={H} fill="#C9B98F" />
         <Rect x={land * cell} y={0} width={(MW - land) * cell} height={H} fill="#1F6FA8" />

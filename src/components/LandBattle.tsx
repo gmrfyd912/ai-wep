@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, PixelRatio, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Animated, Easing, Image, PixelRatio, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Svg, { Circle, Line, Path } from "react-native-svg";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -34,6 +34,7 @@ const INTRO_MS = 4200;    // 접안 장면 전체 (예시)
 const SAIL_MS = 2800;     // 배가 먼바다에서 부두까지 (예시)
 const PAN_AT = 1700;      // 이때부터 화면이 바다에서 상대 땅으로 옮겨 감 (예시)
 const PAN_MS = 1700;
+const BUDDY = require("../../assets/buddy/m0.png");
 const FILL = 0.96;        // 처음 화면: 상대 땅 가로가 화면 가로의 이만큼 (예시)
 
 export function LandBattle({ battle: first, ctl, onDone, onClose }: {
@@ -198,6 +199,48 @@ export function LandBattle({ battle: first, ctl, onDone, onClose }: {
   const clock = prep ? t("gm_ld_prep", { s: sec }) : t("gm_ld_left", { m: Math.floor(sec / 60), s: String(sec % 60).padStart(2, "0") });
   const showNo = no && Date.now() - no.at < 900;
 
+  // 웰디 실황 (계획안 가안, 규칙으로만): 장면이 넘어갈 때 그 칸에서 일어난 일 하나를 짧게
+  const said = useRef(new Set<string>());
+  const seenAt = useRef(-1);
+  const [say, setSay] = useState<{ text: string; at: number } | null>(null);
+  useEffect(() => {
+    if (intro || i <= seenAt.current) return;
+    const from = seenAt.current < 0 ? i : seenAt.current + 1;
+    seenAt.current = i;
+    let key = "";
+    let text = "";
+    const pick = (k: string, s: string) => { if (!said.current.has(k)) { key = k; text = s; } };
+    for (let j = from; j <= i; j++) {
+      const f = battle.frames[j], p = battle.frames[j - 1];
+      if (!f) continue;
+      if (f.c?.length && !p?.c?.length) pick("first", t("gm_ld_say_first"));
+      const hq = battle.base[0];
+      if (hq && p && (p.b[0] ?? 0) > hq.max / 2 && (f.b[0] ?? 0) <= hq.max / 2 && (f.b[0] ?? 0) > 0) pick("hqHalf", t("gm_ld_say_hqHalf"));
+      for (const e of battle.events) {
+        if (e.t !== j) continue;
+        if (e.boom !== undefined) pick(`m${e.boom}`, t("gm_ld_say_trap"));
+        if (e.down === undefined) continue;
+        const o = battle.base[e.down];
+        if (!o) continue;
+        if (e.down === 0) pick("hq", t("gm_ld_say_hq"));
+        else if (["battery", "missile", "asw", "radar"].includes(o.type)) pick(`d${e.down}`, t("gm_ld_say_def"));
+      }
+    }
+    const pct = liveScore(battle, fr.b).pct;
+    if (pct >= 50) pick("half", t("gm_ld_say_half"));
+    if (!prep && sec <= 20 && sec > 0) pick("t20", t("gm_ld_say_20"));
+    if (key) {
+      said.current.add(key);
+      setSay({ text, at: Date.now() });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [i, intro]);
+  useEffect(() => {
+    if (!say) return;
+    const id = setTimeout(() => setSay(null), 2600);
+    return () => clearTimeout(id);
+  }, [say]);
+
   const res = raw.loot ?? raw.reward;
   return (
     <View style={[StyleSheet.absoluteFill, styles.bg]}>
@@ -251,6 +294,12 @@ export function LandBattle({ battle: first, ctl, onDone, onClose }: {
         <Text style={styles.clock}>{clock}</Text>
         <View style={[styles.box, { alignItems: "flex-end" }]}><Text style={styles.boxText}>{t("gm_ld_pct", { pct: score.pct, stars: score.stars })}</Text></View>
       </View>
+      {say ? (
+        <View pointerEvents="none" style={[styles.say, { top: 58 + insets.top, left: 10 + insets.left }]}>
+          <Image source={BUDDY} style={styles.sayBuddy} resizeMode="contain" />
+          <Text style={styles.sayText} numberOfLines={2}>{say.text}</Text>
+        </View>
+      ) : null}
       <Text pointerEvents="none" style={[styles.hint, { bottom: 70 + insets.bottom }, msg ? { color: "#FF8A80" } : null]} numberOfLines={1}>
         {msg || (card === "gun" ? t("gm_ld_gunHint") : t("gm_ld_hint"))}
       </Text>
@@ -322,6 +371,10 @@ const styles = fixedStyles({
   cardN: { color: "#40525A", fontSize: 12, fontWeight: "700" },
   dot: { width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, borderColor: "#0B2033" },
   close: { width: 30, height: 30, borderRadius: 15, backgroundColor: "#FFFFFF22", alignItems: "center", justifyContent: "center" },
+  say: { position: "absolute", flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#FFFFFFEE", borderRadius: 14,
+    paddingLeft: 4, paddingRight: 12, paddingVertical: 4, maxWidth: 320 },
+  sayBuddy: { width: 34, height: 34 },
+  sayText: { color: "#12304D", fontSize: 13, fontWeight: "800", flexShrink: 1 },
   banner: { position: "absolute", top: 18, left: 0, right: 0, alignItems: "center" },
   bannerText: { color: "#fff", fontSize: 22, fontWeight: "900", textShadowColor: "#000000CC", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 },
     backgroundColor: "#0B203366", paddingHorizontal: 18, paddingVertical: 6, borderRadius: 12, overflow: "hidden" },
