@@ -1,9 +1,10 @@
-import { Circle, Group, Image, Oval, Path, usePathValue, type SkImage } from "@shopify/react-native-skia";
+import { Circle, Group, Image, Line, Oval, Path, Rect, type SkImage } from "@shopify/react-native-skia";
 import { useDerivedValue, type SharedValue } from "react-native-reanimated";
 
 import type { CrewKind } from "@/lib/api";
 
 import META from "./yardArt.json";
+import { getLite } from "./landLite";
 
 /**
  * 전투 지도 위 대원 한 명 (박사 2026-12-20 "내린 병력·장비의 움직임과 공격 모션이 없어").
@@ -14,7 +15,10 @@ import META from "./yardArt.json";
  * - 쓰러지면 옆으로 넘어져 흐려짐.
  *
  * 가볍게 (박사 2026-12-20 "병력을 내리는데 하얀색 화면이 되면서 렉"): 대원 하나에 움직임 계산 2개(자리·기울기)만 두고,
- * 불꽃·먼지·바퀴살 같은 효과는 fx 가 켜진 대원(한 화면에 FX_MAX 명까지)만, 그것도 효과마다 계산 1개로 묶어 그림.
+ * 불꽃·먼지·바퀴살 같은 효과는 fx 가 켜진 대원(한 화면에 FX_MAX 명까지)만 그림.
+ *
+ * 앱 꺼짐 (박사 2026-12-20, 대원 효과를 끄면 정상): 효과를 움직이는 그림 판(usePathValue)으로 그리던 것을
+ * 동그라미·타원·네모·선 같은 단순한 모양 + 숫자만 바뀌는 움직임 계산으로 바꿈 (걷기·기울기와 같은 방식).
  */
 type Pt = [number, number];
 type SpriteMeta = { w: number; h: number; pw: number; ph: number; ax: number; ay: number };
@@ -55,10 +59,12 @@ export type CrewActorProps = {
   phase: number;
   /** 불꽃·먼지·바퀴살 효과를 그릴지 (한 화면에 FX_MAX 명까지) */
   fx: boolean;
+  /** 지도 전체가 함께 쓰는 공격 효과 깜빡임 (0..1) */
+  blink?: SharedValue<number>;
 };
 
 export function CrewActor(p: CrewActorProps) {
-  const { images, kind, W, scale, from, to, t0, dur, clock, hit, heal, down, guard, hop, phase, fx } = p;
+  const { images, kind, W, scale, from, to, t0, dur, clock, hit, heal, down, guard, hop, phase, fx, blink } = p;
   const m = SPRITES[`crew_${kind}`], img = images[`crew_${kind}`];
   const veh = !!VEHICLE[kind];
   const fx0 = from[0], fy0 = from[1], tx = to[0], ty = to[1];
@@ -107,6 +113,7 @@ export function CrewActor(p: CrewActorProps) {
   }, [down, flip, moving, veh, atk, kind, faceRight, ph]);
 
   if (!m || !img) return null;
+  const lite = getLite();   // 관리자 원인 찾기: 효과별 끄기
   const k = (W / CELL) * scale;
   const cx = m.ax + ((m.w - m.h) * CELL) / 4, cy = m.ay + ((m.w + m.h) * CELL) / 8;
   const wheels = veh && !down ? (WHEELS[kind] ?? []).map(([wx, wy, wr]) => [(wx - cx) * k, (wy - cy) * k, Math.max(1.2, wr * k)] as [number, number, number]) : [];
@@ -114,17 +121,17 @@ export function CrewActor(p: CrewActorProps) {
     <Group transform={pos}>
       {guard ? <Oval x={-W * 0.3} y={-W * 0.13} width={W * 0.6} height={W * 0.3} color="#FF5252" style="stroke" strokeWidth={Math.max(1.5, W * 0.05)} opacity={down ? 0.35 : 1} />
         : <Oval x={-W * 0.26} y={-W * 0.11} width={W * 0.52} height={W * 0.26} color="#00000030" />}
-      {fx && !down && ((veh && moving) || (heal && kind === "safety")) ? (
+      {fx && !lite.noUnder && !down && ((veh && moving) || (heal && kind === "safety")) ? (
         <Under W={W} clock={clock} phase={ph} back={faceRight ? -1 : 1} heal={heal && kind === "safety"} />
       ) : null}
       <Group transform={body} opacity={down ? 0.35 : 1}>
         <Group transform={flip ? [{ scaleX: -1 }] : []}>
           <Image image={img} x={-cx * k} y={-cy * k} width={m.pw * k} height={m.ph * k} fit="fill" />
           {wheels.map(([x, y, r], i) => <Circle key={i} cx={x} cy={y} r={r} color="#1E2328" />)}
-          {fx && wheels.length ? <Spokes wheels={wheels} clock={clock} spin={moving || (atk && kind !== "crane")} /> : null}
+          {fx && !lite.noSpokes && wheels.length ? <Spokes wheels={wheels} clock={clock} spin={moving || (atk && kind !== "crane")} /> : null}
         </Group>
       </Group>
-      {fx && atk ? <Strike kind={kind} W={W} clock={clock} phase={ph} ux={ux} uy={uy} hx={hit![0] - tx} hy={hit![1] - ty} top={-W * 1.15 * scale} flip={flip} /> : null}
+      {fx && !lite.noStrike && atk && blink ? <Strike kind={kind} W={W} blink={blink} phase={ph} ux={ux} uy={uy} hx={hit![0] - tx} hy={hit![1] - ty} top={-W * 1.15 * scale} flip={flip} /> : null}
     </Group>
   );
 }
@@ -135,105 +142,88 @@ function cyc(clock: number, phase: number, ms = ATTACK_MS) {
   return ((clock + phase * 131) % ms) / ms;
 }
 
-/** 바퀴살 (모든 바퀴를 계산 1개로) */
+/** 바퀴살: 바퀴마다 가로선 하나를 같은 회전값(계산 1개)으로 돌림 */
 function Spokes({ wheels, clock, spin }: { wheels: [number, number, number][]; clock: SharedValue<number>; spin: boolean }) {
-  const path = usePathValue((b) => {
-    "worklet";
-    const a = spin ? clock.value / 70 : 0;
-    const c = Math.cos(a), s = Math.sin(a);
-    for (const [x, y, r] of wheels) {
-      b.moveTo(x + c * r * 0.8, y + s * r * 0.8);
-      b.lineTo(x - c * r * 0.8, y - s * r * 0.8);
-    }
-  });
+  const rot = useDerivedValue(() => [{ rotate: spin ? clock.value / 70 : 0 }], [spin]);
   const sw = Math.max(0.6, (wheels[0]?.[2] ?? 2) * 0.35);
-  return <Path path={path} color="#C9D2DA" style="stroke" strokeWidth={sw} strokeCap="round" />;
-}
-
-/** 발밑 효과: 장비 흙먼지 (3개가 번갈아 피어남) 또는 안전관리자 회복 고리 — 계산 1개 */
-function Under({ W, clock, phase, back, heal }: { W: number; clock: SharedValue<number>; phase: number; back: number; heal: boolean }) {
-  const path = usePathValue((b) => {
-    "worklet";
-    if (heal) {
-      const t = cyc(clock.value, phase, 900);
-      const rx = W * (0.3 + 0.7 * t), ry = W * (0.15 + 0.35 * t);
-      b.addOval({ x: -rx, y: -ry, width: rx * 2, height: ry * 2 });
-      return;
-    }
-    for (let i = 0; i < 3; i++) {
-      const t = cyc(clock.value + i * 200, phase, 600);
-      b.addCircle(back * W * (0.25 + 0.3 * t), -W * (0.02 + 0.12 * t), W * (0.06 + 0.12 * t));
-    }
-  });
-  return heal
-    ? <Path path={path} color="#5FD07A" style="stroke" strokeWidth={Math.max(1.2, W * 0.05)} opacity={0.8} />
-    : <Path path={path} color="#C8B48A" opacity={0.35} />;
-}
-
-/** 공격 효과 (대원 종류마다) — 밝은 것 1개 + 부드러운 것 1개, 계산 2개 */
-function Strike({ kind, W, clock, phase, ux, uy, hx, hy, top, flip }: {
-  kind: CrewKind; W: number; clock: SharedValue<number>; phase: number; ux: number; uy: number; hx: number; hy: number; top: number; flip: boolean;
-}) {
-  const tipX = (flip ? -1 : 1) * W * 0.35;
-  // 밝은 것: 용접 불티·쇳소리 별·갈고리 상자
-  const bright = usePathValue((b) => {
-    "worklet";
-    const c = clock.value;
-    if (kind === "welder") {
-      const x = ux * W * 0.32, y = uy * W * 0.32 - W * 0.28;
-      b.addCircle(x, y, W * 0.06);
-      for (let i = 0; i < 5; i++) {
-        const a = (i * 2.399 + phase) % (Math.PI * 2), sp = W * (0.25 + (i % 3) * 0.1);
-        const t = cyc(c + i * 70, phase, 360);
-        if (t > 0.85) continue;
-        b.addCircle(x + Math.cos(a) * sp * t, y - Math.abs(Math.sin(a)) * sp * 0.6 * t + W * 0.5 * t * t, Math.max(0.8, W * 0.03));
-      }
-    } else if (kind === "fitter" || kind === "piper") {
-      const q = (cyc(c, phase) - 0.45) / 0.3;
-      if (q < 0 || q > 1) return;
-      const s = 0.6 + q * 0.8, x = ux * W * 0.4, y = uy * W * 0.4 - W * 0.3;
-      const r = W * 0.22 * s, r2 = W * 0.08 * s;
-      for (let k = 0; k < 8; k++) {
-        const a = (k * Math.PI) / 4, rr = k % 2 ? r2 : r;
-        if (k === 0) b.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
-        else b.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
-      }
-      b.close();
-    } else if (kind === "crane") {
-      const a = cyc(c, phase, ATTACK_MS * 1.4);
-      const d = a < 0.5 ? a / 0.5 : 1 - (a - 0.5) / 0.5, e = d * d;
-      const ex = tipX + (hx * 0.85 - tipX) * e, ey = top + (hy - W * 0.35 - top) * e;
-      b.addRect({ x: ex - W * 0.08, y: ey, width: W * 0.16, height: W * 0.16 });
-    }
-  });
-  // 부드러운 것: 용접 빛·들이받은 먼지·크레인 줄과 맞은 빛
-  const soft = usePathValue((b) => {
-    "worklet";
-    const c = clock.value;
-    if (kind === "welder") {
-      const v = Math.sin(c / 29 + phase) * 0.5 + 0.5;
-      b.addCircle(ux * W * 0.32, uy * W * 0.32 - W * 0.28, W * (0.1 + 0.12 * v));
-    } else if (kind === "forklift" || kind === "transporter") {
-      const at = kind === "forklift" ? 0.58 : 0.25;
-      let q = (cyc(c, phase) - at) / 0.35;
-      if (q < 0) q += 1 / 0.35;
-      if (q <= 1) b.addCircle(ux * W * 0.45, uy * W * 0.45 - W * 0.12, W * (0.1 + 0.3 * q));
-    } else if (kind === "crane") {
-      const a = cyc(c, phase, ATTACK_MS * 1.4);
-      const d = a < 0.5 ? a / 0.5 : 1 - (a - 0.5) / 0.5, e = d * d;
-      const ex = tipX + (hx * 0.85 - tipX) * e, ey = top + (hy - W * 0.35 - top) * e;
-      b.moveTo(tipX, top);
-      b.lineTo(ex, ey);
-      if (a > 0.42 && a < 0.62) b.addCircle(hx * 0.85, hy - W * 0.3, W * 0.25);
-    }
-  });
-  if (kind === "safety") return null;
-  const softColor = kind === "welder" ? "#7FD4FF" : kind === "crane" ? "#2B2B2B" : "#D9C79E";
-  const brightColor = kind === "welder" ? "#FFD166" : kind === "crane" ? "#D23A2E" : "#FFF3C4";
   return (
     <Group>
-      <Path path={soft} color={softColor} opacity={kind === "welder" ? 0.75 : 0.6} style={kind === "crane" ? "stroke" : "fill"} strokeWidth={Math.max(0.8, W * 0.03)} />
-      <Path path={bright} color={brightColor} />
+      {wheels.map(([x, y, r], i) => (
+        <Group key={i} transform={[{ translateX: x }, { translateY: y }]}>
+          <Group transform={rot}>
+            <Line p1={{ x: -r * 0.8, y: 0 }} p2={{ x: r * 0.8, y: 0 }} color="#C9D2DA" style="stroke" strokeWidth={sw} strokeCap="round" />
+          </Group>
+        </Group>
+      ))}
     </Group>
   );
+}
+
+/** 흙먼지 한 덩이 (번갈아 피어남) */
+function Puff({ W, clock, phase, back, i }: { W: number; clock: SharedValue<number>; phase: number; back: number; i: number }) {
+  const tf = useDerivedValue(() => {
+    const t = cyc(clock.value + i * 200, phase, 600);
+    return [{ translateX: back * W * (0.25 + 0.3 * t) }, { translateY: -W * (0.02 + 0.12 * t) }, { scale: W * (0.06 + 0.12 * t) }];
+  }, [W, phase, back, i]);
+  return <Group transform={tf}><Circle cx={0} cy={0} r={1} color="#C8B48A" opacity={0.35} /></Group>;
+}
+
+/** 발밑 효과: 장비 흙먼지 3덩이 또는 안전관리자 회복 고리 */
+function Under({ W, clock, phase, back, heal }: { W: number; clock: SharedValue<number>; phase: number; back: number; heal: boolean }) {
+  const ring = useDerivedValue(() => {
+    const t = heal ? cyc(clock.value, phase, 900) : 0;
+    return [{ scaleX: 0.3 + 0.7 * t }, { scaleY: (0.15 + 0.35 * t) / 0.5 }];
+  }, [heal, phase]);
+  if (heal) {
+    return (
+      <Group transform={ring}>
+        <Oval x={-W} y={-W * 0.5} width={W * 2} height={W} color="#5FD07A" style="stroke" strokeWidth={Math.max(1.2, W * 0.05)} opacity={0.8} />
+      </Group>
+    );
+  }
+  return <Group>{[0, 1, 2].map((i) => <Puff key={i} W={W} clock={clock} phase={phase} back={back} i={i} />)}</Group>;
+}
+
+/** 공격 효과 (박사 2026-12-20 land14 "추천대로"): 대원마다 움직임 계산을 붙이면 싸움이 시작될 때 그림 장치가 멈춰서,
+ *  모양은 때리는 자리에 그냥 그려 두고 지도 전체에 하나뿐인 깜빡임(blink)으로만 반짝이게 함. 0.5초마다 새 자리로 옮겨 그림 */
+function Strike({ kind, W, blink, phase, ux, uy, hx, hy, top, flip }: {
+  kind: CrewKind; W: number; blink: SharedValue<number>; phase: number; ux: number; uy: number; hx: number; hy: number; top: number; flip: boolean;
+}) {
+  let body: React.ReactNode = null;
+  if (kind === "welder") {
+    const x = ux * W * 0.32, y = uy * W * 0.32 - W * 0.28;
+    const sparks = [0, 1, 2, 3].map((i) => {
+      const a = (i * 2.399 + phase) % (Math.PI * 2), sp = W * (0.18 + (i % 3) * 0.08);
+      return <Circle key={i} cx={x + Math.cos(a) * sp} cy={y - Math.abs(Math.sin(a)) * sp * 0.6 + W * 0.06} r={Math.max(0.8, W * 0.03)} color="#FFD166" />;
+    });
+    body = (
+      <>
+        <Circle cx={x} cy={y} r={W * 0.17} color="#7FD4FF" opacity={0.7} />
+        <Circle cx={x} cy={y} r={W * 0.06} color="#FFD166" />
+        {sparks}
+      </>
+    );
+  } else if (kind === "fitter" || kind === "piper") {
+    const x = ux * W * 0.4, y = uy * W * 0.4 - W * 0.3, sc = W;
+    let d = "";
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4, rr = (k % 2 ? 0.08 : 0.22) * sc;
+      d += `${k ? "L" : "M"}${(x + Math.cos(a) * rr).toFixed(2)} ${(y + Math.sin(a) * rr).toFixed(2)} `;
+    }
+    body = <Path path={`${d}Z`} color="#FFF3C4" />;
+  } else if (kind === "forklift" || kind === "transporter") {
+    body = <Circle cx={ux * W * 0.45} cy={uy * W * 0.45 - W * 0.12} r={W * 0.26} color="#D9C79E" opacity={0.6} />;
+  } else if (kind === "crane") {
+    const tipX = (flip ? -1 : 1) * W * 0.35;
+    const ex = tipX + (hx * 0.85 - tipX) * 0.8, ey = top + (hy - W * 0.35 - top) * 0.8;
+    body = (
+      <>
+        <Line p1={{ x: tipX, y: top }} p2={{ x: ex, y: ey }} color="#2B2B2B" style="stroke" strokeWidth={Math.max(0.8, W * 0.03)} opacity={0.6} />
+        <Circle cx={hx * 0.85} cy={hy - W * 0.3} r={W * 0.22} color="#2B2B2B" opacity={0.3} />
+        <Rect x={ex - W * 0.08} y={ey} width={W * 0.16} height={W * 0.16} color="#D23A2E" />
+      </>
+    );
+  }
+  if (!body) return null;
+  return <Group opacity={blink}>{body}</Group>;
 }

@@ -2,6 +2,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Component, type ErrorInfo, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import i18n from "@/i18n";
 import { GAME_BUILD } from "@/game/build";
+import { getLite } from "@/game/landLite";
+import { clearTrail, markTrail, onError as onAppError, recordError } from "@/game/landTrail";
 import { Animated, Easing, Image, PixelRatio, Pressable, StyleSheet, Text, useWindowDimensions, View, Platform } from "react-native";
 import Svg, { Circle, Line, Path } from "react-native-svg";
 import { useTranslation } from "react-i18next";
@@ -42,6 +44,7 @@ const FILL = 0.96;        // 처음 화면: 상대 땅 가로가 화면 가로�
 
 /** 지도 그림판 최대 크기(px): 안드로이드는 메모리를 덜 쓰게 줄임 (박사 2026-12-20 하얀 화면, 예시) */
 const ART_PX = Platform.OS === "android" ? 2048 : 3072;
+const ART_PX_SMALL = 1024;   // 관리자 가볍게 보기: 작은 지도 (예시)
 
 type LBProps = { battle: GameBattle; ctl: LandCtl; onDone: (r: GameBattle) => void; onClose: () => void };
 
@@ -86,7 +89,8 @@ function LandBattleInner({ battle: first, ctl, onDone, onClose }: {
   const [sail, setSail] = useState(0);         // 접안 장면: 0 = 먼바다, 1 = 부두로
   const startAt = useRef(Date.now());
   const [k, setK] = useState(0);               // 지금 시계 칸
-  const [intro, setIntro] = useState(true);
+  const lite = useMemo(() => getLite(), []);
+  const [intro, setIntro] = useState(!lite.noDock);
   const introRef = useRef(true);
   introRef.current = intro;
   const [card, setCard] = useState<Card | null>(null);
@@ -113,7 +117,16 @@ function LandBattleInner({ battle: first, ctl, onDone, onClose }: {
   // 접안 장면: 뱃고동 → 배들이 물보라를 남기며 들어옴 → 화면이 상대 땅으로 → 부두에 닿으면 상륙 소리. 누르면 건너뜀
   const introT = useRef<ReturnType<typeof setTimeout>[]>([]);
   const skipIntro = () => { introT.current.forEach(clearTimeout); introT.current = []; setIntro(false); setFocus(landFocus.current(300)); };
+  // 꺼지기 직전 단계 기록: 들어올 때 적고, 정상으로 나가면 지움
+  const drops = useRef(0);
+  // 지도 그림 안 오류·앱 오류가 나면 기록하고 오류 잡기 화면으로 (하얀 화면 대신)
+  const [boom, setBoom] = useState<string | null>(null);
+  useEffect(() => onAppError((m) => setBoom(m)), []);
+  if (boom) throw new Error(boom);
+  useEffect(() => { markTrail(intro ? "dock" : "map"); }, [intro]);
+  useEffect(() => () => clearTrail(), []);
   useEffect(() => {
+    if (lite.noDock) return;
     fx("horn");
     introT.current = [
       setTimeout(() => setSail(1), 120),
@@ -173,7 +186,9 @@ function LandBattleInner({ battle: first, ctl, onDone, onClose }: {
     qRef.current = [];
     if (!batch.length) return;
     sending.current = [...sending.current, ...batch];
+    markTrail("send", drops.current);
     const r = await ctl.drop(batch);
+    if (r) markTrail("recv", drops.current, r.frames?.[r.frames.length - 1]?.c?.length ?? 0);
     sending.current = sending.current.filter((d) => !batch.includes(d));
     bump((x) => x + 1);
     if (r) setRaw(r);
@@ -192,6 +207,8 @@ function LandBattleInner({ battle: first, ctl, onDone, onClose }: {
     if (card === "gun" && (x < 0 || x >= W0 || y < 0 || y >= H0)) return false;
     const d: LandDrop = { t: Math.max(0, k), kind: card, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 };
     qRef.current = [...qRef.current, d];
+    drops.current += 1;
+    markTrail("drop", drops.current);
     bump((x) => x + 1);
     setMsg("");
     fx(card === "gun" ? "cannon" : "deploy");
@@ -205,9 +222,11 @@ function LandBattleInner({ battle: first, ctl, onDone, onClose }: {
   const geo = useMemo(() => battleGeom(battle.map.w, battle.map.h, areaW / areaH), [battle.map.w, battle.map.h, areaW, areaH]);
   const isoFit = areaW / geo.one.width;
   const iso = geo.size(isoFit * zoom);
-  const artCell = Math.max(isoFit, Math.min(isoFit * 2.5, Math.floor(ART_PX / PixelRatio.get() / Math.max(geo.one.width, geo.one.height))));
+  const artCell = Math.max(isoFit, Math.min(isoFit * 2.5, Math.floor((lite.smallMap ? ART_PX_SMALL : ART_PX) / PixelRatio.get() / Math.max(geo.one.width, geo.one.height))));
   const art = geo.size(artCell);
   const P = geo.P(isoFit * zoom);
+  const PA = geo.P(artCell);            // 지도 그림판 안 자리
+  const sc = iso.width / art.width;     // 그림판을 화면에 늘려 보이는 배율 (선 굵기·점 크기를 화면에서 그대로 보이게)
   // 처음 배율: 상대 땅(마름모)의 가로가 화면 가로를 거의 채우게, 그 가운데가 화면 가운데에 오게
   useEffect(() => {
     const z0 = Math.min(2.5, Math.max(1, (areaW * FILL) / (((W0 + H0) / 2) * isoFit)));
@@ -287,23 +306,25 @@ function LandBattleInner({ battle: first, ctl, onDone, onClose }: {
         <View style={{ width: iso.width, height: iso.height }}>
           <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: art.width, height: art.height,
             transform: [{ translateX: (iso.width - art.width) / 2 }, { translateY: (iso.height - art.height) / 2 }, { scale: iso.width / art.width }] }}>
-            <BattleCanvas width={art.width} height={art.height} W={artCell} battle={intro ? docking : battle} i={intro ? sail : i} cheer={0} tickMs={intro ? SAIL_MS : raw.tick_sec * 1000} />
+            <BattleCanvas width={art.width} height={art.height} W={artCell} battle={intro ? docking : battle} i={intro ? sail : i} cheer={0} tickMs={intro ? SAIL_MS : raw.tick_sec * 1000}
+              onError={(m) => recordError(m, "map")} />
+            {/* 빨간 테두리·내린 자리·×표: 지도 그림판과 같은 크기로 고정해 함께 늘려 보임 (박사 2026-12-20 확대하면 앱 꺼짐) */}
+            <Svg pointerEvents="none" width={art.width} height={art.height} style={StyleSheet.absoluteFill}>
+              {card !== "gun" ? <Path d={segs.map(([a, b, c, d]) => { const p = PA(a, b), q = PA(c, d); return `M${p[0]} ${p[1]}L${q[0]} ${q[1]}`; }).join("")}
+                stroke={showNo ? "#FF2D2D" : "#FF6B57"} strokeWidth={(showNo ? 3 : 2) / sc} fill="none" /> : null}
+              {[...queue, ...sending.current].map((d, j) => {
+                const p = PA(d.x, d.y);
+                return d.kind === "gun"
+                  ? <Circle key={`q${j}`} cx={p[0]} cy={p[1]} r={9 / sc} fill="none" stroke="#FFD166" strokeWidth={3 / sc} />
+                  : <Circle key={`q${j}`} cx={p[0]} cy={p[1] - 6 / sc} r={6 / sc} fill={CREW_COLOR[d.kind as CrewKind]} stroke="#0B2033" strokeWidth={1.5 / sc} />;
+              })}
+              {showNo && no ? (() => { const p = PA(no.x, no.y), r = 8 / sc; return (
+                <>
+                  <Line x1={p[0] - r} y1={p[1] - r} x2={p[0] + r} y2={p[1] + r} stroke="#FF2D2D" strokeWidth={4 / sc} />
+                  <Line x1={p[0] + r} y1={p[1] - r} x2={p[0] - r} y2={p[1] + r} stroke="#FF2D2D" strokeWidth={4 / sc} />
+                </>); })() : null}
+            </Svg>
           </View>
-          <Svg pointerEvents="none" width={iso.width} height={iso.height} style={StyleSheet.absoluteFill}>
-            {card !== "gun" ? <Path d={segs.map(([a, b, c, d]) => { const p = P(a, b), q = P(c, d); return `M${p[0]} ${p[1]}L${q[0]} ${q[1]}`; }).join("")}
-              stroke={showNo ? "#FF2D2D" : "#FF6B57"} strokeWidth={showNo ? 3 : 2} fill="none" /> : null}
-            {[...queue, ...sending.current].map((d, j) => {
-              const p = P(d.x, d.y);
-              return d.kind === "gun"
-                ? <Circle key={`q${j}`} cx={p[0]} cy={p[1]} r={9} fill="none" stroke="#FFD166" strokeWidth={3} />
-                : <Circle key={`q${j}`} cx={p[0]} cy={p[1] - 6} r={6} fill={CREW_COLOR[d.kind as CrewKind]} stroke="#0B2033" strokeWidth={1.5} />;
-            })}
-            {showNo && no ? (() => { const p = P(no.x, no.y), r = 8; return (
-              <>
-                <Line x1={p[0] - r} y1={p[1] - r} x2={p[0] + r} y2={p[1] + r} stroke="#FF2D2D" strokeWidth={4} />
-                <Line x1={p[0] + r} y1={p[1] - r} x2={p[0] - r} y2={p[1] + r} stroke="#FF2D2D" strokeWidth={4} />
-              </>); })() : null}
-          </Svg>
           <Pressable style={StyleSheet.absoluteFill} delayLongPress={350}
             onPress={(e) => {
               if (moving.current.on || Date.now() - moving.current.at < 250) return;

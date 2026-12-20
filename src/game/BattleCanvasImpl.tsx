@@ -1,5 +1,5 @@
 import { Canvas, Circle, DashPathEffect, Fill, Group, Image, Line, LinearGradient, Oval, Path, Rect, vec, type SkImage } from "@shopify/react-native-skia";
-import { useEffect, useMemo, useRef } from "react";
+import { Component, type ReactNode, useEffect, useMemo, useRef } from "react";
 import { useDerivedValue, type SharedValue } from "react-native-reanimated";
 
 import { CREW_KINDS, type GameBattle } from "@/lib/api";
@@ -10,6 +10,7 @@ import META from "./yardArt.json";
 import { useSlowClock, useYardImages } from "./YardCanvasImpl";
 import { CrewActor, FX_MAX } from "./CrewActor";
 import { YardFx } from "./YardFx";
+import { getLite } from "./landLite";
 
 /**
  * 전투 지도의 새 그림 (Skia). 내 조선소와 같은 비스듬한 지도에 건물·배·대원 그림을 놓고,
@@ -33,7 +34,21 @@ export type BattleCanvasProps = {
   /** 장면 하나가 지나가는 시간(ms) */
   tickMs: number;
   onReady?: () => void;
+  /** 지도 그림 안에서 오류가 나면 부름 (박사 2026-12-20 하얀 화면) */
+  onError?: (msg: string) => void;
 };
+
+/** 지도 그림 안 오류 잡기: 그림 전용 장치 안에서 난 오류는 바깥 오류 잡기에 안 닿아서 여기서 따로 잡아 알림 */
+class CanvasCatch extends Component<{ onError?: (msg: string) => void; children: ReactNode }, { bad: boolean }> {
+  state = { bad: false };
+  static getDerivedStateFromError() { return { bad: true }; }
+  componentDidCatch(e: unknown, info: { componentStack?: string | null }) {
+    const where = (info.componentStack ?? "").split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 4).join(" < ");
+    const msg = `${e instanceof Error ? `${e.name}: ${e.message}` : String(e)} @ ${where}`;
+    this.props.onError?.(msg);
+  }
+  render() { return this.state.bad ? null : this.props.children; }
+}
 
 /** 건물 그림 이름 (해적 기지는 따로) */
 function baseArt(o: { type: string; level: number; w: number; h: number }, pvp: boolean) {
@@ -234,7 +249,7 @@ function edgeTrees(land: number, mh: number) {
 
 const SHIP_SCALE: Record<string, number> = { patrol: 0.95, frigate: 1.05, destroyer: 1.15, submarine: 1.05, landing: 1.15 };
 
-export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, tickMs, onReady }: BattleCanvasProps) {
+export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, tickMs, onReady, onError }: BattleCanvasProps) {
   const { images, ready } = useYardImages();
   const clock = useSlowClock();
   const onReadyRef = useRef(onReady);
@@ -244,6 +259,9 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
   const { w: MW, h: MH, land } = battle.map;
   const pvp = battle.kind === "raid";
   const landMode = !!battle.land;
+  const lite = getLite();   // 관리자용 가볍게 보기 (원인 찾기용)
+  // 공격 효과 깜빡임: 지도 전체에 계산 하나 (박사 2026-12-20 land14)
+  const blink = useDerivedValue(() => 0.45 + 0.55 * Math.abs(Math.sin(clock.value / 90)));
   const P = useMemo(() => battleGeom(MW, MH, width / height).P(W), [MW, MH, W, width, height]);
   const n = battle.frames.length;
   const cur = Math.min(i, n - 1);
@@ -298,7 +316,7 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
       z: sv[0] + sv[1] + 1,
       el: (
         <Mover key={`s${k}`} from={P(ps[0], ps[1])} to={P(sv[0], sv[1])} t0={t0} dur={tickMs} clock={clock} bob={W * 0.035} phase={k * 1.7}>
-          {landMode && (ps[0] !== sv[0] || ps[1] !== sv[1]) ? <Wake W={W} clock={clock} t0={t0} dur={tickMs} back={[Math.sign(ps[0] - sv[0]) * 0.894, Math.sign(ps[0] - sv[0]) * 0.447]} /> : null}
+          {landMode && !lite.noWake && (ps[0] !== sv[0] || ps[1] !== sv[1]) ? <Wake W={W} clock={clock} t0={t0} dur={tickMs} back={[Math.sign(ps[0] - sv[0]) * 0.894, Math.sign(ps[0] - sv[0]) * 0.447]} /> : null}
           <Oval x={-W * 0.7} y={-W * 0.12} width={W * 1.4} height={W * 0.5} color="#FFFFFF" opacity={out ? 0.08 : 0.22} />
           <Sprite images={images} name={`atk_${sh.kind}`} W={W} scale={SHIP_SCALE[sh.kind] ?? 1} opacity={out ? 0.4 : sh.kind === "submarine" ? 0.75 : 1} flip={out} />
           {!out ? <Hp y={-W * 0.85} w={W * 0.9} v={sv[2] / sh.max_hp} color="#5FD07A" W={W} /> : null}
@@ -316,7 +334,7 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
   // 효과(불꽃·먼지·바퀴살)는 한 화면에 FX_MAX 명까지만: 때리는 대원 먼저, 그다음 움직이는 대원 (휴대폰이 버거워지지 않게)
   const fxSet = new Set<string>();
   if (landMode) {
-    let left = FX_MAX;
+    let left = lite.noFx ? 0 : FX_MAX;
     const pick = (key: string) => { if (left > 0 && !fxSet.has(key)) { fxSet.add(key); left--; } };
     for (const k of hitC.keys()) if ((fr.c?.[k]?.[2] ?? 0) > 0) pick(`c${k}`);
     for (const k of hitD.keys()) if ((fr.d?.[k]?.[2] ?? 0) > 0) pick(`d${k}`);
@@ -332,7 +350,7 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
       const b = before?.[k] ?? [x, y, hp, ki];
       const kind = CREW_KINDS[ki];
       const big = kind === "forklift" || kind === "transporter" || kind === "crane";
-      if (landMode) {
+      if (landMode && !lite.simpleCrew) {
         const mates = guard ? list : fr.c;
         const heal = kind === "safety" && !down && !!mates?.some((o, j) => j !== k && o[2] > 0 && Math.abs(o[0] - x) + Math.abs(o[1] - y) < 2.2);
         items.push({
@@ -340,7 +358,7 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
           el: <CrewActor key={`${guard ? "d" : "c"}${k}`} images={images} kind={kind} W={W} scale={big ? 1.05 : 1.25}
             from={P(b[0] + dx, b[1] + dy)} to={P(x + dx, y + dy)} t0={t0} dur={tickMs} clock={clock}
             hit={(guard ? hitD : hitC).get(k) ?? null} heal={heal} down={down} guard={guard} fx={fxOn(guard, k, down)}
-            hop={!guard && cheer > 0 && !down ? W * 0.28 : 0} phase={k * 0.9 + (guard ? 5 : 0)} />,
+            hop={!guard && cheer > 0 && !down ? W * 0.28 : 0} phase={k * 0.9 + (guard ? 5 : 0)} blink={blink} />,
         });
         return;
       }
@@ -357,7 +375,7 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
       });
     });
   // 땅 전체 공격: 상대 땅 둘레의 빈 곳에 나무를 심어 화면 끝까지 꽉 찬 섬처럼 (그림만, 싸움과 상관없음)
-  if (battle.land) for (const t of edgeTrees(land, MH)) items.push({
+  if (battle.land && !lite.noTrees) for (const t of edgeTrees(land, MH)) items.push({
     z: t.x + t.y,
     el: <Group key={`t${t.x},${t.y}`} transform={[{ translateX: P(t.x, t.y)[0] }, { translateY: P(t.x, t.y)[1] }]}><Sprite images={images} name={t.n} W={W} scale={t.s} /></Group>,
   });
@@ -391,6 +409,7 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
 
   return (
     <Canvas style={{ width, height }} pointerEvents="none">
+      <CanvasCatch onError={onError}>
       <Ground mw={MW} mh={MH} land={land} W={W} pvp={pvp} clock={clock} P={P} width={width} height={height} />
       {items.map((it) => it.el)}
       {shots}
@@ -406,6 +425,7 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
         const s = fr.s?.[e.retreat!];
         return s ? <YardFx key={`o${e.retreat}`} item={{ id: e.retreat!, kind: "splash", x: s[0], y: s[1], size: 1.6 }} P={P} W={W} start={fxStart.current.get(`o${e.retreat}`) ?? 0} clock={clock} /> : null;
       })}
+      </CanvasCatch>
     </Canvas>
   );
 }

@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 
 import { BasePreview } from "@/components/BasePreview";
 import { CrewFigure } from "@/components/CrewFigure";
+import { getLite, LITE_KEYS, loadLite, setLite } from "@/game/landLite";
 import { AppButton } from "@/components/ui";
 import { GBtn, useWhy } from "@/components/Why";
 import {
@@ -375,6 +376,7 @@ export function PlanScreen({
                         onPress={withGuide(() => onLaunch({ ships: [], loads: {}, test: a }))} />
                     ))}
                   </View>
+                  <LiteSwitches />
                 </View>
               ) : null}
             </>
@@ -625,3 +627,22 @@ const styles = StyleSheet.create({
   hire: { backgroundColor: colors.primary, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 },
 });
 
+/** 관리자용 가볍게 보기 스위치 (박사 2026-12-20, 앱이 꺼지는 원인 찾기용): 켠 것만 그리지 않음. 폰에 저장 */
+function LiteSwitches() {
+  const { t } = useTranslation();
+  const [lite, setL] = useState(getLite());
+  useEffect(() => { void loadLite().then((v) => setL({ ...v })); }, []);
+  return (
+    <View style={{ gap: 4, marginTop: 4 }}>
+      <Text style={styles.testHead}>{t("gm_lt_title")}</Text>
+      <Text style={styles.small}>{t("gm_lt_info")}</Text>
+      <View style={styles.chips}>
+        {LITE_KEYS.map((k) => (
+          <Pressable key={k} onPress={() => setL({ ...setLite(k, !lite[k]) })} style={[styles.chip, lite[k] && styles.chipOn]}>
+            <Text style={styles.chipText}>{lite[k] ? "✓ " : ""}{t(`gm_lt_${k}`)}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
