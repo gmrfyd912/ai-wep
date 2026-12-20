@@ -2141,6 +2141,8 @@ export type GameBuilding = {
   fixed: boolean;
   /** 해안(땅 오른쪽 끝)에만 놓는 건물 (군항 부두) */
   coast?: boolean;
+  /** 땅 방어 배치(관리자 스위치)가 켜졌을 때 바다에 남은 장벽·기뢰 = 보관함: 전투에 안 나옴, 땅으로 옮기면 다시 쓰임 */
+  stashed?: boolean;
   busy_until: string | null;
   /** 공사 남은 초 (공사 중일 때만) */
   left?: number;
@@ -2186,6 +2188,8 @@ export type GameTodoKey = "daily" | "supply" | "crew" | "battle";
 
 export type GameState = {
   enabled: boolean;
+  /** 땅 전체 공격·땅 방어 배치 켜짐 (박사 승인 2026-12-20, 관리자 스위치) */
+  land_battle?: boolean;
   now: string;
   resources: GameRes;
   caps: { steel: number; rods: number };

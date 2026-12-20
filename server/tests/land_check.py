@@ -152,6 +152,11 @@ def api_checks():
     assert c.get(f"/game/battle/{fin['id']}", headers=S).json()["battle"]["drops"] == fin["drops"]
     have = c.get("/game/pirate", headers=S).json()["crews"]["have"]
     assert have["welder"] == 8 - fin["crew_lost"]["welder"], (have, fin["crew_lost"])
+    adm = db.insert_rows("users", {"login_id": "ad", "login_key": "ad", "name": "ad", "role": "admin", "status": "active",
+                                   "password_hash": accounts.hash_password("p")})[0]
+    A = H(c.post("/auth/login", json={"login_id": "ad", "password": "p"}).json()["token"])
+    assert adm["id"]
+    defense_checks(c, S, uid, A)
     # 저장 표에서 다시 불러와도 같은 계산 (서버가 다시 켜진 경우)
     row = {"id": "x", "user_id": uid, "kind": "pirate", "deploys": gl._live[sid]["deploys"],
            "data": {**{k: gl._live[sid][k] for k in ("base", "ships", "loads", "map", "info", "defenders", "mode", "crews")},
@@ -161,6 +166,49 @@ def api_checks():
     s2 = gl._from_row(row)
     assert gl._run(s2)["frames"] == gl._run(gl._live[sid])["frames"]
     return fin
+
+
+def defense_checks(c, S, uid, A):
+    """2단계: 땅 방어 배치 (관리자 스위치). 저장된 자리는 안 바꾸고, 바다 장벽·기뢰 = 보관함."""
+    import game_pvp as gp
+    grid = 32
+    # 스위치 끔: 지금 규칙 그대로 (장벽은 바다, 해안포대는 해안)
+    assert game._free([], "wall", grid, 5, land=False) and not game._free([], "wall", 5, 5, land=False)
+    assert not game._free([], "battery", 10, 10, land=False) and game._free([], "battery", grid - 1, 10, land=False)
+    # 스위치 켬: 장벽·함정·포대·초소는 땅 어디든, 바다에는 새로 못 놓음. 군항 부두는 그대로 해안
+    assert game._free([], "wall", 5, 5, land=True) and not game._free([], "wall", grid, 5, land=True)
+    assert game._free([], "battery", 10, 10, land=True) and game._free([], "asw", 3, 3, land=True)
+    assert game._free([], "mine", 7, 7, land=True) and not game._free([], "pier", 10, 10, land=True)
+    sea_wall = db.insert_rows("game_buildings", {"id": str(uuid.uuid4()), "user_id": uid, "type": "wall", "level": 2, "x": grid + 1, "y": 4,
+                                                 "collected_at": NOW[0].isoformat()})[0]
+    bat = db.insert_rows("game_buildings", {"id": str(uuid.uuid4()), "user_id": uid, "type": "battery", "level": 1, "x": grid - 1, "y": 20,
+                                            "collected_at": NOW[0].isoformat()})[0]
+    st0 = c.get("/game/state", headers=S).json()
+    w0 = next(b for b in st0["buildings"] if b["id"] == sea_wall["id"])
+    assert not st0.get("land_battle") and not w0.get("stashed") and w0["sea"]
+    # 관리자가 켜면: 켠 날이 저절로 적히고(보낸 값은 무시), 모든 조선소 보호막
+    r = c.put("/admin/game-settings", headers=A, json={**c.get("/admin/game-settings", headers=A).json()["settings"],
+                                                      "land_battle": True, "land_on_date": "1999-01-01"})
+    assert r.status_code == 200, r.text
+    assert r.json()["settings"]["land_on_date"] == NOW[0].astimezone(game.KST).date().isoformat()
+    assert gp.shield_left({}) > 2 * 86400, gp.shield_left({})
+    st1 = c.get("/game/state", headers=S).json()
+    w1 = next(b for b in st1["buildings"] if b["id"] == sea_wall["id"])
+    b1 = next(b for b in st1["buildings"] if b["id"] == bat["id"])
+    assert st1["land_battle"] and w1["stashed"] and not w1["sea"] and not b1["coast"], (w1, b1)
+    assert not next(x for x in st1["catalog"] if x["type"] == "wall")["sea"]
+    # 보관함의 장벽을 땅으로 옮기면 다시 쓰임, 바다로는 못 돌려놓음. 해안포대는 땅 안쪽으로 옮길 수 있음
+    taken = {(b["x"] + i, b["y"] + j) for b in st1["buildings"] for i in range(b["w"]) for j in range(b["h"])}
+    spot = next((x, y) for y in range(2, 30) for x in range(2, 28) if all((x + i, y + j) not in taken for i in (-1, 0, 1) for j in (-1, 0, 1)))
+    r = c.post("/game/move", headers=S, json={"id": sea_wall["id"], "x": spot[0], "y": spot[1]})
+    assert r.status_code == 200, r.text
+    assert not next(b for b in r.json()["buildings"] if b["id"] == sea_wall["id"]).get("stashed")
+    assert code(c.post("/game/move", headers=S, json={"id": sea_wall["id"], "x": grid + 1, "y": 9})) == "spot"
+    spot2 = next((x, y) for y in range(2, 30) for x in range(2, 28) if all((x + i, y + j) not in taken and (x + i, y + j) != spot for i in (-1, 0, 1) for j in (-1, 0, 1)))
+    assert c.post("/game/move", headers=S, json={"id": bat["id"], "x": spot2[0], "y": spot2[1]}).status_code == 200
+    # 끄면 켠 날도 지워지고 보호막도 없어짐
+    r = c.put("/admin/game-settings", headers=A, json={"land_battle": False})
+    assert r.json()["settings"]["land_on_date"] == "" and gp.shield_left({}) == 0
 
 
 def table():

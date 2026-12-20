@@ -96,6 +96,7 @@ import type { YardFxItem, YardFxKind } from "@/game/YardFx";
 import { bgmOn, fx, fxOn, music, musicHold, setBgmOn, setFxOn, type Fx } from "@/lib/fx";
 import { gameColors as colors, PaletteContext, radius, space } from "@/theme";
 import { fixedStyles } from "@/lib/fontScale";
+import { landKey } from "@/game/names";
 
 type Mode = "home" | "build" | "place" | "ship" | "earn" | "exam" | "supply" | "arms" | "battle" | "typhoon" | "todo" | "layout" | "contest" | "season";
 // 지도 빈 곳을 눌러도 닫지 않는 창: 문제 푸는 창(적던 답 보호)과 놓기 모드
@@ -464,8 +465,9 @@ function GameScreenInner() {
 
   const gone = () => (Date.now() - fetchedAt.current) / 1000;
   const leftOf = (b: GameBuilding) => (b.left !== undefined ? Math.max(0, b.left - gone()) : null);
-  const labels = useMemo(() => Object.fromEntries(TYPES.map((k) => [k, t(`gm_short_${k}`)])), [t]);
-  const name = (k: string) => t(`gm_b_${k}`);
+  const land = !!data?.land_battle;
+  const labels = useMemo(() => Object.fromEntries(TYPES.map((k) => [k, t(landKey("gm_short_", k, land))])), [t, land]);
+  const name = (k: string) => t(landKey("gm_b_", k, land));
 
   // 처음 불러오면 화면 가운데에 본관 (훅이라 아래 "불러오는 중" return 보다 먼저)
   useEffect(() => {
@@ -2227,6 +2229,7 @@ function ActionBar({
 }) {
   const { t } = useTranslation();
   const kit = useContext(WhyCtx);
+  const land = !!data.land_battle;
   const btns: { key: string; icon: React.ComponentProps<typeof Ionicons>["name"]; label: string; sub?: string; off?: boolean; why?: Why | null; hot?: boolean; onPress: () => void }[] = [];
   btns.push({ key: "info", icon: "information-circle", label: t("gm_ab_info"), onPress: onInfo });
   const nx = b.next;
@@ -2251,7 +2254,8 @@ function ActionBar({
   if (!b.fixed && left === null) btns.push({ key: "move", icon: "move", label: t("gm_move"), onPress: onMove });
   return (
     <View style={[styles.abWrap, { bottom }]} pointerEvents="box-none">
-      <Text style={styles.abTitle}>{b.level === 0 ? t("gm_building", { name: t(`gm_b_${b.type}`) }) : `${t(`gm_b_${b.type}`)} · ${t("gm_level", { n: b.level })}`}</Text>
+      <Text style={styles.abTitle}>{b.level === 0 ? t("gm_building", { name: t(landKey("gm_b_", b.type, land)) }) : `${t(landKey("gm_b_", b.type, land))} · ${t("gm_level", { n: b.level })}`}</Text>
+      {b.stashed ? <Text style={styles.abStash}>{t("gm_stashedOne")}</Text> : null}
       <View style={styles.abRow}>
         {btns.map((x) => (
           <Pressable key={x.key} onPress={() => (x.off ? (x.why && !busy ? kit.show(x.why) : null) : x.onPress())} style={({ pressed }) => [styles.abBtn, x.hot && !x.off && styles.abHot, x.off && { opacity: 0.45 }, pressed && { opacity: 0.7 }]}>
@@ -3635,6 +3639,7 @@ const styles = fixedStyles({
   big: { width: 48, height: 48, borderRadius: 10, alignItems: "center", justifyContent: "center", gap: 0, borderBottomWidth: 3 },
   bigText: { color: "#fff", fontSize: 9, fontWeight: "800" },
   abWrap: { position: "absolute", left: 0, right: 0, alignItems: "center", gap: 6 },
+  abStash: { color: "#fff", fontSize: 12, backgroundColor: "#C0392BE6", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 3, overflow: "hidden", marginTop: 4, maxWidth: 340, textAlign: "center" },
   abTitle: { color: "#12304D", fontSize: 14, fontWeight: "800", backgroundColor: "#FFFFFFF2", borderRadius: 12, paddingHorizontal: 14, paddingVertical: 4, overflow: "hidden", borderWidth: 1.5, borderColor: "#12304D", borderBottomWidth: 3 },
   abRow: { flexDirection: "row", gap: 8, flexWrap: "wrap", justifyContent: "center", paddingHorizontal: 8 },
   abBtn: { width: 84, height: 72, borderRadius: 16, alignItems: "center", justifyContent: "center", gap: 1, ...hudBtn, borderBottomWidth: 5 },
