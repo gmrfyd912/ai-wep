@@ -1,5 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Component, type ErrorInfo, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import i18n from "@/i18n";
+import { GAME_BUILD } from "@/game/build";
 import { Animated, Easing, Image, PixelRatio, Pressable, StyleSheet, Text, useWindowDimensions, View, Platform } from "react-native";
 import Svg, { Circle, Line, Path } from "react-native-svg";
 import { useTranslation } from "react-i18next";
@@ -29,6 +31,7 @@ export type LandCtl = {
 
 type Card = CrewKind | "gun";
 const FLUSH_MS = 400;     // 이만큼 모아서 한 번에 보냄 (예시)
+const HOLD_FLUSH_MS = 1000; // 길게 눌러 계속 내릴 때는 이만큼 모아서 보냄 (박사 2026-12-20 하얀 화면, 예시)
 const HOLD_MS = 250;      // 길게 누르면 이 간격마다 1명씩 (예시)
 const INTRO_MS = 4200;    // 접안 장면 전체 (예시)
 const SAIL_MS = 2800;     // 배가 먼바다에서 부두까지 (예시)
@@ -40,7 +43,38 @@ const FILL = 0.96;        // 처음 화면: 상대 땅 가로가 화면 가로�
 /** 지도 그림판 최대 크기(px): 안드로이드는 메모리를 덜 쓰게 줄임 (박사 2026-12-20 하얀 화면, 예시) */
 const ART_PX = Platform.OS === "android" ? 2048 : 3072;
 
-export function LandBattle({ battle: first, ctl, onDone, onClose }: {
+type LBProps = { battle: GameBattle; ctl: LandCtl; onDone: (r: GameBattle) => void; onClose: () => void };
+
+/** 오류 잡기 (박사 2026-12-20 하얀 화면): 화면이 망가지면 하얀 화면 대신 오류 내용과 버전을 보여 줌 → 사진 찍어 보낼 수 있게 */
+class LandCatch extends Component<{ onClose: () => void; children: ReactNode }, { err: string | null; where: string }> {
+  state = { err: null as string | null, where: "" };
+  static getDerivedStateFromError(e: unknown) { return { err: e instanceof Error ? `${e.name}: ${e.message}` : String(e) }; }
+  componentDidCatch(_e: unknown, info: ErrorInfo) {
+    const where = (info.componentStack ?? "").split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 6).join("\n");
+    this.setState({ where });
+  }
+  render() {
+    if (!this.state.err) return this.props.children;
+    return (
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: "#0E2233", padding: 24, paddingTop: 60, gap: 12 }]}>
+        <Text style={{ color: "#FFD166", fontSize: 20, fontWeight: "800" }}>{i18n.t("gm_ld_crash")}</Text>
+        <Text style={{ color: "#fff", fontSize: 15 }}>{i18n.t("gm_ld_crashInfo")}</Text>
+        <Text selectable style={{ color: "#FF8A80", fontSize: 13 }}>{this.state.err}</Text>
+        <Text selectable style={{ color: "#9FB4C7", fontSize: 11 }}>{this.state.where}</Text>
+        <Text style={{ color: "#9FB4C7", fontSize: 12 }}>ver {GAME_BUILD} · {Platform.OS}</Text>
+        <Pressable onPress={this.props.onClose} style={{ alignSelf: "flex-start", backgroundColor: "#2E86DE", borderRadius: 10, paddingHorizontal: 22, paddingVertical: 12, marginTop: 8 }}>
+          <Text style={{ color: "#fff", fontSize: 16, fontWeight: "700" }}>{i18n.t("gm_ld_crashClose")}</Text>
+        </Pressable>
+      </View>
+    );
+  }
+}
+
+export function LandBattle(p: LBProps) {
+  return <LandCatch onClose={p.onClose}><LandBattleInner {...p} /></LandCatch>;
+}
+
+function LandBattleInner({ battle: first, ctl, onDone, onClose }: {
   battle: GameBattle; ctl: LandCtl; onDone: (r: GameBattle) => void; onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -161,7 +195,7 @@ export function LandBattle({ battle: first, ctl, onDone, onClose }: {
     bump((x) => x + 1);
     setMsg("");
     fx(card === "gun" ? "cannon" : "deploy");
-    if (!timer.current) timer.current = setTimeout(() => void flush(), FLUSH_MS);
+    if (!timer.current) timer.current = setTimeout(() => void flush(), hold.current ? HOLD_FLUSH_MS : FLUSH_MS);
     return true;
   };
 
