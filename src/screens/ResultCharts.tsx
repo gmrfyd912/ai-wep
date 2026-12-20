@@ -128,6 +128,7 @@ export function ResultCharts({ result, checkUrl, score }: { result: EngineResult
           points={parts?.width}
         />
         <Text style={styles.note}>{t("stat_widthMore", { len: f1(bead.length_mm), std: f1(bead.width.std_mm) })}</Text>
+        {result.bead_extra ? <BeadExtraBox x={result.bead_extra} /> : null}
         {prof.length ? (
           <>
             <Text style={styles.axis}>{t("bar_width")}</Text>
@@ -517,7 +518,44 @@ function Legend({ items }: { items: LegendItem[] }) {
   );
 }
 
+/** 4단계 참고값: 물결 간격 · 양 끝 폭 (점수에 안 들어감, 박사 2026-12-20) */
+function BeadExtraBox({ x }: { x: NonNullable<EngineResult["bead_extra"]> }) {
+  const { t } = useTranslation();
+  const r = x.ripple;
+  const e = x.ends;
+  const endRow = (key: "marker_end" | "far_end", label: string) => {
+    const v = e?.[key];
+    if (!v) return null;
+    const pct = Math.round(v.ratio * 100);
+    const k = v.status === "narrow" ? "bx_endNarrow" : v.status === "wide" ? "bx_endWide" : "bx_endOk";
+    return (
+      <View key={key}>
+        <Text style={v.status === "ok" ? styles.shapeRow : styles.shapeWarn}>{t(k, { side: label, w: f1(v.width_mm), pct })}</Text>
+        {v.defects ? <Text style={styles.shapeWarn}>{t("bx_endDefects", { side: label, n: v.defects })}</Text> : null}
+      </View>
+    );
+  };
+  if (!r && !e) return null;
+  return (
+    <View style={styles.shapeBox}>
+      <Text style={styles.shapeTitle}>{t("bx_title")}</Text>
+      {r?.status === "ok" ? (
+        <>
+          <Text style={styles.shapeRow}>{t("bx_spacing", { mm: f1(r.spacing_mm), min: f1(r.spacing_min_mm), max: f1(r.spacing_max_mm) })}</Text>
+          <Text style={r.even ? styles.shapeRow : styles.shapeWarn}>{t(r.even ? "bx_even" : "bx_uneven", { pct: f1(r.spread_percent) })}</Text>
+        </>
+      ) : r ? (
+        <Text style={styles.note}>{t("bx_unclear")}</Text>
+      ) : null}
+      {endRow("marker_end", t("bx_markerEnd"))}
+      {endRow("far_end", t("bx_farEnd"))}
+      <Text style={styles.note}>{t("bx_note")}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  shapeWarn: { color: colors.danger, fontSize: 14, lineHeight: 20 },
   axis: { color: colors.muted, fontSize: 13 },
   zoomHint: { color: colors.faint, fontSize: 13, textAlign: "center", marginTop: 4 },
   empty: { color: colors.muted, fontSize: 14, lineHeight: 20, paddingVertical: space.lg, textAlign: "center" },

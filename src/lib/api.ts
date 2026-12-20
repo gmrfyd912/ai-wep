@@ -270,6 +270,8 @@ export type Fingerprint = {
   same_photo?: { others: number; first_at?: string | null };
 };
 
+export type BeadEnd = { status: "ok" | "narrow" | "wide"; width_mm: number; min_mm: number; ratio: number; defects: number };
+
 export type EngineResult = {
   status: Status;
   timing?: AnalyzeTiming;
@@ -286,6 +288,23 @@ export type EngineResult = {
     height_max_mm?: number | null;
     height_min_mm?: number | null;
     height_status?: string;
+  };
+  /** 4단계 참고값 (엔진 0.9.0~): 비드 물결 간격 · 양 끝 폭 (0mm 쪽 = 마커 쪽 끝) */
+  bead_extra?: {
+    ripple?: {
+      status: "ok" | "unclear" | "short";
+      spacing_mm?: number;
+      spacing_min_mm?: number;
+      spacing_max_mm?: number;
+      spread_percent?: number;
+      even?: boolean;
+      even_limit_percent?: number;
+    };
+    ends?: {
+      mid_width_mm: number;
+      marker_end?: BeadEnd | null;
+      far_end?: BeadEnd | null;
+    } | null;
   };
   /** 평판 필렛: 각장·목두께·오목·볼록 */
   fillet?: FilletResult;
