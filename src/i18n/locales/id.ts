@@ -2366,7 +2366,7 @@ const id: Translation = {
   gm_ss_myBadges: "Lencanaku",
   gm_ss_badgeLine: "{{y}}-{{m}} · #{{rank}} · ketenaran {{fame}}",
   gm_ss_join: "Partisipasi",
-  gm_fl_chip: "Armada bulanan",
+  gm_fl_chip: "Tahap 7 · Armada bulanan",
   gm_fl_title: "Armada bajak laut bulan {{m}} · pertahanan hingga level {{lv}}",
   gm_fl_info: "Tantangan berikutnya setelah dapat bintang di tahap bajak laut 6. Tata letak berubah tiap tanggal 1 (dibalik, baris ranjau, celah tembok), dan tiap bintang pertama bulan itu memberi ketenaran. Bulan depan bisa didapat lagi.",
   gm_fl_reward: "Ketenaran tiap bintang pertama bulan ini ★{{a}} · ★★{{b}} · ★★★{{c}}",

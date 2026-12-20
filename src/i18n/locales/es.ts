@@ -2366,7 +2366,7 @@ const es: Translation = {
   gm_ss_myBadges: "Mis insignias",
   gm_ss_badgeLine: "{{m}}/{{y}} · n.º {{rank}} · fama {{fame}}",
   gm_ss_join: "Participación",
-  gm_fl_chip: "Flota del mes",
+  gm_fl_chip: "Etapa 7 · Flota del mes",
   gm_fl_title: "Flota pirata del mes {{m}} · defensas hasta nivel {{lv}}",
   gm_fl_info: "El siguiente reto tras ganar una estrella en la etapa pirata 6. La disposición cambia el día 1 de cada mes (invertida, filas de minas, hueco en el muro) y cada estrella ganada por primera vez ese mes da fama. Al mes siguiente se puede ganar de nuevo.",
   gm_fl_reward: "Fama por cada primera estrella del mes ★{{a}} · ★★{{b}} · ★★★{{c}}",

@@ -2366,7 +2366,7 @@ const vi: Translation = {
   gm_ss_myBadges: "Huy hiệu của tôi",
   gm_ss_badgeLine: "Tháng {{m}}/{{y}} · hạng {{rank}} · danh tiếng {{fame}}",
   gm_ss_join: "Tham gia",
-  gm_fl_chip: "Hạm đội tháng",
+  gm_fl_chip: "Màn 7 · Hạm đội tháng",
   gm_fl_title: "Hạm đội hải tặc tháng {{m}} · phòng thủ tối đa cấp {{lv}}",
   gm_fl_info: "Thử thách tiếp theo sau khi có sao ở màn hải tặc 6. Bố trí đổi vào ngày 1 hằng tháng (lật, hàng thủy lôi, khe tường) và mỗi sao đầu tiên trong tháng cho danh tiếng. Tháng sau có thể nhận lại.",
   gm_fl_reward: "Danh tiếng cho mỗi sao đầu tiên tháng này ★{{a}} · ★★{{b}} · ★★★{{c}}",

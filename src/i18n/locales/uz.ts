@@ -2366,7 +2366,7 @@ const uz: Translation = {
   gm_ss_myBadges: "Nishonlarim",
   gm_ss_badgeLine: "{{y}}-{{m}} · {{rank}}-o'rin · shuhrat {{fame}}",
   gm_ss_join: "Qatnashish",
-  gm_fl_chip: "Oylik flot",
+  gm_fl_chip: "7-bosqich · Oylik flot",
   gm_fl_title: "{{m}}-oy qaroqchi floti · himoya {{lv}}-darajagacha",
   gm_fl_info: "Qaroqchilar 6-bosqichida yulduz olgandan keyingi sinov. Joylashuv har oyning 1-kuni o'zgaradi (teskari, minalar qatori, devor tirqishi) va o'sha oy birinchi olingan har yulduz uchun shuhrat beriladi. Keyingi oy yana olish mumkin.",
   gm_fl_reward: "Bu oy birinchi olingan har yulduzga shuhrat ★{{a}} · ★★{{b}} · ★★★{{c}}",
