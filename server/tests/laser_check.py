@@ -19,7 +19,7 @@ def _bead_h(y, yc, w):
     return np.where(np.abs(u) < 1, CREST * (1 - u ** 2), 0.0)
 
 
-def draw_laser(plane, lines_x, yc, w, block=None, warp=0.0, mis=0.0):
+def draw_laser(plane, lines_x, yc, w, block=None, warp=0.0, mis=0.0, uc=0.0):
     """lines_x: 선의 x(mm, 판 높이 0 기준). block: (x0, x1, y0, y1) 쇳조각 자리. warp: 판 V자 휨(°)."""
     if block:
         x0, x1, y0, y1 = block
@@ -28,6 +28,9 @@ def draw_laser(plane, lines_x, yc, w, block=None, warp=0.0, mis=0.0):
     for lx in lines_x:
         h = _bead_h(ys, yc, w) + np.tan(np.radians(warp)) * np.abs(ys - yc)
         h = h + mis * np.clip((ys - (yc - w / 2)) / w, 0, 1)   # 부재 단차: 한쪽 판을 mis 만큼 높게 (비드 안에서 이어짐)
+        if uc:   # 언더컷: 한쪽 토우 바로 바깥 1.2mm 폭 홈 (깊이 uc)
+            g = (ys - (yc + w / 2)) / 1.2
+            h = h - uc * np.where((g >= 0) & (g <= 1), np.sin(np.pi * np.clip(g, 0, 1)), 0.0)
         if block and block[0] - 3 <= lx <= block[1] + 3:
             on = (ys >= block[2]) & (ys <= block[3])
             h = h + np.where(on, BLOCK, 0.0)
@@ -40,13 +43,13 @@ def draw_laser(plane, lines_x, yc, w, block=None, warp=0.0, mis=0.0):
     return plane
 
 
-def case(name, lines_x, block=True, warp=0.0, tilt=0.0, block_mm=BLOCK, mis=0.0):
+def case(name, lines_x, block=True, warp=0.0, tilt=0.0, block_mm=BLOCK, mis=0.0, uc=0.0):
     cfg = Config()
     rng = np.random.default_rng(5)
     plane, poly, (t, w, yc) = make_plane(cfg, rng, lambda t: 8.0 + 0 * t, lambda t: 0 * t)
     yc0, w0 = float(yc[0]), 8.0
     bk = (min(lines_x) - 11.5, min(lines_x) + 11.5, 45.0, 68.0) if block else None
-    draw_laser(plane, lines_x, yc0, w0, bk, warp, mis)
+    draw_laser(plane, lines_x, yc0, w0, bk, warp, mis, uc)
     img, pts = camera(plane, poly, rng, tilt, 0.0, 1.0, 0.5)
     preds = [{"class": "Weld_Bead", "confidence": 0.9, "polygon": pts, "box": (*pts.min(0), *pts.max(0))}]
     res, _, _ = analyze_image(img, cfg, predictions=preds, laser={"block_mm": block_mm})
@@ -185,6 +188,21 @@ def run():
     r = case("단차1+휨2°", [100.0, 130.0, 160.0], mis=1.0, warp=2.0)
     sh = r["height"].get("shape") or {}
     ok &= abs(sh.get("misalign_mm", 99) - 1.0) <= 0.3 and abs(sh.get("distortion_deg", 99) - 4.0) <= 1.0
+    # 5단계 언더컷 깊이: 토우 바로 바깥 홈 깊이를 레이저로 (가상 시편, 판 직선 기준)
+    for uc in (0.3, 0.5, 1.0):
+        sh = case(f"언더컷 {uc}mm", [100.0, 130.0, 160.0], uc=uc)["height"].get("shape") or {}
+        print("  토우 바깥 가장 깊은 곳", sh.get("toe_dip_max_mm"))
+        ok &= sh.get("toe_dip_max_mm") is not None and abs(sh["toe_dip_max_mm"] - uc) <= 0.2 * uc + 0.05   # 좁은 홈은 레이저 선 굵기 때문에 조금 얕게 나온다 (1.0 → 0.84)
+    from engine import laser_height as lh
+    hh = {"status": "ok", "lines": [{"pos_mm": 30.0, "xl_mm": -4.0, "xr_mm": 4.0, "dip": {"left": {"mm": 0.1, "n": 20}, "right": {"mm": 0.6, "n": 20}}},
+                                    {"pos_mm": 60.0, "xl_mm": -4.0, "xr_mm": 4.0, "dip": {"left": None, "right": {"mm": 0.2, "n": 20}}}]}
+    dd = [({"type": "Undercut"}, [[28.0, 4.2], [33.0, 4.6]]), ({"type": "Undercut"}, [[80.0, -4.5], [85.0, -4.2]]),
+          ({"type": "Porosity"}, [[30.0, 0.0], [31.0, 0.5]])]
+    lh.undercut_depth(hh, dd)
+    ok &= dd[0][0]["depth"]["status"] == "measured" and dd[0][0]["depth"]["depth_mm"] == 0.6 and dd[0][0]["depth"]["side"] == "right"
+    ok &= dd[1][0]["depth"]["status"] == "no_line" and "depth" not in dd[2][0]
+    lh.undercut_depth({"status": "no_block"}, dd[:1])
+    ok &= dd[0][0]["depth"]["status"] == "no_laser"
     r = case("기울기20", [100.0, 130.0, 160.0], tilt=20.0)
     ok &= r["height"]["status"] == "ok" and abs(r["height"]["mean_mm"] - CREST) <= 0.4
     r = case("쇳조각 없음", [130.0], block=False)

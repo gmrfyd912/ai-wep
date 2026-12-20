@@ -372,7 +372,10 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
                           "misalign_mm": round(float(mis), 2),
                           # 토우: 비드 양쪽 끝에서 비드 면이 판에서 솟는 각도·턱 (오버랩 작업과 같은 계산)
                           "toe": {"left": _toe(x, dev / kk, L["xL"], 1, zf), "right": _toe(x, dev / kk, L["xR"], -1, zf)},
-                          "xl_mm": round(float(L["xL"] - OW), 2), "xr_mm": round(float(L["xR"] - OW), 2)})
+                          "xl_mm": round(float(L["xL"] - OW), 2), "xr_mm": round(float(L["xR"] - OW), 2),
+                          # 5단계: 토우 바로 바깥 판이 파인 깊이 (언더컷 깊이 후보, 판 직선 기준)
+                          "dip": {"left": _dip(x, sign * ((L["pl"][0] * x + L["pl"][1]) - ys) / kk, L["xL"], 1),
+                                  "right": _dip(x, sign * ((L["pr"][0] * x + L["pr"][1]) - ys) / kk, L["xR"], -1)}})
         # 판 기울기 (바깥쪽으로 올라가면 +): 높이 기울기 = 선 기울기 × sign / k
         warp_l.append(np.degrees(np.arctan(sign * L["pl"][0] / kk)))
         warp_r.append(np.degrees(np.arctan(-sign * L["pr"][0] / kk)))
@@ -425,6 +428,51 @@ def _toe(x, z, x0, d, zfull=None):
     return {"deg": round(deg, 1), "step_mm": None if step is None else round(step, 2), "n": int(m.sum())}
 
 
+DIP_OUT, DIP_IN = 2.0, 0.5   # 언더컷을 찾는 범위: 토우에서 판 쪽으로 2mm, 비드 쪽으로 0.5mm (예시)
+
+
+def _dip(x, zp, x0, d):
+    """토우 근처에서 판 면(그 쪽 판 직선)보다 파인 가장 깊은 곳 (mm, 0 이상). 레이저 점이 모자라면 None.
+    x: 열 위치(mm), zp: 판 직선 기준 높이(mm), x0: 토우, d: 비드 안쪽 방향(+1 왼쪽 토우, -1 오른쪽)."""
+    t = (x - x0) * d
+    m = (t >= -DIP_OUT) & (t <= DIP_IN) & np.isfinite(zp)
+    if m.sum() < 8:
+        return None
+    z = zp[m][np.argsort(t[m])]
+    zs = np.array([np.median(z[max(0, i - 1):i + 2]) for i in range(len(z))])   # 0.3mm 정도로 잡티 줄이기
+    return {"mm": round(float(max(0.0, -zs.min())), 2), "n": int(m.sum())}
+
+
+def undercut_depth(height, defects):
+    """AI가 찾은 언더컷마다 그 자리를 지나는 레이저 선에서 파인 깊이 (참고값, 박사 2026-12-20 5단계).
+    defects: [(결함 dict, 결함 다각형 비드좌표 [(따라 mm, 중심선에서 mm)])]. 결함 dict 에 depth 를 붙인다.
+    status: measured / no_line(레이저 선이 언더컷을 안 지나감) / no_laser(높이를 못 재서 레이저 정보 없음)."""
+    lines = (height or {}).get("lines") if (height or {}).get("status") == "ok" else None
+    for d, bp in defects:
+        if "undercut" not in str(d.get("type", "")).lower():
+            continue
+        if not lines:
+            d["depth"] = {"status": "no_laser"}
+            continue
+        bp = np.asarray(bp, float)
+        a0, a1 = float(bp[:, 0].min()) - 0.5, float(bp[:, 0].max()) + 0.5
+        oc = float(bp[:, 1].mean())
+        hits = []
+        for ln in lines:
+            if not (a0 <= ln["pos_mm"] <= a1) or not ln.get("dip"):
+                continue
+            side = "left" if oc < (ln["xl_mm"] + ln["xr_mm"]) / 2 else "right"
+            dp = ln["dip"].get(side)
+            if dp:
+                hits.append((dp["mm"], ln["pos_mm"], side))
+        if not hits:
+            d["depth"] = {"status": "no_line"}
+            continue
+        best = max(hits)
+        d["depth"] = {"status": "measured", "depth_mm": best[0], "pos_mm": best[1], "side": best[2], "lines": len(hits)}
+    return defects
+
+
 def _shape(res_lines, warp_l, warp_r, wide=False):
     """2단계 형상 값 요약 (참고값, 2026-12-20 박사 "2단계 만들어"). 줄마다 값의 가운데값.
     - misalign_mm: 부재 단차 크기 (부호 없이), misalign_side: 높은 쪽 판
@@ -450,6 +498,9 @@ def _shape(res_lines, warp_l, warp_r, wide=False):
     if toe:
         toe["worst"] = min(v for k, v in toe.items() if k.endswith("_worst"))
         out["toe_deg"] = toe
+    dips = [r["dip"][s]["mm"] for r in res_lines for s in ("left", "right") if (r.get("dip") or {}).get(s)]
+    if dips:
+        out["toe_dip_max_mm"] = round(float(max(dips)), 2)   # 토우 바로 바깥이 가장 깊게 파인 곳 (참고)
     return out
 
 

@@ -215,6 +215,13 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
     for p in others:
         pts = to_mm(_pred_points(p))
         defects.append((measure.measure_defect(p, pts, geom, cfg), pts))
+    if laser is not None and geom is not None and not pipe_od_mm and any("undercut" in d["type"].lower() for d, _ in defects):
+        try:  # 5단계 참고값: 언더컷 깊이 (레이저 선이 지나는 언더컷만)
+            o, u, nn = (np.asarray(geom[k_], float) for k_ in ("origin", "u", "n"))
+            laser_height.undercut_depth(res.get("height"), [(d, np.stack([(p - o) @ u - geom["xmin"], (p - o) @ nn], 1))
+                                                            for d, p in defects])
+        except Exception as e:  # noqa: BLE001
+            print("[undercut_depth] 실패", type(e).__name__, str(e)[:200], flush=True)
     res["defects"] = [d for d, _ in defects if not d["in_end_zone"]]
     res["defects_end_zone"] = [d for d, _ in defects if d["in_end_zone"]]
     if geom is not None and not pipe_od_mm and res.get("bead"):

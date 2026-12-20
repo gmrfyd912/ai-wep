@@ -94,7 +94,15 @@ def main():
                "좁은_왼쪽_deg": (h.get("warp_deg") or {}).get("left"), "좁은_오른쪽_deg": (h.get("warp_deg") or {}).get("right"),
                "토우_왼쪽": (sh.get("toe_deg") or {}).get("left"), "토우_오른쪽": (sh.get("toe_deg") or {}).get("right"),
                "토우_가장나쁜": (sh.get("toe_deg") or {}).get("worst"),
-               "게이지_단차": _f(r.get("misalign_mm")), "게이지_각변형": _f(r.get("distortion_deg"))}
+               "게이지_단차": _f(r.get("misalign_mm")), "게이지_각변형": _f(r.get("distortion_deg")),
+               # 5단계: 토우 바로 바깥 파인 깊이 (언더컷이 없으면 잡음 크기), AI 언더컷과 그 깊이
+               "토우바깥_최대_mm": sh.get("toe_dip_max_mm"),
+               "줄별_토우바깥": ";".join(f"{(ln.get('dip') or {}).get(k_, {}) and (ln['dip'][k_] or {}).get('mm')}" for ln in lines for k_ in ("left", "right")),
+               "언더컷": ";".join(f"{(d.get('depth') or {}).get('status')}:{(d.get('depth') or {}).get('depth_mm')}"
+                               for d in ((res or {}).get("defects") or []) + ((res or {}).get("defects_end_zone") or [])
+                               if "undercut" in str(d.get("type", "")).lower()),
+               "AI종류": ",".join(((res or {}).get("detections") or {}).get("classes") or []),
+               "게이지_언더컷": _f(r.get("undercut_mm"))}
         out.append(row)
         print({k: v for k, v in row.items() if k != "줄별_단차"})
     ok = [r for r in out if r.get("높이") == "ok"]
@@ -105,7 +113,9 @@ def main():
             v = np.array([r[k] for r in ok if r.get(k) is not None], float)
             return f"가운데 {np.median(v):.2f}, 최소 {v.min():.2f}, 최대 {v.max():.2f}" if len(v) else "-"
         L += [f"- 단차(mm): {st('단차_mm')}", f"- 한 사진 안 줄끼리 단차 차이(mm): {st('단차_줄차이_mm')}",
-              f"- 각변형(°): {st('각변형_deg')}", f"- 토우 각도 가장 나쁜 곳(°): {st('토우_가장나쁜')}", ""]
+              f"- 각변형(°): {st('각변형_deg')}", f"- 토우 각도 가장 나쁜 곳(°): {st('토우_가장나쁜')}",
+              f"- 토우 바로 바깥 가장 깊은 곳(mm, 언더컷 없으면 잡음): {st('토우바깥_최대_mm')}",
+              f"- AI가 찾은 언더컷: {sum(len([x for x in r['언더컷'].split(';') if x]) for r in out if r.get('언더컷'))}개", ""]
         for k, g in (("단차_mm", "게이지_단차"), ("각변형_deg", "게이지_각변형")):
             e = np.array([abs(r[k] - r[g]) for r in ok if r.get(k) is not None and r.get(g) is not None], float)
             if len(e):
