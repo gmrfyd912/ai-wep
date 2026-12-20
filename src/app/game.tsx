@@ -81,6 +81,8 @@ import {
   type GameTyphoonResult,
 } from "@/lib/api";
 import { BattleReplay, type LiveCtl } from "@/components/BattleReplay";
+import { clearTrail, markTrail } from "@/game/landTrail";
+import { LandTrailNotice } from "@/components/LandTrailNotice";
 import { LandBattle, type LandCtl } from "@/components/LandBattle";
 import { PanZoom } from "@/components/PanZoom";
 import { SeaMap } from "@/components/SeaMap";
@@ -970,7 +972,9 @@ function GameScreenInner() {
     setExamErr("");
     try {
       if (data?.land_battle) {
+        markTrail("launch");
         const r = await gameLandPirateStart(planStage, p.ships, crewsOf(p.loads), p.test);
+        markTrail("start");
         setBattleDef(false);
         setLandLive(r);
         setPlanStage(null);
@@ -981,6 +985,7 @@ function GameScreenInner() {
       setLiveId(r.id);
       setBattle(r.battle);
     } catch (e) {
+      clearTrail();
       setExamErr(gameError(t, e));
     } finally {
       setBusy(false);
@@ -1061,8 +1066,10 @@ function GameScreenInner() {
     // 시간차 출동 전투: 3문제 채점 → 배는 바다 밖에서 기다림 → 전투 화면에서 하나씩 보냄
     try {
       if (data?.land_battle) {
+        markTrail("launch");
         const r = await gameLandRaidStart({ target: raid.target.id, ships: p.ships, crews: crewsOf(p.loads), morale_id: p.morale_id,
           answers: p.answers ?? {}, revenge: raid.revenge ?? null });
+        markTrail("start");
         setBattleDef(false);
         setLandLive({ id: r.id, battle: r.battle });
         closeRaid();
@@ -1075,6 +1082,7 @@ function GameScreenInner() {
       setBattle(r.battle);
       closeRaid();
     } catch (e) {
+      clearTrail();
       setExamErr(gameError(t, e));
     } finally {
       setBusy(false);
@@ -1966,6 +1974,7 @@ function GameScreenInner() {
           onDone={(r) => { setLandLive(null); setLandEnd(true); setBattle(r); }}
           onClose={() => { void landCtl.end(0).then((r) => { setLandLive(null); if (r) { setLandEnd(true); setBattle(r); } }); }} />
       ) : null}
+      {!landLive ? <LandTrailNotice /> : null}
       {!party && data.gifts?.length ? (
         <View style={[StyleSheet.absoluteFill, styles.partyBg]}>
           <View style={[styles.partyCard, { borderColor: "#E05A9B" }]}>

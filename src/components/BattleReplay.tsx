@@ -1,3 +1,4 @@
+import { getLite } from "@/game/landLite";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PixelRatio, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, Platform } from "react-native";
@@ -203,7 +204,7 @@ export function BattleReplay({ battle: first, onClose, onService, defense = fals
   const geo = useMemo(() => battleGeom(MW, MH, areaW / areaH), [MW, MH, areaW, areaH]);
   const isoFit = areaW / geo.one.width;
   const iso = geo.size(isoFit * zoom);
-  const artCell = Math.max(isoFit, Math.min(isoFit * 2.5, Math.floor((battle.land ? ART_PX : 3072) / PixelRatio.get() / Math.max(geo.one.width, geo.one.height))));
+  const artCell = Math.max(isoFit, Math.min(isoFit * 2.5, Math.floor((battle.land ? (getLite().smallMap ? 1024 : ART_PX) : 3072) / PixelRatio.get() / Math.max(geo.one.width, geo.one.height))));
   const art = geo.size(artCell);
   const maxZoom = newArt ? 5 : 3;
   const W = newArt ? iso.width : cell * MW, H = newArt ? iso.height : cell * MH;

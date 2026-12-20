@@ -10,6 +10,7 @@ import META from "./yardArt.json";
 import { useSlowClock, useYardImages } from "./YardCanvasImpl";
 import { CrewActor, FX_MAX } from "./CrewActor";
 import { YardFx } from "./YardFx";
+import { getLite } from "./landLite";
 
 /**
  * 전투 지도의 새 그림 (Skia). 내 조선소와 같은 비스듬한 지도에 건물·배·대원 그림을 놓고,
@@ -244,6 +245,7 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
   const { w: MW, h: MH, land } = battle.map;
   const pvp = battle.kind === "raid";
   const landMode = !!battle.land;
+  const lite = getLite();   // 관리자용 가볍게 보기 (원인 찾기용)
   const P = useMemo(() => battleGeom(MW, MH, width / height).P(W), [MW, MH, W, width, height]);
   const n = battle.frames.length;
   const cur = Math.min(i, n - 1);
@@ -298,7 +300,7 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
       z: sv[0] + sv[1] + 1,
       el: (
         <Mover key={`s${k}`} from={P(ps[0], ps[1])} to={P(sv[0], sv[1])} t0={t0} dur={tickMs} clock={clock} bob={W * 0.035} phase={k * 1.7}>
-          {landMode && (ps[0] !== sv[0] || ps[1] !== sv[1]) ? <Wake W={W} clock={clock} t0={t0} dur={tickMs} back={[Math.sign(ps[0] - sv[0]) * 0.894, Math.sign(ps[0] - sv[0]) * 0.447]} /> : null}
+          {landMode && !lite.noWake && (ps[0] !== sv[0] || ps[1] !== sv[1]) ? <Wake W={W} clock={clock} t0={t0} dur={tickMs} back={[Math.sign(ps[0] - sv[0]) * 0.894, Math.sign(ps[0] - sv[0]) * 0.447]} /> : null}
           <Oval x={-W * 0.7} y={-W * 0.12} width={W * 1.4} height={W * 0.5} color="#FFFFFF" opacity={out ? 0.08 : 0.22} />
           <Sprite images={images} name={`atk_${sh.kind}`} W={W} scale={SHIP_SCALE[sh.kind] ?? 1} opacity={out ? 0.4 : sh.kind === "submarine" ? 0.75 : 1} flip={out} />
           {!out ? <Hp y={-W * 0.85} w={W * 0.9} v={sv[2] / sh.max_hp} color="#5FD07A" W={W} /> : null}
@@ -316,7 +318,7 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
   // 효과(불꽃·먼지·바퀴살)는 한 화면에 FX_MAX 명까지만: 때리는 대원 먼저, 그다음 움직이는 대원 (휴대폰이 버거워지지 않게)
   const fxSet = new Set<string>();
   if (landMode) {
-    let left = FX_MAX;
+    let left = lite.noFx ? 0 : FX_MAX;
     const pick = (key: string) => { if (left > 0 && !fxSet.has(key)) { fxSet.add(key); left--; } };
     for (const k of hitC.keys()) if ((fr.c?.[k]?.[2] ?? 0) > 0) pick(`c${k}`);
     for (const k of hitD.keys()) if ((fr.d?.[k]?.[2] ?? 0) > 0) pick(`d${k}`);
@@ -332,7 +334,7 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
       const b = before?.[k] ?? [x, y, hp, ki];
       const kind = CREW_KINDS[ki];
       const big = kind === "forklift" || kind === "transporter" || kind === "crane";
-      if (landMode) {
+      if (landMode && !lite.simpleCrew) {
         const mates = guard ? list : fr.c;
         const heal = kind === "safety" && !down && !!mates?.some((o, j) => j !== k && o[2] > 0 && Math.abs(o[0] - x) + Math.abs(o[1] - y) < 2.2);
         items.push({
@@ -357,7 +359,7 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
       });
     });
   // 땅 전체 공격: 상대 땅 둘레의 빈 곳에 나무를 심어 화면 끝까지 꽉 찬 섬처럼 (그림만, 싸움과 상관없음)
-  if (battle.land) for (const t of edgeTrees(land, MH)) items.push({
+  if (battle.land && !lite.noTrees) for (const t of edgeTrees(land, MH)) items.push({
     z: t.x + t.y,
     el: <Group key={`t${t.x},${t.y}`} transform={[{ translateX: P(t.x, t.y)[0] }, { translateY: P(t.x, t.y)[1] }]}><Sprite images={images} name={t.n} W={W} scale={t.s} /></Group>,
   });
