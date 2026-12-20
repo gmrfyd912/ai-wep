@@ -145,7 +145,11 @@ export type ScoreInfo = {
     defects: { points: number; max: number; items: { type: string; minus: number }[] };
     /** 비드 높이 (레이저 사진, 관리자가 켰을 때). 못 쟀으면 measured=false (나머지 세 항목을 100점으로 환산) */
     height?: HeightPart | { measured: false; enabled: boolean };
+    /** 평판 필렛 (kind = "fillet"): 치수·형상. 이때 width 는 max 0 (예전 앱용 자리) */
+    size?: FilletSizePart;
+    shape?: FilletShapePart;
   };
+  kind?: "butt" | "fillet";
   /** 높이를 못 재서 나머지 항목을 100점으로 환산했는지 */
   scaled?: boolean;
 };
@@ -212,7 +216,7 @@ export type LaserHeight = {
 export type FilletResult = {
   status: "ok" | "retake" | "error";
   /** retake 이유: 마커 2개를 못 찾음 · 레이저 선을 못 찾음 */
-  reason?: "markers" | "lines" | "error";
+  reason?: "markers" | "lines" | "small" | "quality" | "error";
   /** 렌즈: 1배(main) · 초광각(ultrawide) · 모름 */
   lens?: "main" | "ultrawide" | "unknown";
   leg_flange?: number;
@@ -229,6 +233,21 @@ export type FilletResult = {
   convex_over?: boolean;
   lines?: number;
   criteria?: { unequal_mm: number; concave_mm: number; convex_base_mm: number; convex_k: number; convex_max_mm: number };
+  /** 엔진 0.7.0~: 점수에 쓰는 요약 (줄마다 목두께 포함) */
+  summary?: { leg_flange: number; leg_web: number; throat: number; throats: number[]; convex: number; width: number };
+  /** 엔진 0.7.0~: 레이저 줄마다 값 (pos_mm = 비드 길이 방향 위치) */
+  per_line?: { pos_mm: number; leg_flange: number; leg_web: number; throat: number }[];
+  /** 엔진 0.7.0~: 대표 단면 (가로판 방향 x, 세로판 방향 y, mm, 모서리 = 0,0) */
+  section?: { pts: [number, number][]; toe_flange: number; toe_web: number };
+};
+export type FilletSizePart = {
+  points: number; max: number; throat_mm: number; short_mm: number; over_mm: number; target_mm: number;
+  spread_mm: number; lines: number | null; state: "short" | "over" | "ok";
+};
+export type FilletShapePart = {
+  points: number; max: number; issues: ("unequal" | "concave" | "convex" | "throat_over")[];
+  leg_diff_mm: number; unequal_mm: number; concave_mm: number; concave_limit_mm: number;
+  convex_mm: number; convex_limit_mm: number; rule_set?: string | null;
 };
 
 /** 사진 지문 (같은 사진은 같은 결과). 교육생에게는 reused 만, 교사·행정·관리자에게는 모델·분석 버전도 */
@@ -1139,6 +1158,7 @@ export type AdminSettings = {
   exam_translate?: boolean;
   /** 비드 높이 (레이저): 켜기, 배점, 기준 쇳조각 기본 두께, 허용 높이 = a + b × 비드 폭 (최대 max) */
   height?: { enabled: boolean; points: number; block_mm: number; limit_a: number; limit_b: number; limit_max: number };
+  fillet?: { plate_mm: number; target_throat_mm: number; short_mm: number; over_mm: number; unequal_mm: number; concave_mm: number };
 };
 export type OutlineMode = "off" | "staff" | "all";
 export const getAdminSettings = () => request<AdminSettings>("/admin/settings", {}, BOARD_TIMEOUT);

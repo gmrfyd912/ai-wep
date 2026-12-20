@@ -128,7 +128,9 @@ export function RealResult({ id, focus, sec }: { id: string; focus?: string; sec
   // 같은 사진이라 저장된 결과를 다시 쓴 분석인지, 어느 모델·분석 버전으로 분석했는지 (교사·행정·관리자에게만 버전)
   const fp = res?.fingerprint;
   // 평판 필렛 레이저 단면 (정면만)
-  const filletCard = side === "front" && res?.fillet ? <FilletCard f={res.fillet} onRetake={canRetake ? retake : undefined} /> : null;
+  // 필렛 점수(치수·형상 탭)가 있으면 카드는 다시 찍기 안내 때만 (예전 기록은 그대로 카드)
+  const filletTabs = data.score?.kind === "fillet" && res?.fillet?.status === "ok";
+  const filletCard = side === "front" && res?.fillet && !filletTabs ? <FilletCard f={res.fillet} onRetake={canRetake ? retake : undefined} /> : null;
 
   return (
     <Screen scrollRef={scrollRef}>
@@ -434,8 +436,12 @@ function ScoreSummary({ sc }: { sc?: ScoreInfo | null }) {
   if (!sc) return null;
   const c = scoreColor(sc.score);
   const pass = sc.verdict === "pass";
+  const fl = sc.kind === "fillet";
   const parts = [
-    { k: "width", label: t("dot_width"), p: sc.parts.width },
+    ...(fl && sc.parts.size ? [{ k: "size", label: t("flt_tabSize"), p: sc.parts.size }] : []),
+    ...(fl && sc.parts.shape ? [{ k: "shape", label: t("flt_tabShape"), p: sc.parts.shape }] : []),
+    // 필렛 점수의 width 는 max 0 (예전 앱용 자리) → 숨김
+    ...(sc.parts.width.max > 0 ? [{ k: "width", label: t("dot_width"), p: sc.parts.width }] : []),
     { k: "straight", label: t("dot_straight"), p: sc.parts.straight },
     ...(sc.parts.height && heightMeasured(sc.parts.height) ? [{ k: "height", label: t("laser_part"), p: sc.parts.height }] : []),
     { k: "defects", label: t("dot_defects"), p: sc.parts.defects },

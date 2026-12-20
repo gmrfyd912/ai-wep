@@ -35,9 +35,17 @@ const NUM_KEYS = [
   "height.limit_a",
   "height.limit_b",
   "height.limit_max",
+  "fillet.plate_mm",
+  "fillet.target_throat_mm",
+  "fillet.short_mm",
+  "fillet.over_mm",
+  "fillet.unequal_mm",
+  "fillet.concave_mm",
 ] as const;
 
 const HEIGHT_DEFAULT = { enabled: false, points: 25, block_mm: 5.8, limit_a: 1, limit_b: 0.15, limit_max: 7 };
+// 평판 필렛 기본값 (모두 예시, 박사 2026-12-16: 모재 12mm, 교육원 목표 없음 → 추천값)
+const FILLET_DEFAULT = { plate_mm: 12, target_throat_mm: 5, short_mm: 4.5, over_mm: 7, unequal_mm: 2, concave_mm: 1.5 };
 
 function get(o: AdminSettings, key: string): number {
   const [a, b] = key.split(".");
@@ -47,7 +55,7 @@ function get(o: AdminSettings, key: string): number {
 
 function toForm(s: AdminSettings): Form {
   const f = {} as Form;
-  s = { ...s, height: s.height ?? HEIGHT_DEFAULT };
+  s = { ...s, height: s.height ?? HEIGHT_DEFAULT, fillet: s.fillet ?? FILLET_DEFAULT };
   NUM_KEYS.forEach((k) => (f[k] = String(get(s, k) ?? (k === "tutor_daily_limit" ? 50 : ""))));
   return f;
 }
@@ -84,6 +92,14 @@ function fromForm(f: Form, crack: boolean, outline: OutlineMode, aiMark: boolean
       limit_a: n(f["height.limit_a"]),
       limit_b: n(f["height.limit_b"]),
       limit_max: n(f["height.limit_max"]),
+    },
+    fillet: {
+      plate_mm: n(f["fillet.plate_mm"]),
+      target_throat_mm: n(f["fillet.target_throat_mm"]),
+      short_mm: n(f["fillet.short_mm"]),
+      over_mm: n(f["fillet.over_mm"]),
+      unequal_mm: n(f["fillet.unequal_mm"]),
+      concave_mm: n(f["fillet.concave_mm"]),
     },
   };
 }
@@ -233,6 +249,17 @@ export default function CriteriaScreen() {
         {num("defects.overlap", t("defect_overlap"), t("crit_unitMinus"))}
         {num("defects.spatter", t("defect_spatter"), t("crit_unitMinus"))}
         {num("defects.other", t("crit_otherDefect"), t("crit_unitMinus"))}
+      </Block>
+
+      <SectionTitle>{t("crit_fillet")}</SectionTitle>
+      <Block title={t("crit_filletSize")} hint={t("crit_filletHint")}>
+        {num("fillet.plate_mm", t("crit_filletPlate"), "mm")}
+        {num("fillet.target_throat_mm", t("crit_filletTarget"), "mm")}
+        {num("fillet.short_mm", t("crit_filletShort"), "mm")}
+        {num("fillet.over_mm", t("crit_filletOver"), "mm")}
+        {num("fillet.unequal_mm", t("crit_filletUnequal"), "mm")}
+        {num("fillet.concave_mm", t("crit_filletConcave"), "mm")}
+        <Text style={styles.hint}>{t("crit_filletRuleHint")}</Text>
       </Block>
 
       <SectionTitle>{t("crit_report")}</SectionTitle>
