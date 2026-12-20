@@ -11,6 +11,7 @@ import { AppButton } from "@/components/ui";
 import { CrewGlyph, CREW_COLOR } from "@/components/CrewFigure";
 import { BattleCanvas } from "@/game/BattleCanvas";
 import { battleGeom } from "@/game/battleGeom";
+import { landView } from "@/game/landView";
 import { CREW_KINDS, type GameBattle } from "@/lib/api";
 import { fx, type Fx } from "@/lib/fx";
 import { BUILDING_COLOR, RES_COLOR, WAR_COLOR } from "@/screens/GameMap";
@@ -32,7 +33,9 @@ export type LiveCtl = {
   end: (t?: number) => Promise<GameBattle | null>;
 };
 
-export function BattleReplay({ battle: first, onClose, onService, defense = false, live, newArt = true }: {
+export function BattleReplay({ battle: first, onClose, onService, defense = false, live, newArt = true, atEnd = false }: {
+  /** 끝난 화면(결과 창)부터 보여 줌 (땅 전체 공격을 막 끝낸 뒤) */
+  atEnd?: boolean;
   /** 결과 창의 [정비하러 가기]: 다친 배 수리·대원 보충 화면으로 */
   onService?: () => void;
   battle: GameBattle; onClose: () => void; /** 내 조선소가 공격받은 전투 */ defense?: boolean;
@@ -43,8 +46,10 @@ export function BattleReplay({ battle: first, onClose, onService, defense = fals
 }) {
   const { t } = useTranslation();
   const { width, height } = useWindowDimensions();
-  const [battle, setBattle] = useState(first);
+  const [raw, setBattle] = useState(first);
   useEffect(() => setBattle(first), [first]);
+  // 땅 전체 공격 기록이면 오른쪽에 바다·접안한 배를 덧붙여 그림 (landView)
+  const battle = useMemo(() => landView(raw), [raw]);
   const [liveOn, setLiveOn] = useState(!!live);
   const startAt = useRef(Date.now());
   const ending = useRef(false);
@@ -52,10 +57,10 @@ export function BattleReplay({ battle: first, onClose, onService, defense = fals
   const [sel, setSel] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const [lerr, setLerr] = useState("");
-  const [i, setI] = useState(0);
+  const [i, setI] = useState(atEnd ? first.frames.length - 1 : 0);
   const [play, setPlay] = useState(true);
   const [speed, setSpeed] = useState(1);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState(atEnd);
   const [cheer, setCheer] = useState(0);   // 이긴 상륙 전투: 끝나고 대원 환호 (0 = 안 함, 1~ = 환호 중 장면 번호)
   const n = battle.frames.length;
   const landedAny = battle.frames.some((f) => f.c?.length);
@@ -165,7 +170,7 @@ export function BattleReplay({ battle: first, onClose, onService, defense = fals
       if (e.retreat !== undefined) snd.add("splash");
     }
     // 다시 보기: 기다리던 배가 출동 (직접 보낼 때는 누르는 순간 소리를 냄)
-    if (!liveOn && f.s.some((v, k) => !v[4] && p.s[k]?.[4])) snd.add("deploy");
+    if (!liveOn && (f.s ?? []).some((v, k) => !v[4] && p.s?.[k]?.[4])) snd.add("deploy");
     if (f.c?.length && !p.c?.length) snd.add("landing");
     // 포 소리와 맞는 소리가 겹치지 않게, 맞는 소리는 조금 뒤에
     const late = snd.delete("hit");
@@ -328,15 +333,17 @@ export function BattleReplay({ battle: first, onClose, onService, defense = fals
             return <Line key={`f${k}`} x1={sx} y1={sy} x2={m[0] * cell} y2={m[1] * cell} stroke="#FF5252" strokeWidth={1.5} strokeDasharray="3 3" />;
           }
           if (who === "s") {
-            const s = fr.s[a];
+            const s = fr.s?.[a];
+            if (!s) return null;
             const [tx, ty] = C(battle.base[b]);
             return <Line key={`f${k}`} x1={s[0] * cell} y1={s[1] * cell} x2={tx} y2={ty} stroke="#FFD166" strokeWidth={2} />;
           }
           const [sx, sy] = C(battle.base[a]);
-          const s = fr.s[b];
+          const s = fr.s?.[b];
+          if (!s) return null;
           return <Line key={`f${k}`} x1={sx} y1={sy} x2={s[0] * cell} y2={s[1] * cell} stroke="#FF5252" strokeWidth={2} strokeDasharray="4 3" />;
         })}
-        {fr.s.map((sv, k) => {
+        {(fr.s ?? []).map((sv, k) => {
           const [x, y, hp, out] = sv;
           if (sv[4] === 1) return null;   // 아직 안 보낸 배 (바다 밖에서 기다림)
           const sh = battle.ships[k];

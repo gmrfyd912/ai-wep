@@ -23,6 +23,9 @@ import {
   gameCollect,
   gameExamStart,
   gameLiveDeploy,
+  gameLandDrop,
+  gameLandPirateStart,
+  gameLandRaidStart,
   gameLiveEnd,
   gameLivePirateStart,
   gameLiveRaidStart,
@@ -78,6 +81,7 @@ import {
   type GameTyphoonResult,
 } from "@/lib/api";
 import { BattleReplay, type LiveCtl } from "@/components/BattleReplay";
+import { LandBattle, type LandCtl } from "@/components/LandBattle";
 import { PanZoom } from "@/components/PanZoom";
 import { SeaMap } from "@/components/SeaMap";
 import { ClassGift } from "@/components/ClassGift";
@@ -97,6 +101,14 @@ import { bgmOn, fx, fxOn, music, musicHold, setBgmOn, setFxOn, type Fx } from "@
 import { gameColors as colors, PaletteContext, radius, space } from "@/theme";
 import { fixedStyles } from "@/lib/fontScale";
 import { landKey } from "@/game/names";
+import type { CrewKind, LiveLoads } from "@/lib/api";
+
+/** 배마다 태운 대원 → 데려갈 대원 합 (땅 전체 공격은 배 자리 합만 보고, 내릴 때는 아무 배에서나) */
+function crewsOf(loads: LiveLoads): Partial<Record<CrewKind, number>> {
+  const out: Partial<Record<CrewKind, number>> = {};
+  for (const ld of Object.values(loads)) for (const [k, n] of Object.entries(ld)) out[k as CrewKind] = (out[k as CrewKind] ?? 0) + (n ?? 0);
+  return out;
+}
 
 type Mode = "home" | "build" | "place" | "ship" | "earn" | "exam" | "supply" | "arms" | "battle" | "typhoon" | "todo" | "layout" | "contest" | "season";
 // 지도 빈 곳을 눌러도 닫지 않는 창: 문제 푸는 창(적던 답 보호)과 놓기 모드
@@ -172,6 +184,9 @@ function GameScreenInner() {
   const [battle, setBattle] = useState<GameBattle | null>(null);
   // 시간차 출동 전투 중이면 그 전투 번호
   const [liveId, setLiveId] = useState<string | null>(null);
+  // 땅 전체 공격 (박사 승인 2026-12-20): 진행 중이면 LandBattle, 끝나면 결과 창부터 BattleReplay
+  const [landLive, setLandLive] = useState<{ id: string; battle: GameBattle } | null>(null);
+  const [landEnd, setLandEnd] = useState(false);
   const [battleDef, setBattleDef] = useState(false);                     // 다시 보기가 내 조선소 방어 전투인지
   // G2c-3 친구 조선소 공격·방어 기록
   const [raidId, setRaidId] = useState<string | null>(null);
@@ -954,6 +969,13 @@ function GameScreenInner() {
     setBusy(true);
     setExamErr("");
     try {
+      if (data?.land_battle) {
+        const r = await gameLandPirateStart(planStage, p.ships, crewsOf(p.loads));
+        setBattleDef(false);
+        setLandLive(r);
+        setPlanStage(null);
+        return;
+      }
       const r = await gameLivePirateStart(planStage, p.ships, p.loads);
       setBattleDef(false);
       setLiveId(r.id);
@@ -964,6 +986,29 @@ function GameScreenInner() {
       setBusy(false);
     }
   };
+  const landCtl: LandCtl | undefined = landLive
+    ? {
+        drop: async (d) => {
+          try {
+            return (await gameLandDrop(landLive.id, d)).battle;
+          } catch (e) {
+            setMsg(gameError(t, e));
+            return null;
+          }
+        },
+        end: async (tk) => {
+          try {
+            const r = await gameLiveEnd(landLive.id, tk);
+            apply(r.state);
+            getPirate().then(setPirate).catch(() => undefined);
+            return r.battle;
+          } catch (e) {
+            setMsg(gameError(t, e));
+            return null;
+          }
+        },
+      }
+    : undefined;
   const liveCtl: LiveCtl | undefined = liveId
     ? {
         deploy: async (tk, ship, y) => {
@@ -1015,6 +1060,14 @@ function GameScreenInner() {
     setExamErr("");
     // 시간차 출동 전투: 3문제 채점 → 배는 바다 밖에서 기다림 → 전투 화면에서 하나씩 보냄
     try {
+      if (data?.land_battle) {
+        const r = await gameLandRaidStart({ target: raid.target.id, ships: p.ships, crews: crewsOf(p.loads), morale_id: p.morale_id,
+          answers: p.answers ?? {}, revenge: raid.revenge ?? null });
+        setBattleDef(false);
+        setLandLive({ id: r.id, battle: r.battle });
+        closeRaid();
+        return;
+      }
       const r = await gameLiveRaidStart({ target: raid.target.id, ships: p.ships, loads: p.loads, morale_id: p.morale_id,
         answers: p.answers ?? {}, revenge: raid.revenge ?? null });
       setBattleDef(false);
@@ -1902,9 +1955,14 @@ function GameScreenInner() {
         </View>
       ) : null}
       {battle ? (
-        <BattleReplay key={liveId ?? battle.id} battle={battle} defense={battleDef} live={liveCtl} newArt={newArt}
-          onClose={() => { setBattle(null); setLiveId(null); }}
+        <BattleReplay key={liveId ?? battle.id} battle={battle} defense={battleDef} live={liveCtl} newArt={newArt} atEnd={landEnd}
+          onClose={() => { setBattle(null); setLiveId(null); setLandEnd(false); }}
           onService={battleDef ? undefined : () => { setBattle(null); setLiveId(null); setSelected(null); setSeaOpen(false); setShipTab("war"); setMode("ship"); load(); }} />
+      ) : null}
+      {landLive && landCtl ? (
+        <LandBattle key={landLive.id} battle={landLive.battle} ctl={landCtl}
+          onDone={(r) => { setLandLive(null); setLandEnd(true); setBattle(r); }}
+          onClose={() => { void landCtl.end(0).then((r) => { setLandLive(null); if (r) { setLandEnd(true); setBattle(r); } }); }} />
       ) : null}
       {!party && data.gifts?.length ? (
         <View style={[StyleSheet.absoluteFill, styles.partyBg]}>

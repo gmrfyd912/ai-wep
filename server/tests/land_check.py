@@ -206,6 +206,13 @@ def defense_checks(c, S, uid, A):
     assert code(c.post("/game/move", headers=S, json={"id": sea_wall["id"], "x": grid + 1, "y": 9})) == "spot"
     spot2 = next((x, y) for y in range(2, 30) for x in range(2, 28) if all((x + i, y + j) not in taken and (x + i, y + j) != spot for i in (-1, 0, 1) for j in (-1, 0, 1)))
     assert c.post("/game/move", headers=S, json={"id": bat["id"], "x": spot2[0], "y": spot2[1]}).status_code == 200
+    # 관리자 계정만 시험 (land_test): 교육생 화면·규칙은 그대로, 관리자만 새 방식
+    r = c.put("/admin/game-settings", headers=A, json={"land_battle": False, "land_test": True})
+    assert r.status_code == 200 and gp.shield_left({}) == 0
+    assert not c.get("/game/state", headers=S).json()["land_battle"]
+    assert c.get("/game/state", headers=A).json()["land_battle"]
+    assert game.land_mode({"role": "admin"}) and not game.land_mode({"role": "student"})
+    c.put("/admin/game-settings", headers=A, json={"land_test": False})
     # 끄면 켠 날도 지워지고 보호막도 없어짐
     r = c.put("/admin/game-settings", headers=A, json={"land_battle": False})
     assert r.json()["settings"]["land_on_date"] == "" and gp.shield_left({}) == 0

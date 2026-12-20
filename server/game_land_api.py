@@ -81,7 +81,8 @@ def pirate_start(body: PirateBody, user=Depends(need_player)):
     extra = {"user": gl._who(user), "stage": stage, "month": month}
     tbase = gland.fleet_land(month) if stage == gb.FLEET_STAGE else gland.pirate_land(stage)
     s = {"id": str(uuid.uuid4()), "uid": uid, "at": time.time(), "base": tbase, "ships": ships, "loads": [], "crews": crews,
-         "deploys": [], "map": (gland.PIRATE_W, gland.PIRATE_H, gland.PIRATE_W), "info": {"stage": stage}, "mode": "land",
+         "deploys": [], "map": (gland.PIRATE_W, gland.PIRATE_H, gland.PIRATE_W), "mode": "land",
+         "info": {"stage": stage, "reward": {} if stage == gb.FLEET_STAGE else gb.PIRATE_STAGES[stage - 1]["reward"]},
          "defenders": gr.PIRATE_CREWS.get(stage), "finish": gl._make_finish("pirate", extra)}
     return {"id": s["id"], "battle": _start(s, "pirate", extra)}
 
@@ -129,11 +130,12 @@ def raid_start(body: RaidBody, user=Depends(need_player)):
         tbase, _ = pv.battle_base(tg["blds"], st, tg["units"], grid, game.sea_of(tg["base"]))
         tbase = gland.land_base_of(tbase, grid)
         guards = gr.available(gr.get_crews(tg["base"], now))
+        loot, _ = pv.loot_full(tg)   # 별 3개일 때 가져올 수 있는 강판·용접봉 (화면 위 '약탈 가능')
     morale = {"right": right, "total": len(results), "mult": mult}
     extra = {"user": gl._who(user), "target": body.target, "morale": morale, "revenge": revenge}
     s = {"id": str(uuid.uuid4()), "uid": uid, "at": time.time(), "base": tbase, "ships": ships, "loads": [], "crews": crews,
          "deploys": [], "map": (grid, grid, grid), "mult": mult, "defenders": guards, "target": body.target, "mode": "land",
-         "info": {"stage": 0, "kind": "raid", "morale": morale, "attacker": {"id": uid, "name": user.get("name") or ""},
+         "info": {"stage": 0, "kind": "raid", "morale": morale, "loot": {k: int(loot[k]) for k in ("steel", "rods")}, "attacker": {"id": uid, "name": user.get("name") or ""},
                   "defender": {"id": body.target, "name": tg["user"].get("name") or ""}},
          "finish": gl._make_finish("raid", extra)}
     res = _start(s, "raid", extra)

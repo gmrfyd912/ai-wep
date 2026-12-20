@@ -208,6 +208,9 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
   const booms = battle.events.filter((e) => (e.boom !== undefined || e.down !== undefined) && e.t <= cur && cur - e.t < 4)
     .map((e) => ({ id: (e.down ?? e.boom)!, key: `${e.down !== undefined ? "d" : "m"}${e.down ?? e.boom}` }));
   const outs = battle.events.filter((e) => e.retreat !== undefined && e.t <= cur && cur - e.t < 3);
+  // 땅 전체 공격: 함포 지원이 떨어진 곳
+  const guns = battle.events.map((e, k) => ({ e, k })).filter(({ e }) => e.gun && e.t <= cur && cur - e.t < 4);
+  for (const { k } of guns) if (!fxStart.current.has(`g${k}`)) fxStart.current.set(`g${k}`, clock.value);
   for (const e of booms) if (!fxStart.current.has(e.key)) fxStart.current.set(e.key, clock.value);
   for (const e of outs) if (!fxStart.current.has(`o${e.retreat}`)) fxStart.current.set(`o${e.retreat}`, clock.value);
   if (cur === 0) fxStart.current.clear();
@@ -220,6 +223,7 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
     const hp = fr.b[o.id], alive = hp > 0;
     const c = C(o);
     if (!alive && o.type === "mine") continue;
+    if (o.hidden && alive) continue;   // 땅 전체 공격: 숨은 함정은 터지기 전엔 안 보임
     const name = alive ? baseArt(o, pvp) : o.type === "wall" ? null : rubbleArt(o);
     if (!name) continue;
     const top = artH(name) * W;
@@ -233,9 +237,9 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
       ),
     });
   }
-  fr.s.forEach((sv, k) => {
+  (fr.s ?? []).forEach((sv, k) => {
     if (sv[4] === 1) return;   // 아직 안 보낸 배
-    const sh = battle.ships[k], ps = pf.s[k] && pf.s[k][4] !== 1 ? pf.s[k] : sv;
+    const sh = battle.ships[k], ps = pf.s?.[k] && pf.s[k][4] !== 1 ? pf.s[k] : sv;
     const out = !!sv[3];
     items.push({
       z: sv[0] + sv[1] + 1,
@@ -286,10 +290,10 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
       const m = fr.c?.[b];
       if (m) { from = lift(C(battle.base[a]), 0.5); to = lift(P(m[0], m[1]), 0.2); color = "#FF6B6B"; r = W * 0.07; arc = W * 0.3; }
     } else if (who === "s") {
-      const s = fr.s[a];
+      const s = fr.s?.[a];
       if (s) { from = lift(P(s[0], s[1]), 0.35); to = lift(C(battle.base[b]), 0.3); }
     } else {
-      const s = fr.s[b];
+      const s = fr.s?.[b];
       if (s) { from = lift(C(battle.base[a]), 0.5); to = lift(P(s[0], s[1]), 0.3); color = "#FF6B6B"; }
     }
     return from && to ? <Shot key={`f${k}`} a={from} b={to} t0={t0} dur={tickMs} clock={clock} color={color} r={Math.max(1.5, r)} arc={arc} /> : null;
@@ -305,8 +309,11 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
         return o ? <YardFx key={e.key} item={{ id: e.id, kind: "boom", x: o.x + o.w / 2, y: o.y + o.h / 2, h: 0.8, size: Math.max(1.2, (o.w + o.h) / 2) }} P={P} W={W}
           start={fxStart.current.get(e.key) ?? 0} clock={clock} /> : null;
       })}
+      {guns.map(({ e, k }) => (
+        <YardFx key={`g${k}`} item={{ id: 9000 + k, kind: "boom", x: e.gun![0], y: e.gun![1], h: 0.2, size: 2.2 }} P={P} W={W} start={fxStart.current.get(`g${k}`) ?? 0} clock={clock} />
+      ))}
       {outs.map((e) => {
-        const s = fr.s[e.retreat!];
+        const s = fr.s?.[e.retreat!];
         return s ? <YardFx key={`o${e.retreat}`} item={{ id: e.retreat!, kind: "splash", x: s[0], y: s[1], size: 1.6 }} P={P} W={W} start={fxStart.current.get(`o${e.retreat}`) ?? 0} clock={clock} /> : null;
       })}
     </Canvas>
