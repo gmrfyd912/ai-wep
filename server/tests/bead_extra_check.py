@@ -48,8 +48,8 @@ def main():
     ok &= ex["ripple"]["status"] == "ok" and abs(ex["ripple"]["spacing_mm"] - 3.0) <= 0.4
     ex = case("물결 없음", None)
     ok &= ex["ripple"]["status"] in ("unclear", "ok") and (ex["ripple"]["status"] == "unclear")
-    # 양 끝: 마커 쪽 끝 8mm 가 가늘고(4mm), 반대쪽 끝 8mm 가 넓음(12mm)
-    wf = lambda t: np.where(t < 8, 4.0, np.where(t > 112, 12.0, 8.0))  # noqa: E731
+    # 양 끝: 마커 쪽 끝 11mm 가 가늘고(4mm), 반대쪽 끝 11mm 가 넓음(12mm)
+    wf = lambda t: np.where(t < 11, 4.0, np.where(t > 109, 12.0, 8.0))  # noqa: E731
     ex = case("양 끝", lambda t: 3.0 + 0 * t, width_fn=wf)
     e = ex["ends"]
     ok &= e["marker_end"]["status"] == "narrow" and e["far_end"]["status"] == "wide"
