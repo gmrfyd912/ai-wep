@@ -8,7 +8,7 @@ import { artH, artName } from "@/screens/GameMap";
 import { battleGeom } from "./battleGeom";
 import META from "./yardArt.json";
 import { useSlowClock, useYardImages } from "./YardCanvasImpl";
-import { CrewActor } from "./CrewActor";
+import { CrewActor, FX_MAX } from "./CrewActor";
 import { YardFx } from "./YardFx";
 
 /**
@@ -313,6 +313,17 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
     else if (who === "cg" && fr.d?.[b]) hitC.set(a, P(fr.d[b][0], fr.d[b][1]));
     else if (who === "gc" && fr.c?.[b]) hitD.set(a, P(fr.c[b][0], fr.c[b][1]));
   }
+  // 효과(불꽃·먼지·바퀴살)는 한 화면에 FX_MAX 명까지만: 때리는 대원 먼저, 그다음 움직이는 대원 (휴대폰이 버거워지지 않게)
+  const fxSet = new Set<string>();
+  if (landMode) {
+    let left = FX_MAX;
+    const pick = (key: string) => { if (left > 0 && !fxSet.has(key)) { fxSet.add(key); left--; } };
+    for (const k of hitC.keys()) if ((fr.c?.[k]?.[2] ?? 0) > 0) pick(`c${k}`);
+    for (const k of hitD.keys()) if ((fr.d?.[k]?.[2] ?? 0) > 0) pick(`d${k}`);
+    (fr.c ?? []).forEach((o, k) => { const b = pf.c?.[k]; if (o[2] > 0 && b && (b[0] !== o[0] || b[1] !== o[1])) pick(`c${k}`); });
+    (fr.c ?? []).forEach((o, k) => { if (o[2] > 0 && CREW_KINDS[o[3]] === "safety") pick(`c${k}`); });
+  }
+  const fxOn = (guard: boolean, k: number, down: boolean) => !down && fxSet.has(`${guard ? "d" : "c"}${k}`);
   const crew = (list: [number, number, number, number][] | undefined, before: [number, number, number, number][] | undefined, guard: boolean) =>
     (list ?? []).forEach(([x, y, hp, ki], k) => {
       const down = hp <= 0;
@@ -328,7 +339,7 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
           z: x + dx + y + dy + 0.6,
           el: <CrewActor key={`${guard ? "d" : "c"}${k}`} images={images} kind={kind} W={W} scale={big ? 1.05 : 1.25}
             from={P(b[0] + dx, b[1] + dy)} to={P(x + dx, y + dy)} t0={t0} dur={tickMs} clock={clock}
-            hit={(guard ? hitD : hitC).get(k) ?? null} heal={heal} down={down} guard={guard}
+            hit={(guard ? hitD : hitC).get(k) ?? null} heal={heal} down={down} guard={guard} fx={fxOn(guard, k, down)}
             hop={!guard && cheer > 0 && !down ? W * 0.28 : 0} phase={k * 0.9 + (guard ? 5 : 0)} />,
         });
         return;

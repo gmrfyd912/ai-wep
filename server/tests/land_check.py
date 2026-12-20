@@ -243,6 +243,9 @@ def defense_checks(c, S, uid, A, aid):
     assert len(tb["battle"]["ships"]) == 6 and sum(tb["battle"]["left"].values()) == 42 and tb["battle"]["test"]
     r = c.post("/game/land/drop", headers=A, json={"id": tb["id"], "drops": [{"t": 0, "kind": "welder", "x": 1.5, "y": 11.5}] * 5})
     assert r.status_code == 200, r.text
+    # 전투 답은 압축해서 보냄 (하얀 화면 고침), 다른 길은 그대로
+    assert r.headers.get("content-encoding") == "gzip", r.headers
+    assert c.get("/health").headers.get("content-encoding") != "gzip"
     fin_t = c.post("/game/live/end", headers=A, json={"id": tb["id"]}).json()
     assert fin_t["battle"]["test"] and not any(fin_t["battle"]["got"].values()), fin_t["battle"].get("got")
     assert len(db.select("game_ledger", {"user_id": f"eq.{aid}"})) == led0

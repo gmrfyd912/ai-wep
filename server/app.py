@@ -29,6 +29,7 @@ import numpy as np
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
@@ -120,6 +121,25 @@ app = FastAPI(title="AI W.E.P analysis server")
 # 로그인은 쿠키가 아니라 Authorization 헤더(토큰)라서 어느 주소에서 열어도 토큰 없이는 아무것도 못 한다.
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"],
                    allow_credentials=False, max_age=600)
+
+
+class _GameGzip:
+    """전투 답만 압축 (박사 2026-12-20 하얀 화면): 땅 전체 공격은 내릴 때마다 전투 전체(약 220KB)를 보내서,
+    압축하면 약 15KB. 다른 길(글 흘려 보내기 등)은 그대로 둠."""
+    PREFIXES = ("/game/land/", "/game/live/", "/game/battle/")
+
+    def __init__(self, app):
+        self.app = app
+        self.gz = GZipMiddleware(app, minimum_size=2000)
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") == "http" and scope.get("path", "").startswith(self.PREFIXES):
+            await self.gz(scope, receive, send)
+        else:
+            await self.app(scope, receive, send)
+
+
+app.add_middleware(_GameGzip)
 app.include_router(accounts.router)
 app.include_router(manage.router)
 app.include_router(social.router)
