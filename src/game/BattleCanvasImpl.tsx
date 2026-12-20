@@ -181,6 +181,21 @@ function Ground({ mw, mh, land, W, pvp, clock, P, width, height }: { mw: number;
   );
 }
 
+/** 땅 둘레(지도 밖 1~7칸)에 흩어 심을 나무 자리. 같은 지도면 늘 같은 자리 */
+function edgeTrees(land: number, mh: number) {
+  let r = 7;
+  const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+  const out: { x: number; y: number; n: string; s: number }[] = [];
+  for (let k = 0; k < 400 && out.length < 70; k++) {
+    const x = -8 + rnd() * (land + 7.5), y = -8 + rnd() * (mh + 16);
+    const inside = x > -1.2 && y > -1.2 && y < mh + 1.2;
+    if (inside || x > land - 0.8) continue;
+    if (out.some((o) => Math.abs(o.x - x) + Math.abs(o.y - y) < 1.6)) continue;
+    out.push({ x, y, n: rnd() < 0.5 ? "tree1" : "tree2", s: 0.8 + rnd() * 0.5 });
+  }
+  return out;
+}
+
 const SHIP_SCALE: Record<string, number> = { patrol: 0.95, frigate: 1.05, destroyer: 1.15, submarine: 1.05, landing: 1.15 };
 
 export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, tickMs, onReady }: BattleCanvasProps) {
@@ -272,6 +287,11 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
         ),
       });
     });
+  // 땅 전체 공격: 상대 땅 둘레의 빈 곳에 나무를 심어 화면 끝까지 꽉 찬 섬처럼 (그림만, 싸움과 상관없음)
+  if (battle.land) for (const t of edgeTrees(land, MH)) items.push({
+    z: t.x + t.y,
+    el: <Group key={`t${t.x},${t.y}`} transform={[{ translateX: P(t.x, t.y)[0] }, { translateY: P(t.x, t.y)[1] }]}><Sprite images={images} name={t.n} W={W} scale={t.s} /></Group>,
+  });
   crew(fr.c, pf.c, false);
   crew(fr.d, pf.d, true);
   items.sort((a, b) => a.z - b.z);
