@@ -29,15 +29,23 @@ const MATERIALS = ["CS", "SS", "AL"] as const;
 // 레이저 비드 높이를 관리자가 켰는지 (인터넷이 끊겼을 때 쓰려고 마지막 값을 기억)
 const LASER_ON_KEY = "laser_on:v1";
 
-// 긴 변을 이 크기로 줄여 보낸다: 측정에 필요한 선명도는 남기고 전송만 빠르게.
-const SEND_LONG_SIDE = 3000;
+// 맞대기·배관: 긴 변이 이 크기 이하인 JPEG는 찍은 파일 그대로 보낸다 (박사 2026-12-17 "정확도가 가장 중요").
+// 3000px로 줄여 다시 저장하면 같은 사진인데 점수가 최대 16점, 폭이 최대 1.9mm 달라졌다 (12-17 화질 시험).
+// 더 큰 사진만 이 크기로 줄이고 화질은 최고로 저장한다 (서버도 4000px 넘으면 줄인다).
+const SEND_LONG_SIDE = 4000;
 // 평판 필렛은 레이저 선 계산이 원본 크기(약 4000px) 기준이라 덜 줄여 보낸다 (3000으로 줄이면 각장이 틀어졌다, 12-16 시험)
 const SEND_LONG_SIDE_FILLET = 4000;
 /** 평판 필렛 촬영 안내 중 꼭 지킬 것 (빨간색, 박사 2026-12-17) */
 const FILLET_WARN_KEYS = ["shot_filletWarn1", "shot_filletWarn2", "shot_filletWarn3"];
 
 /** focal35: 사진 정보의 35mm 환산 초점거리 (평판 필렛만, 초광각 렌즈 알아보기) */
-type Photo = { uri: string; width: number; height: number; focal35?: number };
+type Photo = { uri: string; width: number; height: number; focal35?: number; jpeg?: boolean };
+
+/** 찍은 파일이 JPEG인지 (HEIC 등은 서버가 못 읽어 JPEG로 다시 저장해야 한다) */
+function isJpeg(a: { uri: string; mimeType?: string | null }): boolean {
+  if (a.mimeType) return /jpe?g/i.test(a.mimeType);
+  return /\.jpe?g($|\?)/i.test(a.uri);
+}
 
 /** 사진 정보(EXIF)에서 35mm 환산 초점거리. 없으면 undefined */
 function focal35Of(exif: Record<string, unknown> | null | undefined): number | undefined {
@@ -60,13 +68,14 @@ async function fitFillet(p: Photo): Promise<Photo> {
 
 async function shrink(p: Photo, side = SEND_LONG_SIDE): Promise<Photo> {
   const long = Math.max(p.width, p.height);
+  if (long <= side && p.jpeg) return p; // 다시 저장하지 않는다 (원본 그대로)
   const ctx = ImageManipulator.manipulate(p.uri);
   if (long > side) {
     ctx.resize(p.width >= p.height ? { width: side } : { height: side });
   }
   const ref = await ctx.renderAsync();
-  const out = await ref.saveAsync({ compress: 0.92, format: SaveFormat.JPEG });
-  return { uri: out.uri, width: out.width, height: out.height };
+  const out = await ref.saveAsync({ compress: 1, format: SaveFormat.JPEG }); // 줄일 때만, 화질 최고로
+  return { uri: out.uri, width: out.width, height: out.height, focal35: p.focal35 };
 }
 
 /** 열린 평가 목록을 휴대폰에 받아 둔다 (인터넷이 끊겨도 평가로 찍어 보관할 수 있게) */
@@ -287,7 +296,7 @@ export default function UploadScreen() {
     const r = fromCamera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
     if (r.canceled || !r.assets?.[0]) return;
     const a = r.assets[0];
-    const p: Photo = { uri: a.uri, width: a.width, height: a.height, focal35: plateFillet ? focal35Of(a.exif as Record<string, unknown> | null) : undefined };
+    const p: Photo = { uri: a.uri, width: a.width, height: a.height, focal35: plateFillet ? focal35Of(a.exif as Record<string, unknown> | null) : undefined, jpeg: isJpeg(a) };
     if (side === "back") {
       setBackPhoto(p);
       setBackFromCam(fromCamera);
