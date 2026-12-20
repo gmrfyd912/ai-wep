@@ -14,7 +14,7 @@
 - 숫자는 모두 예시. step19 SQL 필요 (game_bases.shield_until, game_battles.defender_id·defender_seen·revenge_used).
 """
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -63,11 +63,25 @@ def time_locked(st, now=None):
     return None
 
 
+def land_shield_end(st=None):
+    """땅 방어 배치를 켠 날부터 land_shield_days 일 (한국 자정 기준) 모든 조선소 보호막 끝 시각, 없으면 None."""
+    st = st or game.settings()
+    day, n = st.get("land_on_date") or "", int(st.get("land_shield_days") or 0)
+    if not st.get("land_battle") or not day or not n:
+        return None
+    try:
+        start = datetime.fromisoformat(day).replace(tzinfo=game.KST)
+    except ValueError:
+        return None
+    return start + timedelta(days=n)
+
+
 def shield_left(base, now=None):
-    end = game._dt((base or {}).get("shield_until"))
-    if not end:
+    now = now or game._now()
+    ends = [e for e in (game._dt((base or {}).get("shield_until")), land_shield_end()) if e]
+    if not ends:
         return 0
-    return max(0, int((end - (now or game._now())).total_seconds()))
+    return max(0, int((max(ends) - now).total_seconds()))
 
 
 NEWBIE_KEY = "newbie_off"     # 장부 열쇠: 신입 보호 끝 (먼저 공격했거나 관리자가 조선소를 바꿈)

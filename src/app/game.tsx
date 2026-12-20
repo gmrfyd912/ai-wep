@@ -23,6 +23,9 @@ import {
   gameCollect,
   gameExamStart,
   gameLiveDeploy,
+  gameLandDrop,
+  gameLandPirateStart,
+  gameLandRaidStart,
   gameLiveEnd,
   gameLivePirateStart,
   gameLiveRaidStart,
@@ -78,6 +81,7 @@ import {
   type GameTyphoonResult,
 } from "@/lib/api";
 import { BattleReplay, type LiveCtl } from "@/components/BattleReplay";
+import { LandBattle, type LandCtl } from "@/components/LandBattle";
 import { PanZoom } from "@/components/PanZoom";
 import { SeaMap } from "@/components/SeaMap";
 import { ClassGift } from "@/components/ClassGift";
@@ -96,6 +100,15 @@ import type { YardFxItem, YardFxKind } from "@/game/YardFx";
 import { bgmOn, fx, fxOn, music, musicHold, setBgmOn, setFxOn, type Fx } from "@/lib/fx";
 import { gameColors as colors, PaletteContext, radius, space } from "@/theme";
 import { fixedStyles } from "@/lib/fontScale";
+import { landKey } from "@/game/names";
+import type { CrewKind, LiveLoads } from "@/lib/api";
+
+/** 배마다 태운 대원 → 데려갈 대원 합 (땅 전체 공격은 배 자리 합만 보고, 내릴 때는 아무 배에서나) */
+function crewsOf(loads: LiveLoads): Partial<Record<CrewKind, number>> {
+  const out: Partial<Record<CrewKind, number>> = {};
+  for (const ld of Object.values(loads)) for (const [k, n] of Object.entries(ld)) out[k as CrewKind] = (out[k as CrewKind] ?? 0) + (n ?? 0);
+  return out;
+}
 
 type Mode = "home" | "build" | "place" | "ship" | "earn" | "exam" | "supply" | "arms" | "battle" | "typhoon" | "todo" | "layout" | "contest" | "season";
 // 지도 빈 곳을 눌러도 닫지 않는 창: 문제 푸는 창(적던 답 보호)과 놓기 모드
@@ -171,6 +184,9 @@ function GameScreenInner() {
   const [battle, setBattle] = useState<GameBattle | null>(null);
   // 시간차 출동 전투 중이면 그 전투 번호
   const [liveId, setLiveId] = useState<string | null>(null);
+  // 땅 전체 공격 (박사 승인 2026-12-20): 진행 중이면 LandBattle, 끝나면 결과 창부터 BattleReplay
+  const [landLive, setLandLive] = useState<{ id: string; battle: GameBattle } | null>(null);
+  const [landEnd, setLandEnd] = useState(false);
   const [battleDef, setBattleDef] = useState(false);                     // 다시 보기가 내 조선소 방어 전투인지
   // G2c-3 친구 조선소 공격·방어 기록
   const [raidId, setRaidId] = useState<string | null>(null);
@@ -464,8 +480,9 @@ function GameScreenInner() {
 
   const gone = () => (Date.now() - fetchedAt.current) / 1000;
   const leftOf = (b: GameBuilding) => (b.left !== undefined ? Math.max(0, b.left - gone()) : null);
-  const labels = useMemo(() => Object.fromEntries(TYPES.map((k) => [k, t(`gm_short_${k}`)])), [t]);
-  const name = (k: string) => t(`gm_b_${k}`);
+  const land = !!data?.land_battle;
+  const labels = useMemo(() => Object.fromEntries(TYPES.map((k) => [k, t(landKey("gm_short_", k, land))])), [t, land]);
+  const name = (k: string) => t(landKey("gm_b_", k, land));
 
   // 처음 불러오면 화면 가운데에 본관 (훅이라 아래 "불러오는 중" return 보다 먼저)
   useEffect(() => {
@@ -952,6 +969,13 @@ function GameScreenInner() {
     setBusy(true);
     setExamErr("");
     try {
+      if (data?.land_battle) {
+        const r = await gameLandPirateStart(planStage, p.ships, crewsOf(p.loads));
+        setBattleDef(false);
+        setLandLive(r);
+        setPlanStage(null);
+        return;
+      }
       const r = await gameLivePirateStart(planStage, p.ships, p.loads);
       setBattleDef(false);
       setLiveId(r.id);
@@ -962,6 +986,29 @@ function GameScreenInner() {
       setBusy(false);
     }
   };
+  const landCtl: LandCtl | undefined = landLive
+    ? {
+        drop: async (d) => {
+          try {
+            return (await gameLandDrop(landLive.id, d)).battle;
+          } catch (e) {
+            setMsg(gameError(t, e));
+            return null;
+          }
+        },
+        end: async (tk) => {
+          try {
+            const r = await gameLiveEnd(landLive.id, tk);
+            apply(r.state);
+            getPirate().then(setPirate).catch(() => undefined);
+            return r.battle;
+          } catch (e) {
+            setMsg(gameError(t, e));
+            return null;
+          }
+        },
+      }
+    : undefined;
   const liveCtl: LiveCtl | undefined = liveId
     ? {
         deploy: async (tk, ship, y) => {
@@ -1013,6 +1060,14 @@ function GameScreenInner() {
     setExamErr("");
     // 시간차 출동 전투: 3문제 채점 → 배는 바다 밖에서 기다림 → 전투 화면에서 하나씩 보냄
     try {
+      if (data?.land_battle) {
+        const r = await gameLandRaidStart({ target: raid.target.id, ships: p.ships, crews: crewsOf(p.loads), morale_id: p.morale_id,
+          answers: p.answers ?? {}, revenge: raid.revenge ?? null });
+        setBattleDef(false);
+        setLandLive({ id: r.id, battle: r.battle });
+        closeRaid();
+        return;
+      }
       const r = await gameLiveRaidStart({ target: raid.target.id, ships: p.ships, loads: p.loads, morale_id: p.morale_id,
         answers: p.answers ?? {}, revenge: raid.revenge ?? null });
       setBattleDef(false);
@@ -1900,9 +1955,14 @@ function GameScreenInner() {
         </View>
       ) : null}
       {battle ? (
-        <BattleReplay key={liveId ?? battle.id} battle={battle} defense={battleDef} live={liveCtl} newArt={newArt}
-          onClose={() => { setBattle(null); setLiveId(null); }}
+        <BattleReplay key={liveId ?? battle.id} battle={battle} defense={battleDef} live={liveCtl} newArt={newArt} atEnd={landEnd}
+          onClose={() => { setBattle(null); setLiveId(null); setLandEnd(false); }}
           onService={battleDef ? undefined : () => { setBattle(null); setLiveId(null); setSelected(null); setSeaOpen(false); setShipTab("war"); setMode("ship"); load(); }} />
+      ) : null}
+      {landLive && landCtl ? (
+        <LandBattle key={landLive.id} battle={landLive.battle} ctl={landCtl}
+          onDone={(r) => { setLandLive(null); setLandEnd(true); setBattle(r); }}
+          onClose={() => { void landCtl.end(0).then((r) => { setLandLive(null); if (r) { setLandEnd(true); setBattle(r); } }); }} />
       ) : null}
       {!party && data.gifts?.length ? (
         <View style={[StyleSheet.absoluteFill, styles.partyBg]}>
@@ -2227,6 +2287,7 @@ function ActionBar({
 }) {
   const { t } = useTranslation();
   const kit = useContext(WhyCtx);
+  const land = !!data.land_battle;
   const btns: { key: string; icon: React.ComponentProps<typeof Ionicons>["name"]; label: string; sub?: string; off?: boolean; why?: Why | null; hot?: boolean; onPress: () => void }[] = [];
   btns.push({ key: "info", icon: "information-circle", label: t("gm_ab_info"), onPress: onInfo });
   const nx = b.next;
@@ -2251,7 +2312,8 @@ function ActionBar({
   if (!b.fixed && left === null) btns.push({ key: "move", icon: "move", label: t("gm_move"), onPress: onMove });
   return (
     <View style={[styles.abWrap, { bottom }]} pointerEvents="box-none">
-      <Text style={styles.abTitle}>{b.level === 0 ? t("gm_building", { name: t(`gm_b_${b.type}`) }) : `${t(`gm_b_${b.type}`)} · ${t("gm_level", { n: b.level })}`}</Text>
+      <Text style={styles.abTitle}>{b.level === 0 ? t("gm_building", { name: t(landKey("gm_b_", b.type, land)) }) : `${t(landKey("gm_b_", b.type, land))} · ${t("gm_level", { n: b.level })}`}</Text>
+      {b.stashed ? <Text style={styles.abStash}>{t("gm_stashedOne")}</Text> : null}
       <View style={styles.abRow}>
         {btns.map((x) => (
           <Pressable key={x.key} onPress={() => (x.off ? (x.why && !busy ? kit.show(x.why) : null) : x.onPress())} style={({ pressed }) => [styles.abBtn, x.hot && !x.off && styles.abHot, x.off && { opacity: 0.45 }, pressed && { opacity: 0.7 }]}>
@@ -3635,6 +3697,7 @@ const styles = fixedStyles({
   big: { width: 48, height: 48, borderRadius: 10, alignItems: "center", justifyContent: "center", gap: 0, borderBottomWidth: 3 },
   bigText: { color: "#fff", fontSize: 9, fontWeight: "800" },
   abWrap: { position: "absolute", left: 0, right: 0, alignItems: "center", gap: 6 },
+  abStash: { color: "#fff", fontSize: 12, backgroundColor: "#C0392BE6", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 3, overflow: "hidden", marginTop: 4, maxWidth: 340, textAlign: "center" },
   abTitle: { color: "#12304D", fontSize: 14, fontWeight: "800", backgroundColor: "#FFFFFFF2", borderRadius: 12, paddingHorizontal: 14, paddingVertical: 4, overflow: "hidden", borderWidth: 1.5, borderColor: "#12304D", borderBottomWidth: 3 },
   abRow: { flexDirection: "row", gap: 8, flexWrap: "wrap", justifyContent: "center", paddingHorizontal: 8 },
   abBtn: { width: 84, height: 72, borderRadius: 16, alignItems: "center", justifyContent: "center", gap: 1, ...hudBtn, borderBottomWidth: 5 },
