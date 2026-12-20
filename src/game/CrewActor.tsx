@@ -4,6 +4,7 @@ import { useDerivedValue, type SharedValue } from "react-native-reanimated";
 import type { CrewKind } from "@/lib/api";
 
 import META from "./yardArt.json";
+import { getLite } from "./landLite";
 
 /**
  * 전투 지도 위 대원 한 명 (박사 2026-12-20 "내린 병력·장비의 움직임과 공격 모션이 없어").
@@ -110,6 +111,7 @@ export function CrewActor(p: CrewActorProps) {
   }, [down, flip, moving, veh, atk, kind, faceRight, ph]);
 
   if (!m || !img) return null;
+  const lite = getLite();   // 관리자 원인 찾기: 효과별 끄기
   const k = (W / CELL) * scale;
   const cx = m.ax + ((m.w - m.h) * CELL) / 4, cy = m.ay + ((m.w + m.h) * CELL) / 8;
   const wheels = veh && !down ? (WHEELS[kind] ?? []).map(([wx, wy, wr]) => [(wx - cx) * k, (wy - cy) * k, Math.max(1.2, wr * k)] as [number, number, number]) : [];
@@ -117,17 +119,17 @@ export function CrewActor(p: CrewActorProps) {
     <Group transform={pos}>
       {guard ? <Oval x={-W * 0.3} y={-W * 0.13} width={W * 0.6} height={W * 0.3} color="#FF5252" style="stroke" strokeWidth={Math.max(1.5, W * 0.05)} opacity={down ? 0.35 : 1} />
         : <Oval x={-W * 0.26} y={-W * 0.11} width={W * 0.52} height={W * 0.26} color="#00000030" />}
-      {fx && !down && ((veh && moving) || (heal && kind === "safety")) ? (
+      {fx && !lite.noUnder && !down && ((veh && moving) || (heal && kind === "safety")) ? (
         <Under W={W} clock={clock} phase={ph} back={faceRight ? -1 : 1} heal={heal && kind === "safety"} />
       ) : null}
       <Group transform={body} opacity={down ? 0.35 : 1}>
         <Group transform={flip ? [{ scaleX: -1 }] : []}>
           <Image image={img} x={-cx * k} y={-cy * k} width={m.pw * k} height={m.ph * k} fit="fill" />
           {wheels.map(([x, y, r], i) => <Circle key={i} cx={x} cy={y} r={r} color="#1E2328" />)}
-          {fx && wheels.length ? <Spokes wheels={wheels} clock={clock} spin={moving || (atk && kind !== "crane")} /> : null}
+          {fx && !lite.noSpokes && wheels.length ? <Spokes wheels={wheels} clock={clock} spin={moving || (atk && kind !== "crane")} /> : null}
         </Group>
       </Group>
-      {fx && atk ? <Strike kind={kind} W={W} clock={clock} phase={ph} ux={ux} uy={uy} hx={hit![0] - tx} hy={hit![1] - ty} top={-W * 1.15 * scale} flip={flip} /> : null}
+      {fx && !lite.noStrike && atk ? <Strike kind={kind} W={W} clock={clock} phase={ph} ux={ux} uy={uy} hx={hit![0] - tx} hy={hit![1] - ty} top={-W * 1.15 * scale} flip={flip} /> : null}
     </Group>
   );
 }

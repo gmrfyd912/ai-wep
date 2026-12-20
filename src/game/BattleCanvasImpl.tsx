@@ -1,5 +1,5 @@
 import { Canvas, Circle, DashPathEffect, Fill, Group, Image, Line, LinearGradient, Oval, Path, Rect, vec, type SkImage } from "@shopify/react-native-skia";
-import { useEffect, useMemo, useRef } from "react";
+import { Component, type ReactNode, useEffect, useMemo, useRef } from "react";
 import { useDerivedValue, type SharedValue } from "react-native-reanimated";
 
 import { CREW_KINDS, type GameBattle } from "@/lib/api";
@@ -34,7 +34,21 @@ export type BattleCanvasProps = {
   /** 장면 하나가 지나가는 시간(ms) */
   tickMs: number;
   onReady?: () => void;
+  /** 지도 그림 안에서 오류가 나면 부름 (박사 2026-12-20 하얀 화면) */
+  onError?: (msg: string) => void;
 };
+
+/** 지도 그림 안 오류 잡기: 그림 전용 장치 안에서 난 오류는 바깥 오류 잡기에 안 닿아서 여기서 따로 잡아 알림 */
+class CanvasCatch extends Component<{ onError?: (msg: string) => void; children: ReactNode }, { bad: boolean }> {
+  state = { bad: false };
+  static getDerivedStateFromError() { return { bad: true }; }
+  componentDidCatch(e: unknown, info: { componentStack?: string | null }) {
+    const where = (info.componentStack ?? "").split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 4).join(" < ");
+    const msg = `${e instanceof Error ? `${e.name}: ${e.message}` : String(e)} @ ${where}`;
+    this.props.onError?.(msg);
+  }
+  render() { return this.state.bad ? null : this.props.children; }
+}
 
 /** 건물 그림 이름 (해적 기지는 따로) */
 function baseArt(o: { type: string; level: number; w: number; h: number }, pvp: boolean) {
@@ -235,7 +249,7 @@ function edgeTrees(land: number, mh: number) {
 
 const SHIP_SCALE: Record<string, number> = { patrol: 0.95, frigate: 1.05, destroyer: 1.15, submarine: 1.05, landing: 1.15 };
 
-export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, tickMs, onReady }: BattleCanvasProps) {
+export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, tickMs, onReady, onError }: BattleCanvasProps) {
   const { images, ready } = useYardImages();
   const clock = useSlowClock();
   const onReadyRef = useRef(onReady);
@@ -393,6 +407,7 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
 
   return (
     <Canvas style={{ width, height }} pointerEvents="none">
+      <CanvasCatch onError={onError}>
       <Ground mw={MW} mh={MH} land={land} W={W} pvp={pvp} clock={clock} P={P} width={width} height={height} />
       {items.map((it) => it.el)}
       {shots}
@@ -408,6 +423,7 @@ export default function BattleCanvasImpl({ width, height, W, battle, i, cheer, t
         const s = fr.s?.[e.retreat!];
         return s ? <YardFx key={`o${e.retreat}`} item={{ id: e.retreat!, kind: "splash", x: s[0], y: s[1], size: 1.6 }} P={P} W={W} start={fxStart.current.get(`o${e.retreat}`) ?? 0} clock={clock} /> : null;
       })}
+      </CanvasCatch>
     </Canvas>
   );
 }

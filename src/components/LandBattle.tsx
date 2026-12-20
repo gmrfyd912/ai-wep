@@ -3,7 +3,7 @@ import { Component, type ErrorInfo, type ReactNode, useEffect, useMemo, useRef, 
 import i18n from "@/i18n";
 import { GAME_BUILD } from "@/game/build";
 import { getLite } from "@/game/landLite";
-import { clearTrail, markTrail } from "@/game/landTrail";
+import { clearTrail, markTrail, onError as onAppError, recordError } from "@/game/landTrail";
 import { Animated, Easing, Image, PixelRatio, Pressable, StyleSheet, Text, useWindowDimensions, View, Platform } from "react-native";
 import Svg, { Circle, Line, Path } from "react-native-svg";
 import { useTranslation } from "react-i18next";
@@ -119,6 +119,10 @@ function LandBattleInner({ battle: first, ctl, onDone, onClose }: {
   const skipIntro = () => { introT.current.forEach(clearTimeout); introT.current = []; setIntro(false); setFocus(landFocus.current(300)); };
   // 꺼지기 직전 단계 기록: 들어올 때 적고, 정상으로 나가면 지움
   const drops = useRef(0);
+  // 지도 그림 안 오류·앱 오류가 나면 기록하고 오류 잡기 화면으로 (하얀 화면 대신)
+  const [boom, setBoom] = useState<string | null>(null);
+  useEffect(() => onAppError((m) => setBoom(m)), []);
+  if (boom) throw new Error(boom);
   useEffect(() => { markTrail(intro ? "dock" : "map"); }, [intro]);
   useEffect(() => () => clearTrail(), []);
   useEffect(() => {
@@ -300,7 +304,8 @@ function LandBattleInner({ battle: first, ctl, onDone, onClose }: {
         <View style={{ width: iso.width, height: iso.height }}>
           <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: art.width, height: art.height,
             transform: [{ translateX: (iso.width - art.width) / 2 }, { translateY: (iso.height - art.height) / 2 }, { scale: iso.width / art.width }] }}>
-            <BattleCanvas width={art.width} height={art.height} W={artCell} battle={intro ? docking : battle} i={intro ? sail : i} cheer={0} tickMs={intro ? SAIL_MS : raw.tick_sec * 1000} />
+            <BattleCanvas width={art.width} height={art.height} W={artCell} battle={intro ? docking : battle} i={intro ? sail : i} cheer={0} tickMs={intro ? SAIL_MS : raw.tick_sec * 1000}
+              onError={(m) => recordError(m, "map")} />
           </View>
           <Svg pointerEvents="none" width={iso.width} height={iso.height} style={StyleSheet.absoluteFill}>
             {card !== "gun" ? <Path d={segs.map(([a, b, c, d]) => { const p = P(a, b), q = P(c, d); return `M${p[0]} ${p[1]}L${q[0]} ${q[1]}`; }).join("")}

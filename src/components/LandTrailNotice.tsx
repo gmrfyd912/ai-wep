@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { loadLite } from "@/game/landLite";
-import { clearTrail, readTrail, type Trail } from "@/game/landTrail";
+import { clearTrail, installErrorRecorder, readTrail, type Trail } from "@/game/landTrail";
 
 let checked = false;   // 앱을 연 뒤 한 번만 봄 (방금 끝난 공격과 겹치지 않게)
 
@@ -13,6 +13,7 @@ export function LandTrailNotice() {
   const [tr, setTr] = useState<Trail | null>(null);
   useEffect(() => {
     void loadLite();
+    installErrorRecorder();
     if (checked) return;
     checked = true;
     void readTrail().then(setTr);
@@ -28,6 +29,7 @@ export function LandTrailNotice() {
         <Text style={styles.step}>{t(`gm_tr_s_${tr.step}`, { n: tr.n })}</Text>
         {tr.step === "recv" ? <Text style={styles.small}>{t("gm_tr_crews", { n: tr.crews })}</Text> : null}
         <Text style={styles.small}>{t("gm_tr_lite")}: {tr.lite.length ? tr.lite.map((k) => t(`gm_lt_${k}`)).join(", ") : t("gm_tr_liteNone")}</Text>
+        {tr.err ? <Text selectable style={styles.err}>{tr.err}</Text> : null}
         <Text style={styles.small}>{hm} · ver {tr.build} · {tr.os}</Text>
         <Text style={styles.info}>{t("gm_tr_info")}</Text>
         <Pressable onPress={close} style={styles.btn}>
@@ -45,6 +47,7 @@ const styles = StyleSheet.create({
   step: { color: "#fff", fontSize: 16, fontWeight: "700" },
   small: { color: "#9FB4C7", fontSize: 12 },
   info: { color: "#fff", fontSize: 13 },
+  err: { color: "#FF8A80", fontSize: 12 },
   btn: { alignSelf: "flex-start", backgroundColor: "#2E86DE", borderRadius: 10, paddingHorizontal: 20, paddingVertical: 10, marginTop: 4 },
   btnText: { color: "#fff", fontSize: 15, fontWeight: "700" },
 });
