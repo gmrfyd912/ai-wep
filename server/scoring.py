@@ -42,6 +42,10 @@ DEFAULT_CRITERIA = {
         "spread_full_mm": 0.5,    # 줄끼리 높이 차이가 이 이하면 고르기 만점
         "spread_zero_mm": 2.0,    # 이 이상이면 0점
     },
+    # 오버랩 레이저 확인 (박사 2026-12-20 "만들어"). 숫자는 모두 예시 — 관리자가 바꾼다.
+    # AI가 칠한 오버랩 범위를 지나는 레이저 선에서 그쪽 토우가 toe_deg 이상 서 있거나 턱이 step_mm 이상이면 '레이저로 확인됨'.
+    # 선은 지나는데 기준보다 완만하면 '레이저로는 아님' → drop_unconfirmed 가 켜져 있으면 감점에서 뺀다.
+    "overlap_check": {"enabled": True, "toe_deg": 75.0, "step_mm": 0.5, "drop_unconfirmed": True},
     # 평판 필렛 (박사 2026-12-16): 치수 25 · 형상 25 · 직진도 25 · 결함 25. 기준값은 모두 예시 (fillet_score.py)
     "fillet": copy.deepcopy(fillet_score.DEFAULT),
     "fail_types": ["crack"],
@@ -247,6 +251,23 @@ def _fillet_score(width_min, width_max, straight_max_dev, defect_types, c, summa
     }
 
 
+def counted_types(defects, crit=None):
+    """점수에 셀 결함 이름. 레이저로 '오버랩 아님'이 나온 오버랩은 관리자 설정에 따라 뺀다."""
+    c = crit or criteria()
+    oc = c.get("overlap_check") if isinstance(c.get("overlap_check"), dict) else {}
+    drop = bool(oc.get("enabled", True)) and bool(oc.get("drop_unconfirmed", True))
+    out = []
+    for x in defects or []:
+        if isinstance(x, dict):
+            lc = x.get("laser_check") if isinstance(x.get("laser_check"), dict) else {}
+            if drop and lc.get("status") == "not_confirmed":
+                continue
+            out.append(x.get("type"))
+        else:
+            out.append(x)
+    return out
+
+
 def score_of_row(row, crit=None):
     """submissions 행(전체 result 포함) 또는 목록 행(width_min_mm 등 꺼낸 값)에서 점수 계산."""
     if row.get("status") != "ok":
@@ -256,14 +277,13 @@ def score_of_row(row, crit=None):
         bead = res.get("bead") or {}
         w = bead.get("width") or {}
         st = bead.get("straightness") or {}
-        types = [x.get("type") for x in (res.get("defects") or []) if isinstance(x, dict)]
+        types = counted_types([x for x in (res.get("defects") or []) if isinstance(x, dict)], crit)
         h = res.get("height") if isinstance(res.get("height"), dict) else {}
         fl = res.get("fillet") if isinstance(res.get("fillet"), dict) else {}
         return score(w.get("min_mm"), w.get("max_mm"), st.get("max_dev_mm"), types, crit,
                      h.get("summary") if h.get("status") == "ok" else None,
                      fillet=fl.get("summary") if fl.get("status") == "ok" else None, joint=_joint(row))
-    types = row.get("defect_types") or []
-    types = [x.get("type") if isinstance(x, dict) else x for x in types]
+    types = counted_types(row.get("defect_types") or [], crit)
     return score(row.get("width_min_mm"), row.get("width_max_mm"), row.get("straight_max_dev_mm"), types, crit,
                  row.get("height_summary"), fillet=row.get("fillet_summary"), joint=_joint(row))
 

@@ -372,7 +372,11 @@ def _laser_opts(work_type, fillet, block_mm):
         b = 0.0
     if not 1.0 <= b <= 20.0:
         b = float(hc.get("block_mm", 5.8))
-    return {"block_mm": round(b, 2)}
+    oc = scoring.criteria().get("overlap_check") or {}
+    out = {"block_mm": round(b, 2)}
+    if oc.get("enabled", True):  # 오버랩 레이저 확인 기준값 (예시, 관리자 설정)
+        out["overlap"] = {"toe_deg": float(oc.get("toe_deg", 75.0)), "step_mm": float(oc.get("step_mm", 0.5))}
+    return out
 
 
 def _fillet(img, focal35):

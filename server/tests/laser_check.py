@@ -14,9 +14,15 @@ BLOCK = 5.8      # 쇳조각 두께 (mm)
 K = 0.9          # 높이 1mm 당 선이 밀리는 양 (평면 mm)
 
 
+LIP = None      # 오버랩 시험: (토우 턱 높이 mm) — 왼쪽 토우부터 비드 폭 20% 안쪽까지 비드 면을 이 높이로 받친다
+
+
 def _bead_h(y, yc, w):
     u = (y - yc) / (w / 2)
-    return np.where(np.abs(u) < 1, CREST * (1 - u ** 2), 0.0)
+    h = np.where(np.abs(u) < 1, CREST * (1 - u ** 2), 0.0)
+    if LIP:
+        h = np.where((u > -1) & (u < -0.6), np.maximum(h, LIP), h)
+    return h
 
 
 def draw_laser(plane, lines_x, yc, w, block=None, warp=0.0):
@@ -39,7 +45,7 @@ def draw_laser(plane, lines_x, yc, w, block=None, warp=0.0):
     return plane
 
 
-def case(name, lines_x, block=True, warp=0.0, tilt=0.0, block_mm=BLOCK):
+def case(name, lines_x, block=True, warp=0.0, tilt=0.0, block_mm=BLOCK, extra=None):
     cfg = Config()
     rng = np.random.default_rng(5)
     plane, poly, (t, w, yc) = make_plane(cfg, rng, lambda t: 8.0 + 0 * t, lambda t: 0 * t)
@@ -48,7 +54,9 @@ def case(name, lines_x, block=True, warp=0.0, tilt=0.0, block_mm=BLOCK):
     draw_laser(plane, lines_x, yc0, w0, bk, warp)
     img, pts = camera(plane, poly, rng, tilt, 0.0, 1.0, 0.5)
     preds = [{"class": "Weld_Bead", "confidence": 0.9, "polygon": pts, "box": (*pts.min(0), *pts.max(0))}]
-    res, _, _ = analyze_image(img, cfg, predictions=preds, laser={"block_mm": block_mm})
+    if extra:
+        preds += extra(plane, poly, rng, tilt)
+    res, _, _ = analyze_image(img, cfg, predictions=preds, laser={"block_mm": block_mm, "overlap": {"toe_deg": 75.0, "step_mm": 0.5}})
     h = res.get("height") or {}
     print(f"{name:14s} {h.get('status')} 평균 {h.get('mean_mm')} 게이지식 {h.get('gauge_mean_mm')} "
           f"k {h.get('k')} 줄 {len(h.get('lines') or [])}")
@@ -158,8 +166,57 @@ def marker_laser_check():
     assert res["status"] == "marker_not_found" and res.get("hint") == "laser_on_marker"
 
 
+def overlap_check():
+    """오버랩 레이저 확인: 왼쪽 토우에 1mm 턱이 있으면 '확인됨', 정상 비드면 '아님', 선이 안 지나면 '확인 못 함'."""
+    global LIP
+
+    def ov(x0, x1, side):  # 평면 mm: 비드 길이 x0~x1, 왼쪽(위쪽 y) 토우 근처 띠를 오버랩으로 칠한 AI 결과
+        def make(plane, poly, rng, tilt):
+            yc = float(poly[:, 1].mean())
+            y0 = yc - 4.0 if side == "left" else yc + 3.0
+            band = np.array([[x0, y0 - 1.0], [x1, y0 - 1.0], [x1, y0 + 1.0], [x0, y0 + 1.0]], float)
+            _, pts = camera(plane, band, np.random.default_rng(5), tilt, 0.0, 1.0, 0.0)
+            return [{"class": "overlap", "confidence": 0.8, "polygon": pts, "box": (*pts.min(0), *pts.max(0))}]
+        return make
+    # 시험 그림에서 레이저 선은 x = 100·130·160mm 를 지나고 비드는 x 방향으로 놓인다
+    out = {}
+    try:
+        LIP = 1.0
+        r = case("오버랩 턱1mm", [100.0, 130.0, 160.0], extra=ov(120, 140, "left"))
+        out["턱"] = r["defects"][0].get("laser_check")
+        r = case("오버랩 반대쪽", [100.0, 130.0, 160.0], extra=ov(120, 140, "right"))
+        out["반대쪽"] = r["defects"][0].get("laser_check")
+        LIP = None
+        r = case("정상 비드", [100.0, 130.0, 160.0], extra=ov(120, 140, "left"))
+        out["정상"] = r["defects"][0].get("laser_check")
+        toes = [ln["toe"] for ln in r["height"]["lines"]]
+        r = case("선 없는 곳", [100.0, 160.0], extra=ov(120, 140, "left"))
+        out["선없음"] = r["defects"][0].get("laser_check")
+    finally:
+        LIP = None
+    for k, v in out.items():
+        print("  오버랩", k, v)
+    print("  정상 비드 토우 각도:", [(t["left"] or {}).get("deg") for t in toes], [(t["right"] or {}).get("deg") for t in toes])
+    assert out["턱"]["status"] == "confirmed" and out["턱"]["side"] == "left", out["턱"]
+    assert out["반대쪽"]["status"] == "not_confirmed" and out["반대쪽"]["side"] == "right", out["반대쪽"]
+    assert out["정상"]["status"] == "not_confirmed", out["정상"]
+    assert out["선없음"]["status"] == "no_line", out["선없음"]
+    # 점수: '아님' 오버랩은 감점에서 빠지고, 설정을 끄면 다시 감점
+    d_no = {"type": "overlap", "laser_check": {"status": "not_confirmed"}}
+    d_ok = {"type": "overlap", "laser_check": {"status": "confirmed"}}
+    c = scoring._merge(scoring.DEFAULT_CRITERIA, None)
+    assert scoring.counted_types([d_no, d_ok, {"type": "porosity"}], c) == ["overlap", "porosity"]
+    c2 = scoring._merge(scoring.DEFAULT_CRITERIA, {"overlap_check": {"drop_unconfirmed": False}})
+    assert scoring.counted_types([d_no], c2) == ["overlap"]
+    row = {"status": "ok", "result": {"bead": {"width": {"min_mm": 10, "max_mm": 10}, "straightness": {"max_dev_mm": 0}},
+                                      "defects": [d_no]}}
+    assert scoring.score_of_row(row, c)["score"] == 100 and scoring.score_of_row(row, c2)["score"] < 100
+    print("오버랩 레이저 확인 시험 통과")
+
+
 def run():
     scoring_check()
+    overlap_check()
     laser_retry_check()
     marker_laser_check()
     ok = True

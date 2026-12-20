@@ -9,7 +9,7 @@ from . import laser_height, marker as mk
 from . import edges, measure, photo_check, rectify, review_image, roboflow_client, visualize
 from .config import Config
 
-ENGINE_VERSION = "0.7.0"
+ENGINE_VERSION = "0.8.0"
 
 
 _calls = threading.local()   # 이번 분석에서 비드 인식(Roboflow)을 부른 횟수 (분석은 한 스레드에서 돈다)
@@ -215,6 +215,14 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
     for p in others:
         pts = to_mm(_pred_points(p))
         defects.append((measure.measure_defect(p, pts, geom, cfg), pts))
+    if laser is not None and geom is not None and not pipe_od_mm and any("overlap" in d["type"].lower() for d, _ in defects):
+        try:  # 오버랩은 레이저 토우로 한 번 더 확인 (높이를 못 쟀으면 no_laser)
+            o, u = np.asarray(geom["origin"], float), np.asarray(geom["u"], float)
+            nn = np.asarray(geom["n"], float)
+            laser_height.overlap_check(res.get("height"), [(d, np.stack([(p - o) @ u - geom["xmin"], (p - o) @ nn], 1))
+                                                          for d, p in defects], laser.get("overlap"))
+        except Exception as e:  # noqa: BLE001 (확인을 못 해도 결함 목록은 그대로)
+            print("[overlap_check] 실패", type(e).__name__, str(e)[:200], flush=True)
     res["defects"] = [d for d, _ in defects if not d["in_end_zone"]]
     res["defects_end_zone"] = [d for d, _ in defects if d["in_end_zone"]]
 

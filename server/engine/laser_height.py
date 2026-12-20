@@ -362,7 +362,11 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
             sides.append(float(np.nanmax(m1)))
         width = float(st[np.argmin(np.abs(st[:, 0] - pos)), 1]) if len(st) else float(L["xR"] - L["xL"])
         res_lines.append({"pos_mm": round(pos, 1), "h_mm": round(crest / kk, 2),
-                          "gauge_mm": round(float(np.mean(sides)) / kk, 2), "width_mm": round(width, 2)})
+                          "gauge_mm": round(float(np.mean(sides)) / kk, 2), "width_mm": round(width, 2),
+                          # 토우: 비드 양쪽 끝에서 비드 면이 판에서 솟는 각도·턱 (오버랩 확인용, 2026-12-20)
+                          "toe": {"left": _toe(x, dev / kk, L["xL"], 1), "right": _toe(x, dev / kk, L["xR"], -1)},
+                          # 비드 좌표(비드 중심선에서 mm): 오버랩 범위가 어느 쪽 토우에 있는지 볼 때 쓴다
+                          "xl_mm": round(float(L["xL"] - OW), 2), "xr_mm": round(float(L["xR"] - OW), 2)})
         # 판 기울기 (바깥쪽으로 올라가면 +): 높이 기울기 = 선 기울기 × sign / k
         warp_l.append(np.degrees(np.arctan(sign * L["pl"][0] / kk)))
         warp_r.append(np.degrees(np.arctan(-sign * L["pr"][0] / kk)))
@@ -380,6 +384,68 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
         "summary": {"hw": [[r["h_mm"], r["width_mm"]] for r in res_lines]},
     })
     return out
+
+
+TOE_WIN = 1.5    # 토우 각도를 보는 범위: 토우에서 비드 안쪽으로 (mm)
+TOE_STEP = 0.4   # 턱 높이를 보는 범위: 토우에서 이만큼 안쪽까지 (mm)
+
+
+def _toe(x, z, x0, d):
+    """토우 한쪽: 비드 면이 판에서 얼마나 가파르게 솟는지.
+    x: 열 위치(mm), z: 판 기준 높이(mm, 비드 밖은 nan), x0: 토우 위치, d: 비드 안쪽 방향(+1 왼쪽 토우, -1 오른쪽).
+    반환 {deg: 솟는 각도(0=판과 나란, 90=수직), step_mm: 토우 바로 안쪽 높이(턱), n: 쓴 점 수} 또는 None.
+    오버랩은 비드가 판 위로 말려 덮이므로 레이저에는 토우에서 갑자기 서는 면이나 턱으로 보인다."""
+    t = (x - x0) * d
+    m = (t >= 0) & (t <= TOE_WIN) & np.isfinite(z)
+    if m.sum() < 6:
+        return None
+    tt, zz = t[m], z[m]
+    near = tt <= TOE_STEP
+    step = float(np.median(zz[near])) if near.sum() >= 2 else None
+    p = _robust_line(tt, zz)
+    if p is None:
+        p = np.polyfit(tt, zz, 1)
+    deg = float(np.degrees(np.arctan(max(float(p[0]), 0.0))))
+    return {"deg": round(deg, 1), "step_mm": None if step is None else round(step, 2), "n": int(m.sum())}
+
+
+def overlap_check(height, defects, geom_pts, opts=None):
+    """AI가 찾은 오버랩마다 레이저 토우로 한 번 더 확인 (박사 2026-12-20 "만들어").
+    height: measure() 결과, defects: [(결함 dict, 결함 다각형 비드좌표 [(따라 mm, 중심선에서 mm)])].
+    opts: {toe_deg, step_mm, margin_mm} (기준값은 예시, 관리자 설정). 결함 dict 에 laser_check 를 붙인다.
+    status: confirmed(레이저로 확인됨) / not_confirmed(선은 지나는데 기준보다 완만) / no_line(선이 안 지나감)
+            / no_laser(높이를 못 재서 레이저 정보 없음)."""
+    o = {"toe_deg": 75.0, "step_mm": 0.5, "margin_mm": 1.0}
+    o.update({k: v for k, v in (opts or {}).items() if v is not None})
+    lines = (height or {}).get("lines") if (height or {}).get("status") == "ok" else None
+    for d, bp in defects:
+        if "overlap" not in str(d.get("type", "")).lower():
+            continue
+        if not lines:
+            d["laser_check"] = {"status": "no_laser"}
+            continue
+        bp = np.asarray(bp, float)
+        a0, a1 = float(bp[:, 0].min()) - o["margin_mm"], float(bp[:, 0].max()) + o["margin_mm"]
+        oc = float(bp[:, 1].mean())
+        hits = []
+        for ln in lines:
+            if not (a0 <= ln["pos_mm"] <= a1) or not ln.get("toe"):
+                continue
+            mid = (ln["xl_mm"] + ln["xr_mm"]) / 2
+            side = "left" if oc < mid else "right"
+            tq = ln["toe"].get(side)
+            if not tq:
+                continue
+            ok = tq["deg"] >= o["toe_deg"] or (tq["step_mm"] is not None and tq["step_mm"] >= o["step_mm"])
+            hits.append({"pos_mm": ln["pos_mm"], "side": side, "deg": tq["deg"], "step_mm": tq["step_mm"], "ok": bool(ok)})
+        if not hits:
+            d["laser_check"] = {"status": "no_line"}
+            continue
+        best = max(hits, key=lambda h: (h["ok"], h["deg"]))
+        d["laser_check"] = {"status": "confirmed" if best["ok"] else "not_confirmed", "side": best["side"],
+                            "deg": best["deg"], "step_mm": best["step_mm"], "pos_mm": best["pos_mm"],
+                            "lines": len(hits), "toe_deg_limit": o["toe_deg"], "step_limit_mm": o["step_mm"]}
+    return defects
 
 
 def _sub(a, b):

@@ -91,6 +91,7 @@ def make_key(phash, od, fillet, laser, cfg=None):
         "od": od,
         "fillet": bool(fillet),
         "laser": (laser or {}).get("block_mm"),
+        "overlap": (laser or {}).get("overlap"),  # 오버랩 확인 기준값 (바꾸면 새로 분석)
         "outline": None if mode == "off" else outline_review.model_name(),
     }
     raw = json.dumps({"photo": phash, **v, "opts": opts}, sort_keys=True)

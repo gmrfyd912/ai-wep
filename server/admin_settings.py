@@ -84,6 +84,7 @@ def _view():
                     "other": c["defects"].get("deduct_default", 10)},
         "height": {k: c["height"][k] for k in ("enabled", "points", "block_mm", "limit_a", "limit_b", "limit_max")},
         "fillet": {k: c["fillet"][k] for k in Fillet.model_fields},
+        "overlap_check": {k: c["overlap_check"].get(k, v.default) for k, v in OverlapCheck.model_fields.items()},
         "crack_fail": "crack" in [x.lower() for x in c.get("fail_types") or []],
         "fail_score_cap": int(c.get("fail_score_cap", 59)),
         "report_daily_limit": int(c.get("report_daily_limit", 5)),
@@ -132,6 +133,14 @@ class Fillet(BaseModel):
     concave_mm: float = 1.5
 
 
+class OverlapCheck(BaseModel):
+    """오버랩 레이저 확인 (박사 2026-12-20). 숫자는 예시."""
+    enabled: bool = True
+    toe_deg: float = 75.0
+    step_mm: float = 0.5
+    drop_unconfirmed: bool = True
+
+
 class SettingsBody(BaseModel):
     pass_score: int
     width: Rule
@@ -139,6 +148,7 @@ class SettingsBody(BaseModel):
     defects: Defects
     height: Height | None = None  # 예전 앱은 보내지 않음 → 그대로 둔다
     fillet: Fillet | None = None  # 예전 앱은 보내지 않음 → 그대로 둔다
+    overlap_check: OverlapCheck | None = None  # 예전 앱은 보내지 않음 → 그대로 둔다
     crack_fail: bool = True
     fail_score_cap: int = 59
     report_daily_limit: int
@@ -178,6 +188,9 @@ def put_settings(body: SettingsBody, user=Depends(need_admin)):
                           or not 0 <= f.short_mm <= f.target_throat_mm or not f.target_throat_mm <= f.over_mm <= 40
                           or not 0 <= f.unequal_mm <= 20 or not 0 <= f.concave_mm <= 20):
         _err(400, "bad_value")
+    oc = body.overlap_check
+    if oc is not None and (not 30 <= oc.toe_deg <= 90 or not 0.1 <= oc.step_mm <= 5):
+        _err(400, "bad_value")
     if not 0 <= body.pass_score <= 100 or not 0 <= body.fail_score_cap <= 100:
         _err(400, "bad_value")
     if not 0 <= body.report_daily_limit <= 100:
@@ -207,6 +220,7 @@ def put_settings(body: SettingsBody, user=Depends(need_admin)):
         "height": {**(cur.get("height") if isinstance(cur.get("height"), dict) else {}), **h.model_dump()},
         **({"fillet": {**(cur.get("fillet") if isinstance(cur.get("fillet"), dict) else {}), **f.model_dump()}}
            if f is not None else {}),
+        **({"overlap_check": oc.model_dump()} if oc is not None else {}),
         "fail_types": fail_types,
         "fail_score_cap": body.fail_score_cap,
         "report_daily_limit": body.report_daily_limit,
