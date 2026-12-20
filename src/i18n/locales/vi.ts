@@ -4872,6 +4872,8 @@ const vi: Translation = {
   crit_heightMax: "Chiều cao cho phép tối đa",
   flt_tabSize: "Kích thước",
   flt_tabShape: "Hình dạng",
+  flt_laserOnlyTitle: "Kích thước và hình dạng đo bằng laser",
+  flt_laserOnlyNote: "Không tìm thấy đường hàn nên chưa kiểm tra độ thẳng, khuyết tật và tổng điểm. Chỉ hiển thị cạnh mối hàn, chiều dày cổ và hình dạng đo bằng laser.",
   flt_tabDefects: "Khuyết tật",
   flt_sizeSub: "Cổ {{th}} mm (cho phép {{lo}}–{{hi}} mm)",
   flt_shapeOk: "Không có chân lệch, lõm, lồi quá mức hay cổ quá dày",

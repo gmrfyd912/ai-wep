@@ -16,6 +16,7 @@ import { AiReport } from "@/screens/AiReport";
 import { ShareSave } from "@/components/ShareSave";
 import { historyDoc, weldResultDoc } from "@/lib/docs";
 import { Cumulative, RecordLegend, RecordRow } from "@/screens/Cumulative";
+import { FilletLaserTabs } from "@/screens/FilletCharts";
 import { ResultCharts } from "@/screens/ResultCharts";
 import { ResultSocial } from "@/screens/ResultSocial";
 import { useGuide } from "@/lib/guide";
@@ -130,7 +131,11 @@ export function RealResult({ id, focus, sec }: { id: string; focus?: string; sec
   // 평판 필렛 레이저 단면 (정면만)
   // 필렛 점수(치수·형상 탭)가 있으면 카드는 다시 찍기 안내 때만 (예전 기록은 그대로 카드)
   const filletTabs = data.score?.kind === "fillet" && res?.fillet?.status === "ok";
-  const filletCard = side === "front" && res?.fillet && !filletTabs ? <FilletCard f={res.fillet} onRetake={canRetake ? retake : undefined} /> : null;
+  // 비드를 못 찾았어도 레이저 단면이 잡혔으면 치수·형상 탭만 (박사 2026-12-20)
+  const laserTabs = side === "front" && res?.fillet?.status === "ok" && data.laser_score?.parts ? (
+    <FilletLaserTabs f={res.fillet} parts={data.laser_score.parts} />
+  ) : null;
+  const filletCard = laserTabs ?? (side === "front" && res?.fillet && !filletTabs ? <FilletCard f={res.fillet} onRetake={canRetake ? retake : undefined} /> : null);
 
   return (
     <Screen scrollRef={scrollRef}>

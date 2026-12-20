@@ -696,6 +696,10 @@ def _detail(row, user=None):
     out["photo_url"] = store.signed_url("photos", row.get("photo_path"))
     out["check_url"] = store.signed_url("results", row.get("check_path"))
     out["score"] = scoring.score_of_row(row)
+    # 평판 필렛: 비드를 못 찾아도 레이저로 잰 치수·형상 탭은 보여 준다 (박사 2026-12-20)
+    lp = scoring.fillet_laser_parts(row)
+    if lp:
+        out["laser_score"] = lp
     cj = rules.judgment_for(row) if row.get("status") == "ok" else None
     if cj:  # 적용 중인 선급규정이 있을 때만 (6-4b)
         out["class_judgment"] = cj

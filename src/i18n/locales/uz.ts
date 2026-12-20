@@ -4872,6 +4872,8 @@ const uz: Translation = {
   crit_heightMax: "Ruxsat balandlik maksimumi",
   flt_tabSize: "O'lcham",
   flt_tabShape: "Shakl",
+  flt_laserOnlyTitle: "Lazer bilan o'lchangan o'lcham va shakl",
+  flt_laserOnlyNote: "Chok topilmadi, shuning uchun to'g'rilik, nuqsonlar va umumiy ball tekshirilmadi. Faqat lazer o'lchagan katet, tomoq qalinligi va shakl ko'rsatiladi.",
   flt_tabDefects: "Nuqsonlar",
   flt_sizeSub: "Bo'yin {{th}} mm (ruxsat {{lo}}–{{hi}} mm)",
   flt_shapeOk: "Teng bo'lmagan katet, botiqlik, ortiqcha qavariqlik yoki ortiqcha bo'yin yo'q",
