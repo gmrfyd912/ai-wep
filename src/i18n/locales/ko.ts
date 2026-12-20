@@ -4141,6 +4141,7 @@ const ko = {
   ob_runDone: "보낼 수 있는 사진은 다 보냈어요.",
   dq_held: "답을 보관했어요. 인터넷이 연결되면 채점돼요",
   push_photoDone: "보관했던 사진 분석 끝",
+  push_signup: "가입 알림 (누가 가입하든 시스템 관리자 휴대폰으로)",
   ib_photo_done: "보관했던 실습 사진의 분석이 끝났어요",
   at_checkBtn: "출석하기",
   at_takeTitle: "출석 받기",

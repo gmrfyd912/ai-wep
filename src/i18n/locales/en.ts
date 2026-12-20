@@ -4128,6 +4128,7 @@ const en: Translation = {
   ob_runDone: "All photos that could be sent have been sent.",
   dq_held: "Your answer is saved. It will be graded when you're online",
   push_photoDone: "Saved photo analyzed",
+  push_signup: "New signups (to system admin phones, every signup)",
   ib_photo_done: "Your saved practice photo has been analyzed",
   at_checkBtn: "Check in",
   at_takeTitle: "Take attendance",

@@ -4128,6 +4128,7 @@ const id: Translation = {
   ob_runDone: "Semua foto yang bisa dikirim sudah terkirim.",
   dq_held: "Jawabanmu disimpan. Akan dinilai saat internet tersambung",
   push_photoDone: "Foto yang disimpan selesai dianalisis",
+  push_signup: "Pendaftaran baru (ke admin sistem, setiap pendaftaran)",
   ib_photo_done: "Foto latihan yang kamu simpan sudah selesai dianalisis",
   at_checkBtn: "Absen",
   at_takeTitle: "Ambil absensi",

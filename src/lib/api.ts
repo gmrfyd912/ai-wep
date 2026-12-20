@@ -3236,7 +3236,7 @@ export const getFinalLink = (cid: string, uid?: string) =>
 
 // ---- 설치용 앱 2단계: 휴대폰 알림 ----
 
-export type PushSettings = { live_ox: boolean; daily: boolean; launch: boolean; lesson_summary: boolean; photo_done?: boolean; daily_time: string; devices?: number };
+export type PushSettings = { live_ox: boolean; daily: boolean; launch: boolean; lesson_summary: boolean; photo_done?: boolean; signup?: boolean; daily_time: string; devices?: number };
 export const savePushToken = (token: string, platform: string, lang: string) =>
   request<{ ok: boolean }>("/push/token", jsonInit("POST", { token, platform, lang }), 15000);
 export const removePushToken = (token: string) =>

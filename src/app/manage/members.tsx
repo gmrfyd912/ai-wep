@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -18,7 +18,8 @@ export default function ManageMembers() {
   const { t } = useTranslation();
   const { user } = useSession();
   const [members, setMembers] = useState<Member[] | null>(null);
-  const [filter, setFilter] = useState<Filter>("all");
+  const params = useLocalSearchParams<{ filter?: string }>();
+  const [filter, setFilter] = useState<Filter>(params.filter === "pending" ? "pending" : "all");   // 가입 승인 알림을 누르면 승인 대기부터
   const [q, setQ] = useState("");
   const [error, setError] = useState("");
 

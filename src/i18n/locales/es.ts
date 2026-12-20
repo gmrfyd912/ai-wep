@@ -4128,6 +4128,7 @@ const es: Translation = {
   ob_runDone: "Se enviaron todas las fotos que se podían enviar.",
   dq_held: "Tu respuesta se guardó. Se calificará cuando haya internet",
   push_photoDone: "Foto guardada analizada",
+  push_signup: "Nuevos registros (al administrador del sistema, todos)",
   ib_photo_done: "Tu foto de práctica guardada ya fue analizada",
   at_checkBtn: "Marcar asistencia",
   at_takeTitle: "Tomar asistencia",
