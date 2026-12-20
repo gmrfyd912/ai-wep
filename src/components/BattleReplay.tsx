@@ -226,7 +226,7 @@ export function BattleReplay({ battle: first, onClose, onService, defense = fals
         </Text>
         <Text style={styles.small}>
           {battle.land
-            ? t("gm_ld_sub", { n: (battle.drops ?? []).filter((d) => d.kind !== "gun").length, g: (battle.drops ?? []).filter((d) => d.kind === "gun").length })
+            ? (battle.test ? `${t("gm_ts_title")} · ` : "") + t("gm_ld_sub", { n: (battle.drops ?? []).filter((d) => d.kind !== "gun").length, g: (battle.drops ?? []).filter((d) => d.kind === "gun").length })
             : battle.live
             ? t("gm_lv_sentN", { n: battle.ships.filter((s) => s.sent).length, total: battle.ships.length })
             : `${t(`gm_bt_lane_${battle.lane}`)} · ${battle.raid ? t("gm_pl_pierAt", { n: (battle.landing ?? 0) + 1 }) : t(battle.target === "hq" ? "gm_bt_tgtHq" : "gm_bt_tgtDef")}`}

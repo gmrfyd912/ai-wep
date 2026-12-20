@@ -970,7 +970,7 @@ function GameScreenInner() {
     setExamErr("");
     try {
       if (data?.land_battle) {
-        const r = await gameLandPirateStart(planStage, p.ships, crewsOf(p.loads));
+        const r = await gameLandPirateStart(planStage, p.ships, crewsOf(p.loads), p.test);
         setBattleDef(false);
         setLandLive(r);
         setPlanStage(null);

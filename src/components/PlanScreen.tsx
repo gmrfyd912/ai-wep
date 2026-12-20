@@ -26,6 +26,7 @@ import {
   type GameWarKind,
   type LiveLoads,
   type RaidBlock,
+  type TestArmy,
 } from "@/lib/api";
 import { BUILDING_COLOR, WAR_COLOR } from "@/screens/GameMap";
 import { gameColors as colors, radius, space } from "@/theme";
@@ -90,6 +91,8 @@ export type PlanLaunch = {
   morale_id?: string; answers?: Record<string, string | number>;
   /** 시간차 출동 전투: 배마다 태운 대원 */
   loads: LiveLoads;
+  /** 관리자 시험 출동: 내 배·대원 대신 시험 군대로 (별·보상 안 남음) */
+  test?: TestArmy;
 };
 
 /** 대원을 배에 자동으로 나눠 태움: 자리 많은 배(상륙함)부터, 장비(2자리)를 먼저 */
@@ -361,6 +364,19 @@ export function PlanScreen({
               ) : (
                 <GBtn label={t("gm_lv_start")} icon="flag-outline" disabled={busy} why={chosen.length === 0 ? kit.say(t("gm_whyPickShip")) : null} onPress={withGuide(() => launch())} />
               )}
+              {!user && land && pirate.test_armies?.length ? (
+                // 관리자 시험 출동 (박사 2026-12-20): 단계 잠금·내 배와 상관없이 시험 군대로. 별·보상·기록은 안 남음
+                <View style={styles.testBox}>
+                  <Text style={styles.testHead}>{t("gm_ts_title")}</Text>
+                  <Text style={styles.small}>{t("gm_ts_info")}</Text>
+                  <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+                    {pirate.test_armies.map((a) => (
+                      <AppButton key={a} label={t(`gm_ts_${a}`)} icon="flask-outline" variant="secondary" disabled={busy}
+                        onPress={withGuide(() => onLaunch({ ships: [], loads: {}, test: a }))} />
+                    ))}
+                  </View>
+                </View>
+              ) : null}
             </>
           )}
         </ScrollView>
@@ -570,6 +586,8 @@ export function CrewTrain({
 
 const HUD = "#0B2033D9";
 const styles = StyleSheet.create({
+  testBox: { gap: 6, borderWidth: 1, borderColor: "#FFD166", borderRadius: 10, padding: 8, borderStyle: "dashed" },
+  testHead: { color: "#FFD166", fontSize: 13, fontWeight: "800" },
   ptsBox: { backgroundColor: "#FFD16622", borderColor: "#FFD166", borderWidth: 1.5, borderRadius: radius.md, padding: space.sm, gap: 2, alignItems: "center" },
   ptsBig: { color: "#FFD166", fontSize: 26, fontWeight: "900" },
   ptsSub: { color: "#fff", fontSize: 14, fontWeight: "700" },

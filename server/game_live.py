@@ -492,6 +492,8 @@ def _save_new(s, kind, extra):
 
 
 def _make_finish(kind, extra):
+    if extra.get("test"):
+        return lambda res: test_finish(extra["user"], res)
     if kind == "raid":
         import game_pvp as pv
         return lambda res: pv.apply_raid(extra["user"], extra["target"], res, extra["morale"], extra.get("revenge"))
@@ -500,7 +502,7 @@ def _make_finish(kind, extra):
 
 def _from_row(r):
     d = r.get("data") or {}
-    extra = {k: d[k] for k in ("user", "target", "morale", "revenge", "stage", "month") if k in d}
+    extra = {k: d[k] for k in ("user", "target", "morale", "revenge", "stage", "month", "test") if k in d}
     s = {"id": r["id"], "uid": r["user_id"], "at": float(d.get("at") or time.time()), "base": d["base"], "ships": d["ships"],
          "loads": d["loads"], "deploys": list(r.get("deploys") or []), "map": tuple(d["map"]), "info": d.get("info"),
          "defenders": d.get("defenders"), "mult": d.get("mult", 1.0), "kind": r.get("kind") or "pirate", "extra": extra,
@@ -655,6 +657,14 @@ def _who(user):
 
 def gb_max_ships():
     return 6
+
+
+def test_finish(user, res):
+    """관리자 시험 출동 (박사 2026-12-20): 결과만 보여 주고 별·보상·대원·배·다시 보기 기록은 남기지 않음."""
+    res["got"] = {"steel": 0, "rods": 0, "tech": 0, "fame": 0}
+    res["first_stars"] = 0
+    res["test"] = True
+    return {"battle": res, "state": game._fresh(user)}
 
 
 def apply_pirate(user, stage, res, month=None):

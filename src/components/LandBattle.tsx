@@ -288,8 +288,8 @@ export function LandBattle({ battle: first, ctl, onDone, onClose }: {
       {!intro ? <>
       <View pointerEvents="none" style={[styles.top, { top: 6 + insets.top, left: 10 + insets.left, right: 10 + insets.right }]}>
         <View style={styles.box}>
-          <Text style={styles.boxHead}>{raw.kind === "raid" ? t("gm_ld_loot") : t("gm_ld_reward")}</Text>
-          <Text style={styles.boxText}>{t("gm_ld_res", { s: res?.steel ?? 0, r: res?.rods ?? 0 })}</Text>
+          <Text style={styles.boxHead}>{raw.test ? t("gm_ts_title") : raw.kind === "raid" ? t("gm_ld_loot") : t("gm_ld_reward")}</Text>
+          <Text style={styles.boxText}>{raw.test ? t("gm_ts_none") : t("gm_ld_res", { s: res?.steel ?? 0, r: res?.rods ?? 0 })}</Text>
         </View>
         <Text style={styles.clock}>{clock}</Text>
         <View style={[styles.box, { alignItems: "flex-end" }]}><Text style={styles.boxText}>{t("gm_ld_pct", { pct: score.pct, stars: score.stars })}</Text></View>

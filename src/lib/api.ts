@@ -2407,7 +2407,10 @@ export type GamePirate = {
   map: GameRaidMap;
   /** 땅 전체 공격이 켜진 사람: 미니지도 크기 (land 오른쪽 3칸 = 배가 닿는 바다) */
   land_map?: GameRaidMap;
+  /** 관리자 시험 출동 (박사 2026-12-20): 고를 수 있는 시험 군대. 관리자만 */
+  test_armies?: TestArmy[];
 };
+export type TestArmy = "mid" | "big" | "max";
 /** 작전 짜기·상륙 전투 지도 (lanes = 바닷길 y 위치) */
 export type GameRaidMap = { w: number; h: number; land: number; lanes?: Record<GameLane, number> };
 /** 친구 조선소를 지금 공격할 수 없는 이유 */
@@ -2513,6 +2516,8 @@ export type GameBattle = {
   max_ticks?: number;
   /** 땅 전체 공격 (박사 승인 2026-12-20): 건물·장벽 둘레 pad 칸 밖 어디든 대원·함포 지원을 내림 */
   land?: boolean;
+  /** 관리자 시험 출동: 별·보상·기록이 남지 않음 */
+  test?: boolean;
   /** 전투가 시작된 칸 (그 전은 준비 시간), 준비 시간 칸 수 */
   start_tick?: number;
   prep_ticks?: number;
@@ -2540,8 +2545,8 @@ export const gameLiveEnd = (id: string, t?: number) =>
   post<{ battle: GameBattle; state: GameState }>("/game/live/end", { id, t }, GAME_TIMEOUT);
 /** 땅 전체 공격 (박사 승인 2026-12-20): 시작(배 + 데려갈 대원) → 내리기(0.4초 동안 모아 한 번에) → 끝은 gameLiveEnd */
 export type LandDrop = { t: number; kind: CrewKind | "gun"; x: number; y: number };
-export const gameLandPirateStart = (stage: number, ships: string[], crews: Partial<Record<CrewKind, number>>) =>
-  post<{ id: string; battle: GameBattle }>("/game/land/pirate/start", { stage, ships, crews }, GAME_TIMEOUT);
+export const gameLandPirateStart = (stage: number, ships: string[], crews: Partial<Record<CrewKind, number>>, testArmy?: TestArmy) =>
+  post<{ id: string; battle: GameBattle }>("/game/land/pirate/start", { stage, ships, crews, ...(testArmy ? { test_army: testArmy } : {}) }, GAME_TIMEOUT);
 export const gameLandRaidStart = (body: { target: string; ships: string[]; crews: Partial<Record<CrewKind, number>>; morale_id: string; answers: Record<string, string | number>; revenge: string | null }) =>
   post<{ id: string; battle: GameBattle; results?: unknown }>("/game/land/raid/start", body, GAME_TIMEOUT);
 export const gameLandDrop = (id: string, drops: LandDrop[]) =>

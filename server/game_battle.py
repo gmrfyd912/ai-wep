@@ -389,6 +389,11 @@ def pirate_state(user=Depends(need_player)):
             stg["counts"] = counts
             stg["power"] = max(o["level"] for o in lb[1:])
         out["land_map"] = {"w": gland.PIRATE_W + 3, "h": gland.PIRATE_H, "land": gland.PIRATE_W}
+        if user.get("role") == "admin":
+            # 관리자 시험 출동 (박사 2026-12-20): 관리자는 1~7단계가 모두 열리고 시험 군대를 고를 수 있음
+            for stg in out["stages"]:
+                stg["open"] = True
+            out["test_armies"] = ["mid", "big", "max"]
     return out
 
 
