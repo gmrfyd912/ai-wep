@@ -19,10 +19,10 @@ export async function markCameraGuideSeen() {
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 const STEPS: { icon: IconName; key: string }[] = [
-  { icon: "settings-outline", key: "camset_step1" },
-  { icon: "scan-outline", key: "camset_step2" },
+  { icon: "camera-outline", key: "camset_step1" },
+  { icon: "flower-outline", key: "camset_step2" },
   { icon: "crop-outline", key: "camset_step3" },
-  { icon: "camera-outline", key: "camset_step4" },
+  { icon: "scan-outline", key: "camset_step4" },
 ];
 
 /** 카메라 설정 안내 (처음 촬영할 때 한 번, 그 뒤엔 '카메라 설정 방법'을 눌러 다시 보기) */
