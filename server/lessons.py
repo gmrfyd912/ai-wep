@@ -158,13 +158,23 @@ def _stt(lang="ko", tr="", tr_app="", row=None):
         words = [w for w in meeting_words.terms() if w not in names]  # 회의 단어장의 맞는 말 (많이 고친 것부터)
         out["config"]["context"] = {"general": [{"key": "domain", "value": "조선소 용접 기술교육원 교직원 회의"}],
                                     "terms": [*names, *words[:150], *[t for t in terms(3500) if t not in names and t not in words]]}
+    lesson_words = []
+    if not row or row.get("kind") != "meeting":
+        # 수업에서 고친 말(단어장의 맞는 말)도 다음 수업 받아쓰기에 미리 알려 준다 (박사 승인 2026-12-22)
+        import meeting_words
+        try:
+            lesson_words = meeting_words.terms(100)
+        except Exception:  # noqa: BLE001 - 단어장을 못 읽어도 수업은 시작한다
+            lesson_words = []
+        if lesson_words:
+            out["config"]["context"]["terms"] = [*lesson_words, *[t for t in terms(5000) if t not in lesson_words]]
     if tr:
         import glossary
         out["config"]["translation"] = {"type": "one_way", "target_language": tr}
         # 용어집: 이 언어로 옮길 말을 알려 준다. 서비스가 받는 길이(8000 토큰) 안에 들도록 용어 목록을 줄인다.
         pairs = glossary.pairs(tr_app or tr)
         if pairs:
-            out["config"]["context"]["terms"] = terms(3000)
+            out["config"]["context"]["terms"] = [*lesson_words[:60], *[t for t in terms(2400 if lesson_words else 3000) if t not in lesson_words]]
             out["config"]["context"]["translation_terms"] = pairs
     return out
 
@@ -441,7 +451,7 @@ def live_now(user=Depends(accounts.current_user)):
 @router.get("/lessons/{lesson_id}")
 def get_lesson(lesson_id: str, user=Depends(accounts.current_user)):
     row = _mine(lesson_id, user)
-    lines = store.select_all("lesson_lines", {"lesson_id": f"eq.{lesson_id}", "select": "seq,at_s,speaker,text",
+    lines = store.select_all("lesson_lines", {"lesson_id": f"eq.{lesson_id}", "select": "seq,at_s,speaker,text,orig_text,unsure",
                                               "order": "seq.asc"})
     return {"lesson": _out(row, _course_names([row.get("course_id")])), "lines": lines}
 
