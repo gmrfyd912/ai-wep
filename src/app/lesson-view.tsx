@@ -7,7 +7,9 @@ import { clock, lessonDate } from "@/app/lesson";
 import { AppButton, Card, DangerZone, EmptyView, ErrorRetry, LoadingView, Screen } from "@/components/ui";
 import { ShareSave } from "@/components/ShareSave";
 import { lessonTextDoc } from "@/lib/docs";
-import { deleteLesson, getLesson, getLessonMarks, type Lesson, type LessonLine, type LessonMark } from "@/lib/api";
+import { deleteLesson, fixMeetingLine, getLesson, getLessonMarks, replaceMeetingWord, type Lesson, type LessonLine, type LessonMark } from "@/lib/api";
+import { FixableLine, PickBar, pickedText, useMeetingWords, useWordPick, WordFixSheet } from "@/components/WordFix";
+import { useSession } from "@/state/session";
 import { colors, font, space } from "@/theme";
 import { Spot } from "@/components/Guide";
 import { useRoleGuide } from "@/lib/guide";
@@ -21,6 +23,15 @@ export default function LessonView() {
   const [ask, setAsk] = useState(false);
   const [err, setErr] = useState("");
   const [marks, setMarks] = useState<{ marks: LessonMark[]; students: number } | null>(null);
+  // 틀린 말 고치기 (박사 2026-12-22): 그 수업을 시작한 교사만, 수업이 끝난 뒤
+  const { user } = useSession();
+  const book = useMeetingWords();
+  const wp = useWordPick();
+  const [edits, setEdits] = useState(0); // 고친 횟수 (글로 내보내기를 새로 만들게)
+  const setLines = (lines: LessonLine[]) => {
+    setD((x) => (x ? { ...x, lines } : x));
+    setEdits((n) => n + 1);
+  };
 
   const load = () => {
     setFailed(false);
@@ -41,8 +52,15 @@ export default function LessonView() {
   useRoleGuide("lessonView", !!d);
   if (failed) return <Screen><ErrorRetry onRetry={load} /></Screen>;
   if (!d) return <Screen><LoadingView /></Screen>;
+  const canFix = !d.lesson.live && !!user && d.lesson.teacher_id === user.id;
   return (
-    <Screen>
+    <Screen
+      footer={
+        wp.pick && !wp.fixing ? (
+          <PickBar word={pickedText(d.lines.find((x) => x.seq === wp.pick!.line.seq) ?? wp.pick.line, wp.pick.from, wp.pick.to)} onFix={wp.open} onCancel={wp.clear} />
+        ) : undefined
+      }
+    >
       <Spot id="lv.head">
       <Card style={{ gap: 4 }}>
         <Text style={styles.title}>{d.lesson.course_name}</Text>
@@ -51,7 +69,7 @@ export default function LessonView() {
       </Card>
       </Spot>
       {!d.lesson.live && d.lines.length ? (
-        <ShareSave label={t("sh_lessonText")} cacheKey={String(d.lines.length)} doc={() => lessonTextDoc(d.lesson, d.lines, marks?.marks ?? [], t)} />
+        <ShareSave label={t("sh_lessonText")} cacheKey={`${d.lines.length}|${edits}`} doc={() => lessonTextDoc(d.lesson, d.lines, marks?.marks ?? [], t)} />
       ) : null}
       {marks && marks.marks.length > 0 ? (
         <Spot id="lv.marks">
@@ -75,6 +93,7 @@ export default function LessonView() {
       ) : (
         <Card style={{ gap: space.sm }}>
           <Text style={styles.meta}>{t("ls_viewLegend")}</Text>
+          {canFix ? <Text style={styles.meta}>{t("wf_hintLesson")}</Text> : null}
           {d.lines.map((l, i) => {
             const turn = l.speaker && l.speaker !== d.lines[i - 1]?.speaker;
             return (
@@ -82,13 +101,66 @@ export default function LessonView() {
                 <Text style={styles.time}>{clock(l.at_s)}</Text>
                 <View style={{ flex: 1 }}>
                   {turn ? <Text style={styles.speaker}>{t("ls_speaker", { n: l.speaker })}</Text> : null}
-                  <Text style={styles.line} selectable>{l.text}</Text>
+                  {canFix ? (
+                    <FixableLine
+                      line={l}
+                      book={book.words}
+                      style={styles.line}
+                      onFix={(from, to) => wp.onFix(l, from, to)}
+                      onPick={(from, to) => wp.onPick(l, from, to)}
+                      pickFrom={wp.shade?.line.seq === l.seq ? wp.shade.from : -1}
+                      pickTo={wp.shade?.line.seq === l.seq ? wp.shade.to : -1}
+                    />
+                  ) : (
+                    <Text style={styles.line} selectable>{l.text}</Text>
+                  )}
                 </View>
               </View>
             );
           })}
         </Card>
       )}
+      {canFix ? (
+        <WordFixSheet
+          kind="lesson"
+          meetingId={id}
+          target={wp.fixing}
+          context={(seq) => {
+            const i = d.lines.findIndex((x) => x.seq === seq);
+            return { before: d.lines.slice(Math.max(0, i - 2), i).map((x) => x.text), after: d.lines.slice(i + 1, i + 3).map((x) => x.text) };
+          }}
+          onApply={async (l, text, heard, fixed) => {
+            try {
+              const r2 = await fixMeetingLine(id, { seq: l.seq, at_s: l.at_s, speaker: l.speaker, text, heard, fixed });
+              book.add(heard, fixed);
+              setLines(d.lines.map((x) => (x.seq === l.seq ? { ...x, ...r2 } : x)));
+              return true;
+            } catch {
+              return false;
+            }
+          }}
+          onRestore={async (l) => {
+            try {
+              const r2 = await fixMeetingLine(id, { seq: l.seq, restore: true });
+              setLines(d.lines.map((x) => (x.seq === l.seq ? { ...x, ...r2 } : x)));
+              return true;
+            } catch {
+              return false;
+            }
+          }}
+          countOthers={(heard, seq) => d.lines.reduce((n, x) => n + (x.seq === seq ? 0 : x.text.split(heard).length - 1), 0)}
+          onReplaceAll={async (heard, fixed) => {
+            try {
+              const r2 = await replaceMeetingWord(id, heard, fixed);
+              setLines((await getLesson(id)).lines);
+              return r2.changed;
+            } catch {
+              return null;
+            }
+          }}
+          onClose={wp.close}
+        />
+      ) : null}
       {!d.lesson.live ? (
         <Spot id="lv.report">
           <AppButton label={t("lr_open")} icon="help-buoy-outline" variant="secondary" onPress={() => router.push({ pathname: "/lesson-report", params: { lesson: id } })} />

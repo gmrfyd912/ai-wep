@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance, type TextStyle } from "react-native";
 import { useTranslation } from "react-i18next";
 
@@ -7,8 +7,8 @@ import { getMeetingWords, suggestMeetingWord, type LessonLine, type WordPair, ty
 import { colors, radius, space } from "@/theme";
 
 /**
- * 회의 받아쓰기 틀린 말 고치기 (박사 승인 2026-12-11, 회의 중에도 된다).
- * - 단어를 꾹 누르면 고치기 창: 단어장·용어 후보(바로) + AI 후보 + 직접 쓰기, ◀ ▶ 로 옆 단어까지 넓히기.
+ * 회의·수업 받아쓰기 틀린 말 고치기 (회의 박사 승인 2026-12-11, 수업 2026-12-22. 듣는 중에도 된다).
+ * - 단어를 한 번 톡 = 파란 음영으로 고르기, 두 번 톡·꾹 누르면 고치기 창: 단어장·용어 후보(바로) + AI 후보 + 직접 쓰기, ◀ ▶ 로 옆 단어까지 넓히기.
  * - 노란 말 = 회의 단어장의 "들린 말"이 다시 나옴(마음대로 바꾸지 않고 표시만), 점선 = 받아쓰기가 자신 없던 말.
  */
 
@@ -62,24 +62,70 @@ function markWords(text: string, ws: string[], book: WordPair[], unsure: string[
   return out;
 }
 
-/** 꾹 눌러 고칠 수 있는 한 줄 */
-export function FixableLine({ line, book, style, onFix }: { line: LessonLine; book: WordPair[]; style: TextStyle; onFix: (from: number, to: number) => void }) {
+/** 두 번 톡: 같은 단어를 이 시간 안에 다시 누르면 바로 고치기 창 (예시 0.4초) */
+const DOUBLE_MS = 400;
+let lastTap = { key: "", at: 0 };
+
+/**
+ * 고칠 수 있는 한 줄 (박사 2026-12-22: 누르면 음영으로 골라진 게 보이고, 두 번 톡으로도 고르게).
+ * - 한 번 톡 = 그 단어에 파란 음영(onPick), 두 번 톡·꾹 누르기 = 바로 고치기 창(onFix).
+ * - pick = 이 줄에서 골라진 단어 범위 (없으면 null). 다른 줄은 다시 그리지 않게 줄마다 따로 받는다.
+ */
+export function FixableLine({
+  line,
+  book,
+  style,
+  onFix,
+  onPick,
+  pickFrom = -1,
+  pickTo = -1,
+}: {
+  line: LessonLine;
+  book: WordPair[];
+  style: TextStyle;
+  onFix: (from: number, to: number) => void;
+  onPick?: (from: number, to: number) => void;
+  pickFrom?: number;
+  pickTo?: number;
+}) {
   const ws = useMemo(() => splitWords(line.text), [line.text]);
   const marks = useMemo(() => markWords(line.text, ws, book, line.unsure), [line.text, ws, book, line.unsure]);
+  const span = (i: number): [number, number] => {
+    const m = marks[i];
+    return m?.kind === "book" ? [m.from, m.to] : [i, i];
+  };
+  const tap = (i: number) => {
+    const [a, b] = span(i);
+    const key = `${line.seq}:${a}`;
+    const now = Date.now();
+    if (lastTap.key === key && now - lastTap.at < DOUBLE_MS) {
+      lastTap = { key: "", at: 0 };
+      onFix(a, b);
+      return;
+    }
+    lastTap = { key, at: now };
+    if (onPick) onPick(a, b);
+  };
   return (
     <Text style={style}>
       {ws.map((w, i) => {
         const m = marks[i];
+        const picked = i >= pickFrom && i <= pickTo;
         return (
           <Text key={i}>
             <Text
-              onLongPress={() => onFix(m?.kind === "book" ? m.from : i, m?.kind === "book" ? m.to : i)}
+              onPress={() => tap(i)}
+              onLongPress={() => {
+                lastTap = { key: "", at: 0 };
+                const [a, b] = span(i);
+                onFix(a, b);
+              }}
               suppressHighlighting={false}
-              style={m?.kind === "book" ? styles.book : m?.kind === "unsure" ? styles.unsure : undefined}
+              style={picked ? styles.pickedLine : m?.kind === "book" ? styles.book : m?.kind === "unsure" ? styles.unsure : undefined}
             >
               {w}
             </Text>
-            {i < ws.length - 1 ? " " : ""}
+            {i < ws.length - 1 ? (picked && i < pickTo ? <Text style={styles.pickedLine}> </Text> : " ") : ""}
           </Text>
         );
       })}
@@ -87,7 +133,85 @@ export function FixableLine({ line, book, style, onFix }: { line: LessonLine; bo
   );
 }
 
+/** 단어를 한 번 톡 눌러 골랐을 때 아래에 뜨는 줄: 「‘○○’ 고치기」 단추 + 고르기 그만 */
+export function PickBar({ word, onFix, onCancel }: { word: string; onFix: () => void; onCancel: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <View style={styles.pickBar}>
+      <View style={{ flex: 1 }}>
+        <AppButton label={t("wf_fixPick", { w: word.length > 14 ? `${word.slice(0, 14)}…` : word })} icon="create-outline" onPress={onFix} />
+      </View>
+      <Pressable onPress={onCancel} style={styles.pickX} accessibilityRole="button" accessibilityLabel={t("common_cancel")} hitSlop={8}>
+        <Text style={styles.smallText}>✕</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/** 골라진 부분의 글 (단추에 보여 줄 말) */
+export function pickedText(line: LessonLine, from: number, to: number) {
+  return splitWords(line.text).slice(from, to + 1).join(" ").replace(PUNCT_END, "");
+}
+
 export type FixTarget = { line: LessonLine; from: number; to: number };
+
+export const LIVE_SHOW = 60; // 듣는 중 화면에 보여 주는 최근 문장 수 (예시)
+export const LIVE_MORE = 100; // '앞 내용 보기' 한 번에 더 보여 주는 수
+
+/** 듣는 중 받아쓴 한 줄. 이미 그린 줄은 다시 그리지 않는다 (줄이 많아지면 다시 그리기가 쌓여 앱이 막혔다, 2026-12-21) */
+export const LiveLine = memo(function LiveLine({
+  line,
+  book,
+  onFix,
+  onPick,
+  pickFrom = -1,
+  pickTo = -1,
+  style,
+}: {
+  line: LessonLine;
+  book: WordPair[];
+  onFix: (line: LessonLine, from: number, to: number) => void;
+  onPick: (line: LessonLine, from: number, to: number) => void;
+  pickFrom?: number;
+  pickTo?: number;
+  style: TextStyle;
+}) {
+  return (
+    <FixableLine
+      line={line}
+      book={book}
+      style={style}
+      onFix={(from, to) => onFix(line, from, to)}
+      onPick={(from, to) => onPick(line, from, to)}
+      pickFrom={pickFrom}
+      pickTo={pickTo}
+    />
+  );
+});
+
+/** 한 번 톡으로 고른 단어·고치기 창을 연 단어 (화면이 맨 아래로 내려가지 않게 하는 데도 쓴다) */
+export function useWordPick() {
+  const [fixing, setFixing] = useState<FixTarget | null>(null);
+  const [pick, setPick] = useState<FixTarget | null>(null);
+  const busy = useRef(false);
+  busy.current = !!(fixing || pick);
+  const onFix = useCallback((line: LessonLine, from: number, to: number) => {
+    setPick({ line, from, to });
+    setFixing({ line, from, to });
+  }, []);
+  const onPick = useCallback((line: LessonLine, from: number, to: number) => {
+    // 고른 단어를 다시 한 번 톡 = 고르기 그만 (두 번 톡은 줄에서 먼저 고치기 창으로 간다)
+    setPick((p) => (p && p.line.seq === line.seq && p.from === from && p.to === to ? null : { line, from, to }));
+  }, []);
+  const close = useCallback(() => {
+    setFixing(null);
+    setPick(null);
+  }, []);
+  const shade = fixing ?? pick;
+  return { fixing, pick, shade, busy, onFix, onPick, close, open: () => pick && setFixing(pick), clear: () => setPick(null) };
+}
+
+
 
 /** 고치기 창. onApply 는 고친 줄 글을 받아 저장하고 성공 여부를 돌려준다. */
 export function WordFixSheet({
@@ -99,7 +223,9 @@ export function WordFixSheet({
   countOthers,
   onReplaceAll,
   onClose,
+  kind = "meeting",
 }: {
+  kind?: "meeting" | "lesson";
   meetingId: string;
   target: FixTarget | null;
   context: (seq: number) => { before: string[]; after: string[] };
@@ -205,7 +331,7 @@ export function WordFixSheet({
           <Text style={styles.title}>{after ? t("wf_done") : t("wf_title")}</Text>
           {after ? (
             <>
-              <Text style={styles.body}>{t("wf_more", { w: after.heard, n: after.n })}</Text>
+              <Text style={styles.body}>{t(kind === "lesson" ? "wf_moreLesson" : "wf_more", { w: after.heard, n: after.n })}</Text>
               <AppButton label={t("wf_replaceAll", { w: after.fixed })} icon="swap-horizontal-outline" onPress={all} loading={busy} />
               <AppButton label={t("common_close")} variant="secondary" onPress={onClose} />
               {after.msg ? <Text style={styles.warn}>{after.msg}</Text> : null}
@@ -295,6 +421,8 @@ const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: 18, fontWeight: "800" },
   body: { color: colors.text, fontSize: 15, lineHeight: 22 },
   sentence: { color: colors.text, fontSize: 17, lineHeight: 28 },
+  // 고른 단어: 휴대폰 글자 고르기처럼 파란 음영 (노란 단어장 표시와 헷갈리지 않게, 밝은·어두운 화면 모두 잘 보이는 색)
+  pickedLine: { backgroundColor: "#2F6FED", color: "#FFFFFF" },
   picked: { backgroundColor: colors.primaryDim, color: colors.primaryText, fontWeight: "800" },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
@@ -306,5 +434,7 @@ const styles = StyleSheet.create({
   candNote: { color: colors.muted, fontSize: 12, marginTop: 2 },
   meta: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   warn: { color: colors.warning, fontSize: 13 },
+  pickBar: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  pickX: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.md, borderWidth: 1, borderColor: colors.secondaryBorder, backgroundColor: colors.secondaryBg },
   origBox: { gap: space.sm, padding: space.sm, borderRadius: radius.md, backgroundColor: colors.cardAlt },
 });
