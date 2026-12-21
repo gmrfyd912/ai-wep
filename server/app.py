@@ -10,6 +10,7 @@
 6-1단계부터 로그인한 계정으로 기록을 저장·조회한다 (accounts.py).
 device_id 는 로그인 전 기록을 계정으로 가져올 때와, 한도 없는 시험용 휴대폰 확인에만 쓴다.
 """
+import asyncio
 import ctypes
 import gc
 import json
@@ -216,7 +217,10 @@ def _set_progress(job_id, stage):
 @app.get("/progress/{job_id}")
 def get_progress(job_id: str):
     stage = PROGRESS.get(job_id)
-    return {"stage": stage[0] if stage else None}
+    out = {"stage": stage[0] if stage else None}
+    if out["stage"] == "wait":   # 줄 서서 기다리는 중: 앞에 몇 장 있는지
+        out["ahead"] = waiting_ahead(job_id)
+    return out
 
 
 @app.get("/health")
@@ -451,6 +455,37 @@ async def analyze(
         dup = await run_in_threadpool(_by_job, user["id"], job_id)
         if dup is not None and not await run_in_threadpool(_release_stuck, dup, job_id):
             return await run_in_threadpool(_dup_reply, dup, user)
+    # 사진은 한 번에 한 장씩 분석한다 (박사 2026-12-21 "추천대로 해").
+    # 12-21 맞대기·필렛 두 장을 동시에 분석하다 메모리(512MB)를 넘겨 서버가 다시 켜졌다 (각각 최고 약 360·400MB).
+    # 뒤에 온 사진은 줄을 서고, 앱에는 진행 단계 "wait"(앞 사진 분석 기다리는 중)로 보인다.
+    if job_id and job_id in _WAITING:   # 같은 사진이 줄에 이미 있다: 휴대폰은 조금 뒤 다시 보낸다
+        raise HTTPException(409, {"code": "still_processing"})
+    key = job_id or f"-{uuid.uuid4()}"
+    _WAITING.append(key)
+    _set_progress(job_id, "wait")
+    try:
+        async with _ANALYZE_ONE:
+            _WAITING.remove(key)
+            return await _analyze_run(photo, back_photo, device_id, process, position, material, job_id, work_type,
+                                      pipe_od_mm, eval_id, specimen_no, queued, taken_at, block_mm, focal35, user)
+    finally:
+        if key in _WAITING:
+            _WAITING.remove(key)
+
+
+# 한 번에 한 장씩 분석 (위 analyze 참고). 줄 선 사진 번호는 순서대로
+_ANALYZE_ONE = asyncio.Semaphore(1)
+_WAITING: list[str] = []
+
+
+def waiting_ahead(job_id):
+    """줄에서 내 앞에 있는 사진 수 (분석 중인 1장 제외). 줄에 없으면 None."""
+    return _WAITING.index(job_id) if job_id in _WAITING else None
+
+
+async def _analyze_run(photo, back_photo, device_id, process, position, material, job_id, work_type,
+                       pipe_od_mm, eval_id, specimen_no, queued, taken_at, block_mm, focal35, user):
+    """사진 한 장 분석 (줄 차례가 된 뒤). 위 analyze 가 부른다."""
     from_box = queued == "1"   # 휴대폰의 "보낼 사진함"에 보관했다가 올린 사진
     clock = analyze_time.Recorder()   # 단계마다 걸린 시간 (기록의 result.timing 에 남긴다)
 
