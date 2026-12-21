@@ -15,7 +15,7 @@ import { ShotGuide, type ShotKind } from "@/components/ShotGuide";
 import { AppButton, Body, Card, Chips, Label, Screen } from "@/components/ui";
 import { Spot } from "@/components/Guide";
 import { useGuide } from "@/lib/guide";
-import { analyzePhoto, getAnalyzeOptions, getOpenEvals, getSafetyMe, getProgress, isConnectionError, NetworkError, newJobId, saveTiming, STAGES, STAGES_FILLET, STAGES_WITH_BACK, wakeServer, type PracticeEval, type Stage, type UsualTime } from "@/lib/api";
+import { analyzePhoto, getAnalyzeOptions, getOpenEvals, getSafetyMe, getProgressInfo, isConnectionError, NetworkError, newJobId, saveTiming, STAGES, STAGES_FILLET, STAGES_WITH_BACK, wakeServer, type PracticeEval, type Stage, type UsualTime } from "@/lib/api";
 import { assessErrorKey, evalCondition, untilTime } from "@/lib/assess";
 import { isOnline } from "@/lib/netStatus";
 import { addToOutbox } from "@/lib/outbox";
@@ -118,11 +118,13 @@ export default function UploadScreen() {
   const [backIssue, setBackIssue] = useState<PhotoIssue | null>(null);
   // 카메라 설정 안내: open = 보이는지, then = '확인'을 누르면 이어서 열 카메라(앞/뒤), 없으면 보기만
   const [camGuide, setCamGuide] = useState<{ then: "front" | "back" | null } | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<false | "net" | "server">(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stage, setStage] = useState<Stage>("wake");
   const [uploadPct, setUploadPct] = useState(0);
+  // 서버는 사진을 한 번에 한 장씩 분석한다: 줄 서서 기다릴 때 앞에 있는 사진 수 (분석 중인 1장 포함 전)
+  const [waitAhead, setWaitAhead] = useState<number | null>(null);
   const poll = useRef<ReturnType<typeof setInterval> | null>(null);
   // 단계마다 걸린 시간: 각 단계에 들어간 시각을 적어 두고, 분석 중에는 0.25초마다 화면을 다시 그려 초를 센다
   const enteredAt = useRef<Partial<Record<Stage, number>>>({});
@@ -401,7 +403,9 @@ export default function UploadScreen() {
       };
       const jobId = newJobId();
       // 인터넷이 약해서 못 보내면: 휴대폰에 보관했다가 연결되면 자동으로 (보낼 사진함)
-      const keep = async () => {
+      // 사진을 다 보낸 뒤 끊기면 인터넷보다 서버가 잠깐 멈춘 경우가 많다 (12-21: 두 장 동시 분석으로 서버 재시작)
+      let sentAll = false;
+      const keep = async (why: "net" | "server" = "net") => {
         try {
           await addToOutbox({ id: jobId, takenAt: photoAt, uri: send.uri, backUri: sendBack?.uri ?? null, info, evalName: ev?.item_name ?? undefined });
         } catch (e) {
@@ -409,7 +413,7 @@ export default function UploadScreen() {
           return false;
         }
         clearForm();
-        setSaved(true);
+        setSaved(why);
         setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: true }), 150);
         return true;
       };
@@ -425,7 +429,8 @@ export default function UploadScreen() {
       }
       advance("upload");
       poll.current = setInterval(async () => {
-        const st = await getProgress(jobId);
+        const { stage: st, ahead } = await getProgressInfo(jobId);
+        setWaitAhead(st === "wait" ? (ahead ?? 0) : null);
         if (st && (stages as readonly string[]).includes(st)) advance(st as Stage);
       }, 1000);
       let res;
@@ -435,11 +440,17 @@ export default function UploadScreen() {
           backUri: sendBack?.uri ?? null,
           onUploadProgress: (r) => {
             setUploadPct(Math.round(r * 100));
-            if (r >= 1) advance("save_photo");
+            if (r >= 1) {
+              sentAll = true;
+              advance("save_photo");
+            }
+          },
+          onSent: () => {
+            sentAll = true;
           },
         });
       } catch (e) {
-        if (isConnectionError(e) && (await keep())) return;
+        if (isConnectionError(e) && (await keep(sentAll ? "server" : "net"))) return;
         throw e;
       }
       clearForm();
@@ -458,6 +469,7 @@ export default function UploadScreen() {
     } finally {
       if (poll.current) clearInterval(poll.current);
       poll.current = null;
+      setWaitAhead(null);
       setBusy(false);
     }
   }
@@ -471,9 +483,9 @@ export default function UploadScreen() {
           <Card style={{ ...styles.step, backgroundColor: colors.primaryDim, borderColor: colors.primary }}>
             <View style={styles.stepHead}>
               <Ionicons name="cloud-upload-outline" size={22} color={colors.primaryText} />
-              <Text style={[styles.stepTitle, { color: colors.primaryText, flex: 1 }]}>{t("ob_savedTitle")}</Text>
+              <Text style={[styles.stepTitle, { color: colors.primaryText, flex: 1 }]}>{t(saved === "server" ? "ob_savedServerTitle" : "ob_savedTitle")}</Text>
             </View>
-            <Text style={styles.hint}>{t("ob_savedBody")}</Text>
+            <Text style={styles.hint}>{t(saved === "server" ? "ob_savedServerBody" : "ob_savedBody")}</Text>
           </Card>
         ) : null}
         <OutboxBanner />
@@ -804,6 +816,12 @@ export default function UploadScreen() {
                     );
                   })}
                 </View>
+                {waitAhead != null ? (
+                  <View style={styles.slow}>
+                    <Ionicons name="people-outline" size={16} color={colors.primary} />
+                    <Text style={styles.slowText}>{t("upload_queueWait", { n: waitAhead + 1 })}</Text>
+                  </View>
+                ) : null}
                 {isSlow(stage, secSince(enteredAt.current[stage], clock), usual) ? (
                   <View style={styles.slow}>
                     <Ionicons name="time-outline" size={16} color={colors.warning} />
