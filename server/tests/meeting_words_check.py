@@ -138,6 +138,34 @@ def main():
     assert c.delete(f"/manage/meeting-words/{wid}", headers=A).status_code == 200
     assert not any(w["fixed"] == "SB01" for w in db.TABLES["meeting_words"])
 
+    # 수업 듣기도 고친다 (2026-12-22): 그 수업을 시작한 교사만, 고친 말은 다음 수업 받아쓰기에도 미리 알려 준다
+    db.SETTINGS["lesson"] = {**(db.SETTINGS.get("lesson") or {}), "on": True}
+    cid = db.insert_rows("courses", {"name": "뉴딜4기", "active": True, "sort": 1})[0]["id"]
+    t2 = db.insert_rows("users", {"login_id": "t2", "login_key": "t2", "name": "t2", "role": "teacher", "status": "active",
+                                  "password_hash": accounts.hash_password("p")})[0]["id"]
+    T2 = tok("t2")
+    for u in (t2, next(x["id"] for x in db.TABLES["users"] if x["login_id"] == "t1")):
+        db.insert_rows("user_courses", {"user_id": u, "course_id": cid})
+    r = c.post("/lessons/start", json={"course_id": cid}, headers=T1)
+    assert r.status_code == 200, r.text
+    lid = r.json()["lesson"]["id"]
+    terms = r.json()["stt"]["config"]["context"]["terms"]
+    assert "선급" in terms[:5], terms[:6]
+    k = c.post(f"/lessons/{lid}/key", json={"lang": "ko", "tr": "en"}, headers=T1).json()
+    assert "선급" in k["stt"]["config"]["context"]["terms"][:5]
+    c.post(f"/lessons/{lid}/lines", json={"seconds": 9, "lines": [{"seq": 0, "at_s": 0, "speaker": "1", "text": "성급 시험 이야기"}]}, headers=T1)
+    sug = {"pick": "성급", "line": "성급 시험 이야기"}
+    assert c.post(f"/meetings/{lid}/suggest", json=sug, headers=T2).status_code == 403  # 같은 반 다른 교사
+    assert c.post(f"/meetings/{lid}/suggest", json=sug, headers=S1).status_code == 403
+    j = c.post(f"/meetings/{lid}/suggest", json=sug, headers=T1).json()
+    assert "수업" in asked[-1][2] and j["book"][0]["text"] == "선급", (asked[-1][2], j)
+    r = c.post(f"/meetings/{lid}/fix", json={"seq": 0, "text": "선급 시험 이야기", "heard": "성급", "fixed": "선급"}, headers=T1)
+    assert r.json() == {"text": "선급 시험 이야기", "orig_text": "성급 시험 이야기"}, r.text
+    assert c.post(f"/meetings/{lid}/fix", json={"seq": 0, "text": "x", "heard": "", "fixed": ""}, headers=T2).status_code == 403
+    g = c.get(f"/lessons/{lid}", headers=T1).json()
+    assert g["lines"][0]["text"] == "선급 시험 이야기" and g["lines"][0]["orig_text"] == "성급 시험 이야기", g["lines"]
+    assert c.post(f"/meetings/{lid}/replace", json={"heard": "시험", "fixed": "검정"}, headers=T1).json() == {"changed": 1}
+
     print("meeting words OK")
 
 

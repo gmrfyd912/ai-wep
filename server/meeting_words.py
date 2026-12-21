@@ -142,10 +142,10 @@ def from_book(pick, rows=None, glossary_terms=None):
 
 # ---- AI 후보 ----
 
-SYSTEM = """You fix Korean speech-to-text mistakes in a staff meeting at a shipyard welding training center (조선소 용접 기술교육원).
+SYSTEM = """You fix Korean speech-to-text mistakes in a staff meeting or a welding class at a shipyard welding training center (조선소 용접 기술교육원).
 The user selected a part of a transcribed sentence that was probably misheard.
-Suggest up to 5 replacements for ONLY the selected part that (1) would sound similar when spoken in Korean and (2) fit the meeting context.
-- Consider welding/shipbuilding terms, Korean names from the attendee list, and the past corrections list.
+Suggest up to 5 replacements for ONLY the selected part that (1) would sound similar when spoken in Korean and (2) fit the context.
+- Consider welding/shipbuilding terms, Korean names from the attendee list (if any), and the past corrections list.
 - If the part could be a number, include digit forms with units (e.g. 24, 3.2mm, 150A).
 - Keep Korean particles (은/는/이/가/을/를/에 ...) attached when the selected part had them.
 - Never return the selected part unchanged. Most likely first.
@@ -168,6 +168,7 @@ def from_ai(pick, line, before, after, row, rows):
     names = meetings._names(row.get("attendees"))
     past = [f"{r['heard']} → {r['fixed']}" for r in rows[:60] if r.get("heard")]
     text = "\n".join(x for x in [
+        "종류: 용접 이론·실습 수업 (교사가 말한 것)" if row.get("kind") != "meeting" else "",
         f"회의 제목: {row.get('title')}" if row.get("title") else "",
         f"참석자: {', '.join(names)}" if names else "",
         f"전에 고친 말: {', '.join(past)}" if past else "",
@@ -198,10 +199,18 @@ class SuggestBody(BaseModel):
     after: list[str] = []
 
 
+def _owned(mid, user):
+    """회의는 연 사람, 수업은 그 수업을 시작한 교사만 고친다 (수업 고치기 박사 승인 2026-12-22)."""
+    row = lessons._get(mid)
+    if row.get("kind") not in (None, "lesson", "meeting") or row.get("teacher_id") != user["id"]:
+        _err(403, "forbidden")
+    return row
+
+
 @router.post("/meetings/{mid}/suggest")
 def suggest(mid: str, body: SuggestBody, user=Depends(meetings._need_role)):
     """꾹 누른 말의 후보: 단어장(바로) + AI. 회의 중에도 된다 (글자가 아직 서버에 없어도 앱이 문장을 같이 보낸다)."""
-    row = meetings._mine(mid, user)
+    row = _owned(mid, user)
     pick = _w(body.pick)
     if not pick:
         _err(400, "word_empty")
@@ -237,7 +246,7 @@ def _edited(mid):
 @router.post("/meetings/{mid}/fix")
 def fix(mid: str, body: FixBody, user=Depends(meetings._need_role)):
     """한 줄 고치기 (회의 중에도). 줄이 아직 서버에 없으면 새로 넣는다. restore = 원래 받아쓴 글로 되돌리기."""
-    meetings._mine(mid, user)
+    _owned(mid, user)
     if body.seq < 0:
         _err(400, "bad_line")
     old = store.select("lesson_lines", {"lesson_id": f"eq.{mid}", "seq": f"eq.{body.seq}", "select": "seq,text,orig_text", "limit": "1"})
@@ -272,7 +281,7 @@ class ReplaceBody(BaseModel):
 @router.post("/meetings/{mid}/replace")
 def replace_all(mid: str, body: ReplaceBody, user=Depends(meetings._need_role)):
     """같은 말 한꺼번에 고치기: 이 회의에서 들린 말을 모두 맞는 말로."""
-    meetings._mine(mid, user)
+    _owned(mid, user)
     heard, fixed = _w(body.heard), _w(body.fixed)
     if not heard or not fixed or heard == fixed:
         _err(400, "word_empty")
