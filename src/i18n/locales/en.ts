@@ -3383,6 +3383,8 @@ const en: Translation = {
   ls_err_lesson_month_limit: "This class has used all its listening time for the month. Saved up to this point.",
   ls_err_lesson_busy: "Another teacher is listening to this class.",
   ls_err_lesson_ended: "This class has already ended. Saved up to this point.",
+  ls_err_lesson_unsaved_kept: "Sentences that could not be saved are kept on this phone. When the internet is back, tap Continue listening or End below again.",
+  mt_showEarlier: "Show earlier ({{n}} sentences)",
   ls_err_mic: "Cannot use the microphone. Allow microphone permission in phone settings.",
   lset_desc: "Class transcription on/off, keep period, time limit, terms",
   lset_intro: "When a teacher turns on class listening, Weldy writes the class down. No recording is kept; only text.",

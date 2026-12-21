@@ -3383,6 +3383,8 @@ const uz: Translation = {
   ls_err_lesson_month_limit: "Bu guruh shu oydagi tinglash vaqtini tugatdi. Shu yergacha saqlandi.",
   ls_err_lesson_busy: "Boshqa o'qituvchi bu guruh darsini tinglamoqda.",
   ls_err_lesson_ended: "Bu dars allaqachon tugagan. Shu yergacha saqlandi.",
+  ls_err_lesson_unsaved_kept: "Saqlab bo'lmagan gaplar shu telefonda saqlandi. Internet ulanganda pastdagi Davom etish yoki Tugatish tugmasini yana bosing.",
+  mt_showEarlier: "Oldingilarini ko'rish ({{n}} gap)",
   ls_err_mic: "Mikrofondan foydalanib bo'lmadi. Telefon sozlamalarida mikrofonga ruxsat bering.",
   lset_desc: "Darsni matnga aylantirishni yoqish/o'chirish, saqlash muddati, vaqt chegarasi, atamalar",
   lset_intro: "O'qituvchi darsni tinglashni yoqsa, Weldy darsni matn qilib yozadi. Ovoz yozuvi saqlanmaydi, faqat matn.",

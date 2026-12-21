@@ -3383,6 +3383,8 @@ const es: Translation = {
   ls_err_lesson_month_limit: "Esta clase ya usó todo su tiempo de escucha del mes. Guardado hasta aquí.",
   ls_err_lesson_busy: "Otro profesor está escuchando esta clase.",
   ls_err_lesson_ended: "Esta clase ya terminó. Guardado hasta aquí.",
+  ls_err_lesson_unsaved_kept: "Las frases que no se pudieron guardar quedan en este teléfono. Cuando vuelva internet, toca de nuevo Seguir escuchando o Terminar abajo.",
+  mt_showEarlier: "Ver lo anterior ({{n}} frases)",
   ls_err_mic: "No se puede usar el micrófono. Permite el micrófono en los ajustes del teléfono.",
   lset_desc: "Activar/desactivar transcripción de clase, conservación, límite de tiempo, términos",
   lset_intro: "Cuando un profesor activa la escucha, Weldy escribe la clase. No se guarda grabación; solo texto.",

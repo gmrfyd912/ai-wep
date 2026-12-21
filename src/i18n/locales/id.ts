@@ -3383,6 +3383,8 @@ const id: Translation = {
   ls_err_lesson_month_limit: "Kelas ini sudah memakai habis waktu mendengarkan bulan ini. Tersimpan sampai di sini.",
   ls_err_lesson_busy: "Guru lain sedang mendengarkan kelas ini.",
   ls_err_lesson_ended: "Kelas ini sudah berakhir. Tersimpan sampai di sini.",
+  ls_err_lesson_unsaved_kept: "Kalimat yang belum tersimpan disimpan di ponsel ini. Saat internet tersambung, ketuk lagi Lanjut mendengar atau Selesai di bawah.",
+  mt_showEarlier: "Lihat sebelumnya ({{n}} kalimat)",
   ls_err_mic: "Mikrofon tidak bisa dipakai. Izinkan mikrofon di pengaturan ponsel.",
   lset_desc: "Nyalakan/matikan transkripsi kelas, masa simpan, batas waktu, istilah",
   lset_intro: "Saat guru menyalakan mendengarkan kelas, Weldy menuliskan kelas menjadi teks. Rekaman tidak disimpan; hanya teks.",
