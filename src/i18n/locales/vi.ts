@@ -3383,6 +3383,8 @@ const vi: Translation = {
   ls_err_lesson_month_limit: "Lớp này đã dùng hết thời gian nghe giảng của tháng. Đã lưu đến đây.",
   ls_err_lesson_busy: "Giáo viên khác đang nghe buổi học của lớp này.",
   ls_err_lesson_ended: "Buổi học này đã kết thúc. Đã lưu đến đây.",
+  ls_err_lesson_unsaved_kept: "Các câu chưa lưu được đã được giữ trên điện thoại này. Khi có mạng, hãy bấm lại Nghe tiếp hoặc Kết thúc bên dưới.",
+  mt_showEarlier: "Xem nội dung trước ({{n}} câu)",
   ls_err_mic: "Không dùng được micro. Hãy cho phép micro trong cài đặt điện thoại.",
   lset_desc: "Bật/tắt chép lời buổi học, thời gian lưu, giới hạn giờ, thuật ngữ",
   lset_intro: "Khi giáo viên bật nghe giảng, Weldy ghi buổi học thành chữ. Không giữ bản ghi âm, chỉ lưu chữ.",

@@ -9,6 +9,7 @@
  * 수업이 끝나면 그 임시 파일을 바로 지운다 (어디에도 올리지 않는다). 그 때문에 마이크 소리가 끊기면(0만 들어옴)
  * 임시 녹음을 끄고 "화면을 켜 두기" 방식으로 바꾼다.
  */
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Speech from "expo-speech";
 import { AppState } from "react-native";
 import { useSyncExternalStore } from "react";
@@ -163,6 +164,14 @@ let uploading = false;
 let awake = false;
 let peak = 0;
 let levelAt = 0;
+// 받아쓰는 중인 글(partial)은 화면에 1초에 3번쯤만 알린다 (회의가 길어지면 다시 그리는 일이 쌓여 앱이 막혔다, 2026-12-21)
+const PARTIAL_MS = 350;
+let partialAt = 0;
+let partialTimer: ReturnType<typeof setTimeout> | null = null;
+// 아직 못 올린 문장을 휴대폰에 보관 (앱이 꺼져도 다시 켜면 이어서 올린다)
+const KEEP_KEY = "lesson_unsent_v1";
+let keepDirty = false;
+let keepAt = 0;
 // ---- 점검 숫자 ----
 const diagZero = (): Diag => ({ n: 0, offS: 0, micS: 0, zeroS: 0, peak: 0, sentS: 0, waitS: 0, msgs: 0, chars: 0, drops: 0, flips: 0 });
 let diag = diagZero();
@@ -504,13 +513,13 @@ function onBuffer(b: { data: ArrayBuffer }) {
     const v = Math.abs(((u8[i] | (u8[i + 1] << 8)) << 16) >> 16);
     if (v > peak) peak = v;
   }
-  if (now - levelAt > 250) {
+  if (now - levelAt > 400) {
     const db = 20 * Math.log10(Math.max(peak, 1) / 32768); // 조용한 교실 -55 쯤, 가까이서 말하면 -10 쯤
     const level = Math.max(0, Math.min(1, (db + 55) / 45));
     if (diagSince) diag.peak = Math.max(diag.peak, Math.round(level * 100));
     peak = 0;
     levelAt = now;
-    if (Math.abs(level - state.level) > 0.02) set({ level });
+    if (Math.abs(level - state.level) > 0.04) set({ level });
   }
   pump(now);
   if (sound) lastSoundAt = now;
@@ -610,6 +619,7 @@ function flush() {
     // 새 배열로 바꾼다 (화면이 바뀐 것을 알아채도록)
     state = { ...state, lines: [...state.lines, { seq: nextSeq++, at_s: cur.at, speaker: cur.speaker, text, ...(state.mode === "meeting" ? { unsure } : {}) }] };
     if (state.caption) capKo += `${text} `;
+    keepDirty = true;
     hear(text);
   }
   cur = { text: "", speaker: "", at: 0, low: [] };
@@ -718,6 +728,7 @@ function onMessage(raw: unknown) {
     for (const tk of m.tokens ?? []) if (tk.is_final && tk.translation_status !== "translation" && !/^<[a-z_]+>$/.test(tk.text ?? "")) diag.chars += (tk.text ?? "").trim().length;
   }
   let live = "";
+  const before = state.lines;
   const trs = (m.tokens ?? []).filter((tk) => tk.translation_status === "translation");
   if (mainTr && (trs.length || capTr[mainTr]?.partial)) onTrTokens(mainTr, trs);
   for (const tk of m.tokens ?? []) {
@@ -738,8 +749,30 @@ function onMessage(raw: unknown) {
     cur.text += text;
     if ((cur.text.length > 60 && /[.?!。？！]\s*$/.test(cur.text)) || cur.text.length > 300) flush();
   }
-  set({ partial: (cur.text + live).replace(/<[a-z_]+>/g, " ").trim(), lines: state.lines, unsent: nextSeq - sentUpTo });
+  const partial = (cur.text + live).replace(/<[a-z_]+>/g, " ").trim();
+  if (state.lines !== before) return showPartial(partial, true);
+  showPartial(partial);
 }
+
+/** 받아쓰는 중인 글을 화면에 알린다. 새 문장이 생겼으면 바로, 아니면 PARTIAL_MS 에 한 번만. */
+function showPartial(partial: string, now = false) {
+  pendingPartial = partial;
+  const t = Date.now();
+  if (now || t - partialAt >= PARTIAL_MS) {
+    if (partialTimer) clearTimeout(partialTimer);
+    partialTimer = null;
+    partialAt = t;
+    if (partial !== state.partial || now) set({ partial, lines: state.lines, unsent: nextSeq - sentUpTo });
+    return;
+  }
+  if (!partialTimer)
+    partialTimer = setTimeout(() => {
+      partialTimer = null;
+      partialAt = Date.now();
+      if (state.status !== "idle" && pendingPartial !== state.partial) set({ partial: pendingPartial });
+    }, PARTIAL_MS - (t - partialAt));
+}
+let pendingPartial = "";
 
 function connect(stt: LessonStt) {
   closeWs();
@@ -840,7 +873,10 @@ async function upload(): Promise<boolean> {
   const seconds = secondsNow();
   try {
     const r = await sendLessonLines(l.id, batch, seconds);
-    if (batch.length) sentUpTo = batch[batch.length - 1].seq + 1;
+    if (batch.length) {
+      sentUpTo = batch[batch.length - 1].seq + 1;
+      void keep();
+    }
     set({ unsent: nextSeq - sentUpTo, seconds });
     if (r.over && state.status !== "ending") void fail("lesson_month_limit");
     return true;
@@ -851,6 +887,69 @@ async function upload(): Promise<boolean> {
   } finally {
     uploading = false;
   }
+}
+
+// ---- 못 올린 문장 휴대폰에 보관 ----
+// 앱이 막히거나 꺼져도 문장을 잃지 않게: 못 올린 문장만 저장해 두고, 올리면 지운다.
+// 다시 켜서 '이어서 듣기'·'끝내기'를 누르면 보관한 문장부터 올린다.
+
+type Kept = { id: string; lines: LessonLine[] };
+
+async function keep() {
+  keepDirty = false;
+  keepAt = Date.now();
+  const l = state.lesson;
+  if (!l) return;
+  const lines = state.lines.filter((x) => x.seq >= sentUpTo);
+  try {
+    if (lines.length) await AsyncStorage.setItem(KEEP_KEY, JSON.stringify({ id: l.id, lines } satisfies Kept));
+    else await AsyncStorage.removeItem(KEEP_KEY);
+  } catch {
+    // 무시 (다음에 다시)
+  }
+}
+
+function keepDue(now: number) {
+  if (keepDirty && now - keepAt > 2000) void keep();
+}
+
+async function readKept(): Promise<Kept | null> {
+  try {
+    const v = await AsyncStorage.getItem(KEEP_KEY);
+    const k = v ? (JSON.parse(v) as Kept) : null;
+    return k && typeof k.id === "string" && Array.isArray(k.lines) ? k : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 이 수업·회의의 보관된 문장 (서버에 이미 있는 번호 앞은 뺀다) */
+async function keptFor(id: string, from: number): Promise<LessonLine[]> {
+  const k = await readKept();
+  return k && k.id === id ? k.lines.filter((x) => x.seq >= from).sort((a, b) => a.seq - b.seq) : [];
+}
+
+/**
+ * 보관된 문장을 서버에 올린다 (듣는 중이 아닐 때: 앱을 다시 켜서 끝내기 전, 새로 시작하기 전).
+ * id 를 주면 그 수업·회의 것만. 다 올렸거나 올릴 게 없으면 true, 못 올렸으면 false (보관은 그대로).
+ */
+export async function sendKept(id?: string): Promise<boolean> {
+  if (state.status !== "idle") return true;
+  const k = await readKept();
+  if (!k || (id && k.id !== id)) return true;
+  try {
+    for (let i = 0; i < k.lines.length; i += 150) await sendLessonLines(k.id, k.lines.slice(i, i + 150), 0);
+  } catch (e) {
+    const code = e instanceof NetworkError ? e.detail?.code : undefined;
+    // 이미 끝난 수업·회의라 더 올릴 수 없다 (서버에 남은 것까지가 기록)
+    if (code !== "lesson_ended" && code !== "lesson_not_found") return false;
+  }
+  try {
+    await AsyncStorage.removeItem(KEEP_KEY);
+  } catch {
+    // 무시
+  }
+  return true;
 }
 
 // ---- 회의 중 틀린 단어 고치기 ----
@@ -932,6 +1031,7 @@ function pump(now: number) {
   tickDue(now);
   uploadDue(now);
   capDue(now);
+  keepDue(now);
   if (retryRun && now >= retryAt) retryRun();
   for (const x of extras) if (x.timer && now >= x.due) extraRetry(x);
 }
@@ -957,6 +1057,8 @@ async function teardown() {
   }
   pending = [];
   pendingBytes = 0;
+  if (partialTimer) clearTimeout(partialTimer);
+  partialTimer = null;
 }
 
 /** 더 들을 수 없어서 끝냄 (한도·잔액·수업이 이미 끝남): 받은 데까지 올리고 정리 */
@@ -968,15 +1070,16 @@ async function fail(code: string) {
 
 // ---- 화면이 부르는 것 ----
 
-function begin(lesson: Lesson, stt: LessonStt) {
+function begin(lesson: Lesson, stt: LessonStt, kept: LessonLine[] = []) {
   sentUpTo = nextSeq = lesson.lines;
+  if (kept.length) nextSeq = Math.max(nextSeq, kept[kept.length - 1].seq + 1);
   baseSeconds = lesson.seconds;
   liveSince = 0;
   retry = 0;
   cur = { text: "", speaker: "", at: 0, low: [] };
   diag = diagZero();
   diagSince = 0;
-  set({ lesson, lines: [], partial: "", seconds: lesson.seconds, error: null, unsent: 0, diag: null });
+  set({ lesson, lines: kept, partial: "", seconds: lesson.seconds, error: null, unsent: nextSeq - sentUpTo, diag: null });
   countOn();
   timersOn();
   connect(stt);
@@ -996,8 +1099,9 @@ export async function startLessonListen(courseId: string, language: string, resu
   try {
     if (resume) {
       const r = await getLessonKey(resume.id, language);
-      begin(resume, r.stt);
+      begin(resume, r.stt, await keptFor(resume.id, resume.lines));
     } else {
+      await sendKept();
       const r = await startLesson(courseId, language);
       begin(r.lesson, r.stt);
     }
@@ -1022,8 +1126,9 @@ export async function startMeetingListen(info: MeetingInfo, language: string, re
   try {
     if (resume) {
       const r = await getLessonKey(resume.id, language);
-      begin(resume, r.stt);
+      begin(resume, r.stt, await keptFor(resume.id, resume.lines));
     } else {
+      await sendKept();
       const r = await startMeeting(info, language);
       begin(r.lesson, r.stt);
     }
@@ -1054,6 +1159,8 @@ export function pauseLesson() {
   cancelLessonCmd();
   extrasOff();
   for (const b of Object.values(capTr)) b.partial = "";
+  if (partialTimer) clearTimeout(partialTimer);
+  partialTimer = null;
   set({ status: "paused", partial: "" });
   closeWs(true);
 }
@@ -1094,6 +1201,14 @@ export async function stopLesson(): Promise<Lesson | null> {
     while (uploading) await new Promise((r) => setTimeout(r, 100));
     if (!(await upload())) await new Promise((r) => setTimeout(r, 1500));
   }
+  if (nextSeq > sentUpTo) {
+    // 못 올린 문장이 남았다: 지우지 않고 휴대폰에 보관하고, 끝내지 않는다 (끝내면 더 올릴 수 없다).
+    // 화면의 '이어서 듣기'·'끝내기'를 다시 누르면 보관한 문장부터 올린다.
+    await keep();
+    set({ status: "idle", lesson: null, partial: "", lines: [], unsent: 0, seconds: 0, error: "lesson_unsaved_kept" });
+    return null;
+  }
+  void keep();
   let out: Lesson | null = null;
   try {
     out = await endLesson(l.id, baseSeconds);

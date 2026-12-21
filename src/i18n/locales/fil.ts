@@ -3383,6 +3383,8 @@ const fil: Translation = {
   ls_err_lesson_month_limit: "Naubos na ng klaseng ito ang oras ng pakikinig ngayong buwan. Na-save hanggang dito.",
   ls_err_lesson_busy: "May ibang gurong nakikinig sa klaseng ito.",
   ls_err_lesson_ended: "Tapos na ang klaseng ito. Na-save hanggang dito.",
+  ls_err_lesson_unsaved_kept: "Ang mga pangungusap na hindi na-save ay nakatago sa teleponong ito. Kapag may internet na, pindutin muli ang Ituloy o Tapusin sa ibaba.",
+  mt_showEarlier: "Ipakita ang nauna ({{n}} pangungusap)",
   ls_err_mic: "Hindi magamit ang mikropono. Payagan ang mikropono sa settings ng telepono.",
   lset_desc: "I-on/off ang transcription ng klase, tagal ng pagtago, limit ng oras, mga termino",
   lset_intro: "Kapag binuksan ng guro ang pakikinig sa klase, isinusulat ni Weldy ang klase. Walang recording na itinatago; teksto lang.",
