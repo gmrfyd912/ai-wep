@@ -680,11 +680,16 @@ export function newJobId(): string {
 
 /** 서버에 지금 진행 중인 단계를 묻는다 (실패하면 null). */
 export async function getProgress(jobId: string): Promise<string | null> {
+  return (await getProgressInfo(jobId)).stage;
+}
+
+/** 진행 단계 + 줄 서서 기다릴 때 앞에 있는 사진 수 (서버는 사진을 한 번에 한 장씩 분석한다, 2026-12-21). */
+export async function getProgressInfo(jobId: string): Promise<{ stage: string | null; ahead: number | null }> {
   try {
-    const r = await request<{ stage: string | null }>(`/progress/${jobId}`, {}, 5000);
-    return r.stage;
+    const r = await request<{ stage: string | null; ahead?: number | null }>(`/progress/${jobId}`, {}, 5000);
+    return { stage: r.stage, ahead: typeof r.ahead === "number" ? r.ahead : null };
   } catch {
-    return null;
+    return { stage: null, ahead: null };
   }
 }
 
