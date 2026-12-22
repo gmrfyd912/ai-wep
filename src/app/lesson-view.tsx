@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { clock, lessonDate } from "@/app/lesson";
-import { AppButton, Card, DangerZone, EmptyView, ErrorRetry, LoadingView, Screen } from "@/components/ui";
+import { AppButton, Card, Chips, DangerZone, EmptyView, ErrorRetry, LoadingView, Screen } from "@/components/ui";
 import { ShareSave } from "@/components/ShareSave";
 import { lessonTextDoc } from "@/lib/docs";
 import { deleteLesson, fixMeetingLine, getLesson, getLessonMarks, replaceMeetingWord, type Lesson, type LessonLine, type LessonMark } from "@/lib/api";
@@ -13,6 +13,7 @@ import { useSession } from "@/state/session";
 import { colors, font, space } from "@/theme";
 import { Spot } from "@/components/Guide";
 import { useRoleGuide } from "@/lib/guide";
+import { LessonFullPanel, useFullTabs } from "@/components/LessonFull";
 
 /** 지난 수업 받아쓴 글 보기 (교사) */
 export default function LessonView() {
@@ -22,6 +23,9 @@ export default function LessonView() {
   const [failed, setFailed] = useState(false);
   const [ask, setAsk] = useState(false);
   const [err, setErr] = useState("");
+  // 정리본 / 받아쓴 글 두 칸 (박사 2026-12-22, 회의처럼)
+  const [tab, setTab] = useState<"full" | "text">("full");
+  const tabs = useFullTabs();
   const [marks, setMarks] = useState<{ marks: LessonMark[]; students: number } | null>(null);
   // 틀린 말 고치기 (박사 2026-12-22): 그 수업을 시작한 교사만, 수업이 끝난 뒤
   const { user } = useSession();
@@ -56,7 +60,7 @@ export default function LessonView() {
   return (
     <Screen
       footer={
-        wp.pick && !wp.fixing ? (
+        tab === "text" && wp.pick && !wp.fixing ? (
           <PickBar word={pickedText(d.lines.find((x) => x.seq === wp.pick!.line.seq) ?? wp.pick.line, wp.pick.from, wp.pick.to)} onFix={wp.open} onCancel={wp.clear} />
         ) : undefined
       }
@@ -68,10 +72,14 @@ export default function LessonView() {
         <Text style={styles.meta}>{t("ls_pastDesc", { time: clock(d.lesson.seconds), n: d.lines.length })}</Text>
       </Card>
       </Spot>
-      {!d.lesson.live && d.lines.length ? (
+      <Spot id="lv.full">
+        <Chips options={tabs} value={tab} onChange={setTab} />
+      </Spot>
+      {tab === "full" ? <LessonFullPanel lessonId={id} live={d.lesson.live} lines={d.lines.length} /> : null}
+      {tab === "text" && !d.lesson.live && d.lines.length ? (
         <ShareSave label={t("sh_lessonText")} cacheKey={`${d.lines.length}|${edits}`} doc={() => lessonTextDoc(d.lesson, d.lines, marks?.marks ?? [], t)} />
       ) : null}
-      {marks && marks.marks.length > 0 ? (
+      {tab === "text" && marks && marks.marks.length > 0 ? (
         <Spot id="lv.marks">
         <Card style={{ gap: space.sm }}>
           <Text style={styles.speaker}>{t("ls_marksTitle")}</Text>
@@ -88,7 +96,7 @@ export default function LessonView() {
         </Card>
         </Spot>
       ) : null}
-      {d.lines.length === 0 ? (
+      {tab !== "text" ? null : d.lines.length === 0 ? (
         <EmptyView icon="document-text-outline" text={t("ls_viewNone")} />
       ) : (
         <Card style={{ gap: space.sm }}>

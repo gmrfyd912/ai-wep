@@ -1,6 +1,7 @@
 import { fbEn, fbId } from "./feedback";
 import { atimeEn } from "./atime";
 import { reuseId } from "./reuse";
+import { lfullId } from "./lfull";
 import { menuId } from "./menu";
 import type { Translation } from "./ko";
 import { costEn, costId } from "./cost";
@@ -5156,6 +5157,7 @@ const id: Translation = {
   ...costEn, ...costId,
   ...atimeEn,
   ...reuseId,
+  ...lfullId,
   ...fbEn, ...fbId,
   ...menuId,
 };

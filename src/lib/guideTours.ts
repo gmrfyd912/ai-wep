@@ -389,6 +389,7 @@ TOURS.push(
     route: "/lesson",
     steps: [
       { key: "gd_tlv_head", spot: "lv.head" },
+      { key: "gd_tlv_full", spot: "lv.full" },
       { key: "gd_tlv_marks", spot: "lv.marks" },
       { key: "gd_tlv_lines" },
       { key: "gd_tlv_report", spot: "lv.report" },
