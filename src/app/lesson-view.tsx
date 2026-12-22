@@ -7,7 +7,7 @@ import { clock, lessonDate } from "@/app/lesson";
 import { AppButton, Card, Chips, DangerZone, EmptyView, ErrorRetry, LoadingView, Screen } from "@/components/ui";
 import { ShareSave } from "@/components/ShareSave";
 import { lessonTextDoc } from "@/lib/docs";
-import { deleteLesson, fixMeetingLine, getLesson, getLessonMarks, replaceMeetingWord, type Lesson, type LessonLine, type LessonMark } from "@/lib/api";
+import { deleteLesson, fixMeetingLine, getLesson, getLessonMarks, getLessonSummaries, replaceMeetingWord, type Lesson, type LessonLine, type LessonMark, type LessonSummaryRow } from "@/lib/api";
 import { FixableLine, PickBar, pickedText, useMeetingWords, useWordPick, WordFixSheet } from "@/components/WordFix";
 import { useSession } from "@/state/session";
 import { colors, font, space } from "@/theme";
@@ -24,8 +24,10 @@ export default function LessonView() {
   const [ask, setAsk] = useState(false);
   const [err, setErr] = useState("");
   // 정리본 / 받아쓴 글 두 칸 (박사 2026-12-22, 회의처럼)
-  const [tab, setTab] = useState<"full" | "text">("full");
-  const tabs = useFullTabs();
+  // 수업 한 장 (메뉴 정리 2단계 1222-menu4): 정리본 · 받아쓴 글 · 요약 세 칸
+  const [tab, setTab] = useState<"full" | "text" | "sum">("full");
+  const tabs = [...useFullTabs(), { value: "sum" as const, label: t("hub_tagSummary") }];
+  const [sum, setSum] = useState<LessonSummaryRow | null | undefined>(undefined);
   const [marks, setMarks] = useState<{ marks: LessonMark[]; students: number } | null>(null);
   // 틀린 말 고치기 (박사 2026-12-22): 그 수업을 시작한 교사만, 수업이 끝난 뒤
   const { user } = useSession();
@@ -41,6 +43,9 @@ export default function LessonView() {
     setFailed(false);
     getLesson(id).then(setD).catch(() => setFailed(true));
     getLessonMarks(id).then(setMarks).catch(() => null); // 교육생이 자막에서 "모르겠어요"를 누른 부분
+    getLessonSummaries()
+      .then((r) => setSum(r.summaries.find((x) => x.lesson_id === id) ?? null))
+      .catch(() => setSum(null));
   };
   useEffect(load, [id]);
 
@@ -76,6 +81,25 @@ export default function LessonView() {
         <Chips options={tabs} value={tab} onChange={setTab} />
       </Spot>
       {tab === "full" ? <LessonFullPanel lessonId={id} live={d.lesson.live} lines={d.lines.length} /> : null}
+      {tab === "sum" ? (
+        <Card style={{ gap: space.sm }}>
+          {sum ? (
+            <>
+              <Text style={styles.speaker}>{sum.title}</Text>
+              <Text style={styles.meta}>{sum.status === "sent" ? t("ls_tagSummarySent") : t("ls_tagSummaryDraft")}</Text>
+              <AppButton label={t("hub_tagSummary")} icon="reader-outline" onPress={() => router.push({ pathname: "/lesson-summary", params: { id: sum.id } })} />
+              <AppButton label={t("lsum_edit")} icon="create-outline" variant="secondary" onPress={() => router.push({ pathname: "/lesson-summary-edit", params: { sid: sum.id } })} />
+            </>
+          ) : sum === null ? (
+            <>
+              <Text style={styles.meta}>{t("hub_noSummary")}</Text>
+              {!d.lesson.live && d.lines.length >= 3 ? (
+                <AppButton label={t("lsum_open")} icon="sparkles-outline" onPress={() => router.push({ pathname: "/lesson-summary-edit", params: { lesson: id } })} />
+              ) : null}
+            </>
+          ) : null}
+        </Card>
+      ) : null}
       {tab === "text" && !d.lesson.live && d.lines.length ? (
         <ShareSave label={t("sh_lessonText")} cacheKey={`${d.lines.length}|${edits}`} doc={() => lessonTextDoc(d.lesson, d.lines, marks?.marks ?? [], t)} />
       ) : null}

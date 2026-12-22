@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { StyleSheet, Text } from "react-native";
 import { useTranslation } from "react-i18next";
 
@@ -13,9 +13,10 @@ import { colors, font } from "@/theme";
 import { useRoleGuide } from "@/lib/guide";
 
 /** 지난 수업 자막 다시 보기: 내 언어 번역(수업 중에 남은 만큼)과 한국어 */
-export default function ClassCaptionPastScreen() {
+export default function ClassCaptionPastScreen({ lessonId, top }: { lessonId?: string; top?: ReactNode } = {}) {
   const { t, i18n } = useTranslation();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string }>();
+  const id = lessonId ?? params.id;
   const lang = i18n.language;
   const [d, setD] = useState<PastCaptionText | null>(null);
   const [failed, setFailed] = useState(false);
@@ -30,12 +31,13 @@ export default function ClassCaptionPastScreen() {
   useEffect(load, [load]);
 
   useRoleGuide("captionPast", !!d);
-  if (failed) return <Screen><ErrorRetry onRetry={load} /></Screen>;
-  if (!d) return <Screen><LoadingView /></Screen>;
+  if (failed) return <Screen>{top}<ErrorRetry onRetry={load} /></Screen>;
+  if (!d) return <Screen>{top}<LoadingView /></Screen>;
   const mine = lang !== "ko";
   const showKo = !mine || ko || !d.tr;
   return (
     <Screen footer={sm.pick || sm.note ? <SentenceMarkBar m={sm} /> : undefined}>
+      {top}
       <Card style={{ gap: 4 }}>
         <Text style={styles.title}>{d.lesson.course_name}</Text>
         <Text style={styles.meta}>{`${lessonDate(d.lesson.started_at, lang)} · ${clock(d.lesson.seconds)}`}</Text>

@@ -21,7 +21,7 @@ export default function AdminContent() {
         { icon: "book-outline", title: t("admin_textbooks"), desc: t("admin_textbooksDesc"), href: "/manage/textbooks" },
         { icon: "help-circle-outline", title: t("qb_title"), desc: t("admin_quizDesc"), href: "/manage/quiz" },
         { icon: "language-outline", title: t("gl_title"), desc: t("gl_desc"), href: "/manage/glossary" },
-        { icon: "reader-outline", title: t("lsum_title"), desc: t("lsum_listDesc"), href: "/lesson-summaries" },
+        { icon: "school-outline", title: t("hub_title"), desc: t("hub_desc"), href: "/class-hub" },
         { icon: "chatbubbles-outline", title: t("tutor_reportsTitle"), desc: t("admin_tutorDesc"), href: "/manage/tutor-reports" },
         { icon: "checkmark-done-outline", title: t("tc_title"), desc: t("admin_tutorChecksDesc"), href: "/manage/tutor-checks" },
       ],

@@ -4366,3 +4366,7 @@ export function feedbackErrorKey(e: unknown): string {
   if (known.includes(code)) return `fb_err_${code}`;
   return "error_network";
 }
+
+// ---- 메뉴 정리 2단계 (1222-menu4): 관리자가 꺼 둔 기능 (메뉴에서 숨기기) ----
+export type MenuFlagKey = "lesson" | "meeting" | "attendance" | "safety" | "notice" | "cert" | "portfolio";
+export const getMenuFlags = () => request<{ on: Record<MenuFlagKey, boolean> }>("/menu/flags", {}, 10000);

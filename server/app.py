@@ -88,6 +88,7 @@ import safety
 import notice
 import back_bead
 import feedback
+import menu_flags
 import cert
 import portfolio
 import docpdf
@@ -198,6 +199,7 @@ app.include_router(analyze_time.router)
 app.include_router(photo_reuse.router)
 app.include_router(web.router)  # 교실 자막 웹 페이지 (/web/caption/, 회사 PC용)
 app.include_router(feedback.router)  # 문의하기 (오류 문의·개선·건의·자주 묻는 질문)
+app.include_router(menu_flags.router)  # 메뉴 정리 2단계: 꺼 둔 기능 (메뉴에서 숨기기)
 # 너무 오래된 설치본(최소 설치본 번호 미만)의 요청은 426 으로 돌려보낸다 (app_version.py)
 app.middleware("http")(app_version.guard)
 # 서버 오류(500 대)를 문의하기 › 서버 오류 표에 센다 (feedback.py, 관리자가 끌 수 있음)
