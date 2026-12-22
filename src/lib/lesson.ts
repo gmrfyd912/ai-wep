@@ -615,9 +615,9 @@ export function unsureWords(raw: string, low: [number, number][]): string[] {
 function flush() {
   const text = cur.text.replace(/\s+/g, " ").trim();
   if (text) {
-    const unsure = state.mode === "meeting" ? unsureWords(cur.text, cur.low) : [];
+    const unsure = unsureWords(cur.text, cur.low); // 회의·수업 모두 (수업 2026-12-22)
     // 새 배열로 바꾼다 (화면이 바뀐 것을 알아채도록)
-    state = { ...state, lines: [...state.lines, { seq: nextSeq++, at_s: cur.at, speaker: cur.speaker, text, ...(state.mode === "meeting" ? { unsure } : {}) }] };
+    state = { ...state, lines: [...state.lines, { seq: nextSeq++, at_s: cur.at, speaker: cur.speaker, text, unsure }] };
     if (state.caption) capKo += `${text} `;
     keepDirty = true;
     hear(text);

@@ -12,7 +12,8 @@ import { VOICE } from "@/components/StudyBuddy";
 import { AppButton, Body, Card, Chips, ErrorRetry, ListRow, LoadingView, Screen, SectionTitle } from "@/components/ui";
 import { LANGUAGES } from "@/i18n";
 import { CAPTION_PC_URL, CAPTION_URL, endLesson, getLessonConfig, getLessons, getPastLessonOx, NetworkError, sendPastLessonOx, type Lesson, type LessonConfig } from "@/lib/api";
-import { cancelLessonCmd, lessonOxNow, LESSON_SUPPORTED, pauseLesson, resumeLesson, sendKept, startLessonListen, stopLesson, useLesson } from "@/lib/lesson";
+import { cancelLessonCmd, fixLiveLine, lessonOxNow, LESSON_SUPPORTED, pauseLesson, replaceLive, resumeLesson, sendKept, startLessonListen, stopLesson, useLesson } from "@/lib/lesson";
+import { LIVE_MORE, LIVE_SHOW, LiveLine, PickBar, pickedText, useMeetingWords, useWordPick, WordFixSheet } from "@/components/WordFix";
 import { colors, font, radius, space } from "@/theme";
 import { Spot } from "@/components/Guide";
 import { useRoleGuide } from "@/lib/guide";
@@ -67,9 +68,14 @@ export default function LessonScreen() {
       setBack(b);
     }
   };
+  // 틀린 말 고치기 (박사 2026-12-22): 한 번 톡 = 파란 음영으로 고르기, 두 번 톡·꾹 누르기 = 고치기 창
+  const book = useMeetingWords();
+  const wp = useWordPick();
+  const [more, setMore] = useState(0);
   const toLatest = () => {
     backRef.current = false;
     setBack(false);
+    setMore(0);
     box.current?.scrollToEnd({ animated: true });
   };
   const lang = (VOICE[i18n.language] ?? i18n.language).slice(0, 2);
@@ -162,7 +168,9 @@ export default function LessonScreen() {
   const busy = st.status !== "idle";
   const pick = cfg.courses.find((c) => c.id === course);
   const old = !busy && cfg.active ? cfg.active : null;
-  const shown = st.lines.slice(-400);
+  // 최근 문장만 그린다 (회의 듣기와 같이, 문장이 많아져도 밀리지 않게)
+  const shown = st.lines.slice(-(LIVE_SHOW + more));
+  const hidden = st.lines.length - shown.length;
 
   if (busy && st.mode === "meeting")
     return (
@@ -174,8 +182,38 @@ export default function LessonScreen() {
       </Screen>
     );
 
+  // 수업 중: 잠깐 멈춤·수업 끝은 화면 맨 아래에 붙여 늘 보이게 (회의 듣기와 같이, 박사 2026-12-22)
+  const footer = busy ? (
+    confirmEnd ? (
+      <>
+        <Text style={styles.status}>{t("ls_endAsk")}</Text>
+        <View style={styles.row}>
+          <View style={{ flex: 1 }}>
+            <AppButton label={t("ls_endNo")} variant="secondary" onPress={() => setConfirmEnd(false)} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <AppButton label={t("ls_endYes")} icon="stop-circle-outline" variant="danger" onPress={finish} />
+          </View>
+        </View>
+      </>
+    ) : (
+      <View style={styles.row}>
+        <View style={{ flex: 1 }}>
+          {st.status === "paused" ? (
+            <AppButton label={t("ls_resume")} icon="play-outline" onPress={async () => setErr(say(await resumeLesson()))} />
+          ) : (
+            <AppButton label={t("ls_pause")} icon="pause-outline" variant="secondary" onPress={pauseLesson} disabled={st.status !== "live" && st.status !== "reconnecting"} />
+          )}
+        </View>
+        <View style={{ flex: 1 }}>
+          <AppButton label={t("ls_end")} icon="stop-circle-outline" variant="secondary" onPress={() => setConfirmEnd(true)} disabled={st.status === "ending" || st.status === "starting"} loading={st.status === "ending"} />
+        </View>
+      </View>
+    )
+  ) : undefined;
+
   return (
-    <Screen>
+    <Screen footer={footer}>
       {busy ? (
         <>
           <Card style={styles.card}>
@@ -234,16 +272,52 @@ export default function LessonScreen() {
               nestedScrollEnabled
               onScroll={onBoxScroll}
               scrollEventThrottle={100}
-              onContentSizeChange={() => !backRef.current && box.current?.scrollToEnd({ animated: false })}
+              onContentSizeChange={() => !backRef.current && !wp.busy.current && box.current?.scrollToEnd({ animated: false })}
             >
               {shown.length === 0 && !st.partial ? <Text style={styles.meta}>{t("ls_waiting")}</Text> : null}
+              {hidden > 0 ? (
+                <AppButton label={t("mt_showEarlier", { n: hidden })} icon="arrow-up-outline" variant="secondary" onPress={() => setMore((m) => m + LIVE_MORE)} />
+              ) : null}
               {shown.map((l) => (
-                <Text key={l.seq} style={styles.line}>{l.text}</Text>
+                <LiveLine
+                  key={l.seq}
+                  style={styles.line}
+                  line={l}
+                  book={book.words}
+                  onFix={wp.onFix}
+                  onPick={wp.onPick}
+                  pickFrom={wp.shade?.line.seq === l.seq ? wp.shade.from : -1}
+                  pickTo={wp.shade?.line.seq === l.seq ? wp.shade.to : -1}
+                />
               ))}
               {st.partial ? <Text style={[styles.line, { color: colors.faint }]}>{st.partial}</Text> : null}
             </ScrollView>
             {back ? <AppButton label={t("ls_toLatest")} icon="arrow-down-outline" variant="secondary" onPress={toLatest} /> : null}
+            {wp.pick && !wp.fixing ? (
+              <PickBar word={pickedText(st.lines.find((x) => x.seq === wp.pick!.line.seq) ?? wp.pick.line, wp.pick.from, wp.pick.to)} onFix={wp.open} onCancel={wp.clear} />
+            ) : (
+              <Text style={styles.meta}>{t("wf_hint")}</Text>
+            )}
           </Card>
+          {st.lesson ? (
+            <WordFixSheet
+              kind="lesson"
+              meetingId={st.lesson.id}
+              target={wp.fixing}
+              context={(seq) => {
+                const i = st.lines.findIndex((x) => x.seq === seq);
+                return { before: st.lines.slice(Math.max(0, i - 2), i).map((x) => x.text), after: st.lines.slice(i + 1, i + 3).map((x) => x.text) };
+              }}
+              onApply={async (l, text, heard, fixed) => {
+                book.add(heard, fixed);
+                return fixLiveLine(l.seq, text, heard, fixed);
+              }}
+              onRestore={(l) => fixLiveLine(l.seq, "", "", "", true)}
+              countOthers={(heard, seq) => st.lines.reduce((n, x) => n + (x.seq === seq ? 0 : x.text.split(heard).length - 1), 0)}
+              onReplaceAll={async (heard, fixed) => ((await replaceLive(heard, fixed)) ? 1 : null)}
+              onClose={wp.close}
+            />
+          ) : null}
 
           {st.cmd ? (
             <Card style={styles.card}>
@@ -261,31 +335,16 @@ export default function LessonScreen() {
           ) : null}
           {st.status === "live" && !st.cmd ? <Text style={styles.meta}>{t("ls_cmdHint")}</Text> : null}
 
-          {confirmEnd ? (
-            <Card style={styles.card}>
-              <Text style={styles.status}>{t("ls_endAsk")}</Text>
-              <AppButton label={t("ls_endYes")} icon="stop-circle-outline" variant="danger" onPress={finish} />
-              <AppButton label={t("ls_endNo")} variant="secondary" onPress={() => setConfirmEnd(false)} />
-            </Card>
-          ) : (
+          {/* 잠깐 멈춤·수업 끝은 화면 맨 아래에 붙어 있다 (회의 듣기와 같이, 2026-12-22) */}
+          {st.status === "live" ? (
+            <AppButton label={t("ls_cmdOxNow")} icon="flash-outline" variant="secondary" onPress={() => lessonOxNow(1)} disabled={st.ox === "making" || !!st.cmd} />
+          ) : null}
+          {st.status === "live" && pastOx && pastOx.count > 0 ? (
             <>
-              {st.status === "paused" ? (
-                <AppButton label={t("ls_resume")} icon="play-outline" onPress={async () => setErr(say(await resumeLesson()))} />
-              ) : (
-                <AppButton label={t("ls_pause")} icon="pause-outline" variant="secondary" onPress={pauseLesson} disabled={st.status !== "live" && st.status !== "reconnecting"} />
-              )}
-              {st.status === "live" ? (
-                <AppButton label={t("ls_cmdOxNow")} icon="flash-outline" variant="secondary" onPress={() => lessonOxNow(1)} disabled={st.ox === "making" || !!st.cmd} />
-              ) : null}
-              {st.status === "live" && pastOx && pastOx.count > 0 ? (
-                <>
-                  <AppButton label={t("lq_pastOx", { n: pastOx.count })} icon="repeat-outline" variant="secondary" onPress={sendPast} loading={pastBusy} disabled={pastBusy || st.ox === "making" || !!st.cmd} />
-                  <Text style={styles.meta}>{pastMsg || t("lq_pastOxHint", { title: pastOx.title })}</Text>
-                </>
-              ) : null}
-              <AppButton label={t("ls_end")} icon="stop-circle-outline" variant="secondary" onPress={() => setConfirmEnd(true)} disabled={st.status === "ending" || st.status === "starting"} loading={st.status === "ending"} />
+              <AppButton label={t("lq_pastOx", { n: pastOx.count })} icon="repeat-outline" variant="secondary" onPress={sendPast} loading={pastBusy} disabled={pastBusy || st.ox === "making" || !!st.cmd} />
+              <Text style={styles.meta}>{pastMsg || t("lq_pastOxHint", { title: pastOx.title })}</Text>
             </>
-          )}
+          ) : null}
         </>
       ) : !cfg.on ? (
         <Body muted>{t("ls_err_lesson_off")}</Body>

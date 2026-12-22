@@ -153,7 +153,8 @@ def main():
     assert "선급" in terms[:5], terms[:6]
     k = c.post(f"/lessons/{lid}/key", json={"lang": "ko", "tr": "en"}, headers=T1).json()
     assert "선급" in k["stt"]["config"]["context"]["terms"][:5]
-    c.post(f"/lessons/{lid}/lines", json={"seconds": 9, "lines": [{"seq": 0, "at_s": 0, "speaker": "1", "text": "성급 시험 이야기"}]}, headers=T1)
+    c.post(f"/lessons/{lid}/lines", json={"seconds": 9, "lines": [{"seq": 0, "at_s": 0, "speaker": "1", "text": "성급 시험 이야기", "unsure": ["성급"]}]}, headers=T1)
+    assert c.get(f"/lessons/{lid}", headers=T1).json()["lines"][0]["unsure"] == ["성급"]  # 수업도 점선 표시 (2026-12-22)
     sug = {"pick": "성급", "line": "성급 시험 이야기"}
     assert c.post(f"/meetings/{lid}/suggest", json=sug, headers=T2).status_code == 403  # 같은 반 다른 교사
     assert c.post(f"/meetings/{lid}/suggest", json=sug, headers=S1).status_code == 403

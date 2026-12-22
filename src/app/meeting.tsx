@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect } from "expo-router";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
 import { useTranslation } from "react-i18next";
 
@@ -13,7 +13,7 @@ import { AppButton, Body, Card, ErrorRetry, Field, ListRow, LoadingView, Screen,
 import { endLesson, getMeetingConfig, getMeetings, saveMeetingInfo, type Meeting, type MeetingConfig, type MeetingInfo } from "@/lib/api";
 import { cancelLessonCmd, fixLiveLine, LESSON_SUPPORTED, pauseLesson, replaceLive, resumeLesson, sendKept, setMeetingInfo, startMeetingListen, stopLesson, useLesson } from "@/lib/lesson";
 import type { LessonLine } from "@/lib/api";
-import { FixableLine, useMeetingWords, WordFixSheet, type FixTarget } from "@/components/WordFix";
+import { LIVE_MORE, LIVE_SHOW, LiveLine, PickBar, pickedText, useMeetingWords, useWordPick, WordFixSheet } from "@/components/WordFix";
 import { Spot } from "@/components/Guide";
 import { useGuide } from "@/lib/guide";
 import { colors, font, radius, space } from "@/theme";
@@ -30,13 +30,6 @@ const ERR: Record<string, string> = {
   lesson_month_limit: "mt_err_limit",
   lesson_unsaved_kept: "ls_err_lesson_unsaved_kept",
 };
-
-/** 회의 중 받아쓴 한 줄. 이미 그린 줄은 다시 그리지 않는다 (줄이 많아지면 다시 그리기가 쌓여 앱이 막혔다, 2026-12-21) */
-const LIVE_SHOW = 60; // 회의 중 화면에 보여 주는 최근 문장 수 (예시)
-const LIVE_MORE = 100; // '앞 내용 보기' 한 번에 더 보여 주는 수
-const LiveLine = memo(function LiveLine({ line, book, onFix }: { line: LessonLine; book: ReturnType<typeof useMeetingWords>["words"]; onFix: (line: LessonLine, from: number, to: number) => void }) {
-  return <FixableLine line={line} book={book} style={styles.line} onFix={(from, to) => onFix(line, from, to)} />;
-});
 
 const splitNames = (s: string) => s.split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
 
@@ -72,8 +65,7 @@ export default function MeetingScreen() {
   const lang = (VOICE[i18n.language] ?? i18n.language).slice(0, 2);
   // 회의 중 틀린 말 꾹 눌러 고치기
   const book = useMeetingWords();
-  const [fixing, setFixing] = useState<FixTarget | null>(null);
-  const onFix = useCallback((line: LessonLine, from: number, to: number) => setFixing({ line, from, to }), []);
+  const wp = useWordPick();
   const [more, setMore] = useState(0);
   const meetingLive = st.status !== "idle" && st.mode === "meeting";
   const lessonLive = st.status !== "idle" && st.mode === "lesson";
@@ -251,25 +243,38 @@ export default function MeetingScreen() {
               nestedScrollEnabled
               onScroll={onBoxScroll}
               scrollEventThrottle={100}
-              onContentSizeChange={() => !backRef.current && box.current?.scrollToEnd({ animated: false })}
+              onContentSizeChange={() => !backRef.current && !wp.busy.current && box.current?.scrollToEnd({ animated: false })}
             >
               {shown.length === 0 && !st.partial ? <Text style={styles.meta}>{t("ls_waiting")}</Text> : null}
               {hidden > 0 ? (
                 <AppButton label={t("mt_showEarlier", { n: hidden })} icon="arrow-up-outline" variant="secondary" onPress={() => setMore((m) => m + LIVE_MORE)} />
               ) : null}
               {shown.map((l) => (
-                <LiveLine key={l.seq} line={l} book={book.words} onFix={onFix} />
+                <LiveLine
+                  key={l.seq}
+                  style={styles.line}
+                  line={l}
+                  book={book.words}
+                  onFix={wp.onFix}
+                  onPick={wp.onPick}
+                  pickFrom={wp.shade?.line.seq === l.seq ? wp.shade.from : -1}
+                  pickTo={wp.shade?.line.seq === l.seq ? wp.shade.to : -1}
+                />
               ))}
               {st.partial ? <Text style={[styles.line, { color: colors.faint }]}>{st.partial}</Text> : null}
             </ScrollView>
             </Spot>
             {back ? <AppButton label={t("ls_toLatest")} icon="arrow-down-outline" variant="secondary" onPress={toLatest} /> : null}
-            <Text style={styles.meta}>{t("wf_hint")}</Text>
+            {wp.pick && !wp.fixing ? (
+              <PickBar word={pickedText(st.lines.find((x) => x.seq === wp.pick!.line.seq) ?? wp.pick.line, wp.pick.from, wp.pick.to)} onFix={wp.open} onCancel={wp.clear} />
+            ) : (
+              <Text style={styles.meta}>{t("wf_hint")}</Text>
+            )}
           </Card>
           {st.lesson ? (
             <WordFixSheet
               meetingId={st.lesson.id}
-              target={fixing}
+              target={wp.fixing}
               context={(seq) => {
                 const i = st.lines.findIndex((x) => x.seq === seq);
                 return { before: st.lines.slice(Math.max(0, i - 2), i).map((x) => x.text), after: st.lines.slice(i + 1, i + 3).map((x) => x.text) };
@@ -281,7 +286,7 @@ export default function MeetingScreen() {
               onRestore={(l) => fixLiveLine(l.seq, "", "", "", true)}
               countOthers={(heard, seq) => st.lines.reduce((n, x) => n + (x.seq === seq ? 0 : x.text.split(heard).length - 1), 0)}
               onReplaceAll={async (heard, fixed) => ((await replaceLive(heard, fixed)) ? 1 : null)}
-              onClose={() => setFixing(null)}
+              onClose={wp.close}
             />
           ) : null}
 
