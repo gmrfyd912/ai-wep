@@ -3288,7 +3288,6 @@ const fil: Translation = {
   mt_setIntro: "Para sa admin, guro at staff na isulat ang pulong bilang ulat. Ang nagbukas lang ang makakakita.",
   mt_setOn: "Gamitin ang pakikinig ng pulong",
   wf_hint: "I-tap ang maling salita para piliin (asul); i-double tap o pindutin nang matagal para itama agad. Dilaw = naitama na dati, tuldok-tuldok = hindi sigurado.",
-  wf_hintLesson: "I-tap ang maling salita para piliin (asul); i-double tap o pindutin nang matagal para itama agad. Dilaw = naitama na dati.",
   wf_fixPick: "Itama ang “{{w}}”",
   wf_title: "Itama ang maling salita",
   wf_pick: "Itatama: {{w}}",

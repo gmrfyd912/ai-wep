@@ -3288,7 +3288,6 @@ const es: Translation = {
   mt_setIntro: "Permite a administradores, profesores y personal administrativo transcribir reuniones en informes. Solo quien la inicia puede verla.",
   mt_setOn: "Usar escucha de reuniones",
   wf_hint: "Toca una palabra incorrecta para seleccionarla (azul); tócala dos veces o mantenla pulsada para corregirla. Amarillo = corregida antes, punteado = transcripción dudosa.",
-  wf_hintLesson: "Toca una palabra incorrecta para seleccionarla (azul); tócala dos veces o mantenla pulsada para corregirla. Amarillo = corregida antes.",
   wf_fixPick: "Corregir “{{w}}”",
   wf_title: "Corregir palabra",
   wf_pick: "Parte a corregir: {{w}}",

@@ -3288,7 +3288,6 @@ const vi: Translation = {
   mt_setIntro: "Cho quản trị viên, giáo viên, nhân viên hành chính ghi cuộc họp thành báo cáo. Chỉ người mở xem được.",
   mt_setOn: "Dùng nghe cuộc họp",
   wf_hint: "Chạm vào từ sai để chọn (màu xanh), chạm hai lần hoặc nhấn giữ để sửa ngay. Màu vàng = đã sửa trước đây, gạch chấm = chưa chắc chắn.",
-  wf_hintLesson: "Chạm vào từ sai để chọn (màu xanh), chạm hai lần hoặc nhấn giữ để sửa ngay. Màu vàng = đã sửa trước đây.",
   wf_fixPick: "Sửa “{{w}}”",
   wf_title: "Sửa từ sai",
   wf_pick: "Phần cần sửa: {{w}}",

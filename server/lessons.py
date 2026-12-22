@@ -330,7 +330,7 @@ class Line(BaseModel):
     at_s: int = 0
     speaker: str = ""
     text: str
-    unsure: list[str] = []  # 회의: 받아쓰기 서비스가 자신 없다고 한 단어 (화면에 점선 표시)
+    unsure: list[str] = []  # 회의·수업: 받아쓰기 서비스가 자신 없다고 한 단어 (화면에 점선 표시)
 
 
 class LinesBody(BaseModel):
@@ -353,8 +353,7 @@ def add_lines(lesson_id: str, body: LinesBody, user=Depends(accounts.current_use
         if not text or ln.seq < 0:
             continue
         r = {"lesson_id": lesson_id, "seq": ln.seq, "at_s": max(0, ln.at_s), "speaker": (ln.speaker or "")[:8], "text": text}
-        if row.get("kind") == "meeting":
-            r["unsure"] = [w for w in dict.fromkeys(str(x).strip()[:30] for x in ln.unsure) if w][:20]
+        r["unsure"] = [w for w in dict.fromkeys(str(x).strip()[:30] for x in ln.unsure) if w][:20]  # 회의·수업 모두 (수업 2026-12-22)
         rows.append(r)
     if rows:
         store.upsert("lesson_lines", rows, "lesson_id,seq")

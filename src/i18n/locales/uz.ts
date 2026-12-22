@@ -3288,7 +3288,6 @@ const uz: Translation = {
   mt_setIntro: "Administrator, o‘qituvchi va xodimlarga yig‘ilishni hisobotga aylantirish imkonini beradi. Faqat ochgan kishi ko‘radi.",
   mt_setOn: "Yig‘ilishni tinglashdan foydalanish",
   wf_hint: "Xato so‘zni tanlash uchun bir marta bosing (ko‘k), darhol tuzatish uchun ikki marta bosing yoki bosib turing. Sariq = avval tuzatilgan, nuqtali = ishonchsiz.",
-  wf_hintLesson: "Xato so‘zni tanlash uchun bir marta bosing (ko‘k), darhol tuzatish uchun ikki marta bosing yoki bosib turing. Sariq = avval tuzatilgan.",
   wf_fixPick: "“{{w}}” ni tuzatish",
   wf_title: "Xato so‘zni tuzatish",
   wf_pick: "Tuzatiladigan qism: {{w}}",

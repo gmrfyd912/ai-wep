@@ -3288,7 +3288,6 @@ const id: Translation = {
   mt_setIntro: "Admin, guru, dan staf administrasi bisa mencatat rapat menjadi laporan. Hanya pembuka rapat yang bisa melihat.",
   mt_setOn: "Gunakan dengar rapat",
   wf_hint: "Ketuk kata yang salah untuk memilihnya (biru); ketuk dua kali atau tekan lama untuk langsung memperbaiki. Kuning = pernah diperbaiki, titik-titik = kurang yakin.",
-  wf_hintLesson: "Ketuk kata yang salah untuk memilihnya (biru); ketuk dua kali atau tekan lama untuk langsung memperbaiki. Kuning = pernah diperbaiki.",
   wf_fixPick: "Perbaiki “{{w}}”",
   wf_title: "Perbaiki kata salah",
   wf_pick: "Bagian yang diperbaiki: {{w}}",

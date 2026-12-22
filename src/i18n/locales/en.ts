@@ -3288,7 +3288,6 @@ const en: Translation = {
   mt_setIntro: "Lets administrators, teachers and office staff transcribe meetings into reports. Only the person who started a meeting can see it.",
   mt_setOn: "Use meeting listening",
   wf_hint: "Tap a wrong word to select it (blue), double-tap or long-press to fix it right away. Yellow = fixed before, dotted = the transcriber was unsure.",
-  wf_hintLesson: "Tap a wrong word to select it (blue), double-tap or long-press to fix it right away. Yellow = fixed before.",
   wf_fixPick: "Fix “{{w}}”",
   wf_title: "Fix a wrong word",
   wf_pick: "Part to fix: {{w}}",

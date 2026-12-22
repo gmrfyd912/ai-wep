@@ -93,7 +93,7 @@ export default function LessonView() {
       ) : (
         <Card style={{ gap: space.sm }}>
           <Text style={styles.meta}>{t("ls_viewLegend")}</Text>
-          {canFix ? <Text style={styles.meta}>{t("wf_hintLesson")}</Text> : null}
+          {canFix ? <Text style={styles.meta}>{t("wf_hint")}</Text> : null}
           {d.lines.map((l, i) => {
             const turn = l.speaker && l.speaker !== d.lines[i - 1]?.speaker;
             return (
