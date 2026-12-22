@@ -50,19 +50,17 @@ export const TOURS: Tour[] = [
   },
   {
     id: "student.theory",
-    ver: 2,
+    ver: 3, // 3: '이론' → '공부', 수업 요약·지난 수업 자막·많이 한 질문이 '수업 모음' 카드 하나로 (1222-menu4)
     roles: ["student"],
     titleKey: "tab_theory",
     route: "/student/theory",
     steps: [
       { key: "gd_st_hello" },
+      { key: "gd_hub", spot: "theory.hub", since: 3 },
       { key: "gd_st_buddy", spot: "theory.buddy" },
       { key: "gd_st_daily", spot: "theory.daily" },
       { key: "gd_st_book", spot: "theory.book" },
       { key: "gd_st_cards", spot: "theory.cards" },
-      { key: "gd_st_summary", spot: "theory.summary" },
-      { key: "gd_st_captions", spot: "theory.captions" },
-      { key: "gd_st_popular", spot: "theory.popular", since: 2 },
       { key: "gd_st_units", spot: "theory.units" },
     ],
   },
@@ -337,22 +335,24 @@ TOURS.push(
   },
   {
     id: "teacher.theory",
-    ver: 2, // 2: '이론' 탭이 '수업' 탭이 되고 수업 듣기 웰디가 맨 위로 (1212-menu1)
+    ver: 3, // 2: '이론' 탭이 '수업' 탭이 되고 수업 듣기 웰디가 맨 위로 (1212-menu1). 3: '수업 모음' 카드 하나로 (1222-menu4)
     roles: ["teacher"],
     titleKey: "tab_class",
     route: "/teacher/theory",
     steps: [
       { key: "gd_mn_tcHello" },
-      { key: "gd_mn_tcLesson", spot: "cl.lesson", since: 2 },
+      { key: "gd_hub", spot: "theory.hub", since: 3 },
       { key: "gd_st_buddy", spot: "theory.buddy" },
       { key: "gd_tt_daily", spot: "theory.daily" },
       { key: "gd_tt_book", spot: "theory.book" },
       { key: "gd_tt_cards", spot: "theory.cards" },
-      { key: "gd_tt_summary", spot: "theory.summary" },
-      { key: "gd_st_popular", spot: "theory.popular" },
       { key: "gd_st_units", spot: "theory.units" },
     ],
   },
+  // 수업 모음 (1222-menu4)
+  { id: "student.classHub", ver: 1, roles: ["student"], titleKey: "hub_title", route: "/class-hub", steps: [{ key: "gd_hub", spot: "hub.past" }] },
+  { id: "teacher.classHub", ver: 1, roles: ["teacher"], titleKey: "hub_title", route: "/class-hub", steps: [{ key: "gd_hub", spot: "hub.past" }] },
+  { id: "admin.classHub", ver: 1, roles: ["admin"], titleKey: "hub_title", route: "/class-hub", steps: [{ key: "gd_hub", spot: "hub.past" }] },
   copyTour("student.upload", "teacher", "/teacher/upload", { gd_su_hello: "gd_tu_hello" }, ["gd_su_eval"]),
   copyTour("student.community", "teacher", "/teacher/community", { gd_sc_hello: "gd_tc_hello", gd_sc_end: "gd_tc_end" }),
   copyTour("student.records", "teacher", "/my-records", { gd_sr_hello: "gd_tr_hello" }, ["gd_mn_srShort"]),
@@ -647,21 +647,28 @@ TOURS.push(
 // 첫 말풍선은 칸을 짚지 않는다 (칸을 못 찾아 건너뛰면 아무것도 안 보인 채 본 것으로 끝나므로)
 TOURS.push(
   { id: "teacher.assessTab", ver: 1, roles: ["teacher"], titleKey: "tab_assess", route: "/teacher/assess", steps: [{ key: "gd_mn_thTabAssess" }] },
-  { id: "teacher.more", ver: 1, roles: ["teacher"], titleKey: "tab_more", route: "/teacher/more", steps: [{ key: "gd_mn_thTabMore" }] },
+  { id: "teacher.more", ver: 2, roles: ["teacher"], titleKey: "tab_more", route: "/teacher/more", steps: [{ key: "gd_mn_thTabMore", since: 2 }] },
   { id: "staff.status", ver: 1, roles: ["staff"], titleKey: "tab_status", route: "/staff/status", steps: [{ key: "gd_mn_sfTabStatus" }] },
   { id: "staff.talk", ver: 1, roles: ["staff"], titleKey: "tab_talk", route: "/staff/talk", steps: [{ key: "gd_mn_sfTabTalk" }] },
   { id: "admin.people", ver: 1, roles: ["admin"], titleKey: "tab_adPeople", route: "/admin/people", steps: [{ key: "gd_mn_adTab1" }] },
-  { id: "admin.content", ver: 1, roles: ["admin"], titleKey: "tab_adContent", route: "/admin/content", steps: [{ key: "gd_mn_adTab2" }] },
-  { id: "admin.features", ver: 1, roles: ["admin"], titleKey: "tab_adFeatures", route: "/admin/features", steps: [{ key: "gd_mn_adTab3" }] },
+  {
+    id: "admin.content",
+    ver: 2,
+    roles: ["admin"],
+    titleKey: "tab_adContent",
+    route: "/admin/content",
+    steps: [
+      { key: "gd_mn_adTab2", since: 2 },
+      { key: "gd_adh_system", spot: "ad.training", since: 2 },
+    ],
+  },
+  { id: "admin.features", ver: 2, roles: ["admin"], titleKey: "tab_adFeatures", route: "/admin/features", steps: [{ key: "gd_mn_adTab3", since: 2 }] },
   {
     id: "admin.ops",
-    ver: 1,
+    ver: 2,
     roles: ["admin"],
     titleKey: "tab_adOps",
     route: "/admin/ops",
-    steps: [
-      { key: "gd_mn_adTab4" },
-      { key: "gd_adh_system", spot: "ad.system" },
-    ],
+    steps: [{ key: "gd_mn_adTab4", since: 2 }],
   },
 );

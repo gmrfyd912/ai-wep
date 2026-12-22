@@ -8,7 +8,8 @@ import { Spot } from "@/components/Guide";
 import { ScoreSpark } from "@/components/ScoreSpark";
 import { useGuide } from "@/lib/guide";
 import { AppButton, Card, EmptyView, ErrorRetry, LoadingView, Screen, type IconName } from "@/components/ui";
-import { listSubmissions, type SubmissionListItem } from "@/lib/api";
+import { listSubmissions, type MenuFlagKey, type SubmissionListItem } from "@/lib/api";
+import { useMenuFlags } from "@/lib/menuFlags";
 import { DatedRecords, RecordLegend } from "@/screens/Cumulative";
 import { useSession } from "@/state/session";
 import { colors, font, radius, scoreColor, space } from "@/theme";
@@ -123,15 +124,16 @@ const styles = StyleSheet.create({
 /** 교육생 '내 기록' 맨 위 바로가기 4칸 (1212-menu1): 설정 안에 있던 내 것들을 여기로 모았다 */
 function MyShortcuts() {
   const { t } = useTranslation();
-  const items: { icon: IconName; label: string; href: Href }[] = [
+  const isOn = useMenuFlags(); // 관리자가 꺼 둔 기능은 숨김 (1222-menu4)
+  const items: { icon: IconName; label: string; href: Href; flag?: MenuFlagKey }[] = [
     { icon: "school-outline", label: t("mn_myAssess"), href: "/my-assess" },
-    { icon: "calendar-outline", label: t("mn_myAttend"), href: "/my-attendance" },
-    { icon: "ribbon-outline", label: t("mn_myCert"), href: "/cert" },
-    { icon: "briefcase-outline", label: t("mn_myPortfolio"), href: "/portfolio" },
+    { icon: "calendar-outline", label: t("mn_myAttend"), href: "/my-attendance", flag: "attendance" },
+    { icon: "ribbon-outline", label: t("mn_myCert"), href: "/cert", flag: "cert" },
+    { icon: "briefcase-outline", label: t("mn_myPortfolio"), href: "/portfolio", flag: "portfolio" },
   ];
   return (
     <Spot id="records.shortcuts" style={short.grid}>
-      {items.map((it) => (
+      {items.filter((it) => isOn(it.flag)).map((it) => (
         <Pressable
           key={it.label}
           onPress={() => router.push(it.href)}

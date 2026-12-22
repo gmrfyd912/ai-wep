@@ -22,6 +22,7 @@ import { loadSavedLanguage } from "@/i18n";
 import { loadFontScale, onFontScale } from "@/lib/fontScale";
 import { listenPushTaps, registerPush } from "@/lib/push";
 import { forgetFeedbackOn, noteScreen } from "@/lib/feedback";
+import { forgetMenuFlags } from "@/lib/menuFlags";
 import { SessionProvider, useSession } from "@/state/session";
 import { colors } from "@/theme";
 
@@ -64,6 +65,7 @@ function RootStack() {
   const path = usePathname();
   useEffect(() => noteScreen(path), [path]);
   useEffect(() => forgetFeedbackOn(), [uid]);
+  useEffect(() => forgetMenuFlags(), [uid]); // 다른 사람 로그인 때 꺼 둔 기능 다시 읽기 (1222-menu4)
   // 웰디 사용법 안내: 이 사람이 어떤 안내를 봤는지 읽어 둠
   const role = user?.role ?? null;
   useEffect(() => {
@@ -127,6 +129,8 @@ function RootStack() {
       <Stack.Screen name="lesson" options={{ title: t("ls_title") }} />
       <Stack.Screen name="class-caption" options={{ title: t("cc_title") }} />
       <Stack.Screen name="class-captions" options={{ title: t("cc_pastTitle") }} />
+      <Stack.Screen name="class-hub" options={{ title: t("hub_title") }} />
+      <Stack.Screen name="lesson-one" options={{ title: t("ls_past") }} />
       <Stack.Screen name="class-caption-past" options={{ title: t("cc_pastTitle") }} />
       <Stack.Screen name="lesson-view" options={{ title: t("ls_viewTitle") }} />
       <Stack.Screen name="meeting" options={{ title: t("mt_title") }} />

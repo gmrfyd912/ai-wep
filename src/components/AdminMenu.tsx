@@ -6,14 +6,16 @@ import { useTranslation } from "react-i18next";
 import { Spot } from "@/components/Guide";
 import { Tile, type Tint } from "@/components/tiles";
 import { SectionTitle, type IconName } from "@/components/ui";
-import type { BackupStatus } from "@/lib/api";
+import type { BackupStatus, MenuFlagKey } from "@/lib/api";
+import { useMenuFlags } from "@/lib/menuFlags";
 import { colors, font, radius, space } from "@/theme";
 
 /**
  * 관리자 탭 화면들(홈·과정·회원·교육 내용·기능 설정·운영)이 같이 쓰는 2칸 바둑판 메뉴 (메뉴 재정리 1212-menu1).
  * 메뉴 설명은 접근성 안내로만 (화면에는 이름만, 칸을 작게).
  */
-export type MenuItem = { icon: IconName; title: string; desc: string; href: Href };
+/** flag: 관리자가 끌 수 있는 기능이면 그 이름. 꺼져 있으면 흐리게 + '꺼짐' (1222-menu4) */
+export type MenuItem = { icon: IconName; title: string; desc: string; href: Href; flag?: MenuFlagKey };
 export type MenuGroup = { title: string; tint: Tint; items: MenuItem[]; spot?: string };
 
 /** 묶음 제목 + 2칸 바둑판. spot 이 있으면 웰디 안내가 짚을 수 있게 */
@@ -89,18 +91,24 @@ export function BackupLine({ b }: { b: BackupStatus }) {
 }
 
 export function MenuTile({ it, tint, wide }: { it: MenuItem; tint: Tint; wide?: boolean }) {
+  const { t } = useTranslation();
+  const isOn = useMenuFlags();
+  const off = !isOn(it.flag);
   return (
     <Pressable
       onPress={() => router.push(it.href)}
-      style={({ pressed }) => [menuStyles.menu, wide && { width: "100%" }, pressed && { opacity: 0.7 }]}
+      style={({ pressed }) => [menuStyles.menu, wide && { width: "100%" }, off && { opacity: 0.55 }, pressed && { opacity: 0.7 }]}
       accessibilityRole="button"
-      accessibilityLabel={it.title}
+      accessibilityLabel={off ? `${it.title} · ${t("mf_off")}` : it.title}
       accessibilityHint={it.desc}
     >
       <Tile icon={it.icon} tint={tint} size={36} />
-      <Text style={menuStyles.menuText} numberOfLines={2}>
-        {it.title}
-      </Text>
+      <View style={{ flex: 1 }}>
+        <Text style={menuStyles.menuText} numberOfLines={2}>
+          {it.title}
+        </Text>
+        {off ? <Text style={menuStyles.offText}>{t("mf_off")}</Text> : null}
+      </View>
     </Pressable>
   );
 }
@@ -118,6 +126,7 @@ const card = {
 } as const;
 
 export const menuStyles = StyleSheet.create({
+  offText: { color: colors.muted, fontSize: 12, fontWeight: "700" },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   stat: { ...card, width: "48.5%", padding: space.md, gap: 2 },
   statTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
