@@ -646,21 +646,28 @@ TOURS.push(
 // 첫 말풍선은 칸을 짚지 않는다 (칸을 못 찾아 건너뛰면 아무것도 안 보인 채 본 것으로 끝나므로)
 TOURS.push(
   { id: "teacher.assessTab", ver: 1, roles: ["teacher"], titleKey: "tab_assess", route: "/teacher/assess", steps: [{ key: "gd_mn_thTabAssess" }] },
-  { id: "teacher.more", ver: 1, roles: ["teacher"], titleKey: "tab_more", route: "/teacher/more", steps: [{ key: "gd_mn_thTabMore" }] },
+  { id: "teacher.more", ver: 2, roles: ["teacher"], titleKey: "tab_more", route: "/teacher/more", steps: [{ key: "gd_mn_thTabMore", since: 2 }] },
   { id: "staff.status", ver: 1, roles: ["staff"], titleKey: "tab_status", route: "/staff/status", steps: [{ key: "gd_mn_sfTabStatus" }] },
   { id: "staff.talk", ver: 1, roles: ["staff"], titleKey: "tab_talk", route: "/staff/talk", steps: [{ key: "gd_mn_sfTabTalk" }] },
   { id: "admin.people", ver: 1, roles: ["admin"], titleKey: "tab_adPeople", route: "/admin/people", steps: [{ key: "gd_mn_adTab1" }] },
-  { id: "admin.content", ver: 1, roles: ["admin"], titleKey: "tab_adContent", route: "/admin/content", steps: [{ key: "gd_mn_adTab2" }] },
-  { id: "admin.features", ver: 1, roles: ["admin"], titleKey: "tab_adFeatures", route: "/admin/features", steps: [{ key: "gd_mn_adTab3" }] },
+  {
+    id: "admin.content",
+    ver: 2,
+    roles: ["admin"],
+    titleKey: "tab_adContent",
+    route: "/admin/content",
+    steps: [
+      { key: "gd_mn_adTab2", since: 2 },
+      { key: "gd_adh_system", spot: "ad.training", since: 2 },
+    ],
+  },
+  { id: "admin.features", ver: 2, roles: ["admin"], titleKey: "tab_adFeatures", route: "/admin/features", steps: [{ key: "gd_mn_adTab3", since: 2 }] },
   {
     id: "admin.ops",
-    ver: 1,
+    ver: 2,
     roles: ["admin"],
     titleKey: "tab_adOps",
     route: "/admin/ops",
-    steps: [
-      { key: "gd_mn_adTab4" },
-      { key: "gd_adh_system", spot: "ad.system" },
-    ],
+    steps: [{ key: "gd_mn_adTab4", since: 2 }],
   },
 );

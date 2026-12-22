@@ -82,14 +82,7 @@ export default function SettingsScreen() {
         </Card>
         </Spot>
       ) : null}
-      {user?.role === "student" ? (
-        <>
-          {/* '내 기록' 탭 맨 위에도 있다 (1212-menu1). 익숙한 사람을 위해 여기도 남겨 둔다 */}
-          <ListRow icon="calendar-outline" title={t("at_myTitle")} desc={t("mn_movedDesc")} onPress={() => router.push("/my-attendance")} />
-          <ListRow icon="ribbon-outline" title={t("ce_myTitle")} desc={t("mn_movedDesc")} onPress={() => router.push("/cert")} />
-          <ListRow icon="briefcase-outline" title={t("pf_myTitle")} desc={t("mn_movedDesc")} onPress={() => router.push("/portfolio")} />
-        </>
-      ) : null}
+      {/* 내 출석·선급 시험·포트폴리오는 '내 기록' 탭에만 둔다 (1222-menu3) */}
       <Spot id="set.share">
         <ListRow icon="share-social-outline" title={t("sl_title")} desc={t("sl_rowDesc")} onPress={() => router.push("/share-links")} />
       </Spot>
