@@ -1,6 +1,7 @@
 import { fbEn, fbTh } from "./feedback";
 import { atimeEn } from "./atime";
 import { reuseTh } from "./reuse";
+import { lfullTh } from "./lfull";
 import { menuTh } from "./menu";
 import type { Translation } from "./ko";
 import { costEn, costTh } from "./cost";
@@ -5156,6 +5157,7 @@ const th: Translation = {
   ...costEn, ...costTh,
   ...atimeEn,
   ...reuseTh,
+  ...lfullTh,
   ...fbEn, ...fbTh,
   ...menuTh,
 };
