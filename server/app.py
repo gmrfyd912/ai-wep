@@ -80,6 +80,7 @@ import guide
 import popular
 import lesson_quiz
 import lesson_report
+import lesson_full
 import glossary
 import privacy
 import attendance
@@ -181,6 +182,7 @@ app.include_router(costs.router)
 app.include_router(caption.router)
 app.include_router(lesson_quiz.router)
 app.include_router(lesson_report.router)
+app.include_router(lesson_full.router)  # 교사용 수업 정리본
 app.include_router(inbox.router)
 app.include_router(guide.router)
 app.include_router(popular.router)

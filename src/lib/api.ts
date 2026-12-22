@@ -3325,7 +3325,7 @@ export type LessonConfig = {
   active: Lesson | null;
 };
 /** caption = 교실 화면 자막, caption_rt = 실시간으로 번역할 언어 수 (0~5, 넘는 언어는 문장마다 번역) */
-export type LessonSettings = { on: boolean; summary: boolean; keep_days: number; month_hours: number; terms: string; caption: boolean; caption_rt: number; caption_phone: boolean; quiz: boolean; quiz_ox: number; quiz_mc: number; quiz_word: number; quiz_short: number; report: boolean };
+export type LessonSettings = { on: boolean; summary: boolean; keep_days: number; month_hours: number; terms: string; caption: boolean; caption_rt: number; caption_phone: boolean; quiz: boolean; quiz_ox: number; quiz_mc: number; quiz_word: number; quiz_short: number; report: boolean; full: boolean };
 export type LessonSettingsInfo = LessonSettings & {
   quiz_max: KindCounts;
   quiz_total_max: number;
@@ -3564,6 +3564,35 @@ export const getLessonSummaries = () => request<{ summaries: LessonSummaryRow[] 
 /** 내 언어로 (처음 여는 언어는 번역하느라 10초쯤 걸릴 수 있다) */
 export const getLessonSummary = (id: string, lang: string) =>
   request<LessonSummary>(`/lesson-summaries/${id}?lang=${lang}`, {}, 120000);
+/** 교사용 수업 정리본 (박사 2026-12-22): 받아쓴 글 전체를 주제별로. 교사·관리자만, 교육생에게는 안 보냄 */
+export type LessonFull = {
+  id: string;
+  lesson_id: string | null;
+  course_id: string;
+  course_name: string;
+  teacher_name: string;
+  lesson_at: string;
+  ended_at: string | null;
+  seconds: number;
+  title: string;
+  topics: { title: string; points: string[] }[];
+  demo: string[];
+  qa: { q: string; a: string }[];
+  terms: { term: string; meaning: string }[];
+  homework: string;
+  made_at: string | null;
+  updated_at: string | null;
+};
+export type LessonFullEdit = Pick<LessonFull, "title" | "topics" | "demo" | "qa" | "terms" | "homework">;
+export type LessonFullRow = Pick<LessonFull, "id" | "lesson_id" | "course_name" | "lesson_at" | "title">;
+export const getLessonFullOf = (lessonId: string) => request<{ full: LessonFull | null; on: boolean; lines: number }>(`/lessons/${lessonId}/full`);
+/** 정리본 만들기: 긴 수업은 10분씩 나눠 정리하느라 1~3분 걸린다 */
+export const makeLessonFull = (lessonId: string) => request<{ full: LessonFull }>(`/lessons/${lessonId}/full`, { method: "POST" }, 300000);
+export const getLessonFulls = () => request<{ fulls: LessonFullRow[] }>("/lesson-fulls");
+export const getLessonFull = (id: string) => request<{ full: LessonFull }>(`/lesson-fulls/${id}`);
+export const saveLessonFull = (id: string, v: LessonFullEdit) => request<{ full: LessonFull }>(`/lesson-fulls/${id}`, jsonInit("PUT", v));
+export const deleteLessonFull = (id: string) => request<{ ok: boolean }>(`/lesson-fulls/${id}`, { method: "DELETE" });
+export const getLessonFullPdfLink = (id: string) => request<{ path: string; expires_at: number }>(`/lesson-fulls/${id}/links`, { method: "POST" });
 /** 수업 중 음성 명령: 최근 수업 내용으로 돌발 OX 를 만들어 반에 보낸다 (10~20초) */
 export const sendLessonOx = (id: string, count = 1) =>
   request<{ question: string; answer: number; count: number }>(`/lessons/${id}/ox`, jsonInit("POST", { count }), 90000);

@@ -1,6 +1,7 @@
 import { fbEn, fbVi } from "./feedback";
 import { atimeEn } from "./atime";
 import { reuseVi } from "./reuse";
+import { lfullVi } from "./lfull";
 import { menuVi } from "./menu";
 import type { Translation } from "./ko";
 import { costEn, costVi } from "./cost";
@@ -5156,6 +5157,7 @@ const vi: Translation = {
   ...costEn, ...costVi,
   ...atimeEn,
   ...reuseVi,
+  ...lfullVi,
   ...fbEn, ...fbVi,
   ...menuVi,
 };
