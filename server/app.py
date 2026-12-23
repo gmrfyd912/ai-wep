@@ -555,6 +555,10 @@ async def _analyze_run(photo, back_photo, device_id, process, position, material
     if back_orig is not None:
         originals.queue_move(sid, back_photo_path, back_orig, back=True)
     del orig, back_orig
+    # 이면 사진은 이면 분석 차례에 다시 읽는다: 정면 분석 중에는 메모리에 두지 않는다 (서버 512MB, 2026-12-23)
+    has_back = back_img is not None
+    back_img = None
+    _free_memory()
 
     # 정면 분석
     fillet = (position or "").upper().endswith("F")
@@ -566,6 +570,22 @@ async def _analyze_run(photo, back_photo, device_id, process, position, material
     del main_img
     reused = mem is None and (res.get("fingerprint") or {}).get("reused")
     saved = [("front", mem, res)]
+    # 메모리 줄이기 (서버 512MB, 2026-12-23): 확인 그림·작은 사진은 지금 JPEG로 만들어 두고 큰 그림은 놓는다.
+    # 저장은 아래에서 지금처럼 같은 순서로 한다 (분석 결과는 그대로, 필렛·이면 분석 중 메모리만 줄어듦)
+    check_jpg = check_thumb_jpg = None
+    if vis is not None:
+        check_jpg = _jpg(vis, 88)
+        try:  # 목록·랭킹용 비드 이미지 (확인 그림 작은 것)
+            check_thumb_jpg = media.check_thumb_bytes(vis)
+        except Exception as e:  # noqa: BLE001
+            print("[analyze] 비드 이미지 실패", str(e)[:200], flush=True)
+        vis = None
+    try:  # 갤러리용 작은 사진 (긴 변 480px)
+        thumb_jpg = media.thumb_bytes(img)
+    except Exception as e:  # noqa: BLE001 - 작은 사진은 없어도 원본으로 보인다
+        print("[analyze] 작은 사진 실패", str(e)[:200], flush=True)
+        thumb_jpg = None
+    _free_memory()
 
     # 평판 필렛: 레이저 단면으로 각장·목두께·오목·볼록 (박사 2026-12-16). 실패해도 폭·결함 결과는 그대로 낸다
     # 새 앱은 평판 필렛 사진을 찍은 원본 그대로(4000px 이하) 보낸다
@@ -578,10 +598,14 @@ async def _analyze_run(photo, back_photo, device_id, process, position, material
         else:
             stage("fillet")
             res["fillet"] = await run_in_threadpool(_fillet, img, focal35)
+    img = None   # 정면 사진은 여기까지만 쓴다 (작은 사진은 위에서 만들어 둠)
+    _free_memory()
 
     # 이면 분석 (올렸을 때만). 결과는 정면 기록의 result.back 안에 함께 둔다 (따로 기록을 만들지 않음)
-    if back_img is not None:
+    if has_back:
         stage("back")
+        await back_photo.seek(0)
+        back_img = await _read_photo(back_photo)   # 처음 읽은 것과 같은 사진 (같은 파일을 다시 풂)
         # 3단계 (박사 2026-12-20): 이면에도 레이저를 비췄으면 이면 높이를 잰다 (정면과 같은 기준 쇳조각 설정)
         bres, bvis, bcheck, _, bmem = await _side(back_img, od, lambda name: None, False, laser, user["id"], sid, "back")
         saved.append(("back", bmem, bres))
@@ -594,31 +618,37 @@ async def _analyze_run(photo, back_photo, device_id, process, position, material
         except Exception as e:  # noqa: BLE001
             print("[analyze] 이면 요약 실패", str(e)[:150], flush=True)
         back = {"status": _status_of(bres), "photo_path": back_photo_path, "check_path": bcheck}
+        back_img = None
         if bvis is not None:
             back["check_path"] = f"{user['id']}/{sid}_back_check.jpg"
-            await _step("save_check_image", store.upload, "results", back["check_path"], _jpg(bvis, 88))
+            bjpg = _jpg(bvis, 88)
+            bvis = None
+            await _step("save_check_image", store.upload, "results", back["check_path"], bjpg)
         back["result"] = bres
         res["back"] = back
     stage("save_result")
 
     # 갤러리용 작은 사진 (긴 변 480px)
     thumb_path = None
-    try:
-        thumb_path = f"{user['id']}/{sid}_thumb.jpg"
-        await _step("save_photo", store.upload, "photos", thumb_path, media.thumb_bytes(img))
-    except Exception as e:  # noqa: BLE001 - 작은 사진은 없어도 원본으로 보인다
-        print("[analyze] 작은 사진 실패", str(e)[:200], flush=True)
-        thumb_path = None
+    if thumb_jpg is not None:
+        try:
+            thumb_path = f"{user['id']}/{sid}_thumb.jpg"
+            await _step("save_photo", store.upload, "photos", thumb_path, thumb_jpg)
+        except Exception as e:  # noqa: BLE001 - 작은 사진은 없어도 원본으로 보인다
+            print("[analyze] 작은 사진 실패", str(e)[:200], flush=True)
+            thumb_path = None
 
-    if vis is not None:
+    if check_jpg is not None:
         check_path = f"{user['id']}/{sid}_check.jpg"
-        await _step("save_check_image", store.upload, "results", check_path, _jpg(vis, 88))
-        try:  # 목록·랭킹용 비드 이미지 (확인 그림 작은 것)
-            check_thumb_path = f"{user['id']}/{sid}_check_thumb.jpg"
-            await _step("save_check_image", store.upload, "results", check_thumb_path, media.check_thumb_bytes(vis))
-        except Exception as e:  # noqa: BLE001
-            print("[analyze] 비드 이미지 실패", str(e)[:200], flush=True)
-            check_thumb_path = None
+        await _step("save_check_image", store.upload, "results", check_path, check_jpg)
+        check_thumb_path = None
+        if check_thumb_jpg is not None:
+            try:
+                check_thumb_path = f"{user['id']}/{sid}_check_thumb.jpg"
+                await _step("save_check_image", store.upload, "results", check_thumb_path, check_thumb_jpg)
+            except Exception as e:  # noqa: BLE001
+                print("[analyze] 비드 이미지 실패", str(e)[:200], flush=True)
+                check_thumb_path = None
 
     bead = res.get("bead") or {}
     res["timing"] = clock.result()   # 결과 저장 자체에 걸리는 시간은 조금 빠진다 (전체 시간은 앱이 따로 알려 준다)

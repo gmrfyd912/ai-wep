@@ -35,7 +35,24 @@ def refine_stations(gray, H, to_plane, st, cfg):
     along = np.linspace(-0.5, 0.5, 5)  # 비드 방향 ±0.5mm 평균으로 잡음 줄이기
     pts = np.array([[to_plane(p + a, c + o) for o in offs] for p, c in zip(pos, cen) for a in along]) * k
     src = rectify.transform_points(Hi, pts.reshape(-1, 2)).reshape(pts.shape).astype(np.float32)
-    v = cv2.remap(gray, src[..., 0], src[..., 1], cv2.INTER_LINEAR)
+    # 읽을 곳(비드 둘레)만 잘라서 실수로 바꾼다 (서버 512MB, 2026-12-23): 사진 전체를 실수로 바꾸면 4000px에서 약 48MB.
+    # 자른 칸만큼 좌표를 정수로 옮길 뿐이라 읽는 값은 전체 사진에서 읽을 때와 똑같다.
+    gray = np.asarray(gray)
+    hh, ww = gray.shape[:2]
+    x0 = y0 = 0
+    x1, y1 = ww, hh
+    if np.isfinite(src).all():
+        x0 = int(max(0, min(ww, np.floor(src[..., 0].min()) - 2)))
+        x1 = int(max(0, min(ww, np.ceil(src[..., 0].max()) + 3)))
+        y0 = int(max(0, min(hh, np.floor(src[..., 1].min()) - 2)))
+        y1 = int(max(0, min(hh, np.ceil(src[..., 1].max()) + 3)))
+    if x1 - x0 >= 2 and y1 - y0 >= 2 and (x0, y0, x1, y1) != (0, 0, ww, hh):
+        sub = gray[y0:y1, x0:x1].astype(np.float32)
+        v = cv2.remap(sub, src[..., 0] - np.float32(x0), src[..., 1] - np.float32(y0), cv2.INTER_LINEAR,
+                      borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+        del sub
+    else:
+        v = cv2.remap(gray.astype(np.float32), src[..., 0], src[..., 1], cv2.INTER_LINEAR)
     prof = v.reshape(len(pos), len(along), len(offs)).mean(1)
     f = np.abs(np.gradient(_gauss1d(prof, 0.3 * k), axis=1))  # 0.3mm 평활 후 밝기 기울기
     tops, bots = [], []
