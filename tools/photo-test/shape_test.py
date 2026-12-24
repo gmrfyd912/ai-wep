@@ -8,6 +8,7 @@
 import argparse
 import csv
 import importlib.util
+import json
 import os
 import sys
 
@@ -78,7 +79,7 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     with open(os.path.join(a.kit, "truth.csv"), encoding="utf-8-sig") as f:
         rows = list(csv.DictReader(f))
-    out, cmp = [], []
+    out, cmp, outline = [], [], {}
     for r in rows:
         name = r["photo"]
         blocks = [float(x) for x in str(r.get("block_mm") or "").split("/") if x] or [5.8]
@@ -113,19 +114,23 @@ def main():
                "토우_왼쪽": (sh.get("toe_deg") or {}).get("left"), "토우_오른쪽": (sh.get("toe_deg") or {}).get("right"),
                "토우_가장나쁜": (sh.get("toe_deg") or {}).get("worst"),
                "게이지_단차": _f(r.get("misalign_mm")), "게이지_각변형": _f(r.get("distortion_deg"))}
-        row.update({"k": h.get("k"), "높이_mm": h.get("mean_mm"), "게이지식_mm": h.get("gauge_mean_mm"),
+        det = (res or {}).get("detections") or {}
+        outline[name] = {"boxes": det.get("boxes"), "laser_retry": det.get("laser_retry"), "crop_retry": det.get("crop_retry")}
+        row.update({"비드길이_mm": ((res or {}).get("bead") or {}).get("length_mm"), "레이저지우고": det.get("laser_retry"),
+                    "k": h.get("k"), "높이_mm": h.get("mean_mm"), "게이지식_mm": h.get("gauge_mean_mm"),
                     "비드폭_mm": (((res or {}).get("bead") or {}).get("width") or {}).get("mean_mm"),
                     "줄별_높이": ";".join(f"{ln['pos_mm']}:{ln['gauge_mm']}" for ln in lines)})
         out.append(row)
         if before is not None and preds:
+            new, _, _ = an.analyze_image(img, cfg, preds, None, None, None, False, {"block_mm": b})
             an.laser_height = before
             try:
                 old, _, _ = an.analyze_image(img, cfg, preds, None, None, None, False, {"block_mm": b})
             finally:
                 an.laser_height = after
             cmp.append({"사진": name, "조각_mm": b, "폭_전": ((old.get("bead") or {}).get("width") or {}).get("mean_mm"),
-                        "폭_후": row["비드폭_mm"], **{f"{k}_전": v for k, v in brief(old.get("height") or {}).items()},
-                        **{f"{k}_후": v for k, v in brief(h).items()}})
+                        "폭_후": ((new.get("bead") or {}).get("width") or {}).get("mean_mm"), **{f"{k}_전": v for k, v in brief(old.get("height") or {}).items()},
+                        **{f"{k}_후": v for k, v in brief(new.get("height") or {}).items()}})
         print({k: v for k, v in row.items() if not k.startswith("줄별_")})
     ok = [r for r in out if r.get("높이") == "ok"]
     L = [f"# 2단계 형상 시험 ({a.kit_name}, 엔진 {an.ENGINE_VERSION}, 모델 {cfg.roboflow_model})", "",
@@ -151,6 +156,8 @@ def main():
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8").write(txt + "\n")
     open(os.path.join(a.out, "요약.md"), "w", encoding="utf-8").write(txt + "\n")
+    with open(os.path.join(a.out, "AI윤곽.json"), "w", encoding="utf-8") as f:  # 집에서 같은 윤곽으로 다시 돌려 볼 때
+        json.dump(outline, f, ensure_ascii=False)
     if cmp:
         with open(os.path.join(a.out, "전후비교.csv"), "w", newline="", encoding="utf-8-sig") as f:
             w = csv.DictWriter(f, fieldnames=list(cmp[0]))
