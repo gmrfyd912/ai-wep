@@ -22,9 +22,19 @@ from photo_test import _bead_widths  # noqa: E402
 from shape_test import like_app  # noqa: E402
 
 
-def one(kit, r, upright):
+def vary(img, how):
+    """같은 사진을 휴대폰 방향만 돌리거나(r1·r2·r3) 조금 더 줄여 저장한 것처럼(q)."""
+    if how in ("r1", "r2", "r3"):
+        return np.ascontiguousarray(np.rot90(img, int(how[1])))
+    if how == "q":
+        small = cv2.resize(img, None, fx=0.75, fy=0.75, interpolation=cv2.INTER_AREA)
+        return cv2.imdecode(cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 88])[1], cv2.IMREAD_COLOR)
+    return img
+
+
+def one(kit, r, upright, how=""):
     name = r["photo"]
-    img = like_app(open(os.path.join(kit, name), "rb").read())
+    img = vary(like_app(open(os.path.join(kit, name), "rb").read()), how)
     cfg = Config()
     cfg.upright = upright
     ex, t = {}, time.time()
@@ -37,13 +47,13 @@ def one(kit, r, upright):
             break
     det = det or {}
     bead, h = res.get("bead") or {}, res.get("height") or {}
-    o = {"n": name, "after": upright, "st": res.get("status"), "sz": [img.shape[1], img.shape[0]],
+    o = {"n": name + how, "after": upright, "st": res.get("status"), "sz": [img.shape[1], img.shape[0]],
          "calls": det.get("vision_calls"), "crop": det.get("crop_retry"), "laser": det.get("laser_retry"),
          "turn": det.get("turn_retry"), "view": det.get("bead_view"), "s": round(time.time() - t, 1),
          "conf": bead.get("confidence"), "len": bead.get("length_mm"), "w": (bead.get("width") or {}).get("mean_mm"),
          "str": (bead.get("straightness") or {}).get("max_dev_mm"), "h": h.get("mean_mm"), "hs": h.get("status"),
          "warn": res.get("warnings"), "def": [f"{d['type']}:{d['length_mm']}:{d['confidence']}" for d in res.get("defects") or []]}
-    if r.get("w_a10") and res.get("status") == "ok":
+    if r.get("w_a10") and not how and res.get("status") == "ok":
         try:
             ws = _bead_widths(img, ex["predictions"], cfg, r["a_end"], float(r["plate_len_mm"]), True)
             o["err"] = [None if x != x else round(x - float(r[k]), 2) for x, k in zip(ws, ("w_a10", "w_mid", "w_end10"))]
@@ -58,16 +68,17 @@ def one(kit, r, upright):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--kit", required=True)
+    ap.add_argument("--vary", default="", help="쉼표로: 빈칸=그대로, r1,r2,r3=돌림, q=줄임")
     a = ap.parse_args()
     with open(os.path.join(a.kit, "truth.csv"), encoding="utf-8-sig") as f:
         rows = list(csv.DictReader(f))
-    jobs = [(r, u) for r in rows for u in (False, True)]
+    jobs = [(r, u, how) for how in a.vary.split(",") for r in rows for u in (False, True)]
 
     def run(j):
         try:
             return one(a.kit, *j)
         except Exception as e:  # noqa: BLE001
-            return {"n": j[0]["photo"], "after": j[1], "st": f"{type(e).__name__}: {str(e)[:80]}".replace(os.environ.get("ROBOFLOW_API_KEY") or "\0", "*")}
+            return {"n": j[0]["photo"] + j[2], "after": j[1], "st": f"{type(e).__name__}: {str(e)[:80]}".replace(os.environ.get("ROBOFLOW_API_KEY") or "\0", "*")}
     with ThreadPoolExecutor(3) as ex:
         for o in ex.map(run, jobs):
             print("JS", json.dumps(o, separators=(",", ":")), flush=True)

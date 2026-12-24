@@ -44,6 +44,7 @@ class Config:
     # 평판에서 비드를 세워 다시 묻기 (engine/bead_view.py, 2026-12-24): 비드가 가로로 누운 사진은 AI가 잘 놓친다
     upright: bool = True
     laser_view_side: int = 1536      # 레이저 지운 사진의 긴 변 px
+    turn_sure: float = 0.6           # 돌려서 찾은 비드가 이보다 덜 확실하면 마커 둘레 자르기도 물어 더 확실한 쪽을 쓴다
     min_laser_cover: float = 0.9    # 윤곽이 레이저 선 구간을 이보다 적게 덮으면 '일부만 찾음'으로 보고 한 번 더 묻는다
     # 폭 평균: 가장 큰 값·가장 작은 값을 각각 이 비율(%)만큼 빼고 평균 (절사평균)
     width_trim_percent: float = 10.0

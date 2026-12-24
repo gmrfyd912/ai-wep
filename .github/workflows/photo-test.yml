@@ -154,10 +154,11 @@ jobs:
           RCLONE_CONFIG_PATH: ${{ runner.temp }}/rclone.conf
           ROBOFLOW_API_KEY: ${{ secrets.ROBOFLOW_API_KEY }}
           KIT: ${{ steps.m.outputs.kit }}
+          PLAN: ${{ inputs.plan == 'a' && '' || inputs.plan }}
         run: |
           rclone --config $RCLONE_CONFIG_PATH copy "gdrive:AI-WEP-시험사진/$KIT" "$RUNNER_TEMP/kit"
           cd server
-          python ../tools/photo-test/upright_test.py --kit "$RUNNER_TEMP/kit"
+          python ../tools/photo-test/upright_test.py --kit "$RUNNER_TEMP/kit" --vary "$PLAN"
 
       - name: 연결 설정·사진 지우기
         if: always()

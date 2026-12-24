@@ -85,6 +85,10 @@ def _widest(preds, cfg):
     return max(b, key=lambda p: cv2.contourArea(_pred_points(p).astype(np.float32))) if b else None
 
 
+def _long_px(p):
+    return max(cv2.minAreaRect(_pred_points(p).astype(np.float32))[1])
+
+
 def _ask_turned(img, cfg, quarter, scale=1.0):
     """시계 방향 90° × quarter 돌려서 묻고, 결과를 돌리기·줄이기 전 좌표로."""
     t, back = bead_view.turn(img, quarter)
@@ -232,28 +236,39 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
             predictions = _predict(img, cfg)
         except Exception as e:  # 네트워크·키 오류
             return _error("roboflow_failed", str(e)), None, None
+        lasered = None if _has_bead(predictions, cfg) else laser_height.has_laser(img)
         if plate and not _has_bead(predictions, cfg):
             # 비드가 가로로 누우면 AI가 놓친다 → 90° 돌려 세워서 다시 (사진 전체라 비드가 잘리지 않는다)
             try:
                 retry = _ask_turned(img, cfg, 1)
-                b = _widest(retry, cfg)
-                turn_retry = "found" if b is not None and bead_view.is_long(_pred_points(b)) else "not_found"
-                if turn_retry == "found":
-                    predictions = retry
+                turned = _widest(retry, cfg)
+                turned = turned if turned is not None and bead_view.is_long(_pred_points(turned)) else None
+                turn_retry = "found" if turned is not None else "not_found"
             except Exception:  # noqa: BLE001 (다시 묻기 실패는 원래 결과 유지)
-                turn_retry = "failed"
-        lasered = None if _has_bead(predictions, cfg) else laser_height.has_laser(img)
+                retry, turned, turn_retry = None, None, "failed"
+        else:
+            retry, turned = None, None
+        sure = turned is not None and turned["confidence"] >= cfg.turn_sure
         # 레이저 사진은 원래 사진을 잘라 다시 묻지 않고 바로 레이저 지운 사진으로 (AI 호출 한 번 아끼기, 박사 2026-12-10)
-        if cfg.crop_retry and not _has_bead(predictions, cfg) and not lasered:
+        if cfg.crop_retry and not _has_bead(predictions, cfg) and not lasered and not sure:
             # 멀리서 찍으면 비드가 작아 AI가 놓친다 → 마커 주변만 잘라 다시 보낸다
             # 결과는 경고가 아니라 detections.crop_retry 에 남긴다 (앱 화면에 보일 문구가 아님)
             try:
-                retry = _predict_crop(img, corners, cfg)
-                crop_retry = "found" if retry is not None and _has_bead(retry, cfg) else "not_found"
+                near = _predict_crop(img, corners, cfg)
+                crop_retry = "found" if near is not None and _has_bead(near, cfg) else "not_found"
             except Exception:  # noqa: BLE001 (재검출 실패는 원래 결과 유지)
-                retry, crop_retry = None, "failed"
+                near, crop_retry = None, "failed"
             if crop_retry == "found":
-                predictions = retry
+                if turned is not None:  # 둘 다 찾았으면 더 확실한 쪽 (잘려서 짧아진 것은 쓰지 않는다)
+                    n = _widest(near, cfg)
+                    if n["confidence"] <= turned["confidence"] or _long_px(n) < 0.9 * _long_px(turned):
+                        crop_retry = "not_used"
+                if crop_retry == "found":
+                    if turned is not None:
+                        turn_retry = "not_used"
+                    predictions, turned = near, None
+        if turned is not None:
+            predictions = retry
         laser_retry = None  # None: 안 함, found / not_found / failed
         if not _has_bead(predictions, cfg) and lasered:
             # 레이저 사진: AI가 레이저 비친 비드를 배운 적이 없어 놓칠 수 있다 → 초록 선을 지운 사진으로 한 번 더

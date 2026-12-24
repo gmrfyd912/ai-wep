@@ -82,32 +82,66 @@ def scoring_check():
 
 
 def laser_retry_check():
-    """AI가 레이저 사진에서 비드를 못 찾으면 초록 선을 지운 사진으로 다시 묻는지 (가짜 AI: 초록 선이 보이면 빈 결과)."""
+    """평판 레이저 사진: 레이저를 지우고 비드를 세운 사진으로 바로 묻는지, 일부만 찾거나 못 찾으면 거꾸로 세워 다시 묻는지,
+    레이저 선 구간을 덮지 못하는 엉뚱한 윤곽은 비드로 받지 않는지 (가짜 AI)."""
     from engine import laser_height, roboflow_client
     cfg = Config()
     rng = np.random.default_rng(5)
     plane, poly, (t, w, yc) = make_plane(cfg, rng, lambda t: 8.0 + 0 * t, lambda t: 0 * t)
-    draw_laser(plane, [100.0, 130.0, 160.0], float(yc[0]), 8.0, (88.5, 111.5, 45.0, 68.0))
-    img, pts = camera(plane, poly, rng, 0, 0.0, 1.0, 0.5)
+    draw_laser(plane, [85.0, 100.0, 130.0, 160.0, 175.0], float(yc[0]), 8.0, (88.5, 111.5, 45.0, 68.0))
+    img, pts = camera(plane, poly, rng, 0, 0.0, 1.0, 0.5)  # 비드가 가로로 누운 사진 (레이저는 세로 선)
+    H, W = img.shape[:2]
+    s = min(1.0, cfg.laser_view_side / max(H, W))
     clean = laser_height.remove_laser(img)
     assert laser_height.has_laser(img) and not laser_height.has_laser(clean), "레이저 선이 안 지워짐"
-    calls = []
+    up = np.stack([H - pts[:, 1], pts[:, 0]], 1) * s        # 시계 방향 90°
+    down = np.stack([pts[:, 1], W - pts[:, 0]], 1) * s      # 거꾸로 (270°)
+    ref, _, _ = analyze_image(img, cfg, predictions=[{"class": "Weld_Bead", "confidence": 0.9, "polygon": pts,
+                                                      "box": (*pts.min(0), *pts.max(0))}], laser={"block_mm": BLOCK})
+    half = up.copy()
+    half[:, 1] = np.minimum(half[:, 1], up[:, 1].min() + 0.3 * np.ptp(up[:, 1]))
+    half60 = up.copy()
+    half60[:, 1] = np.minimum(half60[:, 1], up[:, 1].min() + 0.7 * np.ptp(up[:, 1]))
+    blob = np.array([[20, 20], [120, 20], [120, 130], [20, 130]], float)
 
-    def fake(im, c, timeout=60):
-        calls.append(bool(laser_height.has_laser(im)))
-        if laser_height.has_laser(im) or im.shape != img.shape:
-            return []
-        return [{"class": "Weld_Bead", "confidence": 0.9, "polygon": pts, "box": (*pts.min(0), *pts.max(0))}]
-    real = roboflow_client.predict
-    roboflow_client.predict = fake
-    try:
-        res, _, _ = analyze_image(img, cfg, laser={"block_mm": BLOCK})
-    finally:
-        roboflow_client.predict = real
-    print("레이저 지우고 다시 묻기:", res["detections"].get("laser_retry"), "높이", (res.get("height") or {}).get("mean_mm"))
-    assert res["status"] == "ok" and res["detections"]["laser_retry"] == "found" and res.get("bead")
-    assert res["height"]["status"] == "ok" and abs(res["height"]["mean_mm"] - CREST) <= 0.3  # 높이는 원래 사진으로
-    assert calls == [True, False], calls  # 원래 사진 1번 + 레이저 지운 사진 1번 (원래 사진 자르기는 건너뜀)
+    def ask(answers):
+        """answers: 물을 때마다 차례로 돌려줄 윤곽 (None = 못 찾음)."""
+        calls = []
+
+        def fake(im, c, timeout=60):
+            calls.append((im.shape[0] > im.shape[1], bool(laser_height.has_laser(im))))
+            q = answers[len(calls) - 1] if len(calls) <= len(answers) else None
+            if q is None:
+                return []
+            return [{"class": "Weld_Bead", "confidence": 0.9, "polygon": q, "box": (*q.min(0), *q.max(0))}]
+        real = roboflow_client.predict
+        roboflow_client.predict = fake
+        try:
+            res, _, _ = analyze_image(img, cfg, laser={"block_mm": BLOCK})
+        finally:
+            roboflow_client.predict = real
+        return res, calls
+
+    def same(res):
+        assert res["status"] == "ok", res["status"]
+        assert abs(res["bead"]["length_mm"] - ref["bead"]["length_mm"]) < 0.1, res["bead"]["length_mm"]
+        assert abs(res["bead"]["width"]["mean_mm"] - ref["bead"]["width"]["mean_mm"]) < 0.1
+        assert res["height"]["status"] == ref["height"]["status"] == "ok", (res["height"]["status"], ref["height"]["status"])
+        assert abs(res["height"]["mean_mm"] - ref["height"]["mean_mm"]) <= 0.1  # 높이는 원래 사진으로
+    res, calls = ask([up])
+    same(res)
+    assert calls == [(True, False)] and res["detections"]["laser_retry"] is None, calls   # 세운 사진·레이저 지운 사진 한 번
+    for name, first in (("못 찾음", None), ("일부만", half60), ("엉뚱한 윤곽", blob)):
+        res, calls = ask([first, down])
+        same(res)
+        assert len(calls) == 2 and res["detections"]["laser_retry"] == "found", (name, calls)
+    res, calls = ask([half60, None])       # 다시 물어도 없으면 일부라도 (예전과 같음)
+    assert res["status"] == "ok" and res["bead"]["length_mm"] < 0.8 * ref["bead"]["length_mm"]
+    for wrong in (blob, half):
+        res, calls = ask([wrong, None, None])
+        assert res["status"] == "no_bead" and res["detections"]["laser_retry"] == "not_found", (res["status"], res["detections"]["bead_view"])
+        assert len(calls) <= 3 and res["detections"]["bead_count"] == 0
+    print("레이저 사진 세워서 묻기: 통과")
 
 
 def marker_laser_check():
