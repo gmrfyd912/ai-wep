@@ -45,7 +45,8 @@ OWN_TILT = 5.0            # 다른 세운판 선들과 기울기가 이만큼(°
 SAME_PX = 6.0             # 따라간 두 선의 가로 차이가 이만큼 안이면 같은 레이저 선
 ROOT_MIN_LINES = 3        # 두 판이 만나는 선을 레이저로 다시 맞출 때 필요한 레이저 선 수
 ROOT_PX = 8.0             # 만나는 선에서 이만큼(px) 안에 드는 선만 쓴다
-ROOT_TILT_MAX = 7.0       # 판을 이보다 많이(°) 기울여야 맞으면 고치지 않는다 예시
+ROOT_TILT_MAX = 4.2       # 마커로 본 판을 이보다 많이(°) 기울여야 레이저와 맞으면 값을 내지 않는다 예시
+                          # (잘 맞은 사진은 4.0° 까지, 마커를 비뚤게 붙인 사진·실습장 사진·레이저를 정면에서 비춘 사진은 4.4° 부터)
 EDGE_IN_MM = 0.8          # 세운판 비드 끝을 밝기 경계로 다시 볼 때 레이저로 찾은 자리에서 안쪽으로 보는 거리
 EDGE_OUT_MM = 2.5         # 바깥쪽(판 쪽)으로 보는 거리
 EDGE_WIN_MM = 1.2         # 경계 양쪽에서 밝기를 평균 내는 길이
@@ -425,7 +426,8 @@ def _refine_planes(n1, t1, n2, t2, Km, root):
 
 def _sections(img, Km, m1, m2, must_fit=False):
     """레이저 선마다 단면 (hF: 아래판 위 높이, hW: 세운판에서 거리) 목록.
-    must_fit: 두 판을 레이저로 본 구석에 맞출 수 없으면 빈 목록 (초광각: 카메라 값이 그 사진에 맞지 않는다는 뜻)."""
+    must_fit: 두 판을 레이저로 본 구석에 맞출 수 없으면 빈 목록 (초광각: 카메라 값이 그 사진에 맞지 않는다는 뜻).
+    판을 ROOT_TILT_MAX 보다 많이 기울여야 맞으면 None."""
     Ki = np.linalg.inv(Km)
     G = _greenness(img)
     ys = int(m1[:, 1].mean() - 130)
@@ -483,6 +485,8 @@ def _sections(img, Km, m1, m2, must_fit=False):
     n1, t1 = _pose(m1, Km)
     n2, t2 = _pose(m2, Km)
     fit = _refine_planes(n1, t1, n2, t2, Km, root) if root else None
+    if fit is None and root:   # 마커가 판에서 떠 있거나 비뚤게 붙었거나, 카메라 값이 사진과 맞지 않는다
+        return None
     if fit is None and must_fit:
         return []
     n1, t1, n2, t2 = fit or (n1, t1, n2, t2)
@@ -712,6 +716,9 @@ def analyze(img, focal35=None, orient=None):
     # 카메라 값이 틀리면 판을 15° 넘게 기울여야 맞는다(맞는 사진은 4° 아래) → 그런 사진은 값을 내지 않는다
     uw = lens == "ultrawide"
     secs = _sections(roi, Km, m1 - [x0, y0], m2 - [x0, y0], must_fit=uw)
+    if secs is None:
+        out.update(reason="lines", detail="tilt")   # 앱에는 '레이저 선' 안내가 나온다 (마커 안내 글은 앱 업데이트 때)
+        return out
     red = cv2.GaussianBlur(roi[:, :, 2], (0, 0), 1.5)
     del roi
     gc.collect()

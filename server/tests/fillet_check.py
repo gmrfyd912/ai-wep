@@ -88,6 +88,10 @@ def root_checks():
     fix = fillet._refine_planes(tilted, t1, n2, t2, Km, root)
     after = np.abs(y(line(*fix)) - y(root)).max()
     assert before > 10 and after < 2, (before, after)
+    # 마커가 많이 비뚤어 붙은 사진(5° 넘게)은 억지로 맞추지 않는다 → 다시 찍기
+    b = np.radians(9.0)
+    crooked = n1 + b * np.array([1.0, 0, 0])
+    assert fillet._refine_planes(crooked / np.linalg.norm(crooked), t1, n2, t2, Km, root) is None
     # 선이 모자라거나 터무니없이 어긋나면 고치지 않는다
     assert fillet._root_line([((0.0, 100.0), (2.0, 0.0))] * 2) is None
     far = (root[0] + 0.3, root[1] + 400, root[2], root[3])
