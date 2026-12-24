@@ -1,10 +1,13 @@
-"""학습용 사진 받기: AI가 같은 것을 두 번 찾은 라벨은 하나만, 정말 따로 있는 것은 모두 (2026-12-25).
+"""학습용 사진 받기: AI가 같은 것을 두 번 찾은 라벨은 하나만, 정말 따로 있는 것은 모두, 라벨 자리는 사진 크기에 맞게 (2026-12-25).
 실행: python -m tests.export_labels_check"""
 import itertools
 import json
 import os
 import tempfile
 import zipfile
+
+import cv2
+import numpy as np
 
 import admin_settings
 import originals
@@ -49,27 +52,69 @@ def main():
     assert CASES[1][1][0]["w"] == 200   # 받은 기록은 고치지 않는다
 
     # ZIP 안의 라벨 파일까지: 겹친 것만 빠지고 나머지 줄은 그대로
-    rows = [{"id": str(i), "user_id": "u", "created_at": "2026-12-25T01:00:00+00:00", "boxes": c[1], "img_w": 3000, "img_h": 4000}
-            for i, c in enumerate(CASES)]
-    real = store.select, originals.iter_originals
-    store.select = lambda table, q: rows if table == "submissions" else []
-    originals.iter_originals = lambda rs: ((r, b"JPG") for r in rs)
-    fd, path = tempfile.mkstemp(suffix=".zip")
-    os.close(fd)
-    try:
-        admin_settings.build_zip([r["id"] for r in rows], 1, path)
-        with zipfile.ZipFile(path) as z:
-            coco = json.loads(z.read("labeled/_annotations.coco.json"))
-    finally:
-        store.select, originals.iter_originals = real
-        os.remove(path)
+    coco, _ = zip_of([{"boxes": c[1], "img_w": 3000, "img_h": 4000} for c in CASES], [b"JPG"] * len(CASES))
     assert len(coco["images"]) == len(CASES)
     names = {c["id"]: c["name"] for c in coco["categories"]}
     for n, (name, labels, want) in enumerate(CASES, start=1):
         got = [(names[a["category_id"]], a["bbox"]) for a in coco["annotations"] if a["image_id"] == n]
         assert got == [(labels[i]["class"], [labels[i][k] for k in "xywh"]) for i in want], name
     assert [a["id"] for a in coco["annotations"]] == list(range(1, len(coco["annotations"]) + 1))
-    print(f"학습용 라벨 겹침 시험 통과 ({len(CASES)}가지)")
+    sizes()
+    print(f"학습용 라벨 겹침·크기 시험 통과 ({len(CASES)}가지 + 크기 6가지)")
+
+
+def zip_of(rows, photos):
+    rows = [{"id": str(i), "user_id": "u", "created_at": "2026-12-25T01:00:00+00:00", **r} for i, r in enumerate(rows)]
+    real = store.select, originals.iter_originals
+    store.select = lambda table, q: rows if table == "submissions" else []
+    originals.iter_originals = lambda rs: zip(rs, photos)
+    fd, path = tempfile.mkstemp(suffix=".zip")
+    os.close(fd)
+    try:
+        admin_settings.build_zip([r["id"] for r in rows], 1, path)
+        with zipfile.ZipFile(path) as z:
+            return json.loads(z.read("labeled/_annotations.coco.json")), set(z.namelist())
+    finally:
+        store.select, originals.iter_originals = real
+        os.remove(path)
+
+
+def photo(w, h, square=None):
+    """검은 사진에 흰 네모 하나 (라벨이 정말 그 자리에 놓이는지 보려고)."""
+    img = np.zeros((h, w, 3), np.uint8)
+    if square:
+        x, y, bw, bh = square
+        img[y:y + bh, x:x + bw] = 255
+    return cv2.imencode(".jpg", img)[1].tobytes()
+
+
+def sizes():
+    """분석한 크기와 사진 파일 크기가 다를 때."""
+    lab = [box(BEAD, 600, 900, 2400, 1050), box(MARK, 300, 1200, 600, 1500, False)]
+    row = {"boxes": lab, "img_w": 3000, "img_h": 2250}
+    photos = [photo(4000, 3000, (800, 1200, 2400, 200)),   # 필렛: 4000으로 받아 3000으로 분석
+              photo(3000, 2250), b"JPG",                    # 크기가 같음 / 크기를 못 읽음 → 그대로
+              photo(2250, 3000),                            # 누워 있음: 자리를 알 수 없음 → 라벨 없이
+              photo(4000, 3000), photo(4000, 3000)]
+    rows = [row, row, row, row, {**row, "boxes": []}, {**row, "boxes": None}]
+    coco, names = zip_of(rows, photos)
+    by = {i["file_name"]: (i, [a for a in coco["annotations"] if a["image_id"] == i["id"]]) for i in coco["images"]}
+    im, an = by["000001.jpg"]
+    assert (im["width"], im["height"]) == (4000, 3000)
+    assert [a["bbox"] for a in an] == [[800, 1200, 2400, 200], [400, 1600, 400, 400]]
+    assert an[0]["segmentation"] == [[800, 1200, 3200, 1200, 3200, 1400, 800, 1400]] and an[1]["segmentation"] == []
+    assert an[0]["area"] == 480000
+    img = cv2.imdecode(np.frombuffer(photos[0], np.uint8), 0)   # 흰 네모와 라벨이 겹치는가
+    mask = np.zeros(img.shape, np.uint8)
+    cv2.fillPoly(mask, [np.array(an[0]["segmentation"][0], np.int32).reshape(-1, 2)], 1)
+    assert (mask & (img > 127)).sum() / (mask | (img > 127)).sum() > 0.98
+    for name in ("000002.jpg", "000003.jpg"):
+        im, an = by[name]
+        assert (im["width"], im["height"]) == (3000, 2250)
+        assert [a["bbox"] for a in an] == [[b[k] for k in "xywh"] for b in lab] and an[0]["segmentation"] == [lab[0]["points"]]
+    assert "unlabeled/000004.jpg" in names and "000004.jpg" not in by
+    assert by["000005.jpg"][1] == [] and by["000005.jpg"][0]["width"] == 4000
+    assert "unlabeled/000006.jpg" in names
 
 
 if __name__ == "__main__":
