@@ -141,6 +141,13 @@ def main():
                 try:
                     c = lh.find_marker_under_laser(img, det)[0]
                 except Exception:  # noqa: BLE001
+                    c = None
+                if c is None:
+                    try:  # 필렛: 같은 마커 두 개
+                        c = mk.detect_marker(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), cfg, True)
+                    except mk.MarkerNotFound:
+                        pass
+                if c is None:
                     print("JS", json.dumps({"n": name, "err": "marker"}))
                     continue
             px = float(np.mean(np.linalg.norm(c - np.roll(c, 1, 0), axis=1))) / cfg.marker_size_mm

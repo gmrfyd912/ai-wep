@@ -625,11 +625,11 @@ def remove_laser(img):
 
 
 def remove_laser_dir(img):
-    """remove_laser 와 같고, 레이저가 가로 선인지도 돌려준다: (사진, 가로 선인지). 비드는 레이저 선과 직각이다."""
+    """remove_laser 와 같고, 레이저가 가로 선인지도 돌려준다: (사진, 가로 선인지, 지운 자리). 비드는 레이저 선과 직각이다."""
     m, hor = laser_mask_wide(img)
     if not m.any():
-        return img.copy(), hor
-    return _remove_glow(_mirror_fill(img, m, hor), m), hor
+        return img.copy(), hor, m
+    return _remove_glow(_mirror_fill(img, m, hor), m), hor, m
 
 
 def laser_mask_narrow(img):

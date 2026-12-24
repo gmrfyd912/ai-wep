@@ -32,11 +32,13 @@ def even_light(img, px_mm):
 
 
 def laser_free(img, px_mm, max_side):
-    """레이저 사진 → 보낼 크기로 줄여 레이저를 지우고 밝기를 고르게 한 사진. 반환 (사진, 줄인 비율, 레이저가 가로 선인지)."""
+    """레이저 사진 → 보낼 크기로 줄여 레이저를 지우고 밝기를 고르게 한 사진.
+    반환 (사진, 줄인 비율, 레이저가 가로 선인지, 레이저 선이 있던 점들(줄인 사진 px))."""
     s = min(1.0, max_side / max(img.shape[:2]))
     small = img if s == 1.0 else cv2.resize(img, (round(img.shape[1] * s), round(img.shape[0] * s)), interpolation=cv2.INTER_AREA)
-    clean, hor = laser_height.remove_laser_dir(small)
-    return even_light(clean, px_mm * s), s, hor
+    clean, hor, mask = laser_height.remove_laser_dir(small)
+    ys, xs = np.nonzero(mask[::4, ::4])
+    return even_light(clean, px_mm * s), s, hor, np.stack([xs, ys], 1).astype(np.float32) * 4
 
 
 def turn(img, quarter):
@@ -50,3 +52,28 @@ def turn(img, quarter):
     if q == 2:
         return cv2.rotate(img, cv2.ROTATE_180), lambda p: np.stack([w - p[:, 0], h - p[:, 1]], 1)
     return cv2.rotate(img, cv2.ROTATE_90_COUNTERCLOCKWISE), lambda p: np.stack([w - p[:, 1], p[:, 0]], 1)
+
+
+def is_long(poly):
+    """길쭉한가 (길이가 폭의 3배 이상). 비드가 아닌 것을 비드로 받지 않으려고, 다시 물어서 얻은 윤곽에만 쓴다."""
+    w, h = cv2.minAreaRect(np.asarray(poly, np.float32))[1]
+    return min(w, h) > 0 and max(w, h) >= 3.0 * min(w, h)
+
+
+def laser_cover(poly, laser_pts, px_mm):
+    """비드 바로 옆 판에 비친 레이저 선들이 놓인 구간 가운데 윤곽이 덮은 비율 (0~1). 판단할 선이 적으면 None.
+    레이저는 판을 가로지르므로, 비드를 다 찾았으면 윤곽이 이 구간을 거의 덮는다."""
+    c, (w, h), a = cv2.minAreaRect(np.asarray(poly, np.float32))
+    if w < h:
+        w, h, a = h, w, a + 90
+    t = np.radians(a)
+    u, n = np.array([np.cos(t), np.sin(t)]), np.array([-np.sin(t), np.cos(t)])
+    d = laser_pts - np.asarray(c, np.float32)
+    off = np.abs(d @ n) - h / 2
+    s = (d @ u)[(off > 5 * px_mm) & (off < 35 * px_mm)]
+    if len(s) < 30:
+        return None
+    lo, hi = np.percentile(s, [3, 97])
+    if hi - lo < 30 * px_mm:   # 한 줄짜리 레이저
+        return None
+    return float(np.clip((min(hi, w / 2) - max(lo, -w / 2)) / (hi - lo), 0, 1))
