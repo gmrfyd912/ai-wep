@@ -1,6 +1,7 @@
 """분석 파이프라인: 마커 → 정면 보정 → Roboflow → 측정 → JSON + 그림."""
 import threading
 import time
+from dataclasses import replace
 
 import cv2
 import numpy as np
@@ -9,7 +10,7 @@ from . import laser_height, marker as mk
 from . import bead_view, edges, measure, photo_check, rectify, review_image, roboflow_client, visualize
 from .config import Config
 
-ENGINE_VERSION = "0.8.2"
+ENGINE_VERSION = "0.8.3"
 
 
 _calls = threading.local()   # 이번 분석에서 비드 인식(Roboflow)을 부른 횟수 (분석은 한 스레드에서 돈다)
@@ -313,7 +314,9 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
         try:
             refine = None
             if cfg.edge_refine and not pipe_od_mm:  # 평판만 (배관은 아직 실측 검증 전)
-                refine = lambda st, to_plane: edges.refine_stations(gray, H, to_plane, st, cfg)  # noqa: E731
+                # '있을 법한 자리' 가중은 맞대기만: 필렛은 AI 윤곽 치우침을 실측으로 확인한 적이 없어 예전 그대로
+                ecfg = replace(cfg, edge_expect_sigma_mm=0.0) if tilted_ok else cfg
+                refine = lambda st, to_plane: edges.refine_stations(gray, H, to_plane, st, ecfg)  # noqa: E731
             res["bead"], geom = measure.measure_bead(bead_mm, marker_mm.mean(0), cfg, pipe_od_mm, refine)
             res["bead"]["edge_refined"] = refine is not None
             res["bead"]["confidence"] = round(best["confidence"], 3)

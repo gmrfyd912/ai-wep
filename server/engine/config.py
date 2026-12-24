@@ -38,6 +38,11 @@ class Config:
     edge_band_inner_mm: float = 3.5
     edge_band_outer_mm: float = 1.0
     edge_median_stations: int = 7
+    # 진짜 가장자리가 있을 법한 자리 (2026-12-24): 지금 AI 모델의 윤곽은 실측보다 한쪽에 약 0.7mm 바깥에 있다
+    # (시편 7개 63곳 평균 폭 +1.5mm). 그 자리에서 멀수록 밝기 변화를 덜 쳐준다. 0이면 끔.
+    # ⚠ AI 모델을 새로 학습하면 '사진 분석 시험'의 AI 윤곽 치우침을 보고 edge_expect_in_mm 을 다시 정한다.
+    edge_expect_in_mm: float = 0.7
+    edge_expect_sigma_mm: float = 1.5
     # 비드를 못 찾으면 마커 주변을 잘라 다시 찾기 (멀리서 찍어 비드가 작게 나온 사진용)
     crop_retry: bool = True
     crop_half_markers: float = 4.0  # 자를 범위: 마커 중심에서 마커 한 변 × 이 값 (반폭)
