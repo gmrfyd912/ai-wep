@@ -22,27 +22,57 @@ PAD = 15.0        # 비드 앞뒤 여유 (mm)
 
 def _greenness(img):
     """레이저 선 가운데(밝게 포화된 초록·청록)만 강하게. 선 아래 번진 초록은 약하게."""
-    b, g, r = [img[..., i].astype(np.int16) for i in range(3)]
-    s = np.clip(g - 190, 0, None) * 3 * ((g - r) > 50)
-    return cv2.GaussianBlur(np.clip(s, 0, 255).astype(np.float32), (5, 5), 0)
+    g, r = cv2.extractChannel(img, 1), cv2.extractChannel(img, 2)
+    s = cv2.subtract(g, 190)
+    s *= 3   # 가장 커도 65 × 3 = 195
+    s[cv2.subtract(g, r) <= 50] = 0
+    del g, r
+    return cv2.GaussianBlur(s.astype(np.float32), (5, 5), 0)
 
 
-def _col_peaks(G, x, y0, y1, minv=50, rel=0.6):
+class _Cols:
+    """초록 세기 그림을 열마다 읽기 좋게 눕혀 두고, 열마다 봉우리 자리를 한 번만 찾는다 (분석 시간 줄이기, 값은 같음)."""
+    MINV, REL = 50, 0.6
+
+    def __init__(self, G):
+        self.shape = G.shape
+        self.t = cv2.transpose(G)
+        self.tops = {}
+
+    def col_tops(self, x):
+        v = self.tops.get(x)
+        if v is None:
+            c = self.t[x]
+            near = np.flatnonzero(c[1:-1] > self.MINV) + 1   # 밝은 칸은 몇 안 된다
+            m = c[near]
+            v = self.tops[x] = near[(m >= c[near - 1]) & (m > c[near + 1])].tolist()
+        return v
+
+
+_IDX = np.arange(20000)
+
+
+def _col_peaks(G, x, y0, y1):
     """열 x 에서 선 후보들의 가운데 위치(mm)와 세기."""
-    col = G[y0:y1, x]
-    if len(col) < 3:
+    tops = G.col_tops(x)
+    if not tops or y1 - y0 < 3:
         return []
-    lm = np.flatnonzero((col[1:-1] >= col[:-2]) & (col[1:-1] > col[2:]) & (col[1:-1] > minv)) + 1
+    col = G.t[x, y0:y1]
+    n = len(col)
     pk = []
-    for i in lm:
+    for i in tops:
+        i -= y0
+        if not 1 <= i <= n - 2:   # 자른 구간의 맨 끝 칸은 봉우리로 보지 않는다
+            continue
         m = col[i]
+        low = G.REL * m
         a = b = i
-        while a > 0 and col[a - 1] >= rel * m:
+        while a > 0 and col[a - 1] >= low:
             a -= 1
-        while b < len(col) - 1 and col[b + 1] >= rel * m:
+        while b < n - 1 and col[b + 1] >= low:
             b += 1
-        w = col[a:b + 1] - rel * m * 0.9
-        pk.append(((y0 + (np.arange(a, b + 1) * w).sum() / w.sum()) / S, float(m)))
+        w = col[a:b + 1] - low * 0.9
+        pk.append((float((y0 + np.add.reduce(_IDX[a:b + 1] * w) / np.add.reduce(w)) / S), float(m)))
     pk.sort()
     out = []
     for p in pk:
@@ -63,7 +93,7 @@ def _track(G, xs, seed, h, maxstep=0.25, maxgap=25, cache=None):
             cache[x] = pk
         if pk:
             d = [abs(p[0] - cur) for p in pk]
-            i = int(np.argmin(d))
+            i = d.index(min(d))
             if d[i] <= maxstep * (1 + gap / 5):
                 cur = pk[i][0]
                 res[x] = cur
@@ -82,8 +112,9 @@ def _robust_line(x, y, it=5, c=0.3):
         return None
     w = np.ones_like(x)
     p = None
+    A0 = np.vstack([x, np.ones_like(x)]).T
     for _ in range(it):
-        A = np.vstack([x, np.ones_like(x)]).T * w[:, None]
+        A = A0 * w[:, None]
         p = np.linalg.lstsq(A, y * w, rcond=None)[0]
         r = y - (p[0] * x + p[1])
         s = max(np.median(np.abs(r)) * 1.5, 0.05)
@@ -97,6 +128,17 @@ def _fit(track, x0, x1, skip=None):
         return None
     ys = np.array([track[int(k)] for k in xs])
     return _robust_line(xs / S, ys)
+
+
+def _mid15(a, ii):
+    """ii 자리마다 둘레 15칸의 가운뎃값 (빈 칸은 빼고, 8칸보다 적게 남으면 nan)."""
+    if ii[0] < 7 or ii[-1] + 8 > len(a):
+        return [np.nanmedian(a[i - 7:i + 8]) if np.isfinite(a[i - 7:i + 8]).sum() >= 8 else np.nan for i in ii]
+    v = np.sort(np.lib.stride_tricks.sliding_window_view(a, 15)[ii - 7], axis=1)   # 빈 칸(nan)은 뒤로 간다
+    n = np.isfinite(v).sum(1)
+    r = np.arange(len(ii))
+    lo, hi = v[r, np.maximum(n - 1, 0) // 2], v[r, np.minimum(n // 2, 14)]
+    return np.where(n < 8, np.nan, np.where(n % 2 == 1, lo, (lo + hi) / 2))
 
 
 def _frame(img, H, geom, k):
@@ -133,15 +175,18 @@ def has_laser(img):
     return bool(longest >= 0.15 * max(small.shape[:2]))
 
 
-def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
-    """레이저 높이 측정. 반환 dict (status: ok / no_laser / no_block / unclear)."""
+def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None, laser=None):
+    """레이저 높이 측정. 반환 dict (status: ok / no_laser / no_block / unclear).
+    laser: 레이저가 있는지 이미 봤으면 그 답 (같은 사진을 두 번 보지 않게)."""
     p = {"trim_mm": 10.0, "min_cover": 0.6, "block_len": (17.0, 36.0)}
     p.update(params or {})
     out = {"block_mm": round(float(block_mm), 2)}
-    if not has_laser(img):
+    if not (has_laser(img) if laser is None else laser):
         return {**out, "status": "no_laser"}
     fr, to_f = _frame(img, H, geom, k)
     G = _greenness(fr)
+    del fr
+    G = _Cols(G)
     h, w = G.shape
     length = float(geom["length"])
 
@@ -193,10 +238,11 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
     pts = []
     for xx in list(range(max(0, int((xLm - 100) * S)), int((xLm - 6) * S), 2)) + \
             list(range(int((xRm + 6) * S), min(w, int((xRm + 100) * S)), 2)):
+        on = [t[xx] for t in tracks if xx in t]
         for pk in cache.get(xx) or _col_peaks(G, xx, 0, h):
             if pk[1] < 50 or in_marker(xx / S, pk[0]):
                 continue
-            if all(abs(t.get(xx, -99) - pk[0]) > 0.8 for t in tracks):
+            if all(abs(y - pk[0]) > 0.8 for y in on):
                 pts.append((xx / S, pk[0]))
     segs = []
     if pts:
@@ -233,16 +279,18 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
             continue
         xL, xR = e
         best = None
+        pr = _fit(tr, xR + 1.5, xR + 25)
+        if pr is None:
+            continue
+        yR = pr[0] * xR + pr[1]
         for j, tl in enumerate(L_tr):
+            if j in used:
+                continue
             pl = _fit(tl, xL - 25, xL - 1.5, skip=None)
             if pl is None:
                 continue
             yL = pl[0] * xL + pl[1]
-            pr = _fit(tr, xR + 1.5, xR + 25)
-            if pr is None:
-                continue
-            yR = pr[0] * xR + pr[1]
-            if abs(yL - yR) < 4 and (best is None or abs(yL - yR) < best[0]) and j not in used:
+            if abs(yL - yR) < 4 and (best is None or abs(yL - yR) < best[0]):
                 best = (abs(yL - yR), j, pl, pr, yL, yR)
         if best is None:
             continue
@@ -261,7 +309,7 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
             ys[xx] = np.nan
             if pk:
                 dd = [abs(q[0] - cur) for q in pk]
-                i = int(np.argmin(dd))
+                i = dd.index(min(dd))
                 if dd[i] < 0.5 * (1 + gap / 3):
                     ys[xx] = pk[i][0]
                     cur = pk[i][0]
@@ -380,15 +428,14 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
         dev = np.where(inb, sign * (base - ys), np.nan)
         zf = sign * (base - ys) / kk  # 비드 밖 판 위까지 (토우 턱: 바로 바깥 판과 바로 안쪽 비드의 높이 차)
         ii = np.flatnonzero(inb)
-        med = [np.nanmedian(dev[i - 7:i + 8]) if np.isfinite(dev[i - 7:i + 8]).sum() >= 8 else np.nan for i in ii]
+        med = _mid15(dev, ii)
         if not np.isfinite(med).any():
             continue
         crest = float(np.nanmax(med))
         sides = []
         for pf in (L["pl"], L["pr"]):
             d1 = np.where(inb, sign * ((pf[0] * x + pf[1]) - ys), np.nan)
-            m1 = [np.nanmedian(d1[i - 7:i + 8]) if np.isfinite(d1[i - 7:i + 8]).sum() >= 8 else np.nan for i in ii]
-            sides.append(float(np.nanmax(m1)))
+            sides.append(float(np.nanmax(_mid15(d1, ii))))
         width = float(st[np.argmin(np.abs(st[:, 0] - pos)), 1]) if len(st) else float(L["xR"] - L["xL"])
         # 부재 단차: 왼쪽 판 면과 오른쪽 판 면을 비드 가운데까지 이어 높이 차 (+ = 왼쪽 판이 높음, 2026-12-20 2단계)
         xc = (L["xL"] + L["xR"]) / 2
@@ -564,19 +611,19 @@ def _mirror_fill(img, mask, horizontal):
         mm = m[:, x0:x1]
         if not mm.any():
             continue
-        up = np.maximum.accumulate(np.where(~mm, rows, -1), axis=0)                 # 위쪽 가장 가까운 선 밖 줄
-        dn = np.minimum.accumulate(np.where(~mm, rows, h)[::-1], axis=0)[::-1]      # 아래쪽
-        su = np.clip(2 * up - rows, 0, h - 1)
-        sd = np.clip(2 * dn - rows, 0, h - 1)
+        ry, rx = np.nonzero(mm)   # 지울 칸만 계산한다 (나머지는 원래 그대로)
+        up = np.maximum.accumulate(np.where(mm, -1, rows), axis=0)[ry, rx]              # 위쪽 가장 가까운 선 밖 줄
+        dn = np.minimum.accumulate(np.where(mm, h, rows)[::-1], axis=0)[::-1][ry, rx]   # 아래쪽
+        su = np.clip(2 * up - ry, 0, h - 1)
+        sd = np.clip(2 * dn - ry, 0, h - 1)
         su = np.where(up < 0, sd, su)
         sd = np.where(dn >= h, su, sd)
-        t = ((rows - up) / np.maximum(dn - up, 1)).astype(np.float32)
+        t = ((ry - up) / np.maximum(dn - up, 1)).astype(np.float32)
         t = np.where(up < 0, 1, np.where(dn >= h, 0, t)).astype(np.float32)
-        t = (t * t * (3 - 2 * t))[..., None]
+        t = (t * t * (3 - 2 * t))[:, None]
         g = a[:, x0:x1]
-        vu = np.take_along_axis(g, su[..., None], 0).astype(np.float32)
-        vd = np.take_along_axis(g, sd[..., None], 0).astype(np.float32)
-        out[:, x0:x1] = np.where(mm[..., None], np.clip(vu * (1 - t) + vd * t, 0, 255).astype(np.uint8), g)
+        vu, vd = g[su, rx].astype(np.float32), g[sd, rx].astype(np.float32)
+        out[ry, x0 + rx] = np.clip(vu * (1 - t) + vd * t, 0, 255).astype(np.uint8)
     return out if horizontal else np.ascontiguousarray(out.transpose(1, 0, 2))
 
 

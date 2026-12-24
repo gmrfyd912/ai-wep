@@ -55,7 +55,7 @@ def main():
     assert a1["result"]["fingerprint"] == {"reused": False}, a1["result"]["fingerprint"]   # 교육생에게는 이것만
     row1 = next(r for r in db.TABLES["submissions"] if r["id"] == a1["id"])
     fp = row1["result"]["fingerprint"]
-    assert len(fp["photo_hash"]) == 64 and fp["vision_model"] == "ai_welding_inspection/4" and fp["analysis_version"].startswith("0.8.5+")
+    assert len(fp["photo_hash"]) == 64 and fp["vision_model"] == "ai_welding_inspection/4" and fp["analysis_version"].startswith("0.8.6+")
     assert row1["result"]["detections"]["vision_calls"] == 1
     cache = db.TABLES["analysis_cache"]
     assert len(cache) == 1 and cache[0]["submission_id"] == a1["id"] and cache[0]["vision_calls"] == 1 and cache[0]["side"] == "front"

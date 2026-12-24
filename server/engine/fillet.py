@@ -123,39 +123,47 @@ def _peaks(prof, thr, mind=25):
     return sorted(out)
 
 
+_IDX = np.arange(16)
+_add = np.add.reduce   # .sum() 과 같은 값, 부르는 시간만 짧다 (줄마다 수만 번 부른다)
+
+
 def _subpix(row, x0, w):
-    a = max(0, int(round(x0)) - w)
-    b = min(len(row), int(round(x0)) + w + 1)
-    seg = row[a:b]
-    if seg.size == 0:
+    c = int(round(x0))
+    a = max(0, c - w)
+    seg = row[a:min(len(row), c + w + 1)]
+    n = len(seg)
+    if n == 0:
         return None, 0
-    i = int(np.argmax(seg))
+    i = int(seg.argmax())
     m = seg[i]
-    lo, hi = max(0, i - 3), min(len(seg), i + 4)
-    s = seg[lo:hi] - seg[lo:hi].min()
-    if s.sum() <= 0:
+    lo = max(0, i - 3)
+    s = seg[lo:min(n, i + 4)]
+    s = s - np.minimum.reduce(s)
+    t = _add(s)
+    if t <= 0:
         return a + i, m
-    return a + lo + float((s * np.arange(len(s))).sum() / s.sum()), m
+    return a + lo + float(_add(s * _IDX[:len(s)]) / t), m
 
 
 def _trace(G, x0, y0, thr, ystop, w=6, maxgap=25):
     """레이저 선을 위로 따라간다 (최근 25점 직선으로 다음 자리를 예상)."""
-    xs, ys = [float(x0)], [float(y0)]
+    P = np.empty((2, max(0, int(np.ceil(y0 - ystop))) + 2))
+    xs, ys = P
+    xs[0], ys[0] = x0, y0
+    n = 1
     gap = 0
     y = y0
     while y > ystop:
         y -= 1
-        n = len(xs)
         if n >= 8:
             k = min(25, n)
-            X = np.array(xs[-k:])
-            Y = np.array(ys[-k:])
-            ym, xm = Y.mean(), X.mean()
+            X, Y = xs[n - k:n], ys[n - k:n]
+            ym, xm = _add(Y) / k, _add(X) / k
             dy = Y - ym
-            den = (dy * dy).sum()
-            pred = xm + ((dy * (X - xm)).sum() / den) * (y - ym) if den > 0 else xm
+            den = _add(dy * dy)
+            pred = xm + (_add(dy * (X - xm)) / den) * (y - ym) if den > 0 else xm
         else:
-            pred = xs[-1]
+            pred = xs[n - 1]
         x, m = _subpix(G[y], pred, w)
         if x is None:
             break
@@ -165,9 +173,9 @@ def _trace(G, x0, y0, thr, ystop, w=6, maxgap=25):
                 break
             continue
         gap = 0
-        xs.append(x)
-        ys.append(y)
-    return np.array([xs, ys], float).T
+        xs[n], ys[n] = x, y
+        n += 1
+    return P[:, :n].T
 
 
 def _linefit(P):
