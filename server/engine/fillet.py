@@ -6,7 +6,7 @@
 
 앱 밖 시험(작업용 컴퓨터, 시편 1~9번)에서 옮긴 계산이다.
 - 메모리: 사진 1장 약 160~200MB(파이썬 기본 약 40MB 포함), 2~7초
-- 각장 오차: 1배 카메라 약 0.9mm, 초광각 약 1.4mm (게이지 대비 평균)
+- 각장 오차(게이지 대비 평균): 1배 카메라 아래판 0.6mm·세운판 0.3mm, 초광각 아래판 0.9mm·세운판 0.5mm (엔진 0.8.7, 2026-12-25)
 판정 기준값은 모두 예시. 오목·볼록 과다 시편(1배 카메라 + 게이지 값)으로 다시 확정한다.
 """
 import gc
@@ -14,7 +14,6 @@ import gc
 import cv2
 import numpy as np
 
-import sys; sys.path.insert(0,'/home/user/ai-wep/server')
 from engine import marker as mk
 
 # ---- 판정 기준 (예시) ----
@@ -34,6 +33,14 @@ MIN_LINES = 2             # 서로 맞는 레이저 선이 이만큼은 있어�
 AGREE_MM = 2.0            # 각장이 무리 가운데값에서 이만큼 안이면 '서로 맞는 선' 예시
 SEED_DY = (0, -50, 50, -100)   # 레이저 선을 찾기 시작하는 줄 (마커 위 기준 px)
 PRE_SIG = 1.5   # 사진 잡티(JPEG 다시 저장 흔적)를 먼저 살짝 지우는 세기 (px). 화질 80~98 다시 저장 시험으로 고름
+ROOT_MIN_LINES = 3        # 두 판이 만나는 선을 레이저로 다시 맞출 때 필요한 레이저 선 수
+ROOT_PX = 8.0             # 만나는 선에서 이만큼(px) 안에 드는 선만 쓴다
+ROOT_TILT_MAX = 7.0       # 판을 이보다 많이(°) 기울여야 맞으면 고치지 않는다 예시
+EDGE_IN_MM = 0.8          # 세운판 비드 끝을 밝기 경계로 다시 볼 때 레이저로 찾은 자리에서 안쪽으로 보는 거리
+EDGE_OUT_MM = 2.5         # 바깥쪽(판 쪽)으로 보는 거리
+EDGE_WIN_MM = 1.2         # 경계 양쪽에서 밝기를 평균 내는 길이
+EDGE_MIN = 12.0           # 판보다 비드가 이만큼(0~255) 넘게 밝아야 경계로 본다 예시
+EDGE_REL = 0.10           # 두 밝기 합에 대한 차이 비율도 이만큼은 넘어야 한다 예시
 BASE_SHARE = 0.4   # 판 부분으로 볼 바깥쪽 길이 비율 (판 길이 mm 기준). 0.2·0.3·0.4 비교로 고름
 
 
@@ -280,13 +287,92 @@ def _plane_res(xs, offs):
     return offs - (sl * xs + ic)
 
 
-def _sections(img, Km, m1, m2):
+# ---------- 두 판이 만나는 선 ----------
+def _root_line(lines):
+    """레이저 선마다 (아래판 위 직선)과 (세운판 위 직선)이 만나는 점은 모두 두 판이 만나는 선 위에 있다.
+    그 점들을 지나는 사진 속 직선 (기울기, 절편, 왼쪽 x, 오른쪽 x). 점이 모자라면 None."""
+    P = []
+    for (a1, b1), (a2, b2) in lines:
+        if abs(a1 - a2) >= 0.1:
+            y = (b2 - b1) / (a1 - a2)
+            P.append((a1 * y + b1, y))
+    if len(P) < ROOT_MIN_LINES:
+        return None
+    P = np.array(P)
+    best = None
+    for i in range(len(P)):
+        for j in range(i + 1, len(P)):
+            dx = P[j, 0] - P[i, 0]
+            if abs(dx) < 60:
+                continue
+            a = (P[j, 1] - P[i, 1]) / dx
+            if abs(a) > 0.35:
+                continue
+            r = np.abs(P[:, 1] - P[i, 1] - a * (P[:, 0] - P[i, 0]))
+            sc = float(np.minimum(r, ROOT_PX).sum())
+            if best is None or sc < best[0]:
+                best = (sc, r < ROOT_PX)
+    if best is None or best[1].sum() < ROOT_MIN_LINES:
+        return None
+    G = P[best[1]]
+    a, b = np.polyfit(G[:, 0], G[:, 1], 1)
+    return float(a), float(b), float(G[:, 0].min()), float(G[:, 0].max())
+
+
+def _refine_planes(n1, t1, n2, t2, Km, root):
+    """마커가 판에 1~3° 떠서 붙거나 모서리가 조금 어긋나면, 마커만으로 구한 판은 비드 자리에서 몇 mm 틀어진다.
+    두 판이 만나는 선이 레이저로 본 선(root)과 겹치도록 두 판의 기울기·높이를 조금씩만 고친다
+    (기울기 1.5°, 높이 0.7mm, 만나는 선 2px, 두 판 사이 90° ± 2° 를 한 단위로 본 최소제곱). 너무 많이 고쳐야 하면 None."""
+    a, b, xa, xb = root
+    ends = np.array([[xa, a * xa + b, 1.0], [xb, a * xb + b, 1.0]])
+    st = np.radians(1.5)
+    base = []
+    for n in (n1, n2):
+        u = np.cross(n, [1.0, 0.0, 0.0])
+        u /= np.linalg.norm(u)
+        base.append((u, np.cross(n, u)))
+
+    def planes(q):   # q: 판마다 기울기 2개(1.5° 단위), 높이(0.7mm 단위)
+        out = []
+        for n, t, (u, v), (p, r, h) in ((n1, t1, base[0], q[:3]), (n2, t2, base[1], q[3:])):
+            m = n + st * (p * u + r * v)
+            out += [m / np.linalg.norm(m), t + 0.7 * h * n]
+        return out
+
+    def res(q):
+        N1, c1, N2, c2 = planes(q)
+        X0 = np.linalg.lstsq(np.array([N1, N2]), np.array([N1 @ c1 - MARKER_T_MM, N2 @ c2 - MARKER_T_MM]), rcond=None)[0]
+        D = np.cross(N1, N2)
+        ln = np.cross(Km @ X0, Km @ (X0 + 30 * D / np.linalg.norm(D)))
+        ang = np.degrees(np.arcsin(np.clip(N1 @ N2, -1, 1)))
+        return np.r_[q, ends @ (ln / np.hypot(ln[0], ln[1])) / 2.0, ang / 2.0]
+
+    q = np.zeros(6)
+    r = res(q)
+    lam = 1e-3
+    for _ in range(30):
+        J = np.array([(res(q + d) - res(q - d)) / 2e-4 for d in np.eye(6) * 1e-4]).T
+        H, g = J.T @ J, J.T @ r
+        for _ in range(8):
+            dq = np.linalg.solve(H + lam * np.diag(np.diag(H)), -g)
+            r2 = res(q + dq)
+            if r2 @ r2 < r @ r:
+                break
+            lam *= 10
+        else:
+            break
+        gain = r @ r - r2 @ r2
+        q, r, lam = q + dq, r2, max(lam / 10, 1e-9)
+        if gain < 1e-8 * (1 + r @ r):
+            break
+    if not np.all(np.isfinite(q)) or max(np.hypot(q[0], q[1]), np.hypot(q[3], q[4])) * 1.5 > ROOT_TILT_MAX:
+        return None
+    return planes(q)
+
+
+def _sections(img, Km, m1, m2, refine=True):
     """레이저 선마다 단면 (hF: 아래판 위 높이, hW: 세운판에서 거리) 목록."""
     Ki = np.linalg.inv(Km)
-    n1, t1 = _pose(m1, Km)
-    n2, t2 = _pose(m2, Km)
-    d1m = -n1 @ t1
-    d2 = -n2 @ (t2 - MARKER_T_MM * n2)
     G = _greenness(img)
     ys = int(m1[:, 1].mean() - 130)
     x_lo = int(m1[:, 0].max() + 20)
@@ -318,9 +404,8 @@ def _sections(img, Km, m1, m2):
         k = next((i for i, b in enumerate(best) if abs(b[0] - xr) < 20), None)
         if k is None:
             best.append([xr, P, (kf, nf), x, yy])
-    cands = []
+    lines = []
     for xr, P, (kf, nf), _x, _y in best:
-        nPf = _bp_plane(Km, _hline(kf))
         if not W:
             continue
         de = [abs(_dist(kw, P[-1:])[0]) for kw in W]
@@ -330,22 +415,32 @@ def _sections(img, Km, m1, m2):
         kw, wp = _refine_web(G, W[j], int(P[-1, 1]), ytop, thr * 0.5, P[nf:])
         if kw is None:
             continue
-        if True:
-            Q = np.vstack([P, wp])
-            nPw = _bp_plane(Km, _hline(kw))
-            dw = np.cross(nPw, n2)
-            dw /= np.linalg.norm(dw)
-            p0 = np.linalg.solve(np.array([n2, nPw, dw]), np.array([-d2, 0, 0]))
-            nL = np.cross(dw, np.cross(n1, nPf))
-            nL /= np.linalg.norm(nL)
-            dL = -nL @ p0
-            Rr = (Ki @ np.c_[Q, np.ones(len(Q))].T).T
-            Rr /= np.linalg.norm(Rr, axis=1, keepdims=True)
-            X = (-dL / (Rr @ nL))[:, None] * Rr
-            dF0 = -np.median(X[5:nf] @ n1)
-            dc = np.cross(n1, n2)
-            dc /= np.linalg.norm(dc)
-            cands.append(dict(x=xr, j=j, X=X, dF0=dF0, pos=float(abs((p0 - t1) @ dc))))
+        lines.append((xr, j, np.vstack([P, wp]), kf, nf, kw))
+    root = _root_line([(ln[3], ln[5]) for ln in lines])
+    n1, t1 = _pose(m1, Km)
+    n2, t2 = _pose(m2, Km)
+    if refine and root:
+        n1, t1, n2, t2 = _refine_planes(n1, t1, n2, t2, Km, root) or (n1, t1, n2, t2)
+    d1m = -n1 @ t1
+    d2 = -n2 @ (t2 - MARKER_T_MM * n2)
+    slope = root[0] if root else 0.0
+    cands = []
+    for xr, j, Q, kf, nf, kw in lines:
+        nPf = _bp_plane(Km, _hline(kf))
+        nPw = _bp_plane(Km, _hline(kw))
+        dw = np.cross(nPw, n2)
+        dw /= np.linalg.norm(dw)
+        p0 = np.linalg.solve(np.array([n2, nPw, dw]), np.array([-d2, 0, 0]))
+        nL = np.cross(dw, np.cross(n1, nPf))
+        nL /= np.linalg.norm(nL)
+        dL = -nL @ p0
+        Rr = (Ki @ np.c_[Q, np.ones(len(Q))].T).T
+        Rr /= np.linalg.norm(Rr, axis=1, keepdims=True)
+        X = (-dL / (Rr @ nL))[:, None] * Rr
+        dF0 = -np.median(X[5:nf] @ n1)
+        dc = np.cross(n1, n2)
+        dc /= np.linalg.norm(dc)
+        cands.append(dict(x=xr, j=j, X=X, dF0=dF0, pos=float(abs((p0 - t1) @ dc)), Q=Q))
     del G
     if len(cands) < 2:
         return []
@@ -355,7 +450,7 @@ def _sections(img, Km, m1, m2):
     out = []
     for c, o, r in zip(cands, offs, res):
         out.append(dict(x=c["x"], j=c["j"], off=float(o), res=float(r), pos=c["pos"],
-                        hF=c["X"] @ n1 + c["dF0"], hW=c["X"] @ n2 + d2))
+                        hF=c["X"] @ n1 + c["dF0"], hW=c["X"] @ n2 + d2, Q=c["Q"], slope=slope))
     return sorted(out, key=lambda c: c["x"])
 
 
@@ -424,13 +519,42 @@ def measure_section(hF, hW):
     k = [i for i in np.where(np.diff(np.sign(dd)) != 0)[0] if i0 <= i <= i1]
     throat = float(np.hypot(W[k[0]], F[k[0]])) if k else float("nan")
     S = np.c_[W[i0:i1 + 1], F[i0:i1 + 1]]
+    return dict(z1=z1, z2=z2, throat=throat, conv=_convex(S, z1, z2), pts=S, i0=i0, F=F, W=W)
+
+
+def _convex(S, z1, z2):
+    """두 비드 끝을 잇는 직선에서 비드가 바깥으로 가장 많이 나온 높이 (mm)."""
     A = np.array([z1, 0.0])
     cv = np.array([-z1, z2])
     nrm = np.array([cv[1], -cv[0]]) / np.linalg.norm(cv)
     if nrm @ (-A) > 0:
         nrm = -nrm
-    conv = float(((S - A) @ nrm).max())
-    return dict(z1=z1, z2=z2, throat=throat, conv=conv, pts=S)
+    return float(((S - A) @ nrm).max())
+
+
+def _web_edge(red, Q, m, slope):
+    """세운판 쪽 비드 끝을 판(어두운 흑피)과 비드(밝은 금속)의 밝기 경계로 다시 찾는다.
+    비드 끝은 아주 얇게 퍼지거나 살짝 파여서, 레이저 높이만 보면 끝보다 1~2mm 안쪽에서 멈춘다 (박사 시편 8·9·10번).
+    레이저로 찾은 자리 가까이에 뚜렷한 경계가 있을 때만 그 자리를 돌려주고, 아니면 None."""
+    i0, F = m["i0"], m["F"]
+    o = i0 + np.argsort(F[i0:], kind="stable")
+    st = 0.05
+    n = int(round(EDGE_WIN_MM / st))
+    h = np.arange(max(1.0, m["z2"] - EDGE_IN_MM - EDGE_WIN_MM), m["z2"] + EDGE_OUT_MM + EDGE_WIN_MM, st)
+    if len(h) < 2 * n + 5 or h[-1] > F[o[-1]]:
+        return None
+    x, y = np.interp(h, F[o], Q[o, 0]), np.interp(h, F[o], Q[o, 1])
+    off = np.array([a for a in range(-46, 47, 4) if abs(a) >= 18], float)   # 레이저 빛을 피해 선 양옆만 본다
+    V = cv2.remap(red, (x[None] + off[:, None]).astype(np.float32), (y[None] + off[:, None] * slope).astype(np.float32),
+                  cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    c = np.r_[0.0, np.cumsum(np.median(V.astype(np.float64), axis=0))]
+    i = np.arange(n, len(h) - n)
+    bead, plate = (c[i] - c[i - n]) / n, (c[i + n] - c[i]) / n
+    k = int(np.argmax(bead - plate))
+    d = bead[k] - plate[k]
+    if k in (0, len(i) - 1) or d < EDGE_MIN or d < EDGE_REL * (bead[k] + plate[k]):
+        return None
+    return float(h[i[k]])
 
 
 def _rob(v):
@@ -507,7 +631,9 @@ def analyze(img, focal35=None):
         return out
     roi = img[y0:y1, x0:x1].copy()
     Km = np.array([[f, 0, w / 2 - x0], [0, f, h / 2 - y0], [0, 0, 1.0]])
-    secs = _sections(roi, Km, m1 - [x0, y0], m2 - [x0, y0])
+    # 초광각은 카메라 값이 아직 어림이라 판을 다시 맞추지 않는다 (맞추면 목두께가 더 틀어졌다: 시험 5~9번)
+    secs = _sections(roi, Km, m1 - [x0, y0], m2 - [x0, y0], refine=lens != "ultrawide")
+    red = cv2.GaussianBlur(roi[:, :, 2], (0, 0), 1.5)
     del roi
     gc.collect()
     ms = []
@@ -517,12 +643,22 @@ def analyze(img, focal35=None):
             m["res"] = s["res"]
             m["pos"] = s.get("pos")
             m["x"], m["off"] = s["x"], s["off"]
+            m["Q"], m["slope"] = s["Q"], s["slope"]
             ms.append(m)
     # 평면 무리는 잴 수 있었던 단면끼리 다시 찾는다 (못 잰 선이 무리를 차지하면 좋은 단면을 버리게 됨: 시험 6-2·7-2·8-1)
     if len(ms) >= 2:
         for m, r in zip(ms, _plane_res([m["x"] for m in ms], [m["off"] for m in ms])):
             m["res"] = float(r)
     ls, _t = _pick(ms)
+    for m in ls:   # 세운판 쪽 비드 끝을 밝기 경계로 다시 맞춘다
+        z = _web_edge(red, m["Q"], m, m["slope"])
+        if z is not None:
+            m["z2"] = z
+            k = np.where((np.arange(len(m["F"])) >= m["i0"]) & (m["F"] >= z))[0]
+            i1 = int(k[0]) if len(k) else len(m["F"]) - 1
+            m["pts"] = np.c_[m["W"][m["i0"]:i1 + 1], m["F"][m["i0"]:i1 + 1]]
+            m["conv"] = _convex(m["pts"], m["z1"], z)
+    del red
     if len(ls) >= 2:   # 각장도 서로 맞는 선만
         c1, c2 = _rob([m["z1"] for m in ls])[0], _rob([m["z2"] for m in ls])[0]
         ls = [m for m in ls if abs(m["z1"] - c1) <= AGREE_MM and abs(m["z2"] - c2) <= AGREE_MM]
