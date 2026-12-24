@@ -17,7 +17,7 @@ on:
       kit:
         description: "사진 묶음"
         type: choice
-        options: ["평판", "레이저맞대기", "맞대기게이지1224"]
+        options: ["평판", "레이저맞대기", "맞대기게이지1224", "필렛1배"]
         default: "평판"
       model:
         description: "AI 모델 (비우면 앱과 같은 모델. 새 모델 비교 예: ai_welding_inspection/5)"

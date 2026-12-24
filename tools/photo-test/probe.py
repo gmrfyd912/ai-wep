@@ -17,7 +17,7 @@ import numpy as np
 
 sys.path.insert(0, os.getcwd())
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from engine import laser_height as lh, marker as mk, roboflow_client as rf  # noqa: E402
+from engine import bead_view as bv, laser_height as lh, marker as mk, roboflow_client as rf  # noqa: E402
 from engine.config import Config  # noqa: E402
 from shape_test import like_app  # noqa: E402
 
@@ -58,7 +58,8 @@ def colors(raw, px, names):
          "R": lambda: g3(raw[..., 2]), "RN": lambda: g3(n[..., 2]), "RE": lambda: even(g3(n[..., 2]), px),
          "G": lambda: g3(cv2.cvtColor(n, cv2.COLOR_BGR2GRAY)), "GE": lambda: even(g3(cv2.cvtColor(n, cv2.COLOR_BGR2GRAY)), px),
          "H": lambda: clahe(n), "Y": lambda: (255 * (n / 255.0) ** 0.5).astype(np.uint8), "rawE": lambda: even(raw, px),
-         "rawC": lambda: even(raw, px, True)}
+         "V": lambda: bv.laser_free(raw, px, 2048)[0], "V15": lambda: bv.laser_free(raw, px, 1536)[0],
+         "Vr": lambda: bv.even_light(raw.copy(), px), "rawC": lambda: even(raw, px, True)}
     return {k: f[k]() for k in names}
 
 
@@ -98,7 +99,7 @@ def geom(img, how, corners, px, box):
 
 
 def ask(job):
-    name, col, how, im, back, cfg = job
+    name, col, how, im, back, cfg, k = job
     t = time.time()
     for i in range(3):
         try:
@@ -114,7 +115,7 @@ def ask(job):
         poly = p["polygon"]
         if poly is None or len(poly) < 3 or "bead" not in p["class"].lower():
             continue
-        q = cv2.approxPolyDP(np.asarray(back(np.asarray(poly, float)), np.float32).reshape(-1, 1, 2), 6, True).reshape(-1)
+        q = cv2.approxPolyDP(np.asarray(back(np.asarray(poly, float)) * k, np.float32).reshape(-1, 1, 2), 6, True).reshape(-1)
         out.append([round(p["confidence"], 2), [int(v) for v in q]])
     return {"n": name, "c": col, "g": how, "s": round(time.time() - t, 2), "sz": [im.shape[1], im.shape[0]],
             "o": len(ps) - len(out), "b": out}
@@ -153,7 +154,7 @@ def main():
                     if how.startswith("box") and box is None:
                         continue
                     g, back = geom(cs[col], how, c, px, box)
-                    jobs.append((name, (sh or "") + ":" + col, how, g, back, cfg))
+                    jobs.append((name, (sh or "") + ":" + col, how, g, back, cfg, im.shape[1] / cs[col].shape[1]))
                 for r in ex.map(ask, jobs):
                     print("JS", json.dumps(r, separators=(",", ":")))
 
