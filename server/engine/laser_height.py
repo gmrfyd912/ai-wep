@@ -297,6 +297,12 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
             d = ref - yb
             if not 2.5 < abs(d) < 14:
                 continue
+            # 쇳조각 위로 올라간 줄은 그 자리의 판 위 선이 끊겨 있다. 판 위 선이 그대로 이어져 있으면 이 줄에 걸린
+            # 쇳조각이 아니라 옆줄의 끊긴 선이나 번진 빛이다 (2026-12-24: 이걸 쇳조각으로 착각해 k 가 두 배, 높이가 절반)
+            under = [any(q[1] >= 50 and abs(q[0] - (pe[0] * xx / S + pe[1])) < 1.0 for q in _col_peaks(G, xx, 0, h))
+                     for xx in range(int((a + 1) * S), int((b - 1) * S), 3)]
+            if np.mean(under) > 0.3:
+                continue
             line.setdefault("cand_segs", []).append((float(d), (a, b, yb)))
         lines.append(line)
 
