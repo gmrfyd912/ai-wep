@@ -101,7 +101,8 @@ def run():
             cv2.imwrite(f"{sys.argv[1]}/{name}_input.jpg", img)
             cv2.imwrite(f"{sys.argv[1]}/{name}_check.jpg", vis)
     print(f"최대 오차 {worst:.2f} mm ->", "통과" if worst <= 0.5 else "실패")
-    worst = max(worst, crop_retry_check(cfg, plane, poly, rng))
+    worst = max(worst, crop_retry_check(cfg, plane, poly, rng), turn_retry_check(cfg, plane, poly, rng))
+    assert worst <= 0.5, worst
     return worst
 
 
@@ -113,7 +114,7 @@ def crop_retry_check(cfg, plane, poly, rng):
 
     def fake(im, c, timeout=60):
         calls.append(im.shape)
-        if im.shape == img.shape:
+        if im.size == img.size:  # 사진 전체 (그대로, 90° 돌린 것)
             return []
         off = im.__array_interface__["data"][0] - img.__array_interface__["data"][0]
         y0, x0 = off // img.strides[0], (off % img.strides[0]) // img.strides[1]
@@ -128,10 +129,49 @@ def crop_retry_check(cfg, plane, poly, rng):
                                                           "box": (*pts.min(0), *pts.max(0))}])
     finally:
         roboflow_client.predict = orig
-    ok = (res["status"] == "ok" and len(calls) == 2 and res["detections"]["crop_retry"] == "found"
+    ok = (res["status"] == "ok" and len(calls) == 3 and res["detections"]["crop_retry"] == "found"
+          and res["detections"]["turn_retry"] == "not_found"
           and abs(res["bead"]["width"]["mean_mm"] - ref["bead"]["width"]["mean_mm"]) < 1e-6)
     print("자르기 재검출:", "통과" if ok else f"실패 {res.get('status')} {calls} {res.get('detections')}")
     return 0.0 if ok else 99.0
+
+
+def turn_retry_check(cfg, plane, poly, rng):
+    """비드가 가로로 누운 사진에서 못 찾으면 90° 돌려 다시 묻고, 윤곽을 원래 사진 자리로 되돌리는지.
+    돌린 사진에서 길쭉하지 않은 것만 나오면 비드로 받지 않는지. 배관·필렛은 예전 그대로인지."""
+    from engine import roboflow_client
+    img, pts = camera(plane, poly, rng, 15, 0, 1.0, NOISE)
+    h = img.shape[0]
+    up = np.stack([h - pts[:, 1], pts[:, 0]], 1)  # 시계 방향 90° 돌린 사진에서의 자리
+    blob = np.array([[100, 100], [220, 100], [220, 240], [100, 240]], float)
+    calls = []
+
+    def ask(poly_up, **kw):
+        calls.clear()
+
+        def fake(im, c, timeout=60):
+            calls.append(im.shape)
+            if im.shape[:2] != img.shape[1::-1]:
+                return []
+            return [{"class": "weld_bead", "confidence": 0.9, "polygon": poly_up, "box": (*poly_up.min(0), *poly_up.max(0))}]
+        orig = roboflow_client.predict
+        roboflow_client.predict = fake
+        try:
+            return analyze_image(img, cfg, **kw)[0]
+        finally:
+            roboflow_client.predict = orig
+    ref, _, _ = analyze_image(img, cfg, predictions=[{"class": "weld_bead", "confidence": 0.9, "polygon": pts,
+                                                      "box": (*pts.min(0), *pts.max(0))}])
+    res = ask(up)
+    ok = (res["status"] == "ok" and len(calls) == 2 and res["detections"]["turn_retry"] == "found"
+          and abs(res["bead"]["width"]["mean_mm"] - ref["bead"]["width"]["mean_mm"]) < 1e-6
+          and abs(res["bead"]["length_mm"] - ref["bead"]["length_mm"]) < 1e-6)
+    bad = ask(blob)
+    ok_blob = bad["status"] == "no_bead" and bad["detections"]["turn_retry"] == "not_found"
+    pipe, fil = ask(up, pipe_od_mm=165.2), ask(up, tilted_ok=True)
+    ok_old = all(r["status"] == "no_bead" and r["detections"]["turn_retry"] is None for r in (pipe, fil))
+    print("돌려서 다시 묻기:", "통과" if ok and ok_blob and ok_old else f"실패 {ok} {ok_blob} {ok_old} {calls}")
+    return 0.0 if ok and ok_blob and ok_old else 99.0
 
 
 if __name__ == "__main__":

@@ -621,10 +621,15 @@ def remove_laser(img):
     ① 선 굵기에 맞춰 선 전체를 잡고 ② 위·아래 무늬를 거울처럼 비춰 이어 메우고 ③ 둘레에 번진 초록·청록 빛을 뺀다.
     사진 전체 색은 그대로 둔다. 높이 계산은 이 사진이 아니라 원래 사진으로 한다.
     (마커에는 쓰지 않는다: 칸 무늬가 섞인다 → fill_laser_gray)"""
+    return remove_laser_dir(img)[0]
+
+
+def remove_laser_dir(img):
+    """remove_laser 와 같고, 레이저가 가로 선인지도 돌려준다: (사진, 가로 선인지, 지운 자리). 비드는 레이저 선과 직각이다."""
     m, hor = laser_mask_wide(img)
     if not m.any():
-        return img.copy()
-    return _remove_glow(_mirror_fill(img, m, hor), m)
+        return img.copy(), hor, m
+    return _remove_glow(_mirror_fill(img, m, hor), m), hor, m
 
 
 def laser_mask_narrow(img):

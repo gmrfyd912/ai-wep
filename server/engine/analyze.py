@@ -6,10 +6,10 @@ import cv2
 import numpy as np
 
 from . import laser_height, marker as mk
-from . import edges, measure, photo_check, rectify, review_image, roboflow_client, visualize
+from . import bead_view, edges, measure, photo_check, rectify, review_image, roboflow_client, visualize
 from .config import Config
 
-ENGINE_VERSION = "0.8.1"
+ENGINE_VERSION = "0.8.2"
 
 
 _calls = threading.local()   # 이번 분석에서 비드 인식(Roboflow)을 부른 횟수 (분석은 한 스레드에서 돈다)
@@ -60,6 +60,89 @@ def _predict_crop(img, corners, cfg):
         q["box"] = (bx0 + x0, by0 + y0, bx1 + x0, by1 + y0)
         out.append(q)
     return out
+
+
+def _map_preds(preds, fn):
+    """AI가 찾은 것들의 좌표를 fn 으로 옮긴다 (돌리거나 줄여서 물어본 사진 → 원본)."""
+    out = []
+    for p in preds:
+        q = dict(p)
+        if q.get("polygon") is not None:
+            q["polygon"] = fn(np.asarray(q["polygon"], float))
+        x0, y0, x1, y1 = q["box"]
+        c = fn(np.array([[x0, y0], [x1, y1]], float))
+        q["box"] = (*c.min(0), *c.max(0))
+        out.append(q)
+    return out
+
+
+def _beads(preds, cfg):
+    return [p for p in preds if _is_bead(p["class"], cfg) and not any(k in p["class"].lower() for k in cfg.ignore_class_keywords)]
+
+
+def _widest(preds, cfg):
+    b = _beads(preds, cfg)
+    return max(b, key=lambda p: cv2.contourArea(_pred_points(p).astype(np.float32))) if b else None
+
+
+def _long_px(p):
+    return max(cv2.minAreaRect(_pred_points(p).astype(np.float32))[1])
+
+
+def _ask_turned(img, cfg, quarter, scale=1.0):
+    """시계 방향 90° × quarter 돌려서 묻고, 결과를 돌리기·줄이기 전 좌표로."""
+    t, back = bead_view.turn(img, quarter)
+    return _map_preds(_predict(t, cfg), lambda p: back(p) / scale)
+
+
+def _find_laser_bead(img, corners, cfg):
+    """평판 레이저 사진: 레이저를 지우고 밝기를 고르게 한 사진을, 비드가 세로로 서게 돌려서 묻는다 (비드는 레이저 선과 직각).
+    못 찾거나 레이저 선 구간의 일부만 덮으면 거꾸로 세워 한 번 더, 그래도 없으면 마커 주변만 잘라 한 번 더.
+    반환 (예측, 기록). 비드처럼 길쭉하지 않은 윤곽은 비드로 받지 않는다."""
+    c = np.asarray(corners, float).reshape(-1, 2)
+    px_mm = float(np.mean(np.linalg.norm(c - np.roll(c, 1, axis=0), axis=1))) / cfg.marker_size_mm
+    view, s, hor, pts = bead_view.laser_free(img, px_mm, cfg.laser_view_side)
+    q0 = 0 if hor else 1
+    log = {"quarter": q0, "tries": 0, "cover": []}
+    first, best = None, None  # best: (덮은 비율, 예측)
+    for q in (q0, q0 + 2):
+        try:
+            preds = _ask_turned(view, cfg, q, s)
+        except Exception:  # noqa: BLE001 (첫 번째는 그대로 알리고, 다시 묻기 실패는 앞 결과 유지)
+            if first is None:
+                raise
+            break
+        log["tries"] += 1
+        first = preds if first is None else first
+        b = _widest(preds, cfg)
+        if b is None or not bead_view.is_long(_pred_points(b)):
+            log["cover"].append(None)
+            continue
+        cover = bead_view.laser_cover(_pred_points(b) * s, pts, px_mm * s)
+        log["cover"].append(-1.0 if cover is None else round(cover, 2))
+        if cover is None or cover >= cfg.min_laser_cover:
+            return preds, log
+        if cover >= 0.5 and (best is None or cover > best[0] + 0.05):  # 절반도 못 덮으면 비드가 아닌 것일 때가 많다
+            best = (cover, preds)
+    if best is not None:
+        return best[1], log
+    if cfg.crop_retry:
+        t, back = bead_view.turn(view, q0)
+        cs = c * s
+        try:
+            preds = _predict_crop(t, cs if q0 == 0 else np.stack([view.shape[0] - cs[:, 1], cs[:, 0]], 1), cfg)
+        except Exception:  # noqa: BLE001
+            preds = None
+        if preds is not None:
+            log["tries"] += 1
+            preds = _map_preds(preds, lambda p: back(p) / s)
+            b = _widest(preds, cfg)
+            if b is not None and bead_view.is_long(_pred_points(b)):
+                cover = bead_view.laser_cover(_pred_points(b) * s, pts, px_mm * s)
+                if cover is None or cover >= cfg.min_laser_cover:  # 자르면서 비드가 잘려 나간 것은 쓰지 않는다
+                    return preds, log
+    beads = {id(p) for p in _beads(first, cfg)}
+    return [p for p in first if id(p) not in beads], log
 
 
 def _box_of(p, max_points=120):
@@ -138,23 +221,54 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
     marker_mm = to_mm(corners)
     step("roboflow")
     crop_retry = None  # None: 안 함, found / not_found / failed
-    if predictions is None:
+    view_log, turn_retry = None, None  # 비드를 세워서 물은 기록 (평판)
+    plate = cfg.upright and not pipe_od_mm and not tilted_ok
+    if predictions is None and plate and laser_height.has_laser(img):
+        laser_retry = None
+        try:
+            predictions, view_log = _find_laser_bead(img, corners, cfg)
+        except Exception as e:  # 네트워크·키 오류
+            return _error("roboflow_failed", str(e)), None, None
+        if view_log["tries"] > 1:
+            laser_retry = "found" if _has_bead(predictions, cfg) else "not_found"
+    elif predictions is None:
         try:
             predictions = _predict(img, cfg)
         except Exception as e:  # 네트워크·키 오류
             return _error("roboflow_failed", str(e)), None, None
         lasered = None if _has_bead(predictions, cfg) else laser_height.has_laser(img)
+        if plate and not _has_bead(predictions, cfg):
+            # 비드가 가로로 누우면 AI가 놓친다 → 90° 돌려 세워서 다시 (사진 전체라 비드가 잘리지 않는다)
+            try:
+                retry = _ask_turned(img, cfg, 1)
+                turned = _widest(retry, cfg)
+                turned = turned if turned is not None and bead_view.is_long(_pred_points(turned)) else None
+                turn_retry = "found" if turned is not None else "not_found"
+            except Exception:  # noqa: BLE001 (다시 묻기 실패는 원래 결과 유지)
+                retry, turned, turn_retry = None, None, "failed"
+        else:
+            retry, turned = None, None
+        sure = turned is not None and turned["confidence"] >= cfg.turn_sure
         # 레이저 사진은 원래 사진을 잘라 다시 묻지 않고 바로 레이저 지운 사진으로 (AI 호출 한 번 아끼기, 박사 2026-12-10)
-        if cfg.crop_retry and not _has_bead(predictions, cfg) and not lasered:
+        if cfg.crop_retry and not _has_bead(predictions, cfg) and not lasered and not sure:
             # 멀리서 찍으면 비드가 작아 AI가 놓친다 → 마커 주변만 잘라 다시 보낸다
             # 결과는 경고가 아니라 detections.crop_retry 에 남긴다 (앱 화면에 보일 문구가 아님)
             try:
-                retry = _predict_crop(img, corners, cfg)
-                crop_retry = "found" if retry is not None and _has_bead(retry, cfg) else "not_found"
+                near = _predict_crop(img, corners, cfg)
+                crop_retry = "found" if near is not None and _has_bead(near, cfg) else "not_found"
             except Exception:  # noqa: BLE001 (재검출 실패는 원래 결과 유지)
-                retry, crop_retry = None, "failed"
+                near, crop_retry = None, "failed"
             if crop_retry == "found":
-                predictions = retry
+                if turned is not None:  # 둘 다 찾았으면 더 확실한 쪽 (잘려서 짧아진 것은 쓰지 않는다)
+                    n = _widest(near, cfg)
+                    if n["confidence"] <= turned["confidence"] or _long_px(n) < 0.9 * _long_px(turned):
+                        crop_retry = "not_used"
+                if crop_retry == "found":
+                    if turned is not None:
+                        turn_retry = "not_used"
+                    predictions, turned = near, None
+        if turned is not None:
+            predictions = retry
         laser_retry = None  # None: 안 함, found / not_found / failed
         if not _has_bead(predictions, cfg) and lasered:
             # 레이저 사진: AI가 레이저 비친 비드를 배운 적이 없어 놓칠 수 있다 → 초록 선을 지운 사진으로 한 번 더
@@ -172,7 +286,9 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
     else:
         laser_retry = None
     step("measure")
-    res["detections"] = {"vision_calls": getattr(_calls, "n", 0), "crop_retry": crop_retry, "laser_retry": laser_retry, "marker_laser": marker_laser, "classes": sorted({p["class"] for p in predictions}),
+    if extras is not None:
+        extras["predictions"] = predictions  # 시험 도구에서 같은 AI 결과로 다시 재 볼 때
+    res["detections"] = {"vision_calls": getattr(_calls, "n", 0), "crop_retry": crop_retry, "laser_retry": laser_retry, "turn_retry": turn_retry, "bead_view": view_log, "marker_laser": marker_laser, "classes": sorted({p["class"] for p in predictions}),
                          # AI가 찾은 상자 (원본 px, 왼쪽 위 x·y + 폭·높이): 학습용 사진 받기의 라벨
                          "boxes": [_box_of(p) for p in predictions]}
     predictions = [p for p in predictions if not any(k in p["class"].lower() for k in cfg.ignore_class_keywords)]

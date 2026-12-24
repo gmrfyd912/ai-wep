@@ -12,23 +12,28 @@ on:
       what:
         description: "시험(run) / 화질·크기 시험(quality) / 단차·각변형·토우 시험(shape) / 처음 한 번: 사진 받을 준비(prepare)·사진 넣기(load)"
         type: choice
-        options: [run, quality, shape, prepare, load]
+        options: [run, quality, shape, probe, upright, prepare, load]
         default: run
       kit:
         description: "사진 묶음"
         type: choice
-        options: ["평판", "레이저맞대기", "맞대기게이지1224"]
+        options: ["평판", "레이저맞대기", "맞대기게이지1224", "필렛1배"]
         default: "평판"
       model:
         description: "AI 모델 (비우면 앱과 같은 모델. 새 모델 비교 예: ai_welding_inspection/5)"
         type: string
         default: ""
 
+      plan:
+        description: "probe 계획 파일 이름 (tools/photo-test/plans/)"
+        type: string
+        default: "a"
+
 permissions:
   contents: read
 
 concurrency:
-  group: photo-test
+  group: photo-test-${{ inputs.what }}-${{ inputs.kit }}-${{ inputs.plan }}
   cancel-in-progress: false
 
 jobs:
@@ -130,6 +135,30 @@ jobs:
             --before "$RUNNER_TEMP/laser_height_before.py"
           $RC copy "$RUNNER_TEMP/out" "gdrive:AI-WEP-시험사진/결과/${STAMP}_형상_$KIT"
           echo "결과 폴더: 구글 드라이브 AI-WEP-시험사진/결과/${STAMP}_형상_$KIT"
+
+      - name: 비드 못 찾음 원인 조사 (숫자만 찍음)
+        if: steps.m.outputs.what == 'probe'
+        env:
+          RCLONE_CONFIG_PATH: ${{ runner.temp }}/rclone.conf
+          ROBOFLOW_API_KEY: ${{ secrets.ROBOFLOW_API_KEY }}
+          KIT: ${{ steps.m.outputs.kit }}
+          PLAN: ${{ inputs.plan }}
+        run: |
+          rclone --config $RCLONE_CONFIG_PATH copy "gdrive:AI-WEP-시험사진/$KIT" "$RUNNER_TEMP/kit"
+          cd server
+          python ../tools/photo-test/probe.py --kit "$RUNNER_TEMP/kit" --plan "../tools/photo-test/plans/$PLAN.json"
+
+      - name: 비드 세워서 묻기 전후 비교 (숫자만 찍음)
+        if: steps.m.outputs.what == 'upright'
+        env:
+          RCLONE_CONFIG_PATH: ${{ runner.temp }}/rclone.conf
+          ROBOFLOW_API_KEY: ${{ secrets.ROBOFLOW_API_KEY }}
+          KIT: ${{ steps.m.outputs.kit }}
+          PLAN: ${{ inputs.plan == 'a' && '' || inputs.plan }}
+        run: |
+          rclone --config $RCLONE_CONFIG_PATH copy "gdrive:AI-WEP-시험사진/$KIT" "$RUNNER_TEMP/kit"
+          cd server
+          python ../tools/photo-test/upright_test.py --kit "$RUNNER_TEMP/kit" --vary "$PLAN"
 
       - name: 연결 설정·사진 지우기
         if: always()
