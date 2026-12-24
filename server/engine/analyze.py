@@ -10,7 +10,7 @@ from . import laser_height, marker as mk
 from . import bead_view, edges, measure, photo_check, rectify, review_image, roboflow_client, visualize
 from .config import Config
 
-ENGINE_VERSION = "0.8.3"
+ENGINE_VERSION = "0.8.4"
 
 
 _calls = threading.local()   # 이번 분석에서 비드 인식(Roboflow)을 부른 횟수 (분석은 한 스레드에서 돈다)
@@ -224,7 +224,8 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
     crop_retry = None  # None: 안 함, found / not_found / failed
     view_log, turn_retry = None, None  # 비드를 세워서 물은 기록 (평판)
     plate = cfg.upright and not pipe_od_mm and not tilted_ok
-    if predictions is None and plate and laser_height.has_laser(img):
+    has_laser = laser_height.has_laser(img) if predictions is None and plate else None   # 한 번 본 답은 높이 잴 때도 쓴다
+    if has_laser:
         laser_retry = None
         try:
             predictions, view_log = _find_laser_bead(img, corners, cfg)
@@ -237,7 +238,7 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
             predictions = _predict(img, cfg)
         except Exception as e:  # 네트워크·키 오류
             return _error("roboflow_failed", str(e)), None, None
-        lasered = None if _has_bead(predictions, cfg) else laser_height.has_laser(img)
+        lasered = None if _has_bead(predictions, cfg) else laser_height.has_laser(img) if has_laser is None else has_laser
         if plate and not _has_bead(predictions, cfg):
             # 비드가 가로로 누우면 AI가 놓친다 → 90° 돌려 세워서 다시 (사진 전체라 비드가 잘리지 않는다)
             try:
@@ -324,7 +325,8 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
             res["status"] = str(e)
         if laser is not None and geom is not None and not pipe_od_mm:
             try:
-                res["height"] = laser_height.measure(img, H, k, geom, bead_mm, marker_mm, float(laser["block_mm"]))
+                res["height"] = laser_height.measure(img, H, k, geom, bead_mm, marker_mm, float(laser["block_mm"]),
+                                                     laser=has_laser)
             except Exception as e:  # noqa: BLE001 (높이를 못 재도 폭·직진도·결함 결과는 그대로)
                 print("[laser_height] 실패", type(e).__name__, str(e)[:200], flush=True)
                 res["height"] = {"status": "unclear", "block_mm": laser.get("block_mm")}

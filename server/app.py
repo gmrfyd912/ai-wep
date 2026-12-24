@@ -23,6 +23,7 @@ import re
 import threading
 import time
 import uuid
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
 import cv2
@@ -112,6 +113,8 @@ try:
     _LIBC.mallopt(-8, 2)  # M_ARENA_MAX
 except OSError:  # 리눅스가 아니면 (시험 컴퓨터) 건너뜀
     _LIBC = None
+# 그림 계산은 한 갈래로 (2026-12-24): 무료 서버는 CPU 가 1개도 안 돼서 여러 갈래로 나누면 더 느리고 메모리도 더 쓴다. 결과는 같다
+cv2.setNumThreads(1)
 MAIN_SIDE = 3000  # 평판 필렛: 폭·결함 분석은 이 크기로 (레이저 단면만 원본 4000px)
 MAX_SIDE = 4000  # 이보다 큰 사진은 줄여서 분석 (앱은 약 3000px, 평판 필렛은 4000px로 보낸다)
 DEVICE_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
@@ -120,7 +123,29 @@ CODE_RE = re.compile(r"^[A-Za-z0-9]{1,8}$")
 POSITIONS = {"plate": ("1G", "2G", "3G", "4G", "1F", "2F", "3F", "4F"),
              "pipe": ("1G", "2G", "5G", "6G", "6GR", "1F", "2F", "4F", "5F")}
 
-app = FastAPI(title="AI W.E.P analysis server")
+AI_LOAD_AFTER_S = 5
+
+
+def _load_ai():
+    """AI 부르는 프로그램(anthropic)을 서버가 켜진 뒤 뒤에서 미리 불러온다 (2026-12-24 분석 시간 줄이기).
+    무료 서버에서는 불러오는 데 20~30초가 걸려, 서버가 켜진 뒤 첫 사진(윤곽 검토)·첫 리포트가 그만큼 늦었다."""
+    try:
+        import anthropic  # noqa: F401
+        import anthropic.types  # noqa: F401
+    except Exception as e:  # noqa: BLE001 - 못 불러와도 쓸 때 다시 불러온다
+        print("[start] AI 미리 불러오기 실패", str(e)[:150], flush=True)
+
+
+@asynccontextmanager
+async def _lifespan(_app):
+    if outline_review.configured():
+        t = threading.Timer(AI_LOAD_AFTER_S, _load_ai)   # 서버가 먼저 뜨고 나서
+        t.daemon = True
+        t.start()
+    yield
+
+
+app = FastAPI(title="AI W.E.P analysis server", lifespan=_lifespan)
 # 웹 브라우저(npx expo start --web)에서도 서버를 부를 수 있게 허용.
 # 로그인은 쿠키가 아니라 Authorization 헤더(토큰)라서 어느 주소에서 열어도 토큰 없이는 아무것도 못 한다.
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"],
@@ -318,11 +343,18 @@ def _jpg(img, quality):
     return cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, quality])[1].tobytes()
 
 
+_frozen = False
+
+
 def _free_memory():
     """분석에 쓰고 놓은 메모리를 운영체제에 바로 돌려준다 (서버 512MB, 2026-12-17).
     안 하면 분석할 때마다 쓰고 남은 메모리가 쌓여 원본(4000px) 맞대기 사진에서 526MB까지 올라 서버가 다시 켜졌다."""
+    global _frozen
     try:
         gc.collect()
+        if not _frozen:   # 서버를 켤 때 만든 것(계속 쓰는 것)은 다음부터 다시 훑지 않는다 (한 번에 13만 개, 분석마다 5번)
+            gc.freeze()
+            _frozen = True
         _LIBC.malloc_trim(0)
     except Exception:  # noqa: BLE001
         pass
@@ -470,8 +502,13 @@ async def analyze(
     try:
         async with _ANALYZE_ONE:
             _WAITING.remove(key)
-            return await _analyze_run(photo, back_photo, device_id, process, position, material, job_id, work_type,
-                                      pipe_od_mm, eval_id, specimen_no, queued, taken_at, block_mm, focal35, user)
+            originals.hold()
+            try:
+                return await _analyze_run(photo, back_photo, device_id, process, position, material, job_id, work_type,
+                                          pipe_od_mm, eval_id, specimen_no, queued, taken_at, block_mm, focal35, user)
+            finally:
+                if not _WAITING:   # 줄 선 사진이 있으면 그 사진까지 끝난 뒤에
+                    originals.release()
     finally:
         if key in _WAITING:
             _WAITING.remove(key)

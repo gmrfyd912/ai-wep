@@ -45,6 +45,9 @@ _dir = os.path.join(tempfile.gettempdir(), "aiwep-rclone")
 _lock = threading.Lock()
 _jobs: "queue.Queue[tuple]" = queue.Queue()
 _worker = None
+_free = threading.Event()   # 사진 분석을 안 하는 동안만 켜짐: 드라이브로 옮기는 일이 분석과 CPU·메모리를 나눠 쓰지 않게
+_free.set()
+HOLD_MAX_S = 600            # 분석이 쉬지 않고 이어져도 이만큼 기다렸으면 옮긴다
 _pool = ThreadPoolExecutor(max_workers=6)
 
 
@@ -171,6 +174,15 @@ def queue_move(sid, photo_path, data, back=False, created_at=None):
     _start()
 
 
+def hold():
+    """사진 분석을 시작한다: 끝날 때까지 드라이브로 옮기는 일을 미룬다 (원본은 이미 대기 폴더에 있어 안전하다)."""
+    _free.clear()
+
+
+def release():
+    _free.set()
+
+
 def _start():
     global _worker
     with _lock:
@@ -182,6 +194,7 @@ def _start():
 def _work():
     while True:
         job = _jobs.get()
+        _free.wait(HOLD_MAX_S)
         try:
             move_one(*job)
         except Exception as e:  # noqa: BLE001 - 남은 원본은 03:00 백업이 옮긴다
