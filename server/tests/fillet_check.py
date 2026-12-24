@@ -61,6 +61,59 @@ def quality_checks():
     assert app.FILLET_MIN_SIDE == 3500 and app.FILLET_MIN_QUALITY == 85
 
 
+def root_checks():
+    """마커가 판에 조금 떠서 기울어도, 레이저가 보여 주는 '두 판이 만나는 선'으로 판을 다시 맞추는지 (그린 값)."""
+    Km = np.array([[2658.0, 0, 2000], [0, 2658.0, 1500], [0, 0, 1]])
+    c, s = np.cos(np.radians(45)), np.sin(np.radians(45))
+    n1, n2 = np.array([0, -c, -s]), np.array([0, s, -c])       # 아래판·세운판 (서로 90°)
+    t1, t2 = np.array([-90.0, 30, 190]), np.array([90.0, -30, 185])
+    T = fillet.MARKER_T_MM
+
+    def line(a, ta, b, tb):   # 두 판이 만나는 선이 사진에 찍힌 자리 (기울기, 절편, 왼쪽, 오른쪽)
+        X0 = np.linalg.lstsq(np.array([a, b]), np.array([a @ ta - T, b @ tb - T]), rcond=None)[0]
+        D = np.cross(a, b)
+        P = [Km @ (X0 + k * D / np.linalg.norm(D)) for k in (-60, 60)]
+        P = sorted([p[:2] / p[2] for p in P], key=lambda p: p[0])
+        k = (P[1][1] - P[0][1]) / (P[1][0] - P[0][0])
+        return k, P[0][1] - k * P[0][0], P[0][0], P[1][0]
+
+    root = line(n1, t1, n2, t2)
+    same = fillet._refine_planes(n1, t1, n2, t2, Km, root)
+    assert np.abs(same[0] - n1).max() < 1e-4 and np.abs(same[2] - n2).max() < 1e-4   # 이미 맞으면 그대로
+    a = np.radians(2.0)
+    tilted = n1 + a * np.array([1.0, 0, 0])
+    tilted /= np.linalg.norm(tilted)
+    y = lambda r: np.array([r[0] * x + r[1] for x in (root[2], root[3])])
+    before = np.abs(y(line(tilted, t1, n2, t2)) - y(root)).max()
+    fix = fillet._refine_planes(tilted, t1, n2, t2, Km, root)
+    after = np.abs(y(line(*fix)) - y(root)).max()
+    assert before > 10 and after < 2, (before, after)
+    # 선이 모자라거나 터무니없이 어긋나면 고치지 않는다
+    assert fillet._root_line([((0.0, 100.0), (2.0, 0.0))] * 2) is None
+    far = (root[0] + 0.3, root[1] + 400, root[2], root[3])
+    assert fillet._refine_planes(n1, t1, n2, t2, Km, far) is None
+    # 옆 선과 잘못 이어진 점 하나는 무시한다
+    L = [((0.0, x), (2.0, x - 2 * (0.02 * x + 900))) for x in range(500, 1500, 150)] + [((0.0, 1600.0), (2.0, 1600.0 - 2 * 1100))]
+    k = fillet._root_line(L)
+    assert abs(k[0] - 0.02) < 1e-3 and abs(k[1] - 900) < 1, k
+
+
+def edge_checks():
+    """세운판 비드 끝: 뚜렷한 밝기 경계가 가까이 있을 때만 그 자리로 옮긴다."""
+    n = 600
+    h = np.linspace(0, 30, n)            # 0.05mm 마다 한 점, 1mm = 20px 위로
+    m = {"i0": 0, "F": h, "W": np.maximum(0, 5 - h * 0.5), "z1": 8.0, "z2": 9.5}
+    Q = np.c_[np.full(n, 300.0), 900 - h * 20]
+    red = np.full((1000, 600), 40, np.uint8)
+    red[900 - 11 * 20:] = 110            # 높이 11mm 아래가 밝은 비드
+    z = fillet._web_edge(red, Q, m, 0.0)
+    assert z is not None and abs(z - 11.0) < 0.15, z
+    assert fillet._web_edge(np.full((1000, 600), 90, np.uint8), Q, m, 0.0) is None   # 경계 없음 (갈아 낸 판)
+    red[:] = 40
+    red[900 - 15 * 20:] = 110
+    assert fillet._web_edge(red, Q, m, 0.0) is None                                  # 너무 먼 경계
+
+
 def main():
     blank = np.full((3000, 4000, 3), 120, np.uint8)
     r = fillet.analyze(blank, "26")
@@ -70,6 +123,8 @@ def main():
     r = fillet.analyze(blank, "")
     assert r["status"] == "retake", r
     assert fillet.UNEQUAL_MM == 2.0 and fillet.CONCAVE_MM == 1.5 and fillet.CONVEX_MAX_MM == 4.0
+    root_checks()
+    edge_checks()
     score_checks()
     quality_checks()
     print("평판 필렛 시험 통과")
