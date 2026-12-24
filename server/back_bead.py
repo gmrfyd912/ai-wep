@@ -25,7 +25,9 @@ def summarize(status, bres):
     prof = np.array([p for p in (width.get("profile") or []) if p and p[1] is not None], float).reshape(-1, 2)
     length = float(bead.get("length_mm") or (prof[:, 0].max() if len(prof) else 0))
     out = {"status": "ok", "width_mean_mm": width.get("mean_mm"), "width_min_mm": width.get("min_mm"), "narrow": []}
-    keep = prof[(prof[:, 0] >= END_TRIM_MM) & (prof[:, 0] <= length - END_TRIM_MM)] if len(prof) else prof
+    pe = width.get("plate_end_mm") if isinstance(width.get("plate_end_mm"), dict) else {}  # 보조판까지 이어진 비드는 판 끝에서
+    lo, hi = END_TRIM_MM + float(pe.get("start") or 0), length - END_TRIM_MM - float(pe.get("end") or 0)
+    keep = prof[(prof[:, 0] >= lo) & (prof[:, 0] <= hi)] if len(prof) else prof
     if len(keep) >= 5:
         med = float(np.median(keep[:, 1]))
         lim = max(NARROW_MIN_MM, NARROW_SHARE * med)

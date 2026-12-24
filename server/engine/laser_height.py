@@ -370,9 +370,11 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
     res_lines, warp_l, warp_r, wide_l, wide_r = [], [], [], [], []
     st = np.asarray(geom["stations"])
     x = np.arange(w) / S
+    za, zb = geom.get("zone") or (0.0, length)   # 판 끝에서 재는 사진은 보조판 위 줄도 뺀다
+    za, zb = max(p["trim_mm"], za), min(length - p["trim_mm"], zb)
     for L in lines:
         pos = L["y"] - PAD
-        if not (p["trim_mm"] <= pos <= length - p["trim_mm"]) or L["cover"] < p["min_cover"]:
+        if not (za <= pos <= zb) or L["cover"] < p["min_cover"]:
             continue
         ys, inb, base = L["ys"], L["inb"], L["base"]
         dev = np.where(inb, sign * (base - ys), np.nan)

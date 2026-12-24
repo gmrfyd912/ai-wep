@@ -40,8 +40,9 @@ def _arc(R, top, x):
     return R * np.arcsin(np.clip((x - top) / R, -1.0, 1.0))
 
 
-def measure_bead(poly_mm, marker_center_mm, cfg, pipe_od_mm=None, refine=None):
-    """pipe_od_mm 가 있으면 배관: 마커(배관 꼭대기) 위치에서 양쪽 45°까지만 검사하고,
+def measure_bead(poly_mm, marker_center_mm, cfg, pipe_od_mm=None, refine=None, plate_ends=None):
+    """plate_ends: 판 끝 찾기 함수 (평판 맞대기만, engine/plate_ends.py). 비드가 보조판까지 이어졌으면 비드 끝이 아니라 판 끝에서 재기 시작한다.
+    pipe_od_mm 가 있으면 배관: 마커(배관 꼭대기) 위치에서 양쪽 45°까지만 검사하고,
     직진도 기준선은 곡선(2차식)이다. 둥근 배관을 비스듬히 찍으면 원둘레 비드가 휘어 보이기 때문."""
     c, u, n = bead_axis(poly_mm)
     # 시작점 = 마커에 가까운 쪽 끝
@@ -70,6 +71,15 @@ def measure_bead(poly_mm, marker_center_mm, cfg, pipe_od_mm=None, refine=None):
     trim = cfg.end_trim_mm
     z0, z1 = trim, length - trim
     pipe = None
+    ends = (None, None)  # 비드 끝에서 판 끝까지 (mm, 비드가 판 밖까지 나간 길이). None = 비드 끝에서 재기
+    if plate_ends is not None and not pipe_od_mm:
+        found = plate_ends({"origin": c, "u": u, "n": n, "xmin": xmin, "stations": st, "length": length})
+        ends = tuple(e if e is not None and e >= cfg.plate_end_min_mm else None for e in found)
+        a, b = trim + (ends[0] or 0.0), length - trim - (ends[1] or 0.0)
+        if b - a >= max(cfg.plate_end_min_zone_mm, 0.4 * length):
+            z0, z1 = a, b  # 안쪽으로만 줄어든다: 비드 끝에서 10mm 안은 언제나 뺀다
+        else:
+            ends = (None, None)
     if pipe_od_mm:
         R = float(pipe_od_mm) / 2.0
         top = float(np.clip((marker_center_mm - c) @ u - xmin, 0.0, length))
@@ -128,9 +138,9 @@ def measure_bead(poly_mm, marker_center_mm, cfg, pipe_od_mm=None, refine=None):
             "max_mm": _r(w[i_max]), "max_pos_mm": _r(s[i_max, 0], 1),
             "std_mm": _r(w.std(ddof=1) if len(w) > 1 else 0.0, 3),
             "cv_percent": _r(100 * w.std(ddof=1) / w.mean() if len(w) > 1 else 0.0),
-            "at_start_10mm": width_at(10.0),
-            "at_middle": width_at(length / 2),
-            "at_end_10mm": width_at(length - 10.0),
+            "at_start_10mm": width_at(10.0 + (ends[0] or 0.0)),
+            "at_middle": width_at((length + (ends[0] or 0.0) - (ends[1] or 0.0)) / 2),
+            "at_end_10mm": width_at(length - 10.0 - (ends[1] or 0.0)),
             "profile": [[_r(p, 1), _r(wd)] for p, wd, _ in st],
         },
         "straightness": {
@@ -143,6 +153,9 @@ def measure_bead(poly_mm, marker_center_mm, cfg, pipe_od_mm=None, refine=None):
             "profile": [[_r(p, 1), _r(d)] for p, d in zip(st[:, 0], dev_all)],
         },
     }
+    if any(e is not None for e in ends):
+        # 비드가 보조판까지 이어져 판 끝에서 재었다: 시작·끝에서 판 끝까지 (없으면 null = 그쪽은 비드 끝에서 재었음)
+        result["width"]["plate_end_mm"] = {"start": _r(ends[0], 1), "end": _r(ends[1], 1)}
     if pipe:
         R, top = pipe["R"], pipe["top"]
 
