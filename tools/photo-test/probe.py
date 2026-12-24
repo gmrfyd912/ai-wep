@@ -82,6 +82,8 @@ def geom(img, how, corners, px, box):
         return img, lambda p: p
     if how == "r90":
         return cv2.rotate(img, cv2.ROTATE_90_CLOCKWISE), lambda p: np.stack([p[:, 1], h - p[:, 0]], 1)
+    if how == "r270":
+        return cv2.rotate(img, cv2.ROTATE_90_COUNTERCLOCKWISE), lambda p: np.stack([w - p[:, 1], p[:, 0]], 1)
     if how == "r180":
         return cv2.rotate(img, cv2.ROTATE_180), lambda p: np.stack([w - p[:, 0], h - p[:, 1]], 1)
     if how == "crop":
