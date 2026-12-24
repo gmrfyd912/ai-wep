@@ -72,7 +72,7 @@ def main():
     a = ap.parse_args()
     with open(os.path.join(a.kit, "truth.csv"), encoding="utf-8-sig") as f:
         rows = list(csv.DictReader(f))
-    jobs = [(r, u, how) for how in a.vary.split(",") for r in rows for u in (False, True)]
+    jobs = [(r, u, how) for how in ("" if a.vary == "a" else a.vary).split(",") for r in rows for u in (False, True)]
 
     def run(j):
         try:
