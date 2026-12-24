@@ -7,10 +7,10 @@ import cv2
 import numpy as np
 
 from . import laser_height, marker as mk
-from . import bead_view, edges, measure, photo_check, rectify, review_image, roboflow_client, visualize
+from . import bead_view, edges, measure, photo_check, plate_ends, rectify, review_image, roboflow_client, visualize
 from .config import Config
 
-ENGINE_VERSION = "0.8.4"
+ENGINE_VERSION = "0.8.6"
 
 
 _calls = threading.local()   # 이번 분석에서 비드 인식(Roboflow)을 부른 횟수 (분석은 한 스레드에서 돈다)
@@ -318,7 +318,17 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
                 # '있을 법한 자리' 가중은 맞대기만: 필렛은 AI 윤곽 치우침을 실측으로 확인한 적이 없어 예전 그대로
                 ecfg = replace(cfg, edge_expect_sigma_mm=0.0) if tilted_ok else cfg
                 refine = lambda st, to_plane: edges.refine_stations(gray, H, to_plane, st, ecfg)  # noqa: E731
-            res["bead"], geom = measure.measure_bead(bead_mm, marker_mm.mean(0), cfg, pipe_od_mm, refine)
+            ends = None
+            if cfg.plate_end and not pipe_od_mm and not tilted_ok:  # 평판 맞대기만
+                has_laser = laser_height.has_laser(img) if has_laser is None else has_laser
+
+                def ends(g):
+                    try:
+                        return plate_ends.find(img, H, k, g, marker_mm, has_laser, cfg.plate_end_min_score)
+                    except Exception as e:  # noqa: BLE001 (못 찾으면 지금까지처럼 비드 끝에서)
+                        print("[plate_ends] 실패", type(e).__name__, str(e)[:200], flush=True)
+                        return None, None
+            res["bead"], geom = measure.measure_bead(bead_mm, marker_mm.mean(0), cfg, pipe_od_mm, refine, ends)
             res["bead"]["edge_refined"] = refine is not None
             res["bead"]["confidence"] = round(best["confidence"], 3)
         except ValueError as e:

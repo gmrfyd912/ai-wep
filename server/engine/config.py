@@ -43,6 +43,12 @@ class Config:
     # ⚠ AI 모델을 새로 학습하면 '사진 분석 시험'의 AI 윤곽 치우침을 보고 edge_expect_in_mm 을 다시 정한다.
     edge_expect_in_mm: float = 0.7
     edge_expect_sigma_mm: float = 1.5
+    # 판 끝에서 재기 (engine/plate_ends.py, 2026-12-24): 비드가 보조판까지 이어지면 '양 끝 10mm'를 비드 끝이 아니라 판 끝에서 센다.
+    # 판 끝을 확실히 못 찾은 쪽은 지금까지처럼 비드 끝에서. 평판 맞대기만.
+    plate_end: bool = True
+    plate_end_min_score: float = 9.5      # 이 점수보다 흐린 선은 판 끝으로 받지 않는다 (판 안쪽 글씨·그림자·레이저의 가장 큰 점수 9.4)
+    plate_end_min_mm: float = 4.0         # 비드가 판 밖으로 이만큼 넘게 나갔을 때만 (찾기 오차보다 작으면 그대로)
+    plate_end_min_zone_mm: float = 50.0   # 남는 검사 구간이 이보다 짧아지면 쓰지 않는다
     # 비드를 못 찾으면 마커 주변을 잘라 다시 찾기 (멀리서 찍어 비드가 작게 나온 사진용)
     crop_retry: bool = True
     crop_half_markers: float = 4.0  # 자를 범위: 마커 중심에서 마커 한 변 × 이 값 (반폭)
