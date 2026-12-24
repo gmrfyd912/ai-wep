@@ -1,4 +1,5 @@
-"""같은 AI 윤곽으로 가장자리 찾기 전후 비교 + AI 윤곽을 그대로 저장해 두는 도구 (2026-12-24): 재는 단계만 고칠 때 AI를 다시 부르지 않고 같은 윤곽으로 전후를 비교하려고.
+"""같은 AI 결과로 재는 단계 전후 비교 + AI 윤곽을 그대로 저장해 두는 도구 (2026-12-24): 재는 단계만 고칠 때 AI를 다시 부르지 않고 같은 윤곽으로 전후를 비교하려고.
+지금 비교: 판 끝에서 재기(engine/plate_ends.py) 끔(old) · 켬(new). 가장자리 가중 비교는 0.8.3 때 끝났다.
 
 ⚠ 공개 저장소 실행 기록: 숫자만 찍는다 (JS 로 시작하는 줄이 결과). p = 앱이 고른 비드 윤곽(원본 px, 0.1px).
 """
@@ -44,8 +45,8 @@ def main():
         if b is not None:
             o["conf"] = round(float(b["confidence"]), 3)
             o["p"] = [round(float(v), 1) for v in np.asarray(an._pred_points(b), float).reshape(-1)]
-        if res.get("status") == "ok":  # 같은 AI 결과로 전(가중 끔)·후 (AI를 다시 부르지 않는다)
-            for tag, c in (("old", replace(cfg, edge_expect_sigma_mm=0.0)), ("new", cfg)):
+        if res.get("status") == "ok":  # 같은 AI 결과로 전(판 끝 끔)·후 (AI를 다시 부르지 않는다)
+            for tag, c in (("old", replace(cfg, plate_end=False)), ("new", cfg)):
                 for bl in blocks:
                     q, _, _ = an.analyze_image(img, c, ex["predictions"], None, None, None, False, {"block_mm": bl})
                     if (q.get("height") or {}).get("status") == "ok":
@@ -54,6 +55,10 @@ def main():
                 sc = scoring.score_of_row({"status": "ok", "result": q}, CRIT) or {}
                 o[tag] = {"w": w["mean_mm"], "min": w["min_mm"], "max": w["max_mm"], "str": q["bead"]["straightness"]["max_dev_mm"],
                           "h": h.get("mean_mm"), "hs": h.get("status"), "score": sc.get("score"), "verdict": sc.get("verdict"),
+                          "len": q["bead"]["length_mm"], "zone": [w["zone_start_mm"], w["zone_end_mm"]], "pe": w.get("plate_end_mm"),
+                          "at": [w["at_start_10mm"], w["at_middle"], w["at_end_10mm"]], "lines": len(h.get("lines") or []),
+                          "def": [[d["type"], d["pos_along_bead_mm"]] for d in q["defects"]],
+                          "def_end": [[d["type"], d["pos_along_bead_mm"]] for d in q["defects_end_zone"]],
                           "parts": {k: v.get("points") for k, v in (sc.get("parts") or {}).items()}}
                 if r.get("w_a10"):
                     ws = _bead_widths(img, ex["predictions"], c, r["a_end"], float(r["plate_len_mm"]), True)

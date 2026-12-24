@@ -248,8 +248,10 @@ def judge(result, rs, position=None, work_type=None, side=None):
     # 평판 검사 범위: 비드가 정한 길이보다 길면 가운데 그 길이만 본다
     zone = None
     length = bead.get("length_mm")
-    if not pipe and opts["plate_zone_mm"] and isinstance(length, (int, float)) and length > opts["plate_zone_mm"]:
-        lo = round((float(length) - opts["plate_zone_mm"]) / 2, 1)
+    pe = w.get("plate_end_mm") if isinstance(w.get("plate_end_mm"), dict) else {}  # 비드가 보조판까지 이어진 사진
+    a, b = float(pe.get("start") or 0), float(pe.get("end") or 0)
+    if not pipe and opts["plate_zone_mm"] and isinstance(length, (int, float)) and length - a - b > opts["plate_zone_mm"]:
+        lo = round(a + (float(length) - a - b - opts["plate_zone_mm"]) / 2, 1)  # 판 가운데 기준
         zone = {"start_mm": lo, "end_mm": round(lo + opts["plate_zone_mm"], 1), "length_mm": opts["plate_zone_mm"]}
 
     def in_zone(d):
