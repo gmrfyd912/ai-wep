@@ -22,6 +22,20 @@ from photo_test import _bead_widths  # noqa: E402
 from shape_test import like_app  # noqa: E402
 
 
+def no_bead(img, box):
+    """비드 자리를 바로 옆 판으로 덮은 사진 (비드가 없을 때 엉뚱한 것을 비드라고 하지 않는지)."""
+    out = img.copy()
+    if box[3] - box[1] < box[2] - box[0]:  # 가로 비드 → 세워서 계산하고 되돌림
+        return np.ascontiguousarray(np.swapaxes(no_bead(np.swapaxes(img, 0, 1), [box[1], box[0], box[3], box[2]]), 0, 1))
+    w = box[2] - box[0]
+    x0, x1 = max(0, box[0] - w // 3), min(img.shape[1], box[2] + w // 3)
+    mid = (x0 + x1) // 2
+    y0, y1 = max(0, box[1] - w), min(img.shape[0], box[3] + w)
+    out[y0:y1, x0:mid] = img[y0:y1, 2 * x0 - mid:x0][:, ::-1]
+    out[y0:y1, mid:x1] = img[y0:y1, x1:2 * x1 - mid][:, ::-1]
+    return out
+
+
 def vary(img, how):
     """같은 사진을 휴대폰 방향만 돌리거나(r1·r2·r3) 조금 더 줄여 저장한 것처럼(q)."""
     if how in ("r1", "r2", "r3"):
@@ -34,7 +48,11 @@ def vary(img, how):
 
 def one(kit, r, upright, how=""):
     name = r["photo"]
-    img = vary(like_app(open(os.path.join(kit, name), "rb").read()), how)
+    img = like_app(open(os.path.join(kit, name), "rb").read())
+    if how == "x":
+        here = os.path.dirname(os.path.abspath(__file__))
+        img = no_bead(img, json.load(open(os.path.join(here, "plans", "beads.json")))[name])
+    img = vary(img, how)
     cfg = Config()
     cfg.upright = upright
     ex, t = {}, time.time()
