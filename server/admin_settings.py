@@ -384,6 +384,34 @@ def distinct_labels(boxes):
     return [b for i, b in enumerate(boxes) if i in keep]
 
 
+def _photo_size(data):
+    """사진 파일의 실제 (너비, 높이). 머리 부분만 읽는다. 못 읽으면 None."""
+    from PIL import Image
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            return im.size
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def fit_labels(boxes, analyzed, actual):
+    """라벨 자리를 분석한 크기 → 넣는 사진 파일 크기로 옮긴다. 평판 필렛은 4000px로 받아 3000px로 줄여 분석하므로 둘이 다르다.
+    크기가 같으면 그대로. 가로세로 비율까지 다르면 (눕거나 잘린 사진) 자리를 알 수 없어 None = 라벨 없이 넣는다."""
+    if not actual or not all(analyzed) or tuple(analyzed) == tuple(actual):
+        return boxes
+    kx, ky = actual[0] / analyzed[0], actual[1] / analyzed[1]
+    if abs(kx / ky - 1) > 0.01:
+        return None
+    out = []
+    for b in boxes:
+        b = {**b, "x": round(b["x"] * kx, 1), "y": round(b["y"] * ky, 1), "w": round(b["w"] * kx, 1), "h": round(b["h"] * ky, 1)}
+        pts = _label_points(b)
+        if pts:
+            b["points"] = [round(v * (ky if i % 2 else kx), 1) for i, v in enumerate(pts)]
+        out.append(b)
+    return out
+
+
 def build_zip(ids, start, path):
     """사진(번호 파일명) + COCO 라벨 + 목록표를 path 에 ZIP 으로 쓴다. 넣은 행들을 돌려준다."""
     sel = ("id,user_id,created_at,work_type,pipe_od_mm,process,position,material,photo_path,original_path,"
@@ -402,7 +430,11 @@ def build_zip(ids, start, path):
             if data is None:   # 원본을 못 찾은 사진: 빼고 목록표에만 남긴다
                 w.writerow([n, "(no original)", "no", "", r.get("work_type") or "plate", "", "", "", "", ""])
                 continue
-            boxes = r.get("boxes")
+            boxes, size = r.get("boxes"), (r.get("img_w"), r.get("img_h"))
+            if isinstance(boxes, list):
+                actual = _photo_size(data)
+                boxes = fit_labels(distinct_labels(boxes), size, actual)
+                size = actual or size
             labeled = isinstance(boxes, list)
             name = f"{n:06d}.jpg"
             folder = "labeled" if labeled else "unlabeled"
@@ -414,8 +446,8 @@ def build_zip(ids, start, path):
             if not labeled:
                 continue
             img_id = len(images) + 1
-            images.append({"id": img_id, "file_name": name, "width": r.get("img_w"), "height": r.get("img_h")})
-            for b in distinct_labels(boxes):
+            images.append({"id": img_id, "file_name": name, "width": size[0], "height": size[1]})
+            for b in boxes:
                 cid = cats.setdefault(b["class"], len(cats) + 1)
                 pts = _label_points(b)
                 anns.append({"id": len(anns) + 1, "image_id": img_id, "category_id": cid,
@@ -436,7 +468,7 @@ labeled/   AI가 찾은 위치 라벨이 있는 사진 + _annotations.coco.json 
            2026-12-08 이후 분석한 사진은 AI 윤곽(비드·결함 테두리)도 들어 있어 고치기만 하면 됩니다.
            그 전 사진은 상자(네모)만 있습니다.
            -> Roboflow 프로젝트 Upload 에 labeled 폴더를 통째로 끌어다 놓으면 라벨과 함께 올라갑니다.
-           AI가 같은 것을 두 번 찾은 라벨은 하나만 넣었습니다.
+           AI가 같은 것을 두 번 찾은 라벨은 하나만 넣었고, 라벨 자리는 모두 들어 있는 사진 크기에 맞췄습니다.
            라벨은 AI가 찾은 결과라 틀린 곳이 있을 수 있으니 Roboflow 에서 확인·수정한 뒤 학습하세요.
 unlabeled/ 라벨 기록이 없는 예전 사진 (사진만)
 list.csv   번호별 날짜·용접법·자세·재질·반 (이름은 넣지 않음)
@@ -446,7 +478,7 @@ list.csv   번호별 날짜·용접법·자세·재질·반 (이름은 넣지 �
 
 @router.get("/admin/training-export/download")
 def export_download(t: str):
-    """브라우저에서 여는 다운로드 링크 (로그인 대신 1시간짜리 서명). 겹친 라벨은 하나만 넣는다."""
+    """브라우저에서 여는 다운로드 링크 (로그인 대신 1시간짜리 서명). 겹친 라벨은 하나만, 라벨 자리는 사진 크기에 맞춰 넣는다."""
     p = _unsign(t)
     ids = [i for i in p.get("ids") or [] if isinstance(i, str)]
     if not ids:
