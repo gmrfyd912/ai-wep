@@ -40,7 +40,11 @@ def main():
             print("JS", json.dumps({"n": r["photo"], "st": type(e).__name__}), flush=True)
             continue
         o = {"n": r["photo"], "sz": [img.shape[1], img.shape[0]], "st": res.get("status"),
-             "calls": (res.get("detections") or {}).get("vision_calls"), "beads": len(an._beads(ex.get("predictions") or [], cfg))}
+             "calls": (res.get("detections") or {}).get("vision_calls"), "beads": len(an._beads(ex.get("predictions") or [], cfg)),
+             "distinct": (res.get("detections") or {}).get("bead_count"), "warn": res.get("warnings")}
+        if o["beads"] > 1:  # 비드를 여러 개 답했으면 윤곽을 모두 (같은 비드를 두 번 답한 것인지 보려고)
+            o["all"] = [[round(float(b["confidence"]), 3), [round(float(v), 1) for v in np.asarray(an._pred_points(b), float).reshape(-1)]]
+                        for b in an._beads(ex["predictions"], cfg)]
         b = an._widest(ex.get("predictions") or [], cfg)
         if b is not None:
             o["conf"] = round(float(b["confidence"]), 3)
