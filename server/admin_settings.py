@@ -446,7 +446,7 @@ list.csv   번호별 날짜·용접법·자세·재질·반 (이름은 넣지 �
 
 @router.get("/admin/training-export/download")
 def export_download(t: str):
-    """브라우저에서 여는 다운로드 링크 (로그인 대신 1시간짜리 서명)."""
+    """브라우저에서 여는 다운로드 링크 (로그인 대신 1시간짜리 서명). 겹친 라벨은 하나만 넣는다."""
     p = _unsign(t)
     ids = [i for i in p.get("ids") or [] if isinstance(i, str)]
     if not ids:
