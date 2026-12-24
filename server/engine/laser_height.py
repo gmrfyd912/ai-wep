@@ -281,12 +281,13 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
             near = (xL - 100 < b < xL) or (xR < a < xR + 100)
             if not near:
                 continue
-            side_fit = pl if b < xL else pr
+            # 휜 판은 토우 옆 짧은 직선이 멀리서 어긋나므로 멀리까지 맞춘 직선으로도 본다
+            fits = [f for f in ((pl, line["plw"]) if b < xL else (pr, line["prw"])) if f is not None]
             ends = []
             for x0, x1 in ((a - 12, a - 1.5), (b + 1.5, b + 12)):
                 ends.append([(xx / S, q[0]) for xx in range(int(x0 * S), int(x1 * S), 3) if 0 <= xx < w
                              for q in _col_peaks(G, xx, 0, h)
-                             if q[1] >= 50 and abs(q[0] - (side_fit[0] * xx / S + side_fit[1])) < 2.0])
+                             if q[1] >= 50 and min(abs(q[0] - (f[0] * xx / S + f[1])) for f in fits) < 2.0])
             if min(len(e) for e in ends) < 5:
                 continue
             E = np.array(ends[0] + ends[1])
@@ -296,6 +297,12 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
             ref = pe[0] * (a + b) / 2 + pe[1]
             d = ref - yb
             if not 2.5 < abs(d) < 14:
+                continue
+            # 쇳조각 위로 올라간 줄은 그 자리의 판 위 선이 끊겨 있다. 판 위 선이 그대로 이어져 있으면 이 줄에 걸린
+            # 쇳조각이 아니라 옆줄의 끊긴 선이나 번진 빛이다 (2026-12-24: 이걸 쇳조각으로 착각해 k 가 두 배, 높이가 절반)
+            under = [any(q[1] >= 50 and abs(q[0] - (pe[0] * xx / S + pe[1])) < 1.0 for q in _col_peaks(G, xx, 0, h))
+                     for xx in range(int((a + 1) * S), int((b - 1) * S), 3)]
+            if np.mean(under) > 0.3:
                 continue
             line.setdefault("cand_segs", []).append((float(d), (a, b, yb)))
         lines.append(line)
@@ -312,13 +319,30 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
         else:
             uniq.append(L)
     lines = sorted(uniq, key=lambda L: L["y"])
-    # 어떤 줄의 판 높이와 같은 조각은 쇳조각이 아니라 끊긴 판 위 선
+    # 판 위 선과 같은 높이의 조각은 쇳조각이 아니라 끊긴 판 위 선이거나 선 옆에 번진 빛.
+    # 용접으로 휜 판은 토우 옆 짧은 직선(pl·pr)을 멀리 이으면 어긋난다 → 그 자리를 실제로 지나는 선,
+    # 멀리까지 맞춘 직선(plw·prw), 바로 위·아래 줄이 토우에서 그 자리까지 움직인 만큼(판이 휜 모양)으로도 본다
+    # (2026-12-24: 이런 조각을 쇳조각으로 착각해 k 가 두 배, 높이가 절반으로 나온 사진)
     def plate_piece(a, b, yb):
-        for L in lines:
-            f = L["pl"] if b < L["xL"] else L["pr"]
-            if abs(f[0] * (a + b) / 2 + f[1] - yb) < 1.5:
-                return True
-        return False
+        i0, i1, xc = int(a * S), int(b * S) + 1, (a + b) / 2
+        same = [y for y in (np.array([t[x] for x in range(i0, i1) if x in t]) for t in tracks) if len(y) >= 0.5 * (i1 - i0)]
+        levels = sorted(float(np.median(y)) for y in same)
+        # 줄 간격의 두 배쯤 빈 자리 한가운데 = 통째로 빠진 줄이 있어야 할 곳
+        gaps = np.diff(levels)
+        if len(gaps) >= 3:
+            levels += [levels[i] + g / 2 for i, g in enumerate(gaps) if 1.6 < g / np.median(gaps) < 2.5]
+        near, far, tx = ("pl", "plw", "xL") if b < lines[0]["xL"] else ("pr", "prw", "xR")
+        toe = [float(L[near][0] * L[tx] + L[near][1]) for L in lines]
+        moved = {}
+        for i, L in enumerate(lines):
+            v = L["ys"][i0:i1]
+            if np.isfinite(v).mean() >= 0.5:
+                moved[i] = float(np.nanmedian(v)) - toe[i]
+        for i, L in enumerate(lines):
+            levels += [float(f[0] * xc + f[1]) for f in (L[near], L[far]) if f is not None]
+            up, down = [j for j in moved if j < i], [j for j in moved if j > i]
+            levels += [toe[i] + moved[j] for j in up[-1:] + down[:1]]
+        return any(abs(y - yb) < 1.5 for y in levels)
     bad = {(a, b, yb) for a, b, yb in segs if plate_piece(a, b, yb)}
     for L in lines:
         L["cands"] = [d for d, sg in L.get("cand_segs", []) if sg not in bad]
@@ -338,9 +362,9 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
         good = [d for d in L.get("cands", []) if np.sign(d) == sign]
         if good:
             ks.append(max(abs(d) for d in good) / float(block_mm))
-    if not ks:
+    kk = _agree_k(ks)
+    if kk is None:
         return {**out, "status": "no_block"}
-    kk = float(np.median(ks))
     out["k"] = round(kk, 3)
 
     res_lines, warp_l, warp_r, wide_l, wide_r = [], [], [], [], []
@@ -394,6 +418,23 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
         "summary": {"hw": [[r["h_mm"], r["width_mm"]] for r in res_lines]},
     })
     return out
+
+
+K_AGREE = 1.25   # 쇳조각 후보끼리 k 가 이 비율 안이면 같은 쇳조각으로 본다 (예시)
+
+
+def _agree_k(ks):
+    """줄마다 구한 k 중 서로 맞는 것끼리 묶어 가장 많은 쪽의 가운데값. 한 사진의 k 는 하나뿐이라 크게 다르면
+    한쪽은 쇳조각이 아니다. 어느 쪽이 맞는지 가릴 수 없으면(같은 수) None → 틀린 높이 대신 다시 찍기 안내."""
+    ks = sorted(ks)
+    groups = [[k for k in ks if lo <= k <= lo * K_AGREE] for lo in ks]
+    if not groups:
+        return None
+    n = max(len(g) for g in groups)
+    best = [g for g in groups if len(g) == n]
+    if best[-1][0] > best[0][-1]:   # 같은 수의 서로 다른 묶음
+        return None
+    return float(np.median(best[0]))
 
 
 TOE_WIN = 1.5    # 토우 각도를 보는 범위: 토우에서 비드 안쪽으로 (mm)

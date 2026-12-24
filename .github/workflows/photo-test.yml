@@ -17,7 +17,7 @@ on:
       kit:
         description: "사진 묶음"
         type: choice
-        options: ["평판", "레이저맞대기"]
+        options: ["평판", "레이저맞대기", "맞대기게이지1224"]
         default: "평판"
       model:
         description: "AI 모델 (비우면 앱과 같은 모델. 새 모델 비교 예: ai_welding_inspection/5)"
@@ -69,7 +69,9 @@ jobs:
           RCLONE_CONFIG_PATH: ${{ runner.temp }}/rclone.conf
           KIT: ${{ steps.m.outputs.kit }}
         run: |
-          git fetch -q --depth 1 origin photo-kit-upload
+          # 잠긴 묶음은 돌린 가지에 있으면 그것을, 없으면 임시 가지 photo-kit-upload 에서
+          if [ -f kit.zip.enc ]; then git fetch -q --depth 1 origin "$GITHUB_REF_NAME"
+          else git fetch -q --depth 1 origin photo-kit-upload; fi
           mkdir -p "$RUNNER_TEMP/enc"
           git show FETCH_HEAD:kit.zip.enc > "$RUNNER_TEMP/enc/kit.zip.enc"
           git show FETCH_HEAD:kit.key.enc > "$RUNNER_TEMP/enc/kit.key.enc"
@@ -121,7 +123,11 @@ jobs:
           STAMP=$(TZ=Asia/Seoul date +%Y-%m-%d_%H%M)
           $RC copy "gdrive:AI-WEP-시험사진/$KIT" "$RUNNER_TEMP/kit"
           cd server
-          python ../tools/photo-test/shape_test.py --kit "$RUNNER_TEMP/kit" --kit-name "$KIT" --out "$RUNNER_TEMP/out" --model "$MODEL"
+          # 지금 앱(main)의 높이 계산과 이 가지의 계산을 같은 사진·같은 AI 윤곽으로 나란히 비교
+          git fetch -q --depth 1 origin main
+          git show FETCH_HEAD:server/engine/laser_height.py > "$RUNNER_TEMP/laser_height_before.py"
+          python ../tools/photo-test/shape_test.py --kit "$RUNNER_TEMP/kit" --kit-name "$KIT" --out "$RUNNER_TEMP/out" --model "$MODEL" \
+            --before "$RUNNER_TEMP/laser_height_before.py"
           $RC copy "$RUNNER_TEMP/out" "gdrive:AI-WEP-시험사진/결과/${STAMP}_형상_$KIT"
           echo "결과 폴더: 구글 드라이브 AI-WEP-시험사진/결과/${STAMP}_형상_$KIT"
 
