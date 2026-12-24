@@ -188,3 +188,28 @@ def jpeg_quality(data: bytes):
         return None
     except Exception:  # noqa: BLE001
         return None
+
+
+def jpeg_orientation(data: bytes):
+    """사진 정보(EXIF)의 방향 값 1~8. JPEG 가 아니거나 적혀 있지 않으면 None.
+    (그림은 decode 가 이미 바로 세워 준다. 이 값은 렌즈 한가운데가 어느 쪽인지 알 때만 쓴다: 평판 필렛 초광각)"""
+    try:
+        if data[:2] != b"\xff\xd8":
+            return None
+        i, n = 2, len(data)
+        while i + 4 <= n and data[i] == 0xFF and data[i + 1] not in (0xD9, 0xDA):
+            ln = int.from_bytes(data[i + 2:i + 4], "big")
+            if data[i + 1] == 0xE1 and data[i + 4:i + 10] == b"Exif\0\0":
+                t = data[i + 10:i + 2 + ln]
+                bo = {b"II": "little", b"MM": "big"}[bytes(t[:2])]
+                p = int.from_bytes(t[4:8], bo)
+                for k in range(int.from_bytes(t[p:p + 2], bo)):
+                    e = p + 2 + 12 * k
+                    if int.from_bytes(t[e:e + 2], bo) == 0x0112:
+                        v = int.from_bytes(t[e + 8:e + 10], bo)
+                        return v if 1 <= v <= 8 else None
+                return None
+            i += 2 + ln
+        return None
+    except Exception:  # noqa: BLE001
+        return None

@@ -10,7 +10,7 @@ from . import laser_height, marker as mk
 from . import bead_view, edges, measure, photo_check, plate_ends, rectify, review_image, roboflow_client, visualize
 from .config import Config
 
-ENGINE_VERSION = "0.8.9"
+ENGINE_VERSION = "0.8.10"
 
 
 _calls = threading.local()   # 이번 분석에서 비드 인식(Roboflow)을 부른 횟수 (분석은 한 스레드에서 돈다)

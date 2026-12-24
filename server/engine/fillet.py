@@ -6,8 +6,8 @@
 
 앱 밖 시험(작업용 컴퓨터, 시편 1~9번)에서 옮긴 계산이다.
 - 메모리: 사진 1장 약 160~200MB(파이썬 기본 약 40MB 포함), 2~7초
-- 각장 오차(게이지 대비 평균): 1배 카메라 아래판 0.4mm·세운판 0.2mm, 초광각 아래판 0.9mm·세운판 0.5mm (엔진 0.8.9, 2026-12-25)
-- 목두께는 게이지보다 고르게 0.6mm쯤 크게 나온다. 레이저 선·렌즈 값 탓이 아니어서 고치지 않았다 (게이지 영점 확인 뒤 정한다)
+- 각장 오차(게이지 대비 평균): 1배 카메라 아래판 0.4mm·세운판 0.2mm, 초광각(갤럭시 근접 촬영) 아래판 0.4mm·세운판 0.4mm (엔진 0.8.10, 2026-12-25)
+- 목두께는 게이지보다 크게 나온다. 게이지는 판이 오므라들거나 스패터에 뜨면 작게 읽히므로 맞추지 않는다 (박사 2026-12-25)
 판정 기준값은 모두 예시. 오목·볼록 과다 시편(1배 카메라 + 게이지 값)으로 다시 확정한다.
 """
 import gc
@@ -28,12 +28,17 @@ CONVEX_MAX_MM = 4.0
 MARKER_MM = 30.0          # 마커 한 변
 MARKER_T_MM = 2.0         # 마커 두께 (세운판 면 = 마커 면에서 이만큼 안쪽) 예시
 ULTRAWIDE_F35 = 18.0      # 35mm 환산 초점거리가 이보다 작으면 초광각
-ULTRAWIDE_F_PX = 2400.0   # 초광각일 때 카메라 값 (사진 대각선 5000px 기준). 사진 정보 값은 맞지 않았다 (시험 5~9번)
+# 초광각일 때 카메라 값 (사진 대각선 5000px 기준). 갤럭시는 가까이 찍으면(근접 촬영 초점 향상) 초광각 사진의 일부를 잘라
+# 1배처럼 보여 주는데, 사진 정보에는 13mm 로 남고 잘라 낸 자리는 렌즈 한가운데가 아니다.
+# 같은 시편(5·7·8·9번)을 두 렌즈로 찍은 사진 22장에서 같은 점들을 맞춰 구했다 (게이지 값은 쓰지 않음, 2026-12-25)
+ULTRAWIDE_F_PX = 2730.0
+ULTRAWIDE_CENTER = (-220.0, 60.0)   # 렌즈 한가운데가 사진 가운데에서 벗어난 양 (가로로 찍은 사진의 오른쪽·아래쪽이 +)
 DEFAULT_F35 = 23.0        # 렌즈 정보가 없으면 1배 카메라로 본다
 MIN_LINES = 2             # 서로 맞는 레이저 선이 이만큼은 있어야 값을 낸다 (1줄이면 틀린 값이 나왔다: 시범_45도·7-마커비뚤게)
 AGREE_MM = 2.0            # 각장이 무리 가운데값에서 이만큼 안이면 '서로 맞는 선' 예시
 SEED_DY = (0, -50, 50, -100)   # 레이저 선을 찾기 시작하는 줄 (마커 위 기준 px)
 PRE_SIG = 1.5   # 사진 잡티(JPEG 다시 저장 흔적)를 먼저 살짝 지우는 세기 (px). 화질 80~98 다시 저장 시험으로 고름
+MIN_LINES_UW = 3          # 초광각은 3줄. 2줄만 맞은 초광각 사진 3장은 모두 크게 틀렸다 (10번 2장, 7-마커비뚤게)
 OWN_MIN_PX = 100          # 따라간 선이 세운판을 이만큼(점 수)은 지나야 그 선 자체로 세운판 쪽 직선을 맞춘다
 OWN_NEAR_PX = 250         # 그 가운데 비드에 가까운 점 이만큼만 쓴다 (길게 쓰면 렌즈 휨이 섞인다)
 OWN_TILT = 5.0            # 다른 세운판 선들과 기울기가 이만큼(°) 안이어야 한다 (비드 면을 세운판으로 잘못 보지 않게)
@@ -418,15 +423,14 @@ def _refine_planes(n1, t1, n2, t2, Km, root):
     return planes(q)
 
 
-def _sections(img, Km, m1, m2, main=True):
-    """레이저 선마다 단면 (hF: 아래판 위 높이, hW: 세운판에서 거리, s: 비드 길이 방향 자리) 목록.
-    main: 1배 카메라. 초광각은 카메라 값이 아직 어림이라 판을 다시 맞추지 않고 (맞추면 목두께가 더 틀어졌다: 시험 5~9번),
-    레이저 선 짝짓기도 예전 방식을 쓴다 (선은 늘지만 판이 줄마다 어긋나 값이 안 나오는 사진이 생겼다: 시험 8-1)."""
+def _sections(img, Km, m1, m2, must_fit=False):
+    """레이저 선마다 단면 (hF: 아래판 위 높이, hW: 세운판에서 거리) 목록.
+    must_fit: 두 판을 레이저로 본 구석에 맞출 수 없으면 빈 목록 (초광각: 카메라 값이 그 사진에 맞지 않는다는 뜻)."""
     Ki = np.linalg.inv(Km)
     G = _greenness(img)
     ys = int(m1[:, 1].mean() - 130)
     x_lo = int(m1[:, 0].max() + 20)
-    x_hi = int(min(m2[:, 0].max(), G.shape[1] - 20)) if main else int(m2[:, 0].min() - 20)
+    x_hi = int(min(m2[:, 0].max(), G.shape[1] - 20))
     if not (0 < ys < G.shape[0]) or x_hi - x_lo < 50:
         return []
     prof = G[ys, x_lo:x_hi]
@@ -453,7 +457,7 @@ def _sections(img, Km, m1, m2, main=True):
         xr = float(np.polyval(kf, ys))
         if any(abs(b[0] - xr) < 20 for b in best):
             continue
-        k = next((i for i, b in enumerate(best) if _same_line(P, b[1])), None) if main else None
+        k = next((i for i, b in enumerate(best) if _same_line(P, b[1])), None)
         if k is None:
             best.append([xr, P, (kf, nf), x, yy])
         elif len(P) > len(best[k][1]):   # 같은 선이면 길게 따라간 쪽
@@ -461,7 +465,7 @@ def _sections(img, Km, m1, m2, main=True):
     lines = []
     tilt = float(np.median([kw[0] for kw in W])) if W else None
     for xr, P, (kf, nf), _x, _y in best:
-        kw = _own_web(P, nf, tilt) if main else None
+        kw = _own_web(P, nf, tilt)
         if kw is not None and abs(kw[0] - kf[0]) >= 0.3:   # 두 판의 선은 뚜렷이 꺾인다
             lines.append((xr, -1, P, kf, nf, kw))
             continue
@@ -478,8 +482,10 @@ def _sections(img, Km, m1, m2, main=True):
     root = _root_line([(ln[3], ln[5]) for ln in lines])
     n1, t1 = _pose(m1, Km)
     n2, t2 = _pose(m2, Km)
-    if main and root:
-        n1, t1, n2, t2 = _refine_planes(n1, t1, n2, t2, Km, root) or (n1, t1, n2, t2)
+    fit = _refine_planes(n1, t1, n2, t2, Km, root) if root else None
+    if fit is None and must_fit:
+        return []
+    n1, t1, n2, t2 = fit or (n1, t1, n2, t2)
     d1m = -n1 @ t1
     d2 = -n2 @ (t2 - MARKER_T_MM * n2)
     slope = root[0] if root else 0.0
@@ -642,8 +648,18 @@ def _r(v, d=1):
 
 
 # ---------- 사진 1장 ----------
-def analyze(img, focal35=None):
+def _uw_center(orient, w, h):
+    """초광각 렌즈 한가운데의 어긋남을 사진이 돌아간 방향에 맞춘다. orient: 사진 정보의 방향 값 (1·3 가로, 6·8 세로).
+    방향을 모르거나 사진 모양과 맞지 않으면 가로는 1, 세로는 6(보통 세로로 든 모양)으로 본다."""
+    x, y = ULTRAWIDE_CENTER
+    if w >= h:
+        return (-x, -y) if orient == 3 else (x, y)
+    return (y, -x) if orient == 8 else (-y, x)
+
+
+def analyze(img, focal35=None, orient=None):
     """필렛 사진 1장 분석. img 는 원본(BGR). focal35 는 휴대폰 사진 정보의 35mm 환산 초점거리(없으면 None).
+    orient 는 사진 정보의 방향 값(1·3·6·8, 모르면 None). 초광각에서만 쓴다.
 
     돌려주는 값 (기록의 result.fillet):
       status: ok | retake(마커·레이저 선을 못 찾음) | error
@@ -658,6 +674,7 @@ def analyze(img, focal35=None):
     h, w = img.shape[:2]
     diag = float(np.hypot(w, h))
     lens = "unknown"
+    cx = cy = 0.0   # 렌즈 한가운데가 사진 가운데에서 벗어난 양
     try:
         f35 = float(focal35) if focal35 not in (None, "") else None
     except (TypeError, ValueError):
@@ -669,6 +686,7 @@ def analyze(img, focal35=None):
     elif f35 < ULTRAWIDE_F35:
         lens = "ultrawide"
         f = ULTRAWIDE_F_PX * diag / 5000.0
+        cx, cy = (v * diag / 5000.0 for v in _uw_center(orient, w, h))
     else:
         lens = "main"
         f = f35 * diag / 43.27
@@ -689,8 +707,11 @@ def analyze(img, focal35=None):
         out["reason"] = "markers"
         return out
     roi = img[y0:y1, x0:x1].copy()
-    Km = np.array([[f, 0, w / 2 - x0], [0, f, h / 2 - y0], [0, 0, 1.0]])
-    secs = _sections(roi, Km, m1 - [x0, y0], m2 - [x0, y0], main=lens != "ultrawide")
+    Km = np.array([[f, 0, w / 2 + cx - x0], [0, f, h / 2 + cy - y0], [0, 0, 1.0]])
+    # 초광각은 휴대폰마다 잘라 내는 자리가 다를 수 있고, 진짜 0.6배로 찍어도 사진 정보가 같다.
+    # 카메라 값이 틀리면 판을 15° 넘게 기울여야 맞는다(맞는 사진은 4° 아래) → 그런 사진은 값을 내지 않는다
+    uw = lens == "ultrawide"
+    secs = _sections(roi, Km, m1 - [x0, y0], m2 - [x0, y0], must_fit=uw)
     red = cv2.GaussianBlur(roi[:, :, 2], (0, 0), 1.5)
     del roi
     gc.collect()
@@ -720,7 +741,7 @@ def analyze(img, focal35=None):
     if len(ls) >= 2:   # 각장도 서로 맞는 선만
         c1, c2 = _rob([m["z1"] for m in ls])[0], _rob([m["z2"] for m in ls])[0]
         ls = [m for m in ls if abs(m["z1"] - c1) <= AGREE_MM and abs(m["z2"] - c2) <= AGREE_MM]
-    if len(ls) < MIN_LINES:
+    if len(ls) < (MIN_LINES_UW if uw else MIN_LINES):
         out["reason"] = "lines"
         return out
     z1 = _rob([m["z1"] for m in ls])[0]
