@@ -114,6 +114,22 @@ def edge_checks():
     assert fillet._web_edge(red, Q, m, 0.0) is None                                  # 너무 먼 경계
 
 
+def line_checks():
+    """따라간 레이저 선 자체로 세운판 쪽 직선을 맞추는지 (아래판 → 비드 → 세운판으로 두 번 꺾인 선을 그려서)."""
+    def draw(top, x0=1000.0):   # 아래에서 위로 한 줄에 한 점: 아래판 100, 비드 150, 세운판 나머지
+        y = np.arange(1200.0, top, -1.0)
+        x = np.where(y > 1100, x0, np.where(y > 950, x0 + 0.7 * (y - 1100), x0 - 105 + 1.6 * (y - 950)))
+        return np.c_[x + 0.3 * np.sin(y), y]
+    P = draw(500)
+    k = fillet._own_web(P, 100, 1.55)
+    assert k is not None and abs(k[0] - 1.6) < 0.01 and abs(np.polyval(k, 950) - 895) < 1, k
+    assert fillet._own_web(P, 100, 0.7) is None or abs(fillet._own_web(P, 100, 0.7)[0] - 0.7) < 0.05
+    assert fillet._own_web(draw(900), 100, 1.6) is None      # 세운판을 조금만 지난 선은 예전 방식으로
+    bead = draw(960)                                          # 비드에서 끊긴 선: 비드 면을 세운판으로 보지 않는다
+    assert fillet._own_web(bead, 100, 1.6) is None
+    assert fillet._same_line(P, P[60:]) and not fillet._same_line(P, draw(500, 1030.0))
+
+
 def main():
     blank = np.full((3000, 4000, 3), 120, np.uint8)
     r = fillet.analyze(blank, "26")
@@ -124,6 +140,7 @@ def main():
     assert r["status"] == "retake", r
     assert fillet.UNEQUAL_MM == 2.0 and fillet.CONCAVE_MM == 1.5 and fillet.CONVEX_MAX_MM == 4.0
     root_checks()
+    line_checks()
     edge_checks()
     score_checks()
     quality_checks()
