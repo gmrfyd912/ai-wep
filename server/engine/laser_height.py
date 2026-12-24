@@ -281,12 +281,13 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None):
             near = (xL - 100 < b < xL) or (xR < a < xR + 100)
             if not near:
                 continue
-            side_fit = pl if b < xL else pr
+            # 휜 판은 토우 옆 짧은 직선이 멀리서 어긋나므로 멀리까지 맞춘 직선으로도 본다
+            fits = [f for f in ((pl, line["plw"]) if b < xL else (pr, line["prw"])) if f is not None]
             ends = []
             for x0, x1 in ((a - 12, a - 1.5), (b + 1.5, b + 12)):
                 ends.append([(xx / S, q[0]) for xx in range(int(x0 * S), int(x1 * S), 3) if 0 <= xx < w
                              for q in _col_peaks(G, xx, 0, h)
-                             if q[1] >= 50 and abs(q[0] - (side_fit[0] * xx / S + side_fit[1])) < 2.0])
+                             if q[1] >= 50 and min(abs(q[0] - (f[0] * xx / S + f[1])) for f in fits) < 2.0])
             if min(len(e) for e in ends) < 5:
                 continue
             E = np.array(ends[0] + ends[1])

@@ -159,13 +159,14 @@ def marker_laser_check():
     assert res["status"] == "marker_not_found" and res.get("hint") == "laser_on_marker"
 
 
-def _bent_photo(cuts=(), block=True, lines_y=tuple(60 + 13 * i for i in range(6)), k=0.75, px=10):
+def _bent_photo(cuts=(), block=True, lines_y=tuple(60 + 13 * i for i in range(6)), k=0.75, px=10, right=0.0):
     """정면에서 본 여러 줄 레이저 판 (10px/mm, 비드는 가운데 세로). 왼쪽 판은 토우에서 멀어지면 3° 휘고,
     4번째 줄은 토우 옆이 조금 눌려 있어 짧은 직선이 어긋난다 (2026-12-24 실제 사진과 같은 모양).
-    cuts: 4번째 줄이 끊긴 자리 [(o0, o1)] (비드 가운데에서 mm)."""
+    cuts: 4번째 줄이 끊긴 자리 [(o0, o1)] (비드 가운데에서 mm). right: 오른쪽 판도 휜 각도(°)."""
     img = np.full((1650, 2200, 3), (110, 115, 110), np.uint8)
     o = np.arange(-95.0, 95.0, 0.05)
     base = np.where(np.abs(o) < 8, 2.5 * (1 - (o / 8) ** 2), 0) + np.tan(np.radians(3)) * np.clip(-o - 24, 0, None)
+    base = base + np.tan(np.radians(right)) * np.clip(o - 24, 0, None)
     for i, y in enumerate(lines_y):
         z, on = base.copy(), np.ones(len(o), bool)
         if block and i == 2:
@@ -197,6 +198,9 @@ def broken_line_check():
     assert got["안 끊김"]["status"] == got["끊김"]["status"] == "ok"
     assert abs(got["끊김"]["k"] / 0.75 - 1) < 0.05 and abs(got["끊김"]["mean_mm"] - got["안 끊김"]["mean_mm"]) <= 0.05
     assert got["끊김·쇳조각 없음"]["status"] == "no_block"   # 조각을 쇳조각으로 착각하면 틀린 높이가 나온다
+    r = lh.measure(_bent_photo(right=6.0), np.eye(3), 10.0, geom, bead, marker, BLOCK)   # 쇳조각 쪽 판이 많이 휨
+    print("쇳조각 쪽 판 휨 6°", r["status"], "k", r.get("k"))
+    assert r["status"] == "ok" and abs(r["k"] / 0.75 - 1) < 0.05
     # 후보끼리 크게 다르면 많은 쪽, 가릴 수 없으면 값을 내지 않는다
     assert lh._agree_k([]) is None and lh._agree_k([0.8]) == 0.8
     assert abs(lh._agree_k([0.78, 0.8, 2.1]) - 0.79) < 1e-9 and lh._agree_k([0.72, 2.2]) is None
