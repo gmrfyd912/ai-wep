@@ -831,7 +831,7 @@ def _detail(row, user=None):
     res = row.get("result")
     if isinstance(res, dict) and "back" in res:
         res = {k: v for k, v in res.items() if k != "back"}
-    out["result"] = photo_reuse.for_viewer(_strip_outline(res, user), user)
+    out["result"] = scoring.fillet_view(photo_reuse.for_viewer(_strip_outline(res, user), user))
     out["photo_url"] = store.signed_url("photos", row.get("photo_path"))
     out["check_url"] = store.signed_url("results", row.get("check_path"))
     out["score"] = scoring.score_of_row(row)

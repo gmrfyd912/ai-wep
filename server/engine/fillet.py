@@ -1,7 +1,7 @@
 """평판 필렛 레이저 단면 분석 (박사 2026-12-16 "추천대로 진행해").
 
 사진 1장: 마커 2개(아래판·세운판, 30mm), 멀티라인 녹색 레이저를 비드 시작 쪽에서 45°로, 폰은 약 45°.
-레이저 선마다 비드 단면을 3D로 만들어 각장(아래판·세운판), 목두께(45° 선), 오목·볼록을 잰다.
+레이저 선마다 비드 단면을 3D로 만들어 각장(아래판·세운판), 목두께(볼록한 부분을 뺀 겉면까지 가장 짧은 거리), 오목·볼록을 잰다.
 사진 1장 값은 선들의 가운데값(벗어난 선은 뺀다).
 
 앱 밖 시험(작업용 컴퓨터, 시편 1~9번)에서 옮긴 계산이다.
@@ -530,6 +530,7 @@ TOE_T_MIN = 0.3
 TOE_K = 6
 TOE_SIG = 4.0
 RES_MAX = 1.5      # 아래판 평면에서 이만큼(mm) 넘게 벗어난 단면은 버림
+THROAT_WIN_MM = 1.0  # 목두께를 볼 때 비드 겉면을 고르는 길이 (예시: 0.5~2mm 로 바꿔도 결과 차이가 거의 없다)
 TN_WIN = 1.5       # 두 각장 삼각형 목두께가 잰 목두께와 이만큼 넘게 다르면 토우를 잘못 찾은 단면
 
 
@@ -601,6 +602,37 @@ def _convex(S, z1, z2):
     return float(((S - A) @ nrm).max())
 
 
+def _throats(S, z1, z2):
+    """단면 하나의 목두께: (실제, 유효, 유효 목두께를 잰 자리 [아래판 쪽, 세운판 쪽]) (mm).
+    실제 = 두 판이 만나는 구석에서 비드 겉면까지 가장 짧은 거리.
+    유효 = 볼록한 부분(두 비드 끝을 이은 선의 바깥)을 뺀 겉면까지 가장 짧은 거리 (AWS A3.0 의 유효 목두께 뜻, 박사 2026-12-25).
+      볼록한 부분을 빼면 그 자리의 겉면은 두 끝을 이은 선이므로, 실제 값과 '구석에서 그 선까지 거리' 가운데 작은 쪽과 같다.
+    45° 선 하나로 재면 부등각장 비드는 가장 얇은 곳을 비켜 가서 크게 나온다 (박사 시편 2·9·10번).
+    점 하나가 튄 자리에 끌려가지 않게, 비드 겉면을 따라 THROAT_WIN_MM 길이마다 가운데값으로 고른 뒤 가장 작은 곳을 본다."""
+    S = np.asarray(S, float)
+    r = np.hypot(S[:, 0], S[:, 1])
+    n2 = z1 * z1 + z2 * z2
+    chord = z1 * z2 / np.sqrt(n2)
+    foot = np.array([z1 * z2 * z2, z1 * z1 * z2]) / n2
+    if len(r) < 5:
+        q, sm = r, S
+    else:
+        k = np.ones(5) / 5
+        sm = np.c_[np.convolve(np.pad(S[:, 0], 2, mode="edge"), k, "valid"), np.convolve(np.pad(S[:, 1], 2, mode="edge"), k, "valid")]
+        d = np.r_[0.0, np.cumsum(np.hypot(*np.diff(sm, axis=0).T))]
+        h = THROAT_WIN_MM / 2
+        lo, hi = np.searchsorted(d, d - h), np.searchsorted(d, d + h, "right")
+        q = np.array([np.median(r[a:b]) for a, b in zip(lo, hi)])
+        ok = (d >= h) & (d <= d[-1] - h)
+        if ok.any():
+            q = np.where(ok, q, np.inf)
+    i = int(np.argmin(q))
+    act = float(q[i])
+    if act >= chord:
+        return act, float(chord), foot
+    return act, act, sm[i] * act / max(float(np.hypot(*sm[i])), 1e-6)
+
+
 def _web_edge(red, Q, m, slope):
     """세운판 쪽 비드 끝을 판(어두운 흑피)과 비드(밝은 금속)의 밝기 경계로 다시 찾는다.
     비드 끝은 아주 얇게 퍼지거나 살짝 파여서, 레이저 높이만 보면 끝보다 1~2mm 안쪽에서 멈춘다 (박사 시편 8·9·10번).
@@ -670,7 +702,9 @@ def analyze(img, focal35=None, orient=None):
       reason: markers | lines | error
       lens: main | ultrawide | unknown
       leg_flange, leg_web, leg_diff: 아래판·세운판 각장, 차이 (mm)
-      throat, throat_normal, throat_short: 실제 목두께(45° 선), 두 각장 삼각형 목두께, 모자란 양 (mm)
+      throat, throat_actual: 유효 목두께(볼록한 부분을 뺀 가장 짧은 거리), 실제 목두께(볼록한 부분까지) (mm)
+      throat_method: "effective" (이 칸이 없는 예전 기록의 throat 는 45° 선으로 잰 값)
+      throat_normal, throat_short: 두 각장 삼각형 목두께, 모자란 양 (mm)
       convex, convex_limit, width: 볼록 높이, 볼록 한도, 비드 폭(토우~토우) (mm)
       unequal, concave, convex_over: 판정
       lines: 쓴 레이저 선 수
@@ -751,9 +785,12 @@ def analyze(img, focal35=None, orient=None):
     if len(ls) < (MIN_LINES_UW if uw else MIN_LINES):
         out["reason"] = "lines"
         return out
+    for m in ls:   # 선 고르기는 45° 값으로 하고(무리와 견주는 용도), 내는 값은 유효 목두께
+        m["throat_act"], m["throat"], m["foot"] = _throats(m["pts"], m["z1"], m["z2"])
     z1 = _rob([m["z1"] for m in ls])[0]
     z2 = _rob([m["z2"] for m in ls])[0]
     throat = float(np.median([m["throat"] for m in ls]))
+    actual = float(np.median([m["throat_act"] for m in ls]))
     tn = z1 * z2 / np.hypot(z1, z2)
     width = float(np.hypot(z1, z2))
     conv = float(np.median([m["conv"] for m in ls]))
@@ -768,17 +805,19 @@ def analyze(img, focal35=None, orient=None):
     out.update({
         "status": "ok",
         "leg_flange": _r(z1), "leg_web": _r(z2), "leg_diff": _r(z1 - z2),
-        "throat": _r(throat), "throat_normal": _r(tn), "throat_short": _r(short),
+        "throat": _r(throat), "throat_actual": _r(actual), "throat_method": "effective",
+        "throat_normal": _r(tn), "throat_short": _r(short),
         "convex": _r(max(conv, 0.0)), "convex_limit": _r(climit), "width": _r(width),
         "unequal": abs(z1 - z2) >= UNEQUAL_MM,
         "concave": bool(short >= CONCAVE_MM),
         "convex_over": conv > climit,
         "lines": len(ls),
         # 점수(scoring.py)·결과 화면이 쓰는 값
-        "summary": {"leg_flange": _r(z1, 2), "leg_web": _r(z2, 2), "throat": _r(throat, 2),
+        "summary": {"leg_flange": _r(z1, 2), "leg_web": _r(z2, 2), "throat": _r(throat, 2), "throat_actual": _r(actual, 2),
                     "throats": [_r(m["throat"], 2) for m in ls], "convex": _r(max(conv, 0.0), 2), "width": _r(width, 2)},
         "per_line": [{"pos_mm": _r(m["pos"] - lines[0]["pos"]), "leg_flange": _r(m["z1"]), "leg_web": _r(m["z2"]), "throat": _r(m["throat"])}
                      for m in lines],
-        "section": {"pts": [[_r(a), _r(b)] for a, b in P], "toe_flange": _r(rep["z1"]), "toe_web": _r(rep["z2"])},
+        "section": {"pts": [[_r(a), _r(b)] for a, b in P], "toe_flange": _r(rep["z1"]), "toe_web": _r(rep["z2"]),
+                    "throat_pt": [_r(rep["foot"][0], 2), _r(rep["foot"][1], 2)]},
     })
     return out
