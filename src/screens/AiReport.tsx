@@ -167,7 +167,8 @@ function ScoreCard({ sc }: { sc: ScoreInfo }) {
       {sc.kind === "fillet" && sc.parts.size ? (
         <Part
           label={t("flt_tabSize")}
-          sub={t("flt_sizeSub", { th: sc.parts.size.throat_mm.toFixed(1), lo: sc.parts.size.short_mm, hi: sc.parts.size.over_mm })}
+          // 과다는 볼록한 부분까지 잰 실제 목두께로 판정하므로 그 값을 적는다 (예전 기록은 값이 하나)
+          sub={t("flt_sizeSub", { th: ((sc.parts.size.state === "over" ? sc.parts.size.throat_actual_mm : null) ?? sc.parts.size.throat_mm).toFixed(1), lo: sc.parts.size.short_mm, hi: sc.parts.size.over_mm })}
           points={sc.parts.size.points}
           max={sc.parts.size.max}
         />

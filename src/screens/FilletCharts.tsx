@@ -8,6 +8,7 @@ import { hasBulge, ThroatNote } from "@/components/FilletCard";
 import { LineChart, PLOT_BG } from "@/components/charts";
 import { Card, Chips } from "@/components/ui";
 import type { FilletResult, FilletShapePart, FilletSizePart } from "@/lib/api";
+import { keepWords } from "@/lib/words";
 import { colors, radius, space } from "@/theme";
 
 // 필렛 그래프 색
@@ -244,7 +245,7 @@ function Legend({ items }: { items: [string, string][] }) {
       {items.map(([c, label]) => (
         <View key={label} style={styles.legendItem}>
           <View style={[styles.swatch, { backgroundColor: c }]} />
-          <Text style={styles.legendText}>{label}</Text>
+          <Text style={styles.legendText}>{keepWords(label)}</Text>
         </View>
       ))}
     </View>
@@ -261,9 +262,9 @@ const styles = StyleSheet.create({
   warn: { color: colors.warning, fontSize: 13, lineHeight: 19 },
   how: { backgroundColor: colors.cardAlt, borderRadius: radius.md, padding: space.sm, gap: 6 },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 4 },
-  legendItem: { flexDirection: "row", alignItems: "center", gap: 4 },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0, maxWidth: "100%" },
   swatch: { width: 10, height: 10, borderRadius: 5, borderWidth: 1, borderColor: "#555" },
-  legendText: { color: colors.muted, fontSize: 13 },
+  legendText: { color: colors.muted, fontSize: 13, flexShrink: 1 },
   pts: { color: colors.muted, fontSize: 13, textAlign: "right" },
   ptsVal: { color: colors.text, fontSize: 17, fontWeight: "800" },
   ptsMax: { color: colors.muted, fontSize: 13 },

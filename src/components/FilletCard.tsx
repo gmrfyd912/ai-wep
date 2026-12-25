@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { Card } from "@/components/ui";
 import type { FilletResult } from "@/lib/api";
+import { keepWords } from "@/lib/words";
 import { colors, radius, space } from "@/theme";
 
 /** 결과 화면: 평판 필렛 레이저 단면 (박사 2026-12-16). 위에서부터 부등각장 → 오목 → 볼록 판정, 그다음 참고값.
@@ -88,8 +89,8 @@ export function ThroatNote({ f }: { f: FilletResult }) {
   if (f.throat_method !== "effective") return f.unequal ? <Text style={styles.note}>{t("fl_throatRef")}</Text> : null;
   return (
     <>
-      {f.unequal ? <Text style={styles.code}>{t("fl_throatCode")}</Text> : null}
-      {hasBulge(f) ? <Text style={styles.note}>{t("fl_throatActual", { v: f.throat_actual!.toFixed(1) })}</Text> : null}
+      {f.unequal ? <Text style={styles.code}>{keepWords(t("fl_throatCode"))}</Text> : null}
+      {hasBulge(f) ? <Text style={styles.note}>{keepWords(t("fl_throatActual", { v: f.throat_actual!.toFixed(1) }))}</Text> : null}
     </>
   );
 }
