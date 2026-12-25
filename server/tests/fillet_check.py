@@ -88,6 +88,10 @@ def root_checks():
     fix = fillet._refine_planes(tilted, t1, n2, t2, Km, root)
     after = np.abs(y(line(*fix)) - y(root)).max()
     assert before > 10 and after < 2, (before, after)
+    # 마커가 많이 비뚤어 붙은 사진(5° 넘게)은 억지로 맞추지 않는다 → 다시 찍기
+    b = np.radians(9.0)
+    crooked = n1 + b * np.array([1.0, 0, 0])
+    assert fillet._refine_planes(crooked / np.linalg.norm(crooked), t1, n2, t2, Km, root) is None
     # 선이 모자라거나 터무니없이 어긋나면 고치지 않는다
     assert fillet._root_line([((0.0, 100.0), (2.0, 0.0))] * 2) is None
     far = (root[0] + 0.3, root[1] + 400, root[2], root[3])
@@ -114,6 +118,47 @@ def edge_checks():
     assert fillet._web_edge(red, Q, m, 0.0) is None                                  # 너무 먼 경계
 
 
+def line_checks():
+    """따라간 레이저 선 자체로 세운판 쪽 직선을 맞추는지 (아래판 → 비드 → 세운판으로 두 번 꺾인 선을 그려서)."""
+    def draw(top, x0=1000.0):   # 아래에서 위로 한 줄에 한 점: 아래판 100, 비드 150, 세운판 나머지
+        y = np.arange(1200.0, top, -1.0)
+        x = np.where(y > 1100, x0, np.where(y > 950, x0 + 0.7 * (y - 1100), x0 - 105 + 1.6 * (y - 950)))
+        return np.c_[x + 0.3 * np.sin(y), y]
+    P = draw(500)
+    k = fillet._own_web(P, 100, 1.55)
+    assert k is not None and abs(k[0] - 1.6) < 0.01 and abs(np.polyval(k, 950) - 895) < 1, k
+    assert fillet._own_web(P, 100, 0.7) is None or abs(fillet._own_web(P, 100, 0.7)[0] - 0.7) < 0.05
+    assert fillet._own_web(draw(900), 100, 1.6) is None      # 세운판을 조금만 지난 선은 예전 방식으로
+    bead = draw(960)                                          # 비드에서 끊긴 선: 비드 면을 세운판으로 보지 않는다
+    assert fillet._own_web(bead, 100, 1.6) is None
+    assert fillet._same_line(P, P[60:]) and not fillet._same_line(P, draw(500, 1030.0))
+
+
+def ultrawide_checks():
+    """초광각: 렌즈 한가운데의 어긋남이 사진 방향을 따라 돌고, 카메라 값이 안 맞는 사진은 값을 내지 않는다."""
+    import cv2
+    import media
+    x, y = fillet.ULTRAWIDE_CENTER
+    w, h = 4000, 3000
+    # 센서에 찍힌 점 하나를 사진 정보대로 돌렸을 때의 자리와 같은지
+    px, py = w / 2 + x, h / 2 + y
+    for o, (a, b), (W, H) in ((1, (px, py), (w, h)), (3, (w - px, h - py), (w, h)), (6, (h - py, px), (h, w)), (8, (py, w - px), (h, w))):
+        cx, cy = fillet._uw_center(o, W, H)
+        assert abs(W / 2 + cx - a) < 1e-6 and abs(H / 2 + cy - b) < 1e-6, o
+    assert fillet._uw_center(None, w, h) == (x, y) and fillet._uw_center(6, w, h) == (x, y)   # 이미 돌려 저장한 사진
+    assert fillet._uw_center(None, h, w) == fillet._uw_center(6, h, w)
+    # 사진 방향 값 읽기
+    jpg = cv2.imencode(".jpg", np.zeros((8, 16, 3), np.uint8))[1].tobytes()
+    assert media.jpeg_orientation(jpg) is None and media.jpeg_orientation(b"") is None
+    for bo, tag in (("little", b"II*\0"), ("big", b"MM\0*")):
+        i = lambda v, k: v.to_bytes(k, bo)
+        t = tag + i(8, 4) + i(1, 2) + i(0x0112, 2) + i(3, 2) + i(1, 4) + i(6, 2) + b"\0\0" + i(0, 4)
+        ex = b"Exif\0\0" + t
+        d = jpg[:2] + b"\xff\xe1" + (len(ex) + 2).to_bytes(2, "big") + ex + jpg[2:]
+        assert media.jpeg_orientation(d) == 6 and media.decode(d).shape[:2] == (16, 8)
+    assert fillet.MIN_LINES_UW == 3
+
+
 def main():
     blank = np.full((3000, 4000, 3), 120, np.uint8)
     r = fillet.analyze(blank, "26")
@@ -124,7 +169,9 @@ def main():
     assert r["status"] == "retake", r
     assert fillet.UNEQUAL_MM == 2.0 and fillet.CONCAVE_MM == 1.5 and fillet.CONVEX_MAX_MM == 4.0
     root_checks()
+    line_checks()
     edge_checks()
+    ultrawide_checks()
     score_checks()
     quality_checks()
     print("평판 필렛 시험 통과")

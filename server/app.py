@@ -315,7 +315,7 @@ def _list_item(row, show_outline=False):
 
 
 async def _read_photo(photo, want_quality=False):
-    """올린 사진을 읽어 너무 크면 줄인다. want_quality 면 (사진, JPEG 저장 화질 추정) 을 돌려준다."""
+    """올린 사진을 읽어 너무 크면 줄인다. want_quality 면 (사진, JPEG 저장 화질 추정, 사진 방향 값) 을 돌려준다."""
     data = await photo.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise HTTPException(413, "photo_too_large")
@@ -327,7 +327,7 @@ async def _read_photo(photo, want_quality=False):
         s = MAX_SIDE / max(h, w)
         img = cv2.resize(img, (round(w * s), round(h * s)), interpolation=cv2.INTER_AREA)
     if want_quality:
-        return img, media.jpeg_quality(data)
+        return img, media.jpeg_quality(data), media.jpeg_orientation(data)
     return img
 
 
@@ -438,10 +438,10 @@ def _laser_opts(work_type, fillet, block_mm):
     return {"block_mm": round(b, 2)}
 
 
-def _fillet(img, focal35):
+def _fillet(img, focal35, orient=None):
     """필렛 분석 (사진 1장). 계산이 실패해도 분석 전체는 멈추지 않는다."""
     try:
-        return fillet_engine.analyze(img, focal35)
+        return fillet_engine.analyze(img, focal35, orient)
     except Exception as e:  # noqa: BLE001
         print("[fillet] 실패", type(e).__name__, str(e)[:200], flush=True)
         return {"status": "error", "reason": "error"}
@@ -560,7 +560,7 @@ async def _analyze_run(photo, back_photo, device_id, process, position, material
     if eval_id:  # 평가로 올리기: 기간·조건·횟수 확인 (평가 E1)
         ev = await run_in_threadpool(assessment.check_upload, user, eval_id, work_type, process, position, material,
                                      back_photo is not None, taken_at if from_box else "")
-    img, img_quality = await _read_photo(photo, want_quality=True)
+    img, img_quality, img_orient = await _read_photo(photo, want_quality=True)
     back_img = await _read_photo(back_photo) if back_photo is not None else None
 
     sid = str(uuid.uuid4())
@@ -634,7 +634,7 @@ async def _analyze_run(photo, back_photo, device_id, process, position, material
             res["fillet"] = {"status": "retake", "reason": "quality", "quality": img_quality}
         else:
             stage("fillet")
-            res["fillet"] = await run_in_threadpool(_fillet, img, focal35)
+            res["fillet"] = await run_in_threadpool(_fillet, img, focal35, img_orient)
     img = None   # 정면 사진은 여기까지만 쓴다 (작은 사진은 위에서 만들어 둠)
     _free_memory()
 

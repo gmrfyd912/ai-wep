@@ -6,7 +6,8 @@
 
 앱 밖 시험(작업용 컴퓨터, 시편 1~9번)에서 옮긴 계산이다.
 - 메모리: 사진 1장 약 160~200MB(파이썬 기본 약 40MB 포함), 2~7초
-- 각장 오차(게이지 대비 평균): 1배 카메라 아래판 0.6mm·세운판 0.3mm, 초광각 아래판 0.9mm·세운판 0.5mm (엔진 0.8.8, 2026-12-25)
+- 각장 오차(게이지 대비 평균): 1배 카메라 아래판 0.4mm·세운판 0.2mm, 초광각(갤럭시 근접 촬영) 아래판 0.4mm·세운판 0.4mm (엔진 0.8.10, 2026-12-25)
+- 목두께는 게이지보다 크게 나온다. 게이지는 판이 오므라들거나 스패터에 뜨면 작게 읽히므로 맞추지 않는다 (박사 2026-12-25)
 판정 기준값은 모두 예시. 오목·볼록 과다 시편(1배 카메라 + 게이지 값)으로 다시 확정한다.
 """
 import gc
@@ -27,15 +28,25 @@ CONVEX_MAX_MM = 4.0
 MARKER_MM = 30.0          # 마커 한 변
 MARKER_T_MM = 2.0         # 마커 두께 (세운판 면 = 마커 면에서 이만큼 안쪽) 예시
 ULTRAWIDE_F35 = 18.0      # 35mm 환산 초점거리가 이보다 작으면 초광각
-ULTRAWIDE_F_PX = 2400.0   # 초광각일 때 카메라 값 (사진 대각선 5000px 기준). 사진 정보 값은 맞지 않았다 (시험 5~9번)
+# 초광각일 때 카메라 값 (사진 대각선 5000px 기준). 갤럭시는 가까이 찍으면(근접 촬영 초점 향상) 초광각 사진의 일부를 잘라
+# 1배처럼 보여 주는데, 사진 정보에는 13mm 로 남고 잘라 낸 자리는 렌즈 한가운데가 아니다.
+# 같은 시편(5·7·8·9번)을 두 렌즈로 찍은 사진 22장에서 같은 점들을 맞춰 구했다 (게이지 값은 쓰지 않음, 2026-12-25)
+ULTRAWIDE_F_PX = 2730.0
+ULTRAWIDE_CENTER = (-220.0, 60.0)   # 렌즈 한가운데가 사진 가운데에서 벗어난 양 (가로로 찍은 사진의 오른쪽·아래쪽이 +)
 DEFAULT_F35 = 23.0        # 렌즈 정보가 없으면 1배 카메라로 본다
 MIN_LINES = 2             # 서로 맞는 레이저 선이 이만큼은 있어야 값을 낸다 (1줄이면 틀린 값이 나왔다: 시범_45도·7-마커비뚤게)
 AGREE_MM = 2.0            # 각장이 무리 가운데값에서 이만큼 안이면 '서로 맞는 선' 예시
 SEED_DY = (0, -50, 50, -100)   # 레이저 선을 찾기 시작하는 줄 (마커 위 기준 px)
 PRE_SIG = 1.5   # 사진 잡티(JPEG 다시 저장 흔적)를 먼저 살짝 지우는 세기 (px). 화질 80~98 다시 저장 시험으로 고름
+MIN_LINES_UW = 3          # 초광각은 3줄. 2줄만 맞은 초광각 사진 3장은 모두 크게 틀렸다 (10번 2장, 7-마커비뚤게)
+OWN_MIN_PX = 100          # 따라간 선이 세운판을 이만큼(점 수)은 지나야 그 선 자체로 세운판 쪽 직선을 맞춘다
+OWN_NEAR_PX = 250         # 그 가운데 비드에 가까운 점 이만큼만 쓴다 (길게 쓰면 렌즈 휨이 섞인다)
+OWN_TILT = 5.0            # 다른 세운판 선들과 기울기가 이만큼(°) 안이어야 한다 (비드 면을 세운판으로 잘못 보지 않게)
+SAME_PX = 6.0             # 따라간 두 선의 가로 차이가 이만큼 안이면 같은 레이저 선
 ROOT_MIN_LINES = 3        # 두 판이 만나는 선을 레이저로 다시 맞출 때 필요한 레이저 선 수
 ROOT_PX = 8.0             # 만나는 선에서 이만큼(px) 안에 드는 선만 쓴다
-ROOT_TILT_MAX = 7.0       # 판을 이보다 많이(°) 기울여야 맞으면 고치지 않는다 예시
+ROOT_TILT_MAX = 4.2       # 마커로 본 판을 이보다 많이(°) 기울여야 레이저와 맞으면 값을 내지 않는다 예시
+                          # (잘 맞은 사진은 4.0° 까지, 마커를 비뚤게 붙인 사진·실습장 사진·레이저를 정면에서 비춘 사진은 4.4° 부터)
 EDGE_IN_MM = 0.8          # 세운판 비드 끝을 밝기 경계로 다시 볼 때 레이저로 찾은 자리에서 안쪽으로 보는 거리
 EDGE_OUT_MM = 2.5         # 바깥쪽(판 쪽)으로 보는 거리
 EDGE_WIN_MM = 1.2         # 경계 양쪽에서 밝기를 평균 내는 길이
@@ -265,6 +276,49 @@ def _refine_web(G, kw, y_end, ytop, thr, Ptail, n=150):
     return k, P
 
 
+def _own_web(P, nf, tilt=None):
+    """따라간 선 P 의 비드 위쪽(세운판)에서 가장 길게 곧은 부분을 찾아 세운판 쪽 직선을 맞춘다. 못 믿을 선이면 None.
+    사진 전체에서 따로 찾은 직선(_web_lines)과 짝지으면 옆 선과 이어지는 일이 많다 (박사 2026-12-25 "추천대로").
+    tilt: 세운판 선들의 기울기 가운데값."""
+    Q = P[nf:]
+    n = len(Q)
+    best = None
+    for w in (60, 120, 240, 400):
+        for i in range(20, n - w, max(5, n // 60)):
+            a = (Q[i + w, 0] - Q[i, 0]) / (Q[i + w, 1] - Q[i, 1])
+            if tilt is not None and abs(np.arctan(a) - np.arctan(tilt)) > np.radians(OWN_TILT):
+                continue
+            r = np.abs(Q[:, 0] - Q[i, 0] - a * (Q[:, 1] - Q[i, 1])) / np.hypot(1, a)
+            sc = float(np.maximum(0, 1 - r / 2.0).sum())
+            if best is None or sc > best[0]:
+                best = (sc, r < 2.0)
+    if best is None or best[1].sum() < 60:
+        return None
+    # 비드에서 드문드문 스친 점은 빼고, 빽빽한 부분만
+    g = np.where(best[1] & (np.convolve(best[1].astype(float), np.ones(21) / 21, "same") > 0.8))[0]
+    if len(g) < OWN_MIN_PX:
+        return None
+    N = Q[g[:OWN_NEAR_PX]]
+    k = _linefit(N)
+    for _ in range(2):
+        r = np.abs(_dist(k, N))
+        keep = r < max(0.8, 2.5 * np.median(r))
+        if keep.sum() < 30:
+            return None
+        k = _linefit(N[keep])
+    return k if np.median(np.abs(_dist(k, N))) < 1.0 else None
+
+
+def _same_line(P, R):
+    """따라간 두 선이 같은 레이저 선인지 (같은 높이에서 가로 자리를 견준다)."""
+    lo, hi = max(P[-1, 1], R[-1, 1]), min(P[0, 1], R[0, 1])
+    if hi - lo <= 40:
+        return False
+    y = np.linspace(lo, hi, 9)
+    x = [np.interp(y, q[::-1, 1], q[::-1, 0]) for q in (P, R)]
+    return bool(np.median(np.abs(x[0] - x[1])) < SAME_PX)
+
+
 def _plane_res(xs, offs):
     """아래판 선들은 한 평면 위: 마커 면에서 떨어진 값이 x 에 따라 곧게 변하는 가장 큰 무리를 찾고, 그 직선에서 벗어난 값."""
     xs = np.asarray(xs, float)
@@ -370,13 +424,15 @@ def _refine_planes(n1, t1, n2, t2, Km, root):
     return planes(q)
 
 
-def _sections(img, Km, m1, m2, refine=True):
-    """레이저 선마다 단면 (hF: 아래판 위 높이, hW: 세운판에서 거리) 목록."""
+def _sections(img, Km, m1, m2, must_fit=False):
+    """레이저 선마다 단면 (hF: 아래판 위 높이, hW: 세운판에서 거리) 목록.
+    must_fit: 두 판을 레이저로 본 구석에 맞출 수 없으면 빈 목록 (초광각: 카메라 값이 그 사진에 맞지 않는다는 뜻).
+    판을 ROOT_TILT_MAX 보다 많이 기울여야 맞으면 None."""
     Ki = np.linalg.inv(Km)
     G = _greenness(img)
     ys = int(m1[:, 1].mean() - 130)
     x_lo = int(m1[:, 0].max() + 20)
-    x_hi = int(m2[:, 0].min() - 20)
+    x_hi = int(min(m2[:, 0].max(), G.shape[1] - 20))
     if not (0 < ys < G.shape[0]) or x_hi - x_lo < 50:
         return []
     prof = G[ys, x_lo:x_hi]
@@ -401,12 +457,21 @@ def _sections(img, Km, m1, m2, refine=True):
             continue
         kf, nf = _flange_line(P)
         xr = float(np.polyval(kf, ys))
-        k = next((i for i, b in enumerate(best) if abs(b[0] - xr) < 20), None)
+        if any(abs(b[0] - xr) < 20 for b in best):
+            continue
+        k = next((i for i, b in enumerate(best) if _same_line(P, b[1])), None)
         if k is None:
             best.append([xr, P, (kf, nf), x, yy])
+        elif len(P) > len(best[k][1]):   # 같은 선이면 길게 따라간 쪽
+            best[k] = [xr, P, (kf, nf), x, yy]
     lines = []
+    tilt = float(np.median([kw[0] for kw in W])) if W else None
     for xr, P, (kf, nf), _x, _y in best:
-        if not W:
+        kw = _own_web(P, nf, tilt)
+        if kw is not None and abs(kw[0] - kf[0]) >= 0.3:   # 두 판의 선은 뚜렷이 꺾인다
+            lines.append((xr, -1, P, kf, nf, kw))
+            continue
+        if not W:   # 세운판 선이 점점이 끊긴 사진은 따로 찾은 직선과 짝짓는다
             continue
         de = [abs(_dist(kw, P[-1:])[0]) for kw in W]
         j = int(np.argmin(de))
@@ -419,11 +484,17 @@ def _sections(img, Km, m1, m2, refine=True):
     root = _root_line([(ln[3], ln[5]) for ln in lines])
     n1, t1 = _pose(m1, Km)
     n2, t2 = _pose(m2, Km)
-    if refine and root:
-        n1, t1, n2, t2 = _refine_planes(n1, t1, n2, t2, Km, root) or (n1, t1, n2, t2)
+    fit = _refine_planes(n1, t1, n2, t2, Km, root) if root else None
+    if fit is None and root:   # 마커가 판에서 떠 있거나 비뚤게 붙었거나, 카메라 값이 사진과 맞지 않는다
+        return None
+    if fit is None and must_fit:
+        return []
+    n1, t1, n2, t2 = fit or (n1, t1, n2, t2)
     d1m = -n1 @ t1
     d2 = -n2 @ (t2 - MARKER_T_MM * n2)
     slope = root[0] if root else 0.0
+    along = np.cross(n1, n2)   # 비드 길이 방향 (사진 왼쪽 → 오른쪽)
+    along /= np.linalg.norm(along) * (1 if along[0] >= 0 else -1)
     cands = []
     for xr, j, Q, kf, nf, kw in lines:
         nPf = _bp_plane(Km, _hline(kf))
@@ -438,9 +509,7 @@ def _sections(img, Km, m1, m2, refine=True):
         Rr /= np.linalg.norm(Rr, axis=1, keepdims=True)
         X = (-dL / (Rr @ nL))[:, None] * Rr
         dF0 = -np.median(X[5:nf] @ n1)
-        dc = np.cross(n1, n2)
-        dc /= np.linalg.norm(dc)
-        cands.append(dict(x=xr, j=j, X=X, dF0=dF0, pos=float(abs((p0 - t1) @ dc)), Q=Q))
+        cands.append(dict(x=xr, j=j, X=X, dF0=dF0, Q=Q))
     del G
     if len(cands) < 2:
         return []
@@ -449,7 +518,7 @@ def _sections(img, Km, m1, m2, refine=True):
     res = _plane_res(xs, offs)
     out = []
     for c, o, r in zip(cands, offs, res):
-        out.append(dict(x=c["x"], j=c["j"], off=float(o), res=float(r), pos=c["pos"],
+        out.append(dict(x=c["x"], j=c["j"], off=float(o), res=float(r), s=c["X"] @ along,
                         hF=c["X"] @ n1 + c["dF0"], hW=c["X"] @ n2 + d2, Q=c["Q"], slope=slope))
     return sorted(out, key=lambda c: c["x"])
 
@@ -583,8 +652,18 @@ def _r(v, d=1):
 
 
 # ---------- 사진 1장 ----------
-def analyze(img, focal35=None):
+def _uw_center(orient, w, h):
+    """초광각 렌즈 한가운데의 어긋남을 사진이 돌아간 방향에 맞춘다. orient: 사진 정보의 방향 값 (1·3 가로, 6·8 세로).
+    방향을 모르거나 사진 모양과 맞지 않으면 가로는 1, 세로는 6(보통 세로로 든 모양)으로 본다."""
+    x, y = ULTRAWIDE_CENTER
+    if w >= h:
+        return (-x, -y) if orient == 3 else (x, y)
+    return (y, -x) if orient == 8 else (-y, x)
+
+
+def analyze(img, focal35=None, orient=None):
     """필렛 사진 1장 분석. img 는 원본(BGR). focal35 는 휴대폰 사진 정보의 35mm 환산 초점거리(없으면 None).
+    orient 는 사진 정보의 방향 값(1·3·6·8, 모르면 None). 초광각에서만 쓴다.
 
     돌려주는 값 (기록의 result.fillet):
       status: ok | retake(마커·레이저 선을 못 찾음) | error
@@ -599,6 +678,7 @@ def analyze(img, focal35=None):
     h, w = img.shape[:2]
     diag = float(np.hypot(w, h))
     lens = "unknown"
+    cx = cy = 0.0   # 렌즈 한가운데가 사진 가운데에서 벗어난 양
     try:
         f35 = float(focal35) if focal35 not in (None, "") else None
     except (TypeError, ValueError):
@@ -610,6 +690,7 @@ def analyze(img, focal35=None):
     elif f35 < ULTRAWIDE_F35:
         lens = "ultrawide"
         f = ULTRAWIDE_F_PX * diag / 5000.0
+        cx, cy = (v * diag / 5000.0 for v in _uw_center(orient, w, h))
     else:
         lens = "main"
         f = f35 * diag / 43.27
@@ -630,9 +711,14 @@ def analyze(img, focal35=None):
         out["reason"] = "markers"
         return out
     roi = img[y0:y1, x0:x1].copy()
-    Km = np.array([[f, 0, w / 2 - x0], [0, f, h / 2 - y0], [0, 0, 1.0]])
-    # 초광각은 카메라 값이 아직 어림이라 판을 다시 맞추지 않는다 (맞추면 목두께가 더 틀어졌다: 시험 5~9번)
-    secs = _sections(roi, Km, m1 - [x0, y0], m2 - [x0, y0], refine=lens != "ultrawide")
+    Km = np.array([[f, 0, w / 2 + cx - x0], [0, f, h / 2 + cy - y0], [0, 0, 1.0]])
+    # 초광각은 휴대폰마다 잘라 내는 자리가 다를 수 있고, 진짜 0.6배로 찍어도 사진 정보가 같다.
+    # 카메라 값이 틀리면 판을 15° 넘게 기울여야 맞는다(맞는 사진은 4° 아래) → 그런 사진은 값을 내지 않는다
+    uw = lens == "ultrawide"
+    secs = _sections(roi, Km, m1 - [x0, y0], m2 - [x0, y0], must_fit=uw)
+    if secs is None:
+        out.update(reason="lines", detail="tilt")   # 앱에는 '레이저 선' 안내가 나온다 (마커 안내 글은 앱 업데이트 때)
+        return out
     red = cv2.GaussianBlur(roi[:, :, 2], (0, 0), 1.5)
     del roi
     gc.collect()
@@ -641,7 +727,7 @@ def analyze(img, focal35=None):
         m = measure_section(s["hF"], s["hW"])
         if m:
             m["res"] = s["res"]
-            m["pos"] = s.get("pos")
+            m["pos"] = float(s["s"][m["i0"]])   # 아래판 쪽 비드 끝이 비드 길이 방향으로 어디인지
             m["x"], m["off"] = s["x"], s["off"]
             m["Q"], m["slope"] = s["Q"], s["slope"]
             ms.append(m)
@@ -662,7 +748,7 @@ def analyze(img, focal35=None):
     if len(ls) >= 2:   # 각장도 서로 맞는 선만
         c1, c2 = _rob([m["z1"] for m in ls])[0], _rob([m["z2"] for m in ls])[0]
         ls = [m for m in ls if abs(m["z1"] - c1) <= AGREE_MM and abs(m["z2"] - c2) <= AGREE_MM]
-    if len(ls) < MIN_LINES:
+    if len(ls) < (MIN_LINES_UW if uw else MIN_LINES):
         out["reason"] = "lines"
         return out
     z1 = _rob([m["z1"] for m in ls])[0]
@@ -677,7 +763,8 @@ def analyze(img, focal35=None):
     rep = min(ls, key=lambda m: abs(m["throat"] - throat))
     P = rep["pts"]
     P = P[np.linspace(0, len(P) - 1, min(len(P), 60)).astype(int)]
-    lines = sorted([m for m in ls if m.get("pos") is not None], key=lambda m: m["pos"])
+    # 레이저 선 자리: 가장 왼쪽 선을 0 으로 본 거리 (예전에는 마커에서의 거리만 적어 왼쪽·오른쪽 선이 섞였다)
+    lines = sorted(ls, key=lambda m: m["pos"])
     out.update({
         "status": "ok",
         "leg_flange": _r(z1), "leg_web": _r(z2), "leg_diff": _r(z1 - z2),
@@ -690,7 +777,7 @@ def analyze(img, focal35=None):
         # 점수(scoring.py)·결과 화면이 쓰는 값
         "summary": {"leg_flange": _r(z1, 2), "leg_web": _r(z2, 2), "throat": _r(throat, 2),
                     "throats": [_r(m["throat"], 2) for m in ls], "convex": _r(max(conv, 0.0), 2), "width": _r(width, 2)},
-        "per_line": [{"pos_mm": _r(m["pos"]), "leg_flange": _r(m["z1"]), "leg_web": _r(m["z2"]), "throat": _r(m["throat"])}
+        "per_line": [{"pos_mm": _r(m["pos"] - lines[0]["pos"]), "leg_flange": _r(m["z1"]), "leg_web": _r(m["z2"]), "throat": _r(m["throat"])}
                      for m in lines],
         "section": {"pts": [[_r(a), _r(b)] for a, b in P], "toe_flange": _r(rep["z1"]), "toe_web": _r(rep["z2"])},
     })
