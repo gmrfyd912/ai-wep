@@ -18,6 +18,7 @@ DEFAULT = {
     "target_throat_mm": 5.0,     # 목표 목두께 (각장 약 7mm)
     "short_mm": 4.5,             # 이보다 작으면 목두께 부족
     "over_mm": 7.0,              # 이보다 크면 목두께 과다 (선급규정 세트에 식이 있으면 목표 + 그 식)
+    "over_by": "actual",         # 과다는 볼록한 부분까지 잰 실제 목두께로 본다 ("effective" 면 유효 목두께로) 예시
     "unequal_mm": 2.0,           # 두 각장 차이 한도 (선급규정 세트에 식이 있으면 그 식)
     "concave_mm": 1.5,           # 정상 목두께보다 이만큼 이상 작으면 오목
     "convex_base_mm": 1.0,       # 볼록 한도 = base + k × 비드 폭, 최대 max (선급규정 세트에 식이 있으면 그 식)
@@ -85,7 +86,8 @@ def _lin(base, k, cap, x):
 
 
 def limits(fc, rl, throat, width):
-    """이 비드에 쓰는 한도 (mm)."""
+    """이 비드에 쓰는 한도 (mm). throat = 실제 목두께(볼록한 부분까지): 두 각장 차이 한도 식의 목두께.
+    ISO 5817 의 같은 항목이 완성된 용접의 실제 목두께를 쓴다 (웹에 공개된 발췌로 확인, 2026-12-25)."""
     a = float(fc["target_throat_mm"])
     over = a + _lin(*rl["over"], a) if "over" in rl else float(fc["over_mm"])
     unequal = _lin(*rl["unequal"], throat) if "unequal" in rl else float(fc["unequal_mm"])
@@ -112,21 +114,25 @@ def size_shape(summary, fc, rl):
     th = float(summary["throat"])
     z1, z2 = float(summary["leg_flange"]), float(summary["leg_web"])
     width = float(summary.get("width") or (z1 * z1 + z2 * z2) ** 0.5)
-    lim = limits(fc, rl, th, width)
+    act = summary.get("throat_actual")     # 예전 기록에는 없다 (값 하나를 부족·과다에 같이 쓴다)
+    act = float(act) if isinstance(act, (int, float)) else None
+    lim = limits(fc, rl, th if act is None else act, width)
     pts = fc["points"]
 
     # 치수
-    out_by = max(lim["short"] - th, th - lim["over"], 0.0)
+    # 부족은 유효 목두께(볼록한 부분을 뺀 값), 과다는 실제 목두께(볼록한 부분까지)
+    tho = th if act is None or fc.get("over_by") == "effective" else act
+    out_by = max(lim["short"] - th, tho - lim["over"], 0.0)
     in_range = _ramp(out_by, 0.0, float(fc["range_zero_mm"]))
     throats = [float(x) for x in (summary.get("throats") or []) if isinstance(x, (int, float))]
     spread = (max(throats) - min(throats)) if len(throats) >= 2 else 0.0
     even = _ramp(spread, float(fc["spread_full_mm"]), float(fc["spread_zero_mm"]))
     share = float(fc["range_share"])
     size_pts = float(pts["size"]) * (share * in_range + (1 - share) * even)
-    size = {"points": round(size_pts, 1), "max": pts["size"], "throat_mm": round(th, 1),
+    size = {"points": round(size_pts, 1), "max": pts["size"], "throat_mm": round(th, 1), "throat_actual_mm": None if act is None else round(act, 1),
             "short_mm": lim["short"], "over_mm": lim["over"], "target_mm": lim["target"],
             "spread_mm": round(spread, 2), "lines": len(throats) or None,
-            "state": "short" if th < lim["short"] else "over" if th > lim["over"] else "ok"}
+            "state": "short" if th < lim["short"] else "over" if tho > lim["over"] else "ok"}
 
     # 형상
     tn = z1 * z2 / max((z1 * z1 + z2 * z2) ** 0.5, 1e-6)
@@ -138,7 +144,7 @@ def size_shape(summary, fc, rl):
         issues.append("concave")
     if conv > lim["convex"]:
         issues.append("convex")
-    if th > lim["over"]:
+    if tho > lim["over"]:
         issues.append("throat_over")
     shape_pts = max(0.0, float(pts["shape"]) - float(fc["shape_minus"]) * len(issues))
     shape = {"points": round(shape_pts, 1), "max": pts["shape"], "issues": issues,
@@ -147,3 +153,13 @@ def size_shape(summary, fc, rl):
              "convex_mm": round(max(conv, 0.0), 1), "convex_limit_mm": lim["convex"],
              "rule_set": rl.get("source")}
     return size, shape
+
+
+def judged(fillet, shape):
+    """저장된 필렛 결과의 판정 표시를 점수와 같은 한도로 맞춘 사본. 분석할 때 적은 판정은 고정 기준(2mm 등)이라,
+    적용 중인 선급규정 세트나 관리자 기준을 쓰는 점수와 달라질 수 있다 (박사 2026-12-25 "추천대로 해")."""
+    issues = shape["issues"]
+    return {**fillet, "unequal": "unequal" in issues, "concave": "concave" in issues, "convex_over": "convex" in issues,
+            "convex_limit": round(shape["convex_limit_mm"], 1),
+            "criteria": {**(fillet.get("criteria") or {}), "unequal_mm": round(shape["unequal_mm"], 1),
+                         "concave_mm": shape["concave_limit_mm"]}}

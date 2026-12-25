@@ -266,6 +266,17 @@ def fillet_laser_parts(row, crit=None):
     return {"kind": "fillet", "laser_only": True, "parts": {"size": size, "shape": shape}}
 
 
+def fillet_view(res, crit=None):
+    """결과(result)의 필렛 판정 표시(부등각장·오목·볼록)를 점수와 같은 한도로 맞춘 사본. 필렛 결과가 없으면 그대로."""
+    fl = res.get("fillet") if isinstance(res, dict) else None
+    if not isinstance(fl, dict) or fl.get("status") != "ok" or not isinstance(fl.get("summary"), dict):
+        return res
+    c = crit or criteria()
+    fc = _merge(fillet_score.DEFAULT, c.get("fillet") if isinstance(c.get("fillet"), dict) else None)
+    got = fillet_score.size_shape(fl["summary"], fc, _rule_limits())
+    return {**res, "fillet": fillet_score.judged(fl, got[1])} if got else res
+
+
 def score_of_row(row, crit=None):
     """submissions 행(전체 result 포함) 또는 목록 행(width_min_mm 등 꺼낸 값)에서 점수 계산."""
     if row.get("status") != "ok":

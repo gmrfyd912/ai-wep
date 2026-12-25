@@ -102,6 +102,51 @@ def root_checks():
     assert abs(k[0] - 0.02) < 1e-3 and abs(k[1] - 900) < 1, k
 
 
+def throat_checks():
+    """목두께: 실제 = 구석에서 비드 겉면까지 가장 짧은 거리, 유효 = 볼록한 부분을 뺀 값 (AWS A3.0 의 뜻)."""
+    rng = np.random.default_rng(3)
+    k = np.linspace(0, 1, 300)
+    for z1, z2 in ((8.0, 8.0), (8.0, 14.0), (13.0, 7.0)):
+        flat = np.c_[z1 * (1 - k), z2 * k]
+        nrm = np.array([z2, z1]) / np.hypot(z1, z2)
+        want = z1 * z2 / np.hypot(z1, z2)
+        a, e, foot = fillet._throats(flat, z1, z2)
+        assert abs(a - want) < 0.03 and abs(e - want) < 0.03 and abs(np.hypot(*foot) - e) < 0.01, (z1, z2)
+        t45 = 2 ** 0.5 * z1 * z2 / (z1 + z2)
+        assert abs(t45 - want) < 1e-6 if z1 == z2 else t45 - want > 0.2
+        noisy = flat + rng.normal(0, 0.05, flat.shape)
+        noisy[150] *= 0.7                       # 튄 점 하나에 끌려가지 않는다
+        assert abs(fillet._throats(noisy, z1, z2)[0] - want) < 0.12, (z1, z2)
+        bump = np.sin(np.pi * k)[:, None] * nrm
+        a, e, foot = fillet._throats(flat + 1.5 * bump, z1, z2)      # 볼록: 실제는 커지고 유효는 그대로
+        assert a > want + 0.5 and abs(e - want) < 0.03 and abs(foot @ nrm - want) < 0.03, (a, e)
+        a, e, _ = fillet._throats(flat - 1.5 * bump, z1, z2)         # 오목: 둘이 같고 얇아진다
+        assert a == e and want - 1.55 < e < want - 1.0, (a, e)
+    # 점수: 부족은 유효, 과다는 실제. 예전 기록(값 하나)은 그대로
+    crit = scoring._merge(scoring.DEFAULT_CRITERIA, None)
+    base = {"leg_flange": 6.0, "leg_web": 6.2, "throat": 4.3, "throats": [4.3, 4.3], "convex": 0.6, "width": 8.6}
+    st = lambda s, c=crit: scoring.score(9.0, 10.0, 0.3, [], c, fillet=s, rl={})["parts"]["size"]["state"]
+    assert st(dict(base, throat_actual=4.9)) == "short"
+    big = dict(base, throat=6.8, throats=[6.8, 6.8])
+    assert st(dict(big, throat_actual=7.3)) == "over" and st(big) == "ok"
+    eff = scoring._merge(crit, {"fillet": {"over_by": "effective"}})
+    assert st(dict(big, throat_actual=7.3), eff) == "ok"
+    # 부등각장 한도 식의 목두께는 실제 목두께. 규정 세트가 있으면 화면 표시도 그 식을 쓴다 (점수와 늘 같게)
+    rl = fillet_score.rule_limits(FAKE_RS)
+    old = scoring._rule_limits
+    for rs, d, want in ((rl, 3.7, False), (rl, 3.8, True), ({}, 2.0, False), ({}, 2.1, True)):
+        scoring._rule_limits = lambda: rs
+        s = dict(big, leg_flange=10.0, leg_web=10.0 + d, throat=6.8, throat_actual=7.2, width=14.0)
+        f = {"status": "ok", "unequal": not want, "summary": s, "criteria": {"unequal_mm": 2.0}}
+        res = {"fillet": f}
+        got = scoring.fillet_view(res, crit)["fillet"]
+        sc = scoring.score(9.0, 10.0, 0.3, [], crit, fillet=s)
+        assert got["unequal"] is want and ("unequal" in sc["parts"]["shape"]["issues"]) is want, (d, got)
+        assert got["criteria"]["unequal_mm"] == (3.7 if rs else 2.0) and f["unequal"] is (not want)
+    scoring._rule_limits = old
+    assert scoring.fillet_view({"bead": 1}, crit) == {"bead": 1} and scoring.fillet_view(None, crit) is None
+
+
 def edge_checks():
     """세운판 비드 끝: 뚜렷한 밝기 경계가 가까이 있을 때만 그 자리로 옮긴다."""
     n = 600
@@ -171,6 +216,7 @@ def main():
     root_checks()
     line_checks()
     edge_checks()
+    throat_checks()
     ultrawide_checks()
     score_checks()
     quality_checks()

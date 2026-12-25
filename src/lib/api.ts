@@ -232,7 +232,11 @@ export type FilletResult = {
   leg_flange?: number;
   leg_web?: number;
   leg_diff?: number;
+  /** throat_method 이 "effective" 면 유효 목두께(볼록한 부분을 뺀 가장 짧은 거리), 없으면 예전 방식(45° 선) */
   throat?: number | null;
+  throat_method?: "effective";
+  /** 실제 목두께 (볼록한 부분까지, mm) */
+  throat_actual?: number | null;
   throat_normal?: number;
   throat_short?: number | null;
   convex?: number;
@@ -248,10 +252,10 @@ export type FilletResult = {
   /** 엔진 0.7.0~: 레이저 줄마다 값 (pos_mm = 비드 길이 방향 위치) */
   per_line?: { pos_mm: number; leg_flange: number; leg_web: number; throat: number }[];
   /** 엔진 0.7.0~: 대표 단면 (가로판 방향 x, 세로판 방향 y, mm, 모서리 = 0,0) */
-  section?: { pts: [number, number][]; toe_flange: number; toe_web: number };
+  section?: { pts: [number, number][]; toe_flange: number; toe_web: number; /** 유효 목두께를 잰 비드 쪽 끝 (모서리에서 여기까지) */ throat_pt?: [number, number] };
 };
 export type FilletSizePart = {
-  points: number; max: number; throat_mm: number; short_mm: number; over_mm: number; target_mm: number;
+  points: number; max: number; throat_mm: number; throat_actual_mm?: number | null; short_mm: number; over_mm: number; target_mm: number;
   spread_mm: number; lines: number | null; state: "short" | "over" | "ok";
 };
 export type FilletShapePart = {
