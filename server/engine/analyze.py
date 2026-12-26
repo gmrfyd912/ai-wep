@@ -10,7 +10,7 @@ from . import laser_height, marker as mk
 from . import bead_view, edges, measure, photo_check, plate_ends, rectify, review_image, roboflow_client, visualize
 from .config import Config
 
-ENGINE_VERSION = "0.8.11"
+ENGINE_VERSION = "0.8.12"
 
 
 _calls = threading.local()   # 이번 분석에서 비드 인식(Roboflow)을 부른 횟수 (분석은 한 스레드에서 돈다)
@@ -108,6 +108,41 @@ def _distinct_beads(beads, min_inside=0.5, side=800):
         if all(cv2.countNonZero(masks[i] & masks[j]) < min_inside * area for j in kept):
             kept.append(i)
     return [beads[i] for i in kept]
+
+
+def _distinct_defects(others):
+    """같은 자리에 같은 이름의 결함을 두 번 답한 것은 하나로 (2026-12-26). 결함 하나마다 점수를 깎으므로 두 번 깎이지 않게.
+    새 AI 모델은 겹친 답을 스스로 거르지 않는다. 순서는 AI가 답한 그대로."""
+    keep = set()
+    for name in {p["class"].lower() for p in others}:
+        keep |= {id(p) for p in _distinct_beads([p for p in others if p["class"].lower() == name])}
+    return [p for p in others if id(p) in keep]
+
+
+def _cut_neck(poly, side=64.0, share=0.14):
+    """비드 윤곽에 가는 목으로 이어 붙은 조각(비드 밖 그림자·판 틈)이 있으면 떼어낸다 (2026-12-26, 새 AI 모델에서 가끔 나옴).
+    비드 폭의 share × 2 보다 가는 곳을 끊어 봐서 두 조각 이상이 되면 가장 큰 조각만 남긴다. 떨어지는 조각이 없으면 윤곽을 그대로 둔다."""
+    p = np.asarray(poly, np.float32)
+    short = min(cv2.minAreaRect(p)[1])
+    if short < 4:
+        return poly
+    s = side / short
+    lo = p.min(0)
+    q = np.round((p - lo) * s).astype(np.int32) + 4
+    m = np.zeros(tuple(q.max(0)[::-1] + 5), np.uint8)
+    cv2.fillPoly(m, [q], 1)
+    r = max(2, int(round(side * share)))
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
+    n, lab, stat, _ = cv2.connectedComponentsWithStats(cv2.erode(m, k))
+    if n <= 2:
+        return poly
+    big = 1 + int(np.argmax(stat[1:, cv2.CC_STAT_AREA]))
+    if stat[big, cv2.CC_STAT_AREA] < 0.8 * stat[1:, cv2.CC_STAT_AREA].sum():
+        return poly  # 비슷한 크기로 갈라지면 어느 쪽이 비드인지 모르므로 그대로
+    keep = cv2.dilate((lab == big).astype(np.uint8), k) & m
+    cs = cv2.findContours(keep, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]
+    c = max(cs, key=cv2.contourArea).reshape(-1, 2).astype(np.float64)
+    return (c - 4) / s + lo
 
 
 def _long_px(p):
@@ -319,7 +354,7 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
                          "boxes": [_box_of(p) for p in predictions]}
     predictions = [p for p in predictions if not any(k in p["class"].lower() for k in cfg.ignore_class_keywords)]
     beads = [p for p in predictions if _is_bead(p["class"], cfg)]
-    others = [p for p in predictions if not _is_bead(p["class"], cfg)]
+    others = _distinct_defects([p for p in predictions if not _is_bead(p["class"], cfg)])
     distinct = _distinct_beads(beads)  # 같은 비드를 두 번 답한 것은 하나로 (AI가 답한 그대로는 boxes 에 남는다)
     res["detections"]["bead_count"] = len(distinct)
 
@@ -330,6 +365,8 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
         best = max(beads, key=lambda p: cv2.contourArea(_pred_points(p).astype(np.float32)))
         if best["polygon"] is None:
             res["warnings"].append("bead_box_only")
+        else:
+            best = {**best, "polygon": _cut_neck(best["polygon"])}
         if len(distinct) > 1:
             res["warnings"].append("multiple_beads")
         bead_mm = to_mm(_pred_points(best))

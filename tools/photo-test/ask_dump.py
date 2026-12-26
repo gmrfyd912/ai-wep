@@ -69,7 +69,7 @@ def ask(img, cfg, tries=4):
 
 def cfgs(new):
     c = Config()
-    c.roboflow_confidence = LOW
+    c.roboflow_confidence, c.class_confidence = LOW, {}
     if not new:
         return {"old": replace(c, roboflow_model=OLD)}
     host, mid = new.split("|")

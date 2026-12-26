@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 import accounts
 import app as server
 import photo_reuse
+from engine import config as engine_config
 from engine import roboflow_client
 from tests import fake_db as db
 from tests.back_check import photo
@@ -55,7 +56,7 @@ def main():
     assert a1["result"]["fingerprint"] == {"reused": False}, a1["result"]["fingerprint"]   # 교육생에게는 이것만
     row1 = next(r for r in db.TABLES["submissions"] if r["id"] == a1["id"])
     fp = row1["result"]["fingerprint"]
-    assert len(fp["photo_hash"]) == 64 and fp["vision_model"] == "ai_welding_inspection/4" and fp["analysis_version"].startswith("0.8.11+")
+    assert len(fp["photo_hash"]) == 64 and fp["vision_model"] == engine_config.DEFAULT_MODEL and fp["analysis_version"].startswith(photo_reuse.ENGINE_VERSION + "+")
     assert row1["result"]["detections"]["vision_calls"] == 1
     cache = db.TABLES["analysis_cache"]
     assert len(cache) == 1 and cache[0]["submission_id"] == a1["id"] and cache[0]["vision_calls"] == 1 and cache[0]["side"] == "front"
@@ -115,18 +116,22 @@ def main():
     # 6) 정면+이면: 둘 다 저장, 다시 올리면 둘 다 다시 쓰고 이면 확인 그림도 복사
     n = CALLS["n"]
     roboflow_client.predict = fake_predictor(pts2)
-    up(HA, img=other, back=front)   # 정면=다른 사진(이미 있음), 이면=처음 사진(정면으로 저장된 것과 조건 같음)
-    assert CALLS["n"] == n, "정면·이면 모두 저장된 결과가 있어 부르지 않음"
+    up(HA, img=other, back=front)   # 정면=다른 사진(이미 있음), 이면=처음 사진
+    same = int(engine_config.BACK_MODEL != engine_config.DEFAULT_MODEL)   # 이면은 다른 AI 모델: 정면으로 저장된 결과를 쓰지 않는다
+    assert CALLS["n"] == n + same, "정면은 저장된 결과를 쓰고, 이면은 모델이 다르면 새로"
+    up(HA, img=front, data={"position": "2G"}, back=other)
+    n = CALLS["n"]
     sb = up(HA, img=front, data={"position": "2G"}, back=other)
     rowsb = next(r for r in db.TABLES["submissions"] if r["id"] == sb["id"])
     bk = rowsb["result"]["back"]
+    assert CALLS["n"] == n, "정면·이면 모두 저장된 결과가 있어 부르지 않음"
     assert bk["check_path"] and bk["check_path"].endswith("_back_check.jpg") and f"results/{bk['check_path']}" in db.FILES
     assert bk["result"]["fingerprint"]["reused"] and sb["back"]["result"]["fingerprint"] == {"reused": True}
 
     # 7) 관리자 화면: 스위치·버전·다시 쓴 횟수 / 교육생은 못 바꿈
     st = c.get("/admin/analyze-time", headers=HADM).json()
     r = st["reuse"]
-    assert r["on"] and r["ready"] and r["vision_model"] == "ai_welding_inspection/4" and r["hits"] >= 5 and r["saved_calls"] >= 5, r
+    assert r["on"] and r["ready"] and r["vision_model"] == engine_config.DEFAULT_MODEL and r["hits"] >= 5 and r["saved_calls"] >= 5, r
     assert all(not s.get("queued") for s in st["slow"])
     assert c.put("/admin/analysis-reuse", json={"on": False}, headers=HA).status_code == 403
     off = c.put("/admin/analysis-reuse", json={"on": False}, headers=HADM).json()

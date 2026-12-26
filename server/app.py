@@ -101,7 +101,7 @@ import exam_app
 import exam_grade
 import final_report
 from engine.analyze import ENGINE_VERSION, analyze_image
-from engine.config import Config
+from engine.config import for_side
 from engine import fillet as fillet_engine
 
 MAX_BYTES = 15 * 1024 * 1024
@@ -360,13 +360,13 @@ def _free_memory():
         pass
 
 
-async def _analyze_side(img, od, on_stage, fillet=False, laser=None):
+async def _analyze_side(img, od, on_stage, fillet=False, laser=None, side="front"):
     """한 면(정면 또는 이면) 분석 + 윤곽 2차 검토. (결과, 확인 그림) 을 돌려준다.
     fillet: 필렛 자세(F)면 일부러 기울여 찍으므로 사진 검사의 '기울어짐'을 보지 않는다.
     laser: {"block_mm": 기준 쇳조각 두께} 면 레이저 선으로 비드 높이도 잰다 (평판 맞대기 정면만)."""
     _free_memory()  # 앞 분석이 남긴 메모리부터 돌려준다
     extras = {}
-    res, vis, _ = await _step("analyze", analyze_image, img, Config(), None, on_stage, od, extras, fillet, laser)
+    res, vis, _ = await _step("analyze", analyze_image, img, for_side(side), None, on_stage, od, extras, fillet, laser)
     # 윤곽 2차 검토 (Claude 비전): 측정에 쓴 가장자리가 비드 끝을 따라가는지. 실패해도 결과는 그대로 저장
     if res.get("status") == "ok" and res.get("bead") and admin_settings.outline_mode() != "off":
         try:
@@ -379,10 +379,10 @@ async def _analyze_side(img, od, on_stage, fillet=False, laser=None):
     return res, vis
 
 
-def _find_saved(img, od, fillet, laser):
+def _find_saved(img, od, fillet, laser, side="front"):
     """같은 사진 찾기 (photo_reuse.py): (지문, 열쇠, 모델·분석 버전, 저장된 결과 또는 None)."""
     phash = photo_reuse.photo_hash(img)
-    key, v = photo_reuse.make_key(phash, od, fillet, laser)
+    key, v = photo_reuse.make_key(phash, od, fillet, laser, for_side(side))
     return phash, key, v, photo_reuse.find(key)
 
 
@@ -390,10 +390,10 @@ async def _side(img, od, on_stage, fillet, laser, user_id, sid, side):
     """한 면 분석. 같은 사진의 저장된 결과가 있으면 그것을 이 기록 몫으로 쓰고(확인 그림도 복사), 없으면 새로 분석.
     반환: (결과, 확인 그림 또는 None, 복사한 확인 그림 경로, 복사한 작은 확인 그림 경로, 나중에 지문 표에 남길 값 또는 None)"""
     try:
-        phash, key, v, hit = await run_in_threadpool(_find_saved, img, od, fillet, laser)
+        phash, key, v, hit = await run_in_threadpool(_find_saved, img, od, fillet, laser, side)
     except Exception as e:  # noqa: BLE001 - 지문을 못 내도 분석은 지금처럼
         print("[reuse] 지문 실패", str(e)[:150], flush=True)
-        res, vis = await _analyze_side(img, od, on_stage, fillet, laser)
+        res, vis = await _analyze_side(img, od, on_stage, fillet, laser, side)
         return res, vis, None, None, None
     if hit is not None:
         front = side == "front"
@@ -403,7 +403,7 @@ async def _side(img, od, on_stage, fillet, laser, user_id, sid, side):
         if got is not None:
             await _same_photo(got[0], phash, user_id)
             return got[0], None, got[1], got[2], None
-    res, vis = await _analyze_side(img, od, on_stage, fillet, laser)
+    res, vis = await _analyze_side(img, od, on_stage, fillet, laser, side)
     photo_reuse.mark(res, phash, v)
     await _same_photo(res, phash, user_id)
     return res, vis, None, None, (key, phash, v)
