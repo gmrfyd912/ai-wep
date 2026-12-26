@@ -142,7 +142,7 @@ def dataset_jobs():
                     raw = z.read(p)
                 return like_app(raw)
             name = im.get("extra", {}).get("name") or im["file_name"]
-            yield f"{split}/{name.replace(' ', '_')}", load, name.startswith("SF-") or name.startswith("IMG_2"), \
+            yield f"{split}/{im['id']}/{name.replace(' ', '_')}", load, name.startswith("SF-") or name.startswith("IMG_2"), \
                 {"gt": gt, "w0": im["width"], "h0": im["height"], "tags": im.get("extra", {}).get("user_tags")}
 
 
