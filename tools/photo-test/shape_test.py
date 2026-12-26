@@ -72,9 +72,7 @@ def main():
     ap.add_argument("--model", default="")
     ap.add_argument("--before", default="", help="고치기 전 laser_height.py (있으면 전·후 비교)")
     a = ap.parse_args()
-    cfg = Config()
-    if a.model.strip():
-        cfg.roboflow_model = a.model.strip()
+    cfg = Config(roboflow_model=a.model.strip()) if a.model.strip() else Config()
     before, after = (load_before(a.before) if a.before else None), an.laser_height
     os.makedirs(a.out, exist_ok=True)
     with open(os.path.join(a.kit, "truth.csv"), encoding="utf-8-sig") as f:
