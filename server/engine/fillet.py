@@ -36,6 +36,8 @@ ULTRAWIDE_F_PX = 2730.0
 ULTRAWIDE_CENTER = (-220.0, 60.0)   # 렌즈 한가운데가 사진 가운데에서 벗어난 양 (가로로 찍은 사진의 오른쪽·아래쪽이 +)
 DEFAULT_F35 = 23.0        # 렌즈 정보가 없으면 1배 카메라로 본다
 MIN_LINES = 2             # 서로 맞는 레이저 선이 이만큼은 있어야 값을 낸다 (1줄이면 틀린 값이 나왔다: 시범_45도·7-마커비뚤게)
+FEW_LINES = 3             # 서로 맞는 선이 이만큼 이하이면서
+FEW_SHARE = 0.4           # 잰 단면의 이 비율에 못 미치면 값을 내지 않는다 예시
 AGREE_MM = 2.0            # 각장이 무리 가운데값에서 이만큼 안이면 '서로 맞는 선' 예시
 SEED_DY = (0, -50, 50, -100)   # 레이저 선을 찾기 시작하는 줄 (마커 위 기준 px)
 PRE_SIG = 1.5   # 사진 잡티(JPEG 다시 저장 흔적)를 먼저 살짝 지우는 세기 (px). 화질 80~98 다시 저장 시험으로 고름
@@ -1020,6 +1022,7 @@ def analyze(img, focal35=None, orient=None):
     if len(ms) >= 2:
         for m, r in zip(ms, _plane_res([m["x"] for m in ms], [m["off"] for m in ms])):
             m["res"] = float(r)
+    n_all = sum(abs(m["res"]) < RES_MAX for m in ms)
     ls, _t = _pick(ms)
     for m in ls:   # 세운판 쪽 비드 끝을 밝기 경계로 다시 맞춘다
         z = _web_edge(red, m["Q"], m, m["slope"])
@@ -1033,7 +1036,8 @@ def analyze(img, focal35=None, orient=None):
     if len(ls) >= 2:   # 각장도 서로 맞는 선만
         c1, c2 = _rob([m["z1"] for m in ls])[0], _rob([m["z2"] for m in ls])[0]
         ls = [m for m in ls if abs(m["z1"] - c1) <= AGREE_MM and abs(m["z2"] - c2) <= AGREE_MM]
-    if len(ls) < (MIN_LINES_UW if uw else MIN_LINES):
+    # 잰 단면은 많은데 몇 줄만 서로 맞으면 우연히 맞은 것일 수 있다 (1-4 밝게: 11줄 중 3줄, 세운판 3mm 틀림)
+    if len(ls) < (MIN_LINES_UW if uw else MIN_LINES) or (len(ls) <= FEW_LINES and len(ls) < FEW_SHARE * n_all):
         out["reason"] = "lines"
         return out
     for m in ls:   # 선 고르기는 45° 값으로 하고(무리와 견주는 용도), 내는 값은 유효 목두께
