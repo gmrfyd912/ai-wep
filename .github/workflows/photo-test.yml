@@ -12,7 +12,7 @@ on:
       what:
         description: "시험(run) / 화질·크기 시험(quality) / 단차·각변형·토우 시험(shape) / 처음 한 번: 사진 받을 준비(prepare)·사진 넣기(load)"
         type: choice
-        options: [run, quality, shape, probe, upright, outline, model, prepare, load]
+        options: [run, quality, shape, probe, upright, outline, model, ask, dataset, prepare, load]
         default: run
       kit:
         description: "사진 묶음"
@@ -33,7 +33,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: photo-test-${{ inputs.what }}-${{ inputs.kit }}-${{ inputs.plan }}
+  group: photo-test-${{ inputs.what }}-${{ inputs.kit }}-${{ inputs.plan }}-${{ inputs.model }}
   cancel-in-progress: false
 
 jobs:
@@ -183,6 +183,24 @@ jobs:
           cd server
           python ../tools/photo-test/model_check.py "$RUNNER_TEMP/kit/1-1.jpg"
 
+      - name: 두 모델에 같은 사진 묻기 (숫자만 찍음)
+        if: steps.m.outputs.what == 'ask' || steps.m.outputs.what == 'dataset'
+        env:
+          RCLONE_CONFIG_PATH: ${{ runner.temp }}/rclone.conf
+          ROBOFLOW_API_KEY: ${{ secrets.ROBOFLOW_API_KEY }}
+          KIT: ${{ steps.m.outputs.kit }}
+          MODEL: ${{ inputs.model }}
+          WHAT: ${{ steps.m.outputs.what }}
+        run: |
+          cd server
+          if [ "$WHAT" = dataset ]; then python ../tools/photo-test/ask_dump.py --dataset --new "$MODEL"
+          else
+            rclone --config $RCLONE_CONFIG_PATH copy "gdrive:AI-WEP-시험사진/$KIT" "$RUNNER_TEMP/$KIT"
+            python ../tools/photo-test/ask_dump.py --kit "$RUNNER_TEMP/$KIT" --new "$MODEL"
+          fi
+
       - name: 연결 설정·사진 지우기
         if: always()
-        run: rm -rf "$RUNNER_TEMP/rclone.conf" "$RUNNER_TEMP/kit" "$RUNNER_TEMP/out"
+        run: rm -rf "$RUNNER_TEMP/rclone.conf" "$RUNNER_TEMP/kit" "$RUNNER_TEMP/$KIT" "$RUNNER_TEMP/ds.zip" "$RUNNER_TEMP/out"
+        env:
+          KIT: ${{ steps.m.outputs.kit || 'kit' }}
