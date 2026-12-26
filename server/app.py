@@ -10,6 +10,7 @@
 6-1단계부터 로그인한 계정으로 기록을 저장·조회한다 (accounts.py).
 device_id 는 로그인 전 기록을 계정으로 가져올 때와, 한도 없는 시험용 휴대폰 확인에만 쓴다.
 """
+import asyncio
 import ctypes
 import gc
 import json
@@ -22,6 +23,7 @@ import re
 import threading
 import time
 import uuid
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
 import cv2
@@ -29,6 +31,7 @@ import numpy as np
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
@@ -58,6 +61,7 @@ import game_raid
 import game_pvp
 import game_preset
 import game_live
+import game_land_api
 import game_contest
 import game_gift
 import web
@@ -77,12 +81,15 @@ import guide
 import popular
 import lesson_quiz
 import lesson_report
+import lesson_full
 import glossary
 import privacy
 import attendance
 import safety
 import notice
+import back_bead
 import feedback
+import menu_flags
 import cert
 import portfolio
 import docpdf
@@ -94,7 +101,7 @@ import exam_app
 import exam_grade
 import final_report
 from engine.analyze import ENGINE_VERSION, analyze_image
-from engine.config import Config
+from engine.config import for_side
 from engine import fillet as fillet_engine
 
 MAX_BYTES = 15 * 1024 * 1024
@@ -106,6 +113,8 @@ try:
     _LIBC.mallopt(-8, 2)  # M_ARENA_MAX
 except OSError:  # 리눅스가 아니면 (시험 컴퓨터) 건너뜀
     _LIBC = None
+# 그림 계산은 한 갈래로 (2026-12-24): 무료 서버는 CPU 가 1개도 안 돼서 여러 갈래로 나누면 더 느리고 메모리도 더 쓴다. 결과는 같다
+cv2.setNumThreads(1)
 MAIN_SIDE = 3000  # 평판 필렛: 폭·결함 분석은 이 크기로 (레이저 단면만 원본 4000px)
 MAX_SIDE = 4000  # 이보다 큰 사진은 줄여서 분석 (앱은 약 3000px, 평판 필렛은 4000px로 보낸다)
 DEVICE_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
@@ -114,11 +123,52 @@ CODE_RE = re.compile(r"^[A-Za-z0-9]{1,8}$")
 POSITIONS = {"plate": ("1G", "2G", "3G", "4G", "1F", "2F", "3F", "4F"),
              "pipe": ("1G", "2G", "5G", "6G", "6GR", "1F", "2F", "4F", "5F")}
 
-app = FastAPI(title="AI W.E.P analysis server")
+AI_LOAD_AFTER_S = 5
+
+
+def _load_ai():
+    """AI 부르는 프로그램(anthropic)을 서버가 켜진 뒤 뒤에서 미리 불러온다 (2026-12-24 분석 시간 줄이기).
+    무료 서버에서는 불러오는 데 20~30초가 걸려, 서버가 켜진 뒤 첫 사진(윤곽 검토)·첫 리포트가 그만큼 늦었다."""
+    try:
+        import anthropic  # noqa: F401
+        import anthropic.types  # noqa: F401
+    except Exception as e:  # noqa: BLE001 - 못 불러와도 쓸 때 다시 불러온다
+        print("[start] AI 미리 불러오기 실패", str(e)[:150], flush=True)
+
+
+@asynccontextmanager
+async def _lifespan(_app):
+    if outline_review.configured():
+        t = threading.Timer(AI_LOAD_AFTER_S, _load_ai)   # 서버가 먼저 뜨고 나서
+        t.daemon = True
+        t.start()
+    yield
+
+
+app = FastAPI(title="AI W.E.P analysis server", lifespan=_lifespan)
 # 웹 브라우저(npx expo start --web)에서도 서버를 부를 수 있게 허용.
 # 로그인은 쿠키가 아니라 Authorization 헤더(토큰)라서 어느 주소에서 열어도 토큰 없이는 아무것도 못 한다.
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"],
                    allow_credentials=False, max_age=600)
+
+
+class _GameGzip:
+    """전투 답만 압축 (박사 2026-12-20 하얀 화면): 땅 전체 공격은 내릴 때마다 전투 전체(약 220KB)를 보내서,
+    압축하면 약 15KB. 다른 길(글 흘려 보내기 등)은 그대로 둠."""
+    PREFIXES = ("/game/land/", "/game/live/", "/game/battle/")
+
+    def __init__(self, app):
+        self.app = app
+        self.gz = GZipMiddleware(app, minimum_size=2000)
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") == "http" and scope.get("path", "").startswith(self.PREFIXES):
+            await self.gz(scope, receive, send)
+        else:
+            await self.app(scope, receive, send)
+
+
+app.add_middleware(_GameGzip)
 app.include_router(accounts.router)
 app.include_router(manage.router)
 app.include_router(social.router)
@@ -142,6 +192,7 @@ app.include_router(game_raid.router)
 app.include_router(game_pvp.router)
 app.include_router(game_preset.router)
 app.include_router(game_live.router)
+app.include_router(game_land_api.router)
 app.include_router(game_gift.router)
 app.include_router(game_contest.router)
 app.include_router(game_season.router)
@@ -157,6 +208,7 @@ app.include_router(costs.router)
 app.include_router(caption.router)
 app.include_router(lesson_quiz.router)
 app.include_router(lesson_report.router)
+app.include_router(lesson_full.router)  # 교사용 수업 정리본
 app.include_router(inbox.router)
 app.include_router(guide.router)
 app.include_router(popular.router)
@@ -172,6 +224,7 @@ app.include_router(analyze_time.router)
 app.include_router(photo_reuse.router)
 app.include_router(web.router)  # 교실 자막 웹 페이지 (/web/caption/, 회사 PC용)
 app.include_router(feedback.router)  # 문의하기 (오류 문의·개선·건의·자주 묻는 질문)
+app.include_router(menu_flags.router)  # 메뉴 정리 2단계: 꺼 둔 기능 (메뉴에서 숨기기)
 # 너무 오래된 설치본(최소 설치본 번호 미만)의 요청은 426 으로 돌려보낸다 (app_version.py)
 app.middleware("http")(app_version.guard)
 # 서버 오류(500 대)를 문의하기 › 서버 오류 표에 센다 (feedback.py, 관리자가 끌 수 있음)
@@ -193,7 +246,10 @@ def _set_progress(job_id, stage):
 @app.get("/progress/{job_id}")
 def get_progress(job_id: str):
     stage = PROGRESS.get(job_id)
-    return {"stage": stage[0] if stage else None}
+    out = {"stage": stage[0] if stage else None}
+    if out["stage"] == "wait":   # 줄 서서 기다리는 중: 앞에 몇 장 있는지
+        out["ahead"] = waiting_ahead(job_id)
+    return out
 
 
 @app.get("/health")
@@ -259,7 +315,7 @@ def _list_item(row, show_outline=False):
 
 
 async def _read_photo(photo, want_quality=False):
-    """올린 사진을 읽어 너무 크면 줄인다. want_quality 면 (사진, JPEG 저장 화질 추정) 을 돌려준다."""
+    """올린 사진을 읽어 너무 크면 줄인다. want_quality 면 (사진, JPEG 저장 화질 추정, 사진 방향 값) 을 돌려준다."""
     data = await photo.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise HTTPException(413, "photo_too_large")
@@ -271,7 +327,7 @@ async def _read_photo(photo, want_quality=False):
         s = MAX_SIDE / max(h, w)
         img = cv2.resize(img, (round(w * s), round(h * s)), interpolation=cv2.INTER_AREA)
     if want_quality:
-        return img, media.jpeg_quality(data)
+        return img, media.jpeg_quality(data), media.jpeg_orientation(data)
     return img
 
 
@@ -287,23 +343,30 @@ def _jpg(img, quality):
     return cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, quality])[1].tobytes()
 
 
+_frozen = False
+
+
 def _free_memory():
     """분석에 쓰고 놓은 메모리를 운영체제에 바로 돌려준다 (서버 512MB, 2026-12-17).
     안 하면 분석할 때마다 쓰고 남은 메모리가 쌓여 원본(4000px) 맞대기 사진에서 526MB까지 올라 서버가 다시 켜졌다."""
+    global _frozen
     try:
         gc.collect()
+        if not _frozen:   # 서버를 켤 때 만든 것(계속 쓰는 것)은 다음부터 다시 훑지 않는다 (한 번에 13만 개, 분석마다 5번)
+            gc.freeze()
+            _frozen = True
         _LIBC.malloc_trim(0)
     except Exception:  # noqa: BLE001
         pass
 
 
-async def _analyze_side(img, od, on_stage, fillet=False, laser=None):
+async def _analyze_side(img, od, on_stage, fillet=False, laser=None, side="front"):
     """한 면(정면 또는 이면) 분석 + 윤곽 2차 검토. (결과, 확인 그림) 을 돌려준다.
     fillet: 필렛 자세(F)면 일부러 기울여 찍으므로 사진 검사의 '기울어짐'을 보지 않는다.
     laser: {"block_mm": 기준 쇳조각 두께} 면 레이저 선으로 비드 높이도 잰다 (평판 맞대기 정면만)."""
     _free_memory()  # 앞 분석이 남긴 메모리부터 돌려준다
     extras = {}
-    res, vis, _ = await _step("analyze", analyze_image, img, Config(), None, on_stage, od, extras, fillet, laser)
+    res, vis, _ = await _step("analyze", analyze_image, img, for_side(side), None, on_stage, od, extras, fillet, laser)
     # 윤곽 2차 검토 (Claude 비전): 측정에 쓴 가장자리가 비드 끝을 따라가는지. 실패해도 결과는 그대로 저장
     if res.get("status") == "ok" and res.get("bead") and admin_settings.outline_mode() != "off":
         try:
@@ -316,10 +379,10 @@ async def _analyze_side(img, od, on_stage, fillet=False, laser=None):
     return res, vis
 
 
-def _find_saved(img, od, fillet, laser):
+def _find_saved(img, od, fillet, laser, side="front"):
     """같은 사진 찾기 (photo_reuse.py): (지문, 열쇠, 모델·분석 버전, 저장된 결과 또는 None)."""
     phash = photo_reuse.photo_hash(img)
-    key, v = photo_reuse.make_key(phash, od, fillet, laser)
+    key, v = photo_reuse.make_key(phash, od, fillet, laser, for_side(side))
     return phash, key, v, photo_reuse.find(key)
 
 
@@ -327,10 +390,10 @@ async def _side(img, od, on_stage, fillet, laser, user_id, sid, side):
     """한 면 분석. 같은 사진의 저장된 결과가 있으면 그것을 이 기록 몫으로 쓰고(확인 그림도 복사), 없으면 새로 분석.
     반환: (결과, 확인 그림 또는 None, 복사한 확인 그림 경로, 복사한 작은 확인 그림 경로, 나중에 지문 표에 남길 값 또는 None)"""
     try:
-        phash, key, v, hit = await run_in_threadpool(_find_saved, img, od, fillet, laser)
+        phash, key, v, hit = await run_in_threadpool(_find_saved, img, od, fillet, laser, side)
     except Exception as e:  # noqa: BLE001 - 지문을 못 내도 분석은 지금처럼
         print("[reuse] 지문 실패", str(e)[:150], flush=True)
-        res, vis = await _analyze_side(img, od, on_stage, fillet, laser)
+        res, vis = await _analyze_side(img, od, on_stage, fillet, laser, side)
         return res, vis, None, None, None
     if hit is not None:
         front = side == "front"
@@ -340,7 +403,7 @@ async def _side(img, od, on_stage, fillet, laser, user_id, sid, side):
         if got is not None:
             await _same_photo(got[0], phash, user_id)
             return got[0], None, got[1], got[2], None
-    res, vis = await _analyze_side(img, od, on_stage, fillet, laser)
+    res, vis = await _analyze_side(img, od, on_stage, fillet, laser, side)
     photo_reuse.mark(res, phash, v)
     await _same_photo(res, phash, user_id)
     return res, vis, None, None, (key, phash, v)
@@ -379,10 +442,10 @@ def _laser_opts(work_type, fillet, block_mm):
     return out
 
 
-def _fillet(img, focal35):
+def _fillet(img, focal35, orient=None):
     """필렛 분석 (사진 1장). 계산이 실패해도 분석 전체는 멈추지 않는다."""
     try:
-        return fillet_engine.analyze(img, focal35)
+        return fillet_engine.analyze(img, focal35, orient)
     except Exception as e:  # noqa: BLE001
         print("[fillet] 실패", type(e).__name__, str(e)[:200], flush=True)
         return {"status": "error", "reason": "error"}
@@ -432,6 +495,42 @@ async def analyze(
         dup = await run_in_threadpool(_by_job, user["id"], job_id)
         if dup is not None and not await run_in_threadpool(_release_stuck, dup, job_id):
             return await run_in_threadpool(_dup_reply, dup, user)
+    # 사진은 한 번에 한 장씩 분석한다 (박사 2026-12-21 "추천대로 해").
+    # 12-21 맞대기·필렛 두 장을 동시에 분석하다 메모리(512MB)를 넘겨 서버가 다시 켜졌다 (각각 최고 약 360·400MB).
+    # 뒤에 온 사진은 줄을 서고, 앱에는 진행 단계 "wait"(앞 사진 분석 기다리는 중)로 보인다.
+    if job_id and job_id in _WAITING:   # 같은 사진이 줄에 이미 있다: 휴대폰은 조금 뒤 다시 보낸다
+        raise HTTPException(409, {"code": "still_processing"})
+    key = job_id or f"-{uuid.uuid4()}"
+    _WAITING.append(key)
+    _set_progress(job_id, "wait")
+    try:
+        async with _ANALYZE_ONE:
+            _WAITING.remove(key)
+            originals.hold()
+            try:
+                return await _analyze_run(photo, back_photo, device_id, process, position, material, job_id, work_type,
+                                          pipe_od_mm, eval_id, specimen_no, queued, taken_at, block_mm, focal35, user)
+            finally:
+                if not _WAITING:   # 줄 선 사진이 있으면 그 사진까지 끝난 뒤에
+                    originals.release()
+    finally:
+        if key in _WAITING:
+            _WAITING.remove(key)
+
+
+# 한 번에 한 장씩 분석 (위 analyze 참고). 줄 선 사진 번호는 순서대로
+_ANALYZE_ONE = asyncio.Semaphore(1)
+_WAITING: list[str] = []
+
+
+def waiting_ahead(job_id):
+    """줄에서 내 앞에 있는 사진 수 (분석 중인 1장 제외). 줄에 없으면 None."""
+    return _WAITING.index(job_id) if job_id in _WAITING else None
+
+
+async def _analyze_run(photo, back_photo, device_id, process, position, material, job_id, work_type,
+                       pipe_od_mm, eval_id, specimen_no, queued, taken_at, block_mm, focal35, user):
+    """사진 한 장 분석 (줄 차례가 된 뒤). 위 analyze 가 부른다."""
     from_box = queued == "1"   # 휴대폰의 "보낼 사진함"에 보관했다가 올린 사진
     clock = analyze_time.Recorder()   # 단계마다 걸린 시간 (기록의 result.timing 에 남긴다)
 
@@ -465,7 +564,7 @@ async def analyze(
     if eval_id:  # 평가로 올리기: 기간·조건·횟수 확인 (평가 E1)
         ev = await run_in_threadpool(assessment.check_upload, user, eval_id, work_type, process, position, material,
                                      back_photo is not None, taken_at if from_box else "")
-    img, img_quality = await _read_photo(photo, want_quality=True)
+    img, img_quality, img_orient = await _read_photo(photo, want_quality=True)
     back_img = await _read_photo(back_photo) if back_photo is not None else None
 
     sid = str(uuid.uuid4())
@@ -497,6 +596,10 @@ async def analyze(
     if back_orig is not None:
         originals.queue_move(sid, back_photo_path, back_orig, back=True)
     del orig, back_orig
+    # 이면 사진은 이면 분석 차례에 다시 읽는다: 정면 분석 중에는 메모리에 두지 않는다 (서버 512MB, 2026-12-23)
+    has_back = back_img is not None
+    back_img = None
+    _free_memory()
 
     # 정면 분석
     fillet = (position or "").upper().endswith("F")
@@ -508,6 +611,22 @@ async def analyze(
     del main_img
     reused = mem is None and (res.get("fingerprint") or {}).get("reused")
     saved = [("front", mem, res)]
+    # 메모리 줄이기 (서버 512MB, 2026-12-23): 확인 그림·작은 사진은 지금 JPEG로 만들어 두고 큰 그림은 놓는다.
+    # 저장은 아래에서 지금처럼 같은 순서로 한다 (분석 결과는 그대로, 필렛·이면 분석 중 메모리만 줄어듦)
+    check_jpg = check_thumb_jpg = None
+    if vis is not None:
+        check_jpg = _jpg(vis, 88)
+        try:  # 목록·랭킹용 비드 이미지 (확인 그림 작은 것)
+            check_thumb_jpg = media.check_thumb_bytes(vis)
+        except Exception as e:  # noqa: BLE001
+            print("[analyze] 비드 이미지 실패", str(e)[:200], flush=True)
+        vis = None
+    try:  # 갤러리용 작은 사진 (긴 변 480px)
+        thumb_jpg = media.thumb_bytes(img)
+    except Exception as e:  # noqa: BLE001 - 작은 사진은 없어도 원본으로 보인다
+        print("[analyze] 작은 사진 실패", str(e)[:200], flush=True)
+        thumb_jpg = None
+    _free_memory()
 
     # 평판 필렛: 레이저 단면으로 각장·목두께·오목·볼록 (박사 2026-12-16). 실패해도 폭·결함 결과는 그대로 낸다
     # 새 앱은 평판 필렛 사진을 찍은 원본 그대로(4000px 이하) 보낸다
@@ -519,39 +638,58 @@ async def analyze(
             res["fillet"] = {"status": "retake", "reason": "quality", "quality": img_quality}
         else:
             stage("fillet")
-            res["fillet"] = await run_in_threadpool(_fillet, img, focal35)
+            res["fillet"] = await run_in_threadpool(_fillet, img, focal35, img_orient)
+    img = None   # 정면 사진은 여기까지만 쓴다 (작은 사진은 위에서 만들어 둠)
+    _free_memory()
 
     # 이면 분석 (올렸을 때만). 결과는 정면 기록의 result.back 안에 함께 둔다 (따로 기록을 만들지 않음)
-    if back_img is not None:
+    if has_back:
         stage("back")
-        bres, bvis, bcheck, _, bmem = await _side(back_img, od, lambda name: None, False, None, user["id"], sid, "back")
+        await back_photo.seek(0)
+        back_img = await _read_photo(back_photo)   # 처음 읽은 것과 같은 사진 (같은 파일을 다시 풂)
+        # 3단계 (박사 2026-12-20): 이면에도 레이저를 비췄으면 이면 높이를 잰다 (정면과 같은 기준 쇳조각 설정)
+        bres, bvis, bcheck, _, bmem = await _side(back_img, od, lambda name: None, False, laser, user["id"], sid, "back")
         saved.append(("back", bmem, bres))
+        if isinstance(bres.get("height"), dict):
+            bres["height"].pop("shape", None)   # 단차·각변형·토우는 정면 값만 (이면에서는 뜻이 다름)
+        try:
+            bsum = back_bead.summarize(_status_of(bres), bres)
+            if bsum:
+                bres["back_check"] = bsum   # 이면 비드 요약 (참고값, 점수에 안 들어감)
+        except Exception as e:  # noqa: BLE001
+            print("[analyze] 이면 요약 실패", str(e)[:150], flush=True)
         back = {"status": _status_of(bres), "photo_path": back_photo_path, "check_path": bcheck}
+        back_img = None
         if bvis is not None:
             back["check_path"] = f"{user['id']}/{sid}_back_check.jpg"
-            await _step("save_check_image", store.upload, "results", back["check_path"], _jpg(bvis, 88))
+            bjpg = _jpg(bvis, 88)
+            bvis = None
+            await _step("save_check_image", store.upload, "results", back["check_path"], bjpg)
         back["result"] = bres
         res["back"] = back
     stage("save_result")
 
     # 갤러리용 작은 사진 (긴 변 480px)
     thumb_path = None
-    try:
-        thumb_path = f"{user['id']}/{sid}_thumb.jpg"
-        await _step("save_photo", store.upload, "photos", thumb_path, media.thumb_bytes(img))
-    except Exception as e:  # noqa: BLE001 - 작은 사진은 없어도 원본으로 보인다
-        print("[analyze] 작은 사진 실패", str(e)[:200], flush=True)
-        thumb_path = None
+    if thumb_jpg is not None:
+        try:
+            thumb_path = f"{user['id']}/{sid}_thumb.jpg"
+            await _step("save_photo", store.upload, "photos", thumb_path, thumb_jpg)
+        except Exception as e:  # noqa: BLE001 - 작은 사진은 없어도 원본으로 보인다
+            print("[analyze] 작은 사진 실패", str(e)[:200], flush=True)
+            thumb_path = None
 
-    if vis is not None:
+    if check_jpg is not None:
         check_path = f"{user['id']}/{sid}_check.jpg"
-        await _step("save_check_image", store.upload, "results", check_path, _jpg(vis, 88))
-        try:  # 목록·랭킹용 비드 이미지 (확인 그림 작은 것)
-            check_thumb_path = f"{user['id']}/{sid}_check_thumb.jpg"
-            await _step("save_check_image", store.upload, "results", check_thumb_path, media.check_thumb_bytes(vis))
-        except Exception as e:  # noqa: BLE001
-            print("[analyze] 비드 이미지 실패", str(e)[:200], flush=True)
-            check_thumb_path = None
+        await _step("save_check_image", store.upload, "results", check_path, check_jpg)
+        check_thumb_path = None
+        if check_thumb_jpg is not None:
+            try:
+                check_thumb_path = f"{user['id']}/{sid}_check_thumb.jpg"
+                await _step("save_check_image", store.upload, "results", check_thumb_path, check_thumb_jpg)
+            except Exception as e:  # noqa: BLE001
+                print("[analyze] 비드 이미지 실패", str(e)[:200], flush=True)
+                check_thumb_path = None
 
     bead = res.get("bead") or {}
     res["timing"] = clock.result()   # 결과 저장 자체에 걸리는 시간은 조금 빠진다 (전체 시간은 앱이 따로 알려 준다)
@@ -683,7 +821,8 @@ def _back_detail(row, user):
         "width_mean_mm": (bead.get("width") or {}).get("mean_mm"),
         "straight_max_dev_mm": (bead.get("straightness") or {}).get("max_dev_mm"),
         "defect_count": len(bres.get("defects") or []),
-        "score": scoring.score_of_row({"status": status, "result": bres}),
+        # 이면 높이(레이저)는 정면 덧살 기준과 달라 점수에 넣지 않는다 (참고값)
+        "score": scoring.score_of_row({"status": status, "result": {k: v for k, v in bres.items() if k != "height"}}),
     }
     cj = rules.judgment_for(row, "back") if status == "ok" else None
     if cj:
@@ -696,7 +835,7 @@ def _detail(row, user=None):
     res = row.get("result")
     if isinstance(res, dict) and "back" in res:
         res = {k: v for k, v in res.items() if k != "back"}
-    out["result"] = photo_reuse.for_viewer(_strip_outline(res, user), user)
+    out["result"] = scoring.fillet_view(photo_reuse.for_viewer(_strip_outline(res, user), user))
     out["photo_url"] = store.signed_url("photos", row.get("photo_path"))
     out["check_url"] = store.signed_url("results", row.get("check_path"))
     out["score"] = scoring.score_of_row(row)

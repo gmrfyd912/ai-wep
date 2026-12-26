@@ -1,6 +1,7 @@
+import { getLite } from "@/game/landLite";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { PixelRatio, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { PixelRatio, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, Platform } from "react-native";
 import Svg, { Circle, G, Line, Polygon, Rect, Text as SvgText } from "react-native-svg";
 import { useTranslation } from "react-i18next";
 
@@ -11,6 +12,7 @@ import { AppButton } from "@/components/ui";
 import { CrewGlyph, CREW_COLOR } from "@/components/CrewFigure";
 import { BattleCanvas } from "@/game/BattleCanvas";
 import { battleGeom } from "@/game/battleGeom";
+import { landView } from "@/game/landView";
 import { CREW_KINDS, type GameBattle } from "@/lib/api";
 import { fx, type Fx } from "@/lib/fx";
 import { BUILDING_COLOR, RES_COLOR, WAR_COLOR } from "@/screens/GameMap";
@@ -32,7 +34,12 @@ export type LiveCtl = {
   end: (t?: number) => Promise<GameBattle | null>;
 };
 
-export function BattleReplay({ battle: first, onClose, onService, defense = false, live, newArt = true }: {
+/** 땅 전체 공격 다시 보기의 지도 그림판 최대 크기(px): 안드로이드는 메모리를 덜 쓰게 줄임 (박사 2026-12-20 하얀 화면, 예시) */
+const ART_PX = Platform.OS === "android" ? 2048 : 3072;
+
+export function BattleReplay({ battle: first, onClose, onService, defense = false, live, newArt = true, atEnd = false }: {
+  /** 끝난 화면(결과 창)부터 보여 줌 (땅 전체 공격을 막 끝낸 뒤) */
+  atEnd?: boolean;
   /** 결과 창의 [정비하러 가기]: 다친 배 수리·대원 보충 화면으로 */
   onService?: () => void;
   battle: GameBattle; onClose: () => void; /** 내 조선소가 공격받은 전투 */ defense?: boolean;
@@ -43,8 +50,10 @@ export function BattleReplay({ battle: first, onClose, onService, defense = fals
 }) {
   const { t } = useTranslation();
   const { width, height } = useWindowDimensions();
-  const [battle, setBattle] = useState(first);
+  const [raw, setBattle] = useState(first);
   useEffect(() => setBattle(first), [first]);
+  // 땅 전체 공격 기록이면 오른쪽에 바다·접안한 배를 덧붙여 그림 (landView)
+  const battle = useMemo(() => landView(raw), [raw]);
   const [liveOn, setLiveOn] = useState(!!live);
   const startAt = useRef(Date.now());
   const ending = useRef(false);
@@ -52,10 +61,10 @@ export function BattleReplay({ battle: first, onClose, onService, defense = fals
   const [sel, setSel] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const [lerr, setLerr] = useState("");
-  const [i, setI] = useState(0);
+  const [i, setI] = useState(atEnd ? first.frames.length - 1 : 0);
   const [play, setPlay] = useState(true);
   const [speed, setSpeed] = useState(1);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState(atEnd);
   const [cheer, setCheer] = useState(0);   // 이긴 상륙 전투: 끝나고 대원 환호 (0 = 안 함, 1~ = 환호 중 장면 번호)
   const n = battle.frames.length;
   const landedAny = battle.frames.some((f) => f.c?.length);
@@ -165,7 +174,7 @@ export function BattleReplay({ battle: first, onClose, onService, defense = fals
       if (e.retreat !== undefined) snd.add("splash");
     }
     // 다시 보기: 기다리던 배가 출동 (직접 보낼 때는 누르는 순간 소리를 냄)
-    if (!liveOn && f.s.some((v, k) => !v[4] && p.s[k]?.[4])) snd.add("deploy");
+    if (!liveOn && (f.s ?? []).some((v, k) => !v[4] && p.s?.[k]?.[4])) snd.add("deploy");
     if (f.c?.length && !p.c?.length) snd.add("landing");
     // 포 소리와 맞는 소리가 겹치지 않게, 맞는 소리는 조금 뒤에
     const late = snd.delete("hit");
@@ -195,7 +204,7 @@ export function BattleReplay({ battle: first, onClose, onService, defense = fals
   const geo = useMemo(() => battleGeom(MW, MH, areaW / areaH), [MW, MH, areaW, areaH]);
   const isoFit = areaW / geo.one.width;
   const iso = geo.size(isoFit * zoom);
-  const artCell = Math.max(isoFit, Math.min(isoFit * 2.5, Math.floor(3072 / PixelRatio.get() / Math.max(geo.one.width, geo.one.height))));
+  const artCell = Math.max(isoFit, Math.min(isoFit * 2.5, Math.floor((battle.land ? (getLite().smallMap ? 1024 : ART_PX) : 3072) / PixelRatio.get() / Math.max(geo.one.width, geo.one.height))));
   const art = geo.size(artCell);
   const maxZoom = newArt ? 5 : 3;
   const W = newArt ? iso.width : cell * MW, H = newArt ? iso.height : cell * MH;
@@ -220,7 +229,9 @@ export function BattleReplay({ battle: first, onClose, onService, defense = fals
             : battle.stage === 7 ? t("gm_fl_battleTitle") : t("gm_bt_title", { n: battle.stage })}
         </Text>
         <Text style={styles.small}>
-          {battle.live
+          {battle.land
+            ? (battle.test ? `${t("gm_ts_title")} · ` : "") + t("gm_ld_sub", { n: (battle.drops ?? []).filter((d) => d.kind !== "gun").length, g: (battle.drops ?? []).filter((d) => d.kind === "gun").length })
+            : battle.live
             ? t("gm_lv_sentN", { n: battle.ships.filter((s) => s.sent).length, total: battle.ships.length })
             : `${t(`gm_bt_lane_${battle.lane}`)} · ${battle.raid ? t("gm_pl_pierAt", { n: (battle.landing ?? 0) + 1 }) : t(battle.target === "hq" ? "gm_bt_tgtHq" : "gm_bt_tgtDef")}`}
         </Text>
@@ -262,8 +273,24 @@ export function BattleReplay({ battle: first, onClose, onService, defense = fals
         <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: art.width, height: art.height,
           transform: [{ translateX: (W - art.width) / 2 }, { translateY: (H - art.height) / 2 }, { scale: W / art.width }] }}>
           <BattleCanvas width={art.width} height={art.height} W={artCell} battle={battle} i={i} cheer={cheer} tickMs={(battle.tick_sec * 1000) / (liveOn ? 1 : speed)} />
+          {battle.land ? (
+            // 땅 전체 공격 다시 보기: 대원·함포 지원을 내린 자리 (그때가 지나면 표시).
+            // 지도 그림판과 같은 크기로 고정해 함께 늘려 보임 (박사 2026-12-20 확대하면 앱 꺼짐)
+            <Svg pointerEvents="none" width={art.width} height={art.height} style={{ position: "absolute", left: 0, top: 0 }}>
+              {(battle.drops ?? []).filter((d) => d.t <= i).map((d, k) => {
+                const sc = W / art.width, p = geo.P(artCell)(d.x, d.y), r = Math.max(4 / sc, artCell * 0.16);
+                return d.kind === "gun"
+                  ? <Circle key={k} cx={p[0]} cy={p[1]} r={r * 1.4} fill="none" stroke="#FFD166" strokeWidth={2 / sc} opacity={0.85} />
+                  : <G key={k} opacity={0.8}>
+                      <Line x1={p[0]} y1={p[1]} x2={p[0]} y2={p[1] - r * 3} stroke="#FFFFFF" strokeWidth={1.5 / sc} />
+                      <Polygon points={`${p[0]},${p[1] - r * 3} ${p[0] + r * 1.8},${p[1] - r * 2.4} ${p[0]},${p[1] - r * 1.8}`} fill={CREW_COLOR[d.kind as keyof typeof CREW_COLOR] ?? "#FFD166"} stroke="#0B2033" strokeWidth={1 / sc} />
+                    </G>;
+              })}
+            </Svg>
+          ) : null}
         </View>
-      ) : (
+      ) : null}
+      {newArt ? null : (
       <Svg width={W} height={H}>
         <Rect x={0} y={0} width={land * cell} height={H} fill="#C9B98F" />
         <Rect x={land * cell} y={0} width={(MW - land) * cell} height={H} fill="#1F6FA8" />
@@ -328,15 +355,17 @@ export function BattleReplay({ battle: first, onClose, onService, defense = fals
             return <Line key={`f${k}`} x1={sx} y1={sy} x2={m[0] * cell} y2={m[1] * cell} stroke="#FF5252" strokeWidth={1.5} strokeDasharray="3 3" />;
           }
           if (who === "s") {
-            const s = fr.s[a];
+            const s = fr.s?.[a];
+            if (!s) return null;
             const [tx, ty] = C(battle.base[b]);
             return <Line key={`f${k}`} x1={s[0] * cell} y1={s[1] * cell} x2={tx} y2={ty} stroke="#FFD166" strokeWidth={2} />;
           }
           const [sx, sy] = C(battle.base[a]);
-          const s = fr.s[b];
+          const s = fr.s?.[b];
+          if (!s) return null;
           return <Line key={`f${k}`} x1={sx} y1={sy} x2={s[0] * cell} y2={s[1] * cell} stroke="#FF5252" strokeWidth={2} strokeDasharray="4 3" />;
         })}
-        {fr.s.map((sv, k) => {
+        {(fr.s ?? []).map((sv, k) => {
           const [x, y, hp, out] = sv;
           if (sv[4] === 1) return null;   // 아직 안 보낸 배 (바다 밖에서 기다림)
           const sh = battle.ships[k];

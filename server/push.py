@@ -21,16 +21,39 @@ KST = timezone(timedelta(hours=9))
 EXPO_URL = "https://exp.host/--/api/v2/push/send"
 KINDS = ("live_ox", "daily", "launch", "lesson_summary", "lesson_note", "purge_soon", "photo_done", "attend", "cert", "safety_open", "safety_close", "safety_handover", "safety_ppe",
          "notice", "notice_important", "notice_remind", "schedule_eve", "schedule_am", "cost_budget", "cost_spike", "cost_month",
-         "feedback_new", "feedback_fixed", "feedback_answer", "feedback_status", "feedback_week", "ai_optout")
+         "feedback_new", "feedback_fixed", "feedback_answer", "feedback_status", "feedback_week", "ai_optout",
+         "signup", "signup_wait")
 SAME_SETTING = {"lesson_note": "lesson_summary", "notice_important": "notice", "notice_remind": "notice",
                 "schedule_eve": "schedule", "schedule_am": "schedule",
                 "feedback_new": "feedback", "feedback_fixed": "feedback", "feedback_answer": "feedback",
-                "feedback_status": "feedback", "feedback_week": "feedback"}   # 보충 설명 알림은 수업 요약 알림 설정을 따른다
-DEFAULT = {"live_ox": True, "daily": False, "launch": True, "lesson_summary": True, "photo_done": True, "attend": True, "cert": True, "safety_open": True, "safety_close": True, "safety_handover": True, "safety_ppe": True, "notice": True, "schedule": True, "feedback": True, "daily_time": "08:50"}  # 시각은 예시. 매일 문제 알림은 기본 꺼짐(박사 확인 전)
+                "feedback_status": "feedback", "feedback_week": "feedback",
+                "signup_wait": "signup"}   # 보충 설명 알림은 수업 요약 알림 설정을 따른다
+DEFAULT = {"live_ox": True, "daily": False, "launch": True, "lesson_summary": True, "photo_done": True, "attend": True, "cert": True, "safety_open": True, "safety_close": True, "safety_handover": True, "safety_ppe": True, "notice": True, "schedule": True, "feedback": True, "signup": True, "daily_time": "08:50"}  # 시각은 예시. 매일 문제 알림은 기본 꺼짐(박사 확인 전)
 LANGS = ("ko", "en", "vi", "th", "fil", "uz", "id", "es")
 
 # 알림 문구 (8개 언어). {name} = 친구 이름
 TEXT = {
+    # 가입 알림 (박사 2026-12-20 "1단계 만들어"): 누가 가입하든 시스템 관리자에게. {name} = "이름 · 역할 · 반"
+    "signup": {
+        "ko": ("새 가입자가 있어요", "{name}"),
+        "en": ("New member joined", "{name}"),
+        "vi": ("Có thành viên mới", "{name}"),
+        "th": ("มีสมาชิกใหม่", "{name}"),
+        "fil": ("May bagong miyembro", "{name}"),
+        "uz": ("Yangi a'zo qo'shildi", "{name}"),
+        "id": ("Ada anggota baru", "{name}"),
+        "es": ("Nuevo miembro", "{name}"),
+    },
+    "signup_wait": {
+        "ko": ("가입 승인 요청이 왔어요", "{name}"),
+        "en": ("Signup waiting for approval", "{name}"),
+        "vi": ("Có đăng ký chờ duyệt", "{name}"),
+        "th": ("มีการสมัครรออนุมัติ", "{name}"),
+        "fil": ("May sign-up na naghihintay ng pag-apruba", "{name}"),
+        "uz": ("Tasdiqlashni kutayotgan ro'yxatdan o'tish", "{name}"),
+        "id": ("Ada pendaftaran menunggu persetujuan", "{name}"),
+        "es": ("Registro pendiente de aprobación", "{name}"),
+    },
     # 관리자 비용 사용 화면: {name} = "80%"·"100%" / 평소의 몇 배 (시스템 관리자에게만, 설정과 상관없이 보냄)
     "cost_budget": {
         "ko": ("비용 예산 알림", "이번 달 비용이 예산의 {name}를 넘었어요. 비용 사용 화면에서 확인해 주세요."),
@@ -346,6 +369,7 @@ class PushSettings(BaseModel):
     launch: bool = True
     lesson_summary: bool = True
     photo_done: bool = True
+    signup: bool = True
     daily_time: str = "08:50"
 
 
@@ -374,7 +398,7 @@ def get_push(user=Depends(_need_admin)):
 @router.put("/manage/push")
 def put_push(body: PushSettings, user=Depends(_need_admin)):
     value = {"live_ox": body.live_ox, "daily": body.daily, "launch": body.launch,
-             "lesson_summary": body.lesson_summary,
+             "lesson_summary": body.lesson_summary, "photo_done": body.photo_done, "signup": body.signup,
              "daily_time": _clean_time(body.daily_time)}
     now = datetime.now(timezone.utc).isoformat()
     if store.select("app_settings", {"key": "eq.push", "select": "key"}):
@@ -445,6 +469,34 @@ def send(user_ids, kind, name="", data=None):
         except Exception as e:  # noqa: BLE001
             print("[push] 오류", str(e)[:150], flush=True)
     threading.Thread(target=work, daemon=True).start()
+
+
+# ---- 가입 알림 ----
+
+ROLE_NAMES = {
+    "student": {"ko": "교육생", "en": "Trainee", "vi": "Học viên", "th": "ผู้ฝึกอบรม", "fil": "Trainee", "uz": "Tinglovchi", "id": "Peserta", "es": "Aprendiz"},
+    "teacher": {"ko": "교사", "en": "Teacher", "vi": "Giáo viên", "th": "ครู", "fil": "Guro", "uz": "O'qituvchi", "id": "Guru", "es": "Profesor"},
+    "staff": {"ko": "행정 관리자", "en": "Office admin", "vi": "Quản lý hành chính", "th": "ผู้ดูแลธุรการ", "fil": "Admin ng opisina", "uz": "Ma'muriy xodim", "id": "Admin kantor", "es": "Administrativo"},
+}
+
+
+def signup_alert(user_id, name, role, course_ids, pending):
+    """누가 가입하든 시스템 관리자 휴대폰으로 (박사 2026-12-20). 실패해도 가입은 된다."""
+    try:
+        import inbox
+        to = inbox.admins()
+        if not to:
+            return
+        courses = []
+        if course_ids:
+            courses = [c["name"] for c in store.select("courses", {"id": f"in.({','.join(course_ids)})", "select": "name"})]
+        names = {}
+        for lang in LANGS:
+            parts = [name, (ROLE_NAMES.get(role) or {}).get(lang) or role] + ([", ".join(courses)] if courses else [])
+            names[lang] = " · ".join(p for p in parts if p)
+        send(to, "signup_wait" if pending else "signup", names, {"id": str(user_id), "pending": bool(pending)})
+    except Exception as e:  # noqa: BLE001
+        print("[push] 가입 알림 실패", str(e)[:150], flush=True)
 
 
 # ---- 매일 문제 알림 (평일, 정한 시각 이후 한 번) ----

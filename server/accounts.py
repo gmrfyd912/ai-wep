@@ -313,6 +313,8 @@ def signup(body: SignupBody):
             raise
         except Exception as e:  # noqa: BLE001 - step43 전이면 저장 못 해도 가입은 된다
             print("[signup] 동의 저장 실패", str(e)[:150], flush=True)
+    import push
+    push.signup_alert(user["id"], name, body.role, course_ids, need)   # 가입 알림 (모든 가입, 관리자 휴대폰)
     if need:
         try:
             import inbox

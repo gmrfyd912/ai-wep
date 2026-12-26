@@ -71,6 +71,13 @@ export function MeetingCard() {
   );
 }
 
+/** 반 보드: 수업·회의를 듣는 중일 때만 그 카드를 보여 준다 (1222-menu3) */
+function LiveListenLine() {
+  const st = useLesson();
+  if (st.status === "idle") return null;
+  return <Spot id="tb.lesson">{st.mode === "meeting" ? <MeetingCard /> : <LessonCard />}</Spot>;
+}
+
 /** 오늘 출석: 받는 중이면 주황, 다 받았으면 결과 숫자. 누르면 출석 받기(열기) 화면 */
 function AttendCard({ courseId, a }: { courseId: string; a: NonNullable<CourseToday["attendance"]> }) {
   const { t } = useTranslation();
@@ -226,30 +233,9 @@ export function TeacherBoard({ courseId, quick = true, home = false }: { courseI
       {care ? <CareList d={d} care={care} canApprove={d.can_care} onApprove={approve} /> : null}
       </Spot>
 
-      {/* 바로 하기 */}
-      {quick ? (
-        <Spot id="tb.quick">
-        <View style={styles.pair}>
-          <MiniCard
-            icon="flash-outline"
-            tint={TINT.orange}
-            title={t("lo_teacherTitle").replace("⚡", "").trim()}
-            desc={t("theory_oxDesc")}
-            onPress={() => router.push("/live-ox")}
-          />
-          <MiniCard icon="podium-outline" tint={TINT.blue} title={t("sb_title")} desc={t("theory_sbDesc")} onPress={() => router.push("/study-board")} />
-        </View>
-        </Spot>
-      ) : null}
-
-      {quick ? (
-        <Spot id="tb.lesson">
-          <View style={styles.pair}>
-            <LessonCard />
-            <MeetingCard />
-          </View>
-        </Spot>
-      ) : null}
+      {/* 메뉴 정리 (1222-menu3): 돌발 OX·학습 보드·수업 듣기는 '수업' 탭, 회의 듣기는 '더보기'로 옮김.
+          반 보드에는 지금 듣는 중일 때만 주황 카드 한 줄을 보여 준다 */}
+      {quick ? <LiveListenLine /> : null}
 
       {/* 평가 (평가 E1): 실습 평가 열기·점수 확정·평가표 */}
       {home ? null : (

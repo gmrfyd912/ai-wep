@@ -1,5 +1,5 @@
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { StyleSheet, Text } from "react-native";
 import { useTranslation } from "react-i18next";
 
@@ -15,10 +15,11 @@ import { useSession } from "@/state/session";
 import { colors, font } from "@/theme";
 
 /** 수업 요약 보기 (내 언어로). 교사는 고치기 단추가 보인다 */
-export default function LessonSummaryView() {
+export default function LessonSummaryView({ summaryId, top }: { summaryId?: string; top?: ReactNode } = {}) {
   const { t, i18n } = useTranslation();
   const { user } = useSession();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string }>();
+  const id = summaryId ?? params.id;
   const [s, setS] = useState<LessonSummary | null>(null);
   const [failed, setFailed] = useState(false);
   const [orig, setOrig] = useState(false);
@@ -49,10 +50,11 @@ export default function LessonSummaryView() {
     }, [id, teach, i18n.language]),
   );
 
-  if (failed) return <Screen><ErrorRetry onRetry={load} /></Screen>;
-  if (!s) return <Screen><LoadingView label={i18n.language !== "ko" && !orig ? t("lsum_translating") : undefined} /></Screen>;
+  if (failed) return <Screen>{top}<ErrorRetry onRetry={load} /></Screen>;
+  if (!s) return <Screen>{top}<LoadingView label={i18n.language !== "ko" && !orig ? t("lsum_translating") : undefined} /></Screen>;
   return (
     <Screen>
+      {top}
       <Card style={{ gap: 4 }}>
         <Text style={styles.title} selectable>{s.title}</Text>
         <Text style={styles.meta}>{`${lessonDate(s.lesson_at, i18n.language)} · ${s.course_name}`}</Text>

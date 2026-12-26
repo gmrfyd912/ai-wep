@@ -11,6 +11,7 @@ import { ListRow, Screen, type IconName } from "@/components/ui";
 import { getAdminOverview, type AdminOverview } from "@/lib/api";
 import { colors, font, radius, space } from "@/theme";
 import { Spot } from "@/components/Guide";
+import { MenuSearch } from "@/components/MenuSearch";
 import { useGuide } from "@/lib/guide";
 
 /**
@@ -37,9 +38,9 @@ export default function AdminHome() {
       tint: TINT.orange,
       spot: "ad.quick",
       items: [
+        { icon: "school-outline", title: t("hub_title"), desc: t("hub_desc"), href: "/class-hub" },
         { icon: "flash-outline", title: t("lo_teacherTitle").replace("⚡", "").trim(), desc: t("lo_adminDesc"), href: "/live-ox" },
-        { icon: "mic-outline", title: t("ls_title"), desc: t("mn_lessonDesc"), href: "/lesson" },
-        { icon: "people-circle-outline", title: t("mt_title"), desc: t("mt_cardDesc"), href: "/meeting" },
+        { icon: "people-circle-outline", title: t("mt_title"), desc: t("mt_cardDesc"), href: "/meeting", flag: "meeting" },
       ],
     },
   ];
@@ -55,6 +56,8 @@ export default function AdminHome() {
   return (
     <Screen>
       {/* 현황 숫자 4개: 할 일이 있으면 주황 점, 누르면 그 화면 */}
+      {/* 메뉴 찾기 (1222-menu4) */}
+      <MenuSearch role="admin" />
       <Spot id="home.inbox">
         <InboxCard />
       </Spot>

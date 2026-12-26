@@ -14,7 +14,7 @@
 - 숫자는 모두 예시. step19 SQL 필요 (game_bases.shield_until, game_battles.defender_id·defender_seen·revenge_used).
 """
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -63,11 +63,25 @@ def time_locked(st, now=None):
     return None
 
 
+def land_shield_end(st=None):
+    """땅 방어 배치를 켠 날부터 land_shield_days 일 (한국 자정 기준) 모든 조선소 보호막 끝 시각, 없으면 None."""
+    st = st or game.settings()
+    day, n = st.get("land_on_date") or "", int(st.get("land_shield_days") or 0)
+    if not st.get("land_battle") or not day or not n:
+        return None
+    try:
+        start = datetime.fromisoformat(day).replace(tzinfo=game.KST)
+    except ValueError:
+        return None
+    return start + timedelta(days=n)
+
+
 def shield_left(base, now=None):
-    end = game._dt((base or {}).get("shield_until"))
-    if not end:
+    now = now or game._now()
+    ends = [e for e in (game._dt((base or {}).get("shield_until")), land_shield_end()) if e]
+    if not ends:
         return 0
-    return max(0, int((end - (now or game._now())).total_seconds()))
+    return max(0, int((max(ends) - now).total_seconds()))
 
 
 NEWBIE_KEY = "newbie_off"     # 장부 열쇠: 신입 보호 끝 (먼저 공격했거나 관리자가 조선소를 바꿈)
@@ -272,11 +286,19 @@ def raid_target(target_id: str, user=Depends(need_player)):
     base, mp = battle_base(tg["blds"], st, tg["units"], game.grid_of(tg["base"]), game.sea_of(tg["base"]))
     code, extra = target_block(user["id"], target_id, st, tg)
     loot, half = loot_full(tg)
-    return {"id": target_id, "name": tg["user"].get("name") or "", "hq": _hq_lv(tg["blds"]),
+    out = {"id": target_id, "name": tg["user"].get("name") or "", "hq": _hq_lv(tg["blds"]),
             "base": [{k: o[k] for k in ("id", "type", "level", "x", "y", "w", "h")} for o in base], "map": mp,
             "loot": loot, "loot_half": half, "same": tg["same"], "block": code, "block_info": extra,
             "morale": sum(MORALE_QUIZ.values()),
             "guards": {k: v for k, v in game_raid.available(game_raid.get_crews(tg["base"])).items() if v}}
+    if game.land_mode(user):
+        # 땅 전체 공격: 미니지도도 실제 전투와 같은 땅 배치 (바다 건물·기뢰 뺌, 박사 2026-12-20)
+        import game_land as gland
+        from game_battle import _plan_base
+        grid = game.grid_of(tg["base"])
+        out["land_base"] = _plan_base(gland.land_base_of(base, grid))
+        out["land_map"] = {"w": grid + 3, "h": grid, "land": grid}
+    return out
 
 
 # ---- 출동 전 3문제 (사기) ----
@@ -423,15 +445,20 @@ def apply_raid_locked(user, target, tg, base, buildings, have, tcrews, res, mora
 
 # ---- 방어 기록 ----
 
-def defense_tip(log):
-    """방어 기록으로 웰디 한 줄 (규칙). 같은 길로 2번 이상 뚫렸으면 그 길을 알려 줌."""
+def defense_tip(log, land=False):
+    """방어 기록으로 웰디 한 줄 (규칙). 같은 길로 2번 이상 뚫렸으면 그 길을 알려 줌.
+    land = 땅 전체 공격이 켜진 사람: 바다·해안 대신 땅 방어로 알려 줌 (땅 전투 기록은 길이 없음)."""
     lost = [b for b in log if b["stars"] >= 2]
     if not log:
-        return {"id": "none"}
+        return {"id": "land_none" if land else "none"}
     if not lost:
         return {"id": "strong"}
+    if land or not any(b.get("lane") for b in lost):
+        return {"id": "land_more"}
     lanes = {}
     for b in lost:
+        if not b.get("lane"):
+            continue
         lanes[b["lane"]] = lanes.get(b["lane"], 0) + 1
     lane, n = max(lanes.items(), key=lambda kv: (kv[1], kv[0]))
     if n >= 2:
@@ -471,7 +498,7 @@ def defense_log(user=Depends(need_player)):
             item["revenge_block"] = code
             item["revenge_info"] = extra
         log.append(item)
-    return {"log": log, "unseen": sum(1 for b in log if not b["seen"]), "tip": defense_tip(log),
+    return {"log": log, "unseen": sum(1 for b in log if not b["seen"]), "tip": defense_tip(log, game.land_mode(user)),
             "shield": shield_left(base), "ready": True}
 
 

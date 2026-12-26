@@ -10,7 +10,7 @@ import datetime
 import threading
 import time
 
-UNTIL = datetime.date(2026, 12, 22)   # 예시: 1주일 뒤 저절로 멈춤
+UNTIL = datetime.date(2026, 12, 31)   # 예시: 12-22까지 → 박사 12-23 "추천대로 해"로 12-31까지 연장
 _T0 = time.time()
 _lock = threading.Lock()
 _count = {"n": 0}

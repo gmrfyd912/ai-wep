@@ -251,6 +251,27 @@ def main():
     assert code(r) in ("exam_gone", "raid_shield", "raid_same_target"), r.text
     print("  live raid stars", lv["stars"], lv["lost"])
 
+    # 땅 전체 공격 (박사 승인 2026-12-20): 같은 규칙(3문제·보호막·약탈)으로 친구 조선소 땅 전체에서 싸움
+    import game_land as gland
+    for b in db.TABLES["game_bases"]:
+        b["shield_until"] = None
+        b["crews"] = {"welder": 12, "fitter": 0, "forklift": 0, "transporter": 0, "pts": 0}
+    q = c.post("/game/raid/morale/start", headers=hd["s2"], json={"lang": "ko"}).json()
+    lb = {"target": ids["s1"], "ships": [ship["s2"]], "crews": {"welder": 4}, "morale_id": q["id"], "answers": ans(q)}
+    lr = c.post("/game/land/raid/start", headers=hd["s2"], json=lb)
+    assert lr.status_code == 200, lr.text
+    lnd, lbt = lr.json()["id"], lr.json()["battle"]
+    assert lbt["land"] and lbt["map"]["w"] == 32 and lbt["base"][0]["type"] == "hq"
+    assert all(o["x"] + o["w"] <= 32 for o in lbt["base"]), "바다 장벽·기뢰는 빠짐"
+    spot = next((x + 0.5, y + 0.5) for y in range(32) for x in range(32) if gland.can_drop(gl._live[lnd]["base"], 32, 32, x + 0.5, y + 0.5))
+    lr = c.post("/game/land/drop", headers=hd["s2"], json={"id": lnd, "drops": [{"t": 0, "kind": "welder", "x": spot[0], "y": spot[1]}] * 4})
+    assert lr.status_code == 200 and lr.json()["battle"]["crew_sent"]["welder"] == 4, lr.text[:300]
+    lfin = c.post("/game/live/end", headers=hd["s2"], json={"id": lnd}).json()["battle"]
+    assert lfin["kind"] == "raid" and lfin["land"] and "lost" in lfin, lfin.keys()
+    log1 = c.get("/game/defense", headers=hd["s1"]).json()["log"]
+    assert log1[0]["id"] == lfin["id"]
+    print("  land raid stars", lfin["stars"], lfin["pct"])
+
     # ---- G3 공정한 공격: 신입 보호·쉬는 중·레벨 차이·관리자가 바꾸면 보호 끝 ----
     st = game.settings()
     assert st["raid_newbie_days"] == 3 and st["raid_level_gap"] == 3 and st["raid_rest_days"] == 7

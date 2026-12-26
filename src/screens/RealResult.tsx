@@ -235,6 +235,7 @@ export function RealResult({ id, focus, sec }: { id: string; focus?: string; sec
         </View>
       ) : null}
       {back && side === "back" ? <Text style={styles.sideHint}>{t("side_backHint")}</Text> : null}
+      {back && side === "back" && back.result?.back_check ? <BackCheckCard c={back.result.back_check} /> : null}
 
       {sample ? null : (
         <Spot id="result.tabs">
@@ -505,7 +506,47 @@ function PhotoCheckCard({ check, onRetake }: { check?: PhotoCheck; onRetake?: ()
   );
 }
 
+/** 이면 비드 요약 (참고값, 박사 2026-12-20 3단계): 좁아진 곳 = 용입 부족 의심, 못 찾음, 레이저 이면 높이 */
+function BackCheckCard({ c }: { c: NonNullable<NonNullable<Submission["result"]>["back_check"]> }) {
+  const { t } = useTranslation();
+  const f1 = (v?: number | null) => (v == null || !Number.isFinite(v) ? "—" : v.toFixed(1));
+  const narrow = c.narrow ?? [];
+  return (
+    <Card style={styles.backCard}>
+      <Text style={styles.backTitle}>{t("backc_title")}</Text>
+      {c.status === "not_found" ? (
+        <Text style={styles.backWarn}>{t("backc_notFound")}</Text>
+      ) : (
+        <>
+          <Text style={styles.backRow}>{t("backc_width", { mean: f1(c.width_mean_mm), min: f1(c.width_min_mm) })}</Text>
+          {narrow.length ? (
+            <Text style={styles.backWarn}>
+              {t("backc_narrow", {
+                n: narrow.length,
+                lim: f1(c.narrow_limit_mm),
+                list: narrow.map((x) => t("backc_range", { from: Math.round(x.from_mm), to: Math.round(x.to_mm) })).join(", "),
+              })}
+            </Text>
+          ) : (
+            <Text style={styles.backRow}>{t("backc_even")}</Text>
+          )}
+          {c.height_mean_mm != null ? (
+            <Text style={styles.backRow}>{t("backc_height", { mean: f1(c.height_mean_mm), max: f1(c.height_max_mm) })}</Text>
+          ) : (
+            <Text style={styles.sideHint}>{t("backc_heightTip")}</Text>
+          )}
+        </>
+      )}
+      <Text style={styles.sideHint}>{t("backc_note")}</Text>
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
+  backCard: { gap: 4 },
+  backTitle: { color: colors.text, fontSize: 15, fontWeight: "600" },
+  backRow: { color: colors.text, fontSize: 14, lineHeight: 20 },
+  backWarn: { color: colors.danger, fontSize: 14, lineHeight: 20 },
   reusedRow: { flexDirection: "row", alignItems: "flex-start", gap: 6, marginTop: 6 },
   reusedText: { flex: 1, color: colors.primary, fontSize: 13, lineHeight: 18 },
   samePhotoRow: { flexDirection: "row", alignItems: "flex-start", gap: 6, marginTop: 6 },

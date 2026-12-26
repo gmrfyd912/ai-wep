@@ -371,7 +371,7 @@ function YardCanvasImpl({ width, height, map, fx = [], onReady }: YardCanvasProp
 /** 지도에 보이는 것이 바뀌었나 (남은 시간·누르기 함수처럼 그림과 상관없는 값은 빼고 비교) */
 function sig(m: YardCanvasProps["map"]) {
   return JSON.stringify([m.grid, m.sea, m.W, m.selected, m.reclaiming, m.place, m.ship, m.fleet, m.crews, m.scraps,
-    m.buildings.map((b) => [b.id, b.type, b.level, b.x, b.y, b.w, b.h, !!b.busy_until, b.room, b.defense?.range])]);
+    m.buildings.map((b) => [b.id, b.type, b.level, b.x, b.y, b.w, b.h, !!b.busy_until, b.room, b.defense?.range, !!b.stashed])]);
 }
 
 /**

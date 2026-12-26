@@ -330,12 +330,12 @@ function ScoutCard({ s, sea, newArt, onPlan, onRaid, onOther }: {
           <Text style={styles.small}>
             {t("gm_sc_stars")} {[0, 1, 2].map((i) => (i < (s.stars ?? 0) ? "★" : "☆")).join("")}
           </Text>
-          <View style={styles.row}>
+          {s.expect != null ? <View style={styles.row}>
             <Text style={styles.textB}>{t("gm_sc_expect", { n: s.expect ?? 0 })}</Text>
             <Pressable onPress={() => setInfo(info === "expect" ? null : "expect")} hitSlop={8}>
               <Ionicons name="information-circle-outline" size={16} color="#FFFFFFAA" />
             </Pressable>
-          </View>
+          </View> : null}
           {info === "expect" ? <Text style={styles.infoBox}>{t("gm_sc_expectInfo")}</Text> : null}
         </>
       ) : null}

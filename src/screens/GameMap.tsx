@@ -663,7 +663,8 @@ export function GameMap({
       return null;
     }
     return (
-      <G key={b.id} onPress={place ? undefined : () => onSelect(b.id)}>
+      // 보관함(땅 방어 배치에서 바다에 남은 장벽·기뢰)은 흐리게: 전투에 안 나옴
+      <G key={b.id} opacity={b.stashed ? 0.4 : undefined} onPress={place ? undefined : () => onSelect(b.id)}>
         {parts}
       </G>
     );

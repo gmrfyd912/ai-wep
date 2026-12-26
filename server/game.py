@@ -244,6 +244,13 @@ DEFAULTS = {
     "raid_night_from": 22,            # 밤 잠금 시작 시
     "raid_night_to": 7,               # 밤 잠금 끝 시
     "crew_hurt_minutes": 60,          # 방어하다 쓰러진 대원이 돌아오는 시간 (분)
+    # 땅 전체 공격·땅 방어 배치 (박사 승인 2026-12-20, 공격 방식 바꾸기 계획안 2판). 켜면: 장벽·기뢰(숨은 함정)는 땅에만,
+    # 해안포대·대잠 기지(경계 초소)는 땅 어디든. 바다에 있던 장벽·기뢰는 그 자리(바다 = 보관함)에 그대로 두고 전투에는 안 나옴.
+    # 저장된 자리는 하나도 안 바꿈 (교육생이 땅으로 옮김). 켠 날부터 land_shield_days 일 모든 조선소 보호막 (다시 꾸밀 시간).
+    "land_battle": False,
+    "land_test": False,               # 끈 채로 관리자 계정만 새 방식으로 시험 (교육생에게는 아무 변화 없음)
+    "land_on_date": "",               # 켠 날 (한국 날짜, 관리자 저장 때 저절로 적음)
+    "land_shield_days": 3,
 }
 EXAM_KINDS = ("ox", "mc", "word", "short")
 EXAM_MAX_EACH = 20
@@ -888,12 +895,29 @@ def _berth(buildings, grid):
     return out
 
 
-def _free(buildings, btype, x, y, skip_id=None, grid=GRID, sea=SEA):
+def land_mode(user=None):
+    """땅 전체 공격·땅 방어 배치가 켜졌나 (관리자 스위치). land_test 면 관리자 계정만 켜진 것으로 봄."""
+    st = settings()
+    return bool(st.get("land_battle") or (st.get("land_test") and user and user.get("role") == "admin"))
+
+
+def stashed(b, grid):
+    """땅 방어 배치에서 '보관함'에 있는 것: 바다에 남아 있는 장벽·기뢰 (전투에 안 나옴, 땅으로 옮기면 다시 쓰임)."""
+    return b["type"] in SEA_TYPES and b["x"] >= grid
+
+
+def _free(buildings, btype, x, y, skip_id=None, grid=GRID, sea=SEA, land=None):
     spec = BUILDINGS[btype]
     w, h = spec["size"]
     if y < 0 or y + h > grid:
         return False
-    if spec.get("sea"):
+    if land is None:
+        land = land_mode()
+    if land and (spec.get("sea") or btype in ("battery", "asw")):
+        # 땅 방어 배치: 장벽·숨은 함정·해안포대·경계 초소는 땅 어디든 (바다에는 새로 못 놓음)
+        if x < 0 or x + w > grid:
+            return False
+    elif spec.get("sea"):
         # 기뢰밭·방파 장벽: 바다 어디든 (도크 앞·부두 옆 물길 빼고)
         if x < grid or x + w > grid + sea:
             return False
@@ -1042,7 +1066,7 @@ def load(user, sync=True):
             rows = rows + [{**trim, "created_at": _iso(now)}]
             note_drop(uid, {k: -int(trim.get(k) or 0) for k in STORE_KEYS})
         dlv = got["dlv"]
-    return {"uid": uid, "st": st, "base": base, "new": new, "now": now, "buildings": buildings, "rows": rows,
+    return {"uid": uid, "role": user.get("role"), "st": st, "base": base, "new": new, "now": now, "buildings": buildings, "rows": rows,
             "book": book, "units": units, "new_rows": new_rows, "waiting": waiting, "ship": got["ship"]["dock"], "war_build": got["ship"]["pier"],
             "fleet": _fleet(uid, dlv), "delivered_rows": dlv, "run_days": got["run_days"]}
 
@@ -1297,6 +1321,7 @@ def view(s, lang="ko"):
     run_today = daily.today(now).isoformat() in s["run_days"]
     units = s["units"]
     done_n = units_done(units)
+    land = bool(st.get("land_battle") or (st.get("land_test") and s.get("role") == "admin"))   # 땅 방어 배치 (관리자 스위치)
     out_b = []
     pending = {"steel": 0, "rods": 0}
     last_seen = _dt(s["base"].get("last_seen_at"))
@@ -1310,7 +1335,8 @@ def view(s, lang="ko"):
         spec = BUILDINGS[b["type"]]
         item = {"id": b["id"], "type": b["type"], "level": b["level"], "x": b["x"], "y": b["y"],
                 "w": spec["size"][0], "h": spec["size"][1], "fixed": bool(spec.get("fixed")),
-                "coast": bool(spec.get("coast")), "busy_until": b.get("busy_until"), "pending": p,
+                "coast": bool(spec.get("coast")) and not (land and b["type"] in ("battery", "asw")),
+                "busy_until": b.get("busy_until"), "pending": p,
                 "just_done": bool(b.get("finished_at") and last_seen and _dt(b["finished_at"]) > last_seen),
                 "block": upgrade_block(b, buildings, s["rows"])}
         if nxt <= spec["max"]:
@@ -1337,7 +1363,9 @@ def view(s, lang="ko"):
             item["room_step"] = k
         if spec.get("defense"):
             item["defense"] = defense_info(b, st, units, buildings)
-            item["sea"] = bool(spec.get("sea"))
+            item["sea"] = bool(spec.get("sea")) and not land
+            if land and stashed(b, grid_of(s["base"])):
+                item["stashed"] = True   # 보관함 (바다): 전투에 안 나옴, 땅으로 옮기면 다시 쓰임
             if spec.get("instant"):
                 item["instant"] = True
         out_b.append(item)
@@ -1348,12 +1376,12 @@ def view(s, lang="ko"):
         have = sum(1 for b in buildings if b["type"] == t)
         item = {"type": t, "cost": cost(t, 1), "seconds": 0 if spec.get("instant") else build_seconds(1), "unlock": spec["unlock"],
                 "locked": hq_lv < spec["unlock"], "w": spec["size"][0], "h": spec["size"][1],
-                "coast": bool(spec.get("coast"))}
+                "coast": bool(spec.get("coast")) and not (land and t in ("battery", "asw"))}
         if spec.get("defense"):
             mx = defense_max(t, hq_lv)
             nxt_hq = next((lv for lv in range(hq_lv + 1, len(DEFENSE_COUNT[t])) if DEFENSE_COUNT[t][lv] > mx), None)
             item.update({"defense": True, "have": have, "max": mx, "full": not item["locked"] and have >= mx,
-                         "more_at": nxt_hq, "sea": bool(spec.get("sea")),
+                         "more_at": nxt_hq, "sea": bool(spec.get("sea")) and not land,
                          "instant": bool(spec.get("instant"))})
         elif t in MULTI_COUNT:
             mx = defense_max(t, hq_lv)
@@ -1429,6 +1457,7 @@ def view(s, lang="ko"):
         "dropped": take_dropped(s["uid"]),   # 이번에 창고가 차서 버려진 강판·용접봉 (없으면 null)
         "builders": {"total": BUILDERS, "busy": busy_n}, "run_today": run_today,
         "hq_level": hq_lv, "grid": grid_of(base), "sea": sea_of(base), "buildings": out_b, "catalog": catalog,
+        "land_battle": land,
         "ships": ships, "ship": ship_out, "war_build": war_out, "delivered": [d["kind"] for d in delivered],
         "warships": warships, "fleet": {"cap": fcap, "ships": fleet_out, "building": building_war},
         "reclaim": reclaim_view(base, hq_lv, busy_n, now),
@@ -1788,7 +1817,7 @@ def build(body: BuildBody, user=Depends(need_player)):
         if not spec.get("instant") and busy_count(buildings, base) >= BUILDERS:
             _err(400, "builders")
         blocks = scrap_blocks(uid, buildings, got["rows"], grid_of(base))
-        if not _free(buildings + blocks, body.type, body.x, body.y, grid=grid_of(base), sea=sea_of(base)):
+        if not _free(buildings + blocks, body.type, body.x, body.y, grid=grid_of(base), sea=sea_of(base), land=land_mode(user)):
             _err(400, "spot")
         price = cost(body.type, 1)
         if not _afford(balance(got["rows"]), price):
@@ -1874,7 +1903,7 @@ def move(body: MoveBody, user=Depends(need_player)):
         if BUILDINGS[b["type"]].get("fixed"):
             _err(400, "fixed")
         blocks = scrap_blocks(uid, buildings, ledger(uid), grid_of(base))
-        if not _free(buildings + blocks, b["type"], body.x, body.y, skip_id=b["id"], grid=grid_of(base), sea=sea_of(base)):
+        if not _free(buildings + blocks, b["type"], body.x, body.y, skip_id=b["id"], grid=grid_of(base), sea=sea_of(base), land=land_mode(user)):
             _err(400, "spot")
         store.patch("game_buildings", {"id": f"eq.{b['id']}"}, {"x": body.x, "y": body.y})
     return _fresh(user)
@@ -2298,7 +2327,7 @@ def walls_build(body: WallSpotsBody, user=Depends(need_player)):
             need = {k: v * (len(placed) + 1) for k, v in price1.items()}
             if not _afford(bal, need):
                 break
-            if not _free(trial, "wall", x, y, grid=grid_of(base), sea=sea_of(base)):
+            if not _free(trial, "wall", x, y, grid=grid_of(base), sea=sea_of(base), land=land_mode(user)):
                 continue
             row = {"id": str(uuid.uuid4()), "user_id": uid, "type": "wall", "level": 1, "x": x, "y": y, "collected_at": _iso(now)}
             placed.append(row)
@@ -2716,7 +2745,7 @@ def get_game_settings(user=Depends(need_admin)):
 def put_game_settings(body: dict, user=Depends(need_admin)):
     cur = settings()
     for k, v in (body or {}).items():
-        if k not in DEFAULTS:
+        if k not in DEFAULTS or k == "land_on_date":   # 켠 날은 서버가 적음
             continue
         if isinstance(DEFAULTS[k], bool):
             if not isinstance(v, bool):
@@ -2762,6 +2791,13 @@ def put_game_settings(body: dict, user=Depends(need_admin)):
     for t in DEFENSE_TYPES:
         if cur[f"link_{t}"] > 200:
             _err(400, "bad_value", key=f"link_{t}")
+    if cur["land_shield_days"] > 30:
+        _err(400, "bad_value", key="land_shield_days")
+    # 땅 전체 공격을 켜는 순간의 날짜를 적어 둠 (그날부터 모든 조선소 보호막), 끄면 지움
+    if cur["land_battle"] and not settings().get("land_battle"):
+        cur["land_on_date"] = _now().astimezone(KST).date().isoformat()
+    elif not cur["land_battle"]:
+        cur["land_on_date"] = ""
     _save_setting("game", cur)
     _settings_cache["raw"] = None
     return {"settings": cur, "defaults": DEFAULTS}

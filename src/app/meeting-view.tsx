@@ -8,7 +8,7 @@ import { clock, lessonDate } from "@/app/lesson";
 import { MeetingInfoForm } from "@/app/meeting";
 import { ShareSave } from "@/components/ShareSave";
 import { AppButton, Card, Chips, DangerZone, EmptyView, ErrorRetry, LoadingView, Screen, type IconName } from "@/components/ui";
-import { FixableLine, useMeetingWords, WordFixSheet, type FixTarget } from "@/components/WordFix";
+import { FixableLine, PickBar, pickedText, useMeetingWords, useWordPick, WordFixSheet } from "@/components/WordFix";
 import { dayOf, meetingTextDoc } from "@/lib/docs";
 import {
   deleteMeeting,
@@ -53,7 +53,7 @@ export default function MeetingView() {
   const auto = useRef(make === "1");
   // 받아쓴 글의 틀린 말 꾹 눌러 고치기
   const book = useMeetingWords();
-  const [fixing, setFixing] = useState<FixTarget | null>(null);
+  const wp = useWordPick();
   const setLines = (lines: LessonLine[]) => setD((x) => (x ? { ...x, lines, meeting: { ...x.meeting, text_edited_at: new Date().toISOString() } } : x));
 
   const load = () => {
@@ -162,7 +162,13 @@ export default function MeetingView() {
   const r = d.report;
 
   return (
-    <Screen>
+    <Screen
+      footer={
+        wp.pick && !wp.fixing ? (
+          <PickBar word={pickedText(d.lines.find((x) => x.seq === wp.pick!.line.seq) ?? wp.pick.line, wp.pick.from, wp.pick.to)} onFix={wp.open} onCancel={wp.clear} />
+        ) : undefined
+      }
+    >
       <Card style={{ gap: 4 }}>
         <Text style={styles.title}>{m.title || r?.title || t("mt_untitled")}</Text>
         <Text style={styles.meta}>{lessonDate(m.started_at, i18n.language)}{m.place ? ` · ${m.place}` : ""}</Text>
@@ -238,7 +244,15 @@ export default function MeetingView() {
                   {m.live ? (
                     <Text style={styles.line} selectable>{l.text}</Text>
                   ) : (
-                    <FixableLine line={l} book={book.words} style={styles.line} onFix={(from, to) => setFixing({ line: l, from, to })} />
+                    <FixableLine
+                      line={l}
+                      book={book.words}
+                      style={styles.line}
+                      onFix={(from, to) => wp.onFix(l, from, to)}
+                      onPick={(from, to) => wp.onPick(l, from, to)}
+                      pickFrom={wp.shade?.line.seq === l.seq ? wp.shade.from : -1}
+                      pickTo={wp.shade?.line.seq === l.seq ? wp.shade.to : -1}
+                    />
                   )}
                 </View>
               </View>
@@ -249,7 +263,7 @@ export default function MeetingView() {
       )}
       <WordFixSheet
         meetingId={id}
-        target={fixing}
+        target={wp.fixing}
         context={(seq) => {
           const i = d.lines.findIndex((x) => x.seq === seq);
           return { before: d.lines.slice(Math.max(0, i - 2), i).map((x) => x.text), after: d.lines.slice(i + 1, i + 3).map((x) => x.text) };
@@ -284,7 +298,7 @@ export default function MeetingView() {
             return null;
           }
         }}
-        onClose={() => setFixing(null)}
+        onClose={wp.close}
       />
       {err ? <Text style={{ color: colors.danger }}>{err}</Text> : null}
 

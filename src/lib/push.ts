@@ -84,6 +84,8 @@ function openFor(data: unknown) {
     router.push({ pathname: "/feedback-view", params: { id } });
   else if (kind === "feedback_week") router.push("/feedback");
   else if (kind === "ai_optout") router.push("/manage/privacy-ai-off");
+  else if (kind === "signup_wait") router.push({ pathname: "/manage/members", params: { filter: "pending" } });
+  else if (kind === "signup" && id) router.push({ pathname: "/manage/member/[id]", params: { id } });
   else if (kind === "photo_done" && id) router.push({ pathname: "/result/[id]", params: { id } });
 }
 

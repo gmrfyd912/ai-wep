@@ -3,7 +3,7 @@ import { useCallback, useState } from "react";
 import { Text } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { BackupLine, MenuGroups, MenuTile, menuStyles, type MenuGroup, type MenuItem } from "@/components/AdminMenu";
+import { BackupLine, MenuGroups, menuStyles, type MenuGroup, type MenuItem } from "@/components/AdminMenu";
 import { Spot } from "@/components/Guide";
 import { TINT } from "@/components/tiles";
 import { Screen } from "@/components/ui";
@@ -11,7 +11,7 @@ import { getAdminOverview, type AdminOverview } from "@/lib/api";
 import { useGuide } from "@/lib/guide";
 import { SUPPORT_ADMIN_HREF } from "@/lib/menus";
 
-/** 관리자 '운영' 탭 (1212-menu1): 비용·분석 시간·앱 버전·링크 공유·문의 관리 → 맨 아래 자료 백업과 학습용 사진 받기 */
+/** 관리자 '운영' 탭 (1212-menu1): 비용·분석 시간·앱 버전·링크 공유·문의 관리 → 맨 아래 자료 백업 (학습용 사진 받기는 1222-menu3에서 '교육 내용'으로 옮김) */
 export default function AdminOps() {
   const { t } = useTranslation();
   const [ov, setOv] = useState<AdminOverview | null>(null);
@@ -38,11 +38,6 @@ export default function AdminOps() {
       <Spot id="ad.system" style={menuStyles.system}>
         <Text style={menuStyles.systemTitle}>{t("ad_gSystem")}</Text>
         {ov?.backup ? <BackupLine b={ov.backup} /> : null}
-        <MenuTile
-          it={{ icon: "cloud-download-outline", title: t("admin_training"), desc: t("admin_trainingDesc"), href: "/manage/training" }}
-          tint={TINT.red}
-          wide
-        />
       </Spot>
     </Screen>
   );

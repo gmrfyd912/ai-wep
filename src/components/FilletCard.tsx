@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { Card } from "@/components/ui";
 import type { FilletResult } from "@/lib/api";
+import { keepWords } from "@/lib/words";
 import { colors, radius, space } from "@/theme";
 
 /** 결과 화면: 평판 필렛 레이저 단면 (박사 2026-12-16). 위에서부터 부등각장 → 오목 → 볼록 판정, 그다음 참고값.
@@ -70,12 +71,27 @@ export function FilletCard({ f, onRetake }: { f: FilletResult; onRetake?: () => 
         <Text style={styles.ref}>
           {t("fl_legFlange")} {mm(f.leg_flange)} mm · {t("fl_legWeb")} {mm(f.leg_web)} mm · {t("fl_throat")} {mm(f.throat)} mm
         </Text>
-        {f.unequal ? <Text style={styles.note}>{t("fl_throatRef")}</Text> : null}
+        <ThroatNote f={f} />
       </View>
       {any ? <Text style={styles.warnText}>{t("fl_gauge")}</Text> : null}
       {f.lens === "ultrawide" ? <Text style={styles.redText}>{t("fl_ultrawide")}</Text> : null}
       <Text style={styles.note}>{t("fl_example")}</Text>
     </Card>
+  );
+}
+
+/** 볼록한 부분을 빼서 목두께가 달라졌는지 (화면에 보이는 0.1mm 단위로) */
+export const hasBulge = (f: FilletResult) => f.throat != null && f.throat_actual != null && f.throat_actual - f.throat > 0.05;
+
+/** 목두께를 어떻게 쟀는지. 부등각장일 때만 근거를 보여 준다 (박사 2026-12-25). 45° 로 잰 예전 결과는 예전 안내 그대로 */
+export function ThroatNote({ f }: { f: FilletResult }) {
+  const { t } = useTranslation();
+  if (f.throat_method !== "effective") return f.unequal ? <Text style={styles.note}>{t("fl_throatRef")}</Text> : null;
+  return (
+    <>
+      {f.unequal ? <Text style={styles.code}>{keepWords(t("fl_throatCode"))}</Text> : null}
+      {hasBulge(f) ? <Text style={styles.note}>{keepWords(t("fl_throatActual", { v: f.throat_actual!.toFixed(1) }))}</Text> : null}
+    </>
   );
 }
 
@@ -88,6 +104,7 @@ const styles = StyleSheet.create({
   refTitle: { color: colors.muted, fontSize: 12, fontWeight: "700" },
   ref: { color: colors.text, fontSize: 14 },
   note: { color: colors.muted, fontSize: 12, lineHeight: 18 },
+  code: { color: colors.text, fontSize: 13, lineHeight: 19 },
   warnText: { color: colors.warning, fontSize: 13, lineHeight: 19 },
   redText: { color: colors.danger, fontSize: 13, lineHeight: 19, fontWeight: "700" },
   link: { color: colors.primaryText, fontWeight: "700", fontSize: 14 },

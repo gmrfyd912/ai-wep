@@ -179,9 +179,7 @@ def main():
     ap.add_argument("--out", default="photo_test_out")
     ap.add_argument("--model", default="", help="AI 모델 (예: ai_welding_inspection/5). 비우면 앱과 같은 모델")
     a = ap.parse_args()
-    cfg = Config()
-    if a.model.strip():
-        cfg.roboflow_model = a.model.strip()
+    cfg = Config(roboflow_model=a.model.strip()) if a.model.strip() else Config()
     os.makedirs(a.out, exist_ok=True)
     stamp = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=9)).strftime("%Y-%m-%d %H:%M")
     rows, errs = KITS[a.kit_name](a.kit, a.out, cfg)

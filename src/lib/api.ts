@@ -210,6 +210,16 @@ export type LaserHeight = {
   gauge_mean_mm?: number;
   /** 판이 휜 각도 (°) */
   warp_deg?: { left: number | null; right: number | null };
+  /** 2단계 형상 (참고값, 엔진 0.8.0~): 부재 단차·각변형·토우 각도 */
+  shape?: {
+    lines: number;
+    misalign_mm?: number;
+    misalign_spread_mm?: number;
+    distortion_deg?: number;
+    lift_mm?: number;
+    plate_w_mm?: number;
+    toe_deg?: { left?: number; right?: number; left_worst?: number; right_worst?: number; worst?: number };
+  };
 };
 
 /** 평판 필렛 레이저 단면 (서버 engine/fillet.py). 기준값은 모두 예시 */
@@ -222,7 +232,11 @@ export type FilletResult = {
   leg_flange?: number;
   leg_web?: number;
   leg_diff?: number;
+  /** throat_method 이 "effective" 면 유효 목두께(볼록한 부분을 뺀 가장 짧은 거리), 없으면 예전 방식(45° 선) */
   throat?: number | null;
+  throat_method?: "effective";
+  /** 실제 목두께 (볼록한 부분까지, mm) */
+  throat_actual?: number | null;
   throat_normal?: number;
   throat_short?: number | null;
   convex?: number;
@@ -238,10 +252,10 @@ export type FilletResult = {
   /** 엔진 0.7.0~: 레이저 줄마다 값 (pos_mm = 비드 길이 방향 위치) */
   per_line?: { pos_mm: number; leg_flange: number; leg_web: number; throat: number }[];
   /** 엔진 0.7.0~: 대표 단면 (가로판 방향 x, 세로판 방향 y, mm, 모서리 = 0,0) */
-  section?: { pts: [number, number][]; toe_flange: number; toe_web: number };
+  section?: { pts: [number, number][]; toe_flange: number; toe_web: number; /** 유효 목두께를 잰 비드 쪽 끝 (모서리에서 여기까지) */ throat_pt?: [number, number] };
 };
 export type FilletSizePart = {
-  points: number; max: number; throat_mm: number; short_mm: number; over_mm: number; target_mm: number;
+  points: number; max: number; throat_mm: number; throat_actual_mm?: number | null; short_mm: number; over_mm: number; target_mm: number;
   spread_mm: number; lines: number | null; state: "short" | "over" | "ok";
 };
 export type FilletShapePart = {
@@ -265,6 +279,18 @@ export type EngineResult = {
   timing?: AnalyzeTiming;
   fingerprint?: Fingerprint;
   height?: LaserHeight;
+  /** 이면 비드 요약 (참고값, 서버 back_bead.py): 좁아진 곳 = 용입 부족 의심, 못 찾음, 레이저 이면 높이 */
+  back_check?: {
+    status: "ok" | "narrow" | "not_found";
+    width_mean_mm?: number | null;
+    width_min_mm?: number | null;
+    narrow?: { from_mm: number; to_mm: number; min_mm: number }[];
+    narrow_limit_mm?: number;
+    height_mean_mm?: number | null;
+    height_max_mm?: number | null;
+    height_min_mm?: number | null;
+    height_status?: string;
+  };
   /** 평판 필렛: 각장·목두께·오목·볼록 */
   fillet?: FilletResult;
   /** AI에 다시 물어본 기록: 마커 주변 잘라서(crop_retry) · 레이저 선 지우고(laser_retry). found = 그렇게 해서 비드를 찾음 */
@@ -658,11 +684,16 @@ export function newJobId(): string {
 
 /** 서버에 지금 진행 중인 단계를 묻는다 (실패하면 null). */
 export async function getProgress(jobId: string): Promise<string | null> {
+  return (await getProgressInfo(jobId)).stage;
+}
+
+/** 진행 단계 + 줄 서서 기다릴 때 앞에 있는 사진 수 (서버는 사진을 한 번에 한 장씩 분석한다, 2026-12-21). */
+export async function getProgressInfo(jobId: string): Promise<{ stage: string | null; ahead: number | null }> {
   try {
-    const r = await request<{ stage: string | null }>(`/progress/${jobId}`, {}, 5000);
-    return r.stage;
+    const r = await request<{ stage: string | null; ahead?: number | null }>(`/progress/${jobId}`, {}, 5000);
+    return { stage: r.stage, ahead: typeof r.ahead === "number" ? r.ahead : null };
   } catch {
-    return null;
+    return { stage: null, ahead: null };
   }
 }
 
@@ -2152,6 +2183,8 @@ export type GameBuilding = {
   fixed: boolean;
   /** 해안(땅 오른쪽 끝)에만 놓는 건물 (군항 부두) */
   coast?: boolean;
+  /** 땅 방어 배치(관리자 스위치)가 켜졌을 때 바다에 남은 장벽·기뢰 = 보관함: 전투에 안 나옴, 땅으로 옮기면 다시 쓰임 */
+  stashed?: boolean;
   busy_until: string | null;
   /** 공사 남은 초 (공사 중일 때만) */
   left?: number;
@@ -2197,6 +2230,8 @@ export type GameTodoKey = "daily" | "supply" | "crew" | "battle";
 
 export type GameState = {
   enabled: boolean;
+  /** 땅 전체 공격·땅 방어 배치 켜짐 (박사 승인 2026-12-20, 관리자 스위치) */
+  land_battle?: boolean;
   now: string;
   resources: GameRes;
   caps: { steel: number; rods: number };
@@ -2401,6 +2436,8 @@ export type GamePirate = {
     reward: { steel: number; rods: number; tech: number; fame: number }; counts: Record<string, number>; power: number;
     /** 작전 짜기 지도용 배치 (id = 목표 순서 번호) */
     base: { id: number; type: string; level: number; x: number; y: number; w: number; h: number }[];
+    /** 땅 전체 공격이 켜진 사람: 실제 전투와 같은 땅 배치 (숨은 함정 뺌) */
+    land_base?: { id: number; type: string; level: number; x: number; y: number; w: number; h: number }[];
     guards?: Partial<Record<CrewKind, number>>;
   }[];
   ready: number;
@@ -2410,7 +2447,12 @@ export type GamePirate = {
   typhoon: { done_today: boolean; wall_pct: number; wall_part: number; quiz: number; steel: number; rods: number; tech: number };
   crews: GameCrews;
   map: GameRaidMap;
+  /** 땅 전체 공격이 켜진 사람: 미니지도 크기 (land 오른쪽 3칸 = 배가 닿는 바다) */
+  land_map?: GameRaidMap;
+  /** 관리자 시험 출동 (박사 2026-12-20): 고를 수 있는 시험 군대. 관리자만 */
+  test_armies?: TestArmy[];
 };
+export type TestArmy = "mid" | "big" | "max";
 /** 작전 짜기·상륙 전투 지도 (lanes = 바닷길 y 위치) */
 export type GameRaidMap = { w: number; h: number; land: number; lanes?: Record<GameLane, number> };
 /** 친구 조선소를 지금 공격할 수 없는 이유 */
@@ -2430,6 +2472,9 @@ export type GameRaidTarget = {
   block_info: Record<string, number | string>;
   morale: number;
   guards?: Partial<Record<CrewKind, number>>;
+  /** 땅 전체 공격이 켜진 사람: 실제 전투와 같은 땅 배치·지도 */
+  land_base?: { id: number; type: string; level: number; x: number; y: number; w: number; h: number }[];
+  land_map?: GameRaidMap;
 };
 /** 방어 기록 한 줄 */
 export type GameDefenseRow = {
@@ -2477,11 +2522,11 @@ export type GameBattle = {
   ticks: number;
   tick_sec: number;
   sonar: boolean;
-  base: { id: number; type: string; level: number; x: number; y: number; w: number; h: number; max: number }[];
+  base: { id: number; type: string; level: number; x: number; y: number; w: number; h: number; max: number; hidden?: boolean }[];
   ships: { id: string; kind: GameWarKind; max_hp: number; hp: number; out: boolean; weapons: GameWeaponKind[]; sent?: boolean; load?: number }[];
   /** s = 전투함 [x, y, 체력, 물러남, (시간차 전투) 아직 안 보냄], b = 해적 시설 체력, f = 쏜 것 ["s"|"d", 쏜 쪽, 맞은 쪽] */
-  frames: { s: ([number, number, number, number] | [number, number, number, number, number])[]; b: number[]; f: [string, number, number][]; c?: [number, number, number, number][]; d?: [number, number, number, number][] }[];
-  events: { t: number; down?: number; boom?: number; ship?: number; spot?: number; retreat?: number }[];
+  frames: { s?: ([number, number, number, number] | [number, number, number, number, number])[]; b: number[]; f: [string, number, number][]; c?: [number, number, number, number][]; d?: [number, number, number, number][] }[];
+  events: { t: number; down?: number; boom?: number; ship?: number; spot?: number; retreat?: number; gun?: [number, number]; drop?: number; refused?: number; why?: string }[];
   map: GameRaidMap;
   note: { id: string };
   got?: { steel: number; rods: number; tech: number; fame: number };
@@ -2511,6 +2556,23 @@ export type GameBattle = {
   live?: boolean;
   deploys?: { t: number; ship: number; y: number }[];
   max_ticks?: number;
+  /** 땅 전체 공격 (박사 승인 2026-12-20): 건물·장벽 둘레 pad 칸 밖 어디든 대원·함포 지원을 내림 */
+  land?: boolean;
+  /** 관리자 시험 출동: 별·보상·기록이 남지 않음 */
+  test?: boolean;
+  /** 전투가 시작된 칸 (그 전은 준비 시간), 준비 시간 칸 수 */
+  start_tick?: number;
+  prep_ticks?: number;
+  pad?: number;
+  /** 아직 안 내린 대원, 남은 함포 지원, 처음 함포 지원 수 */
+  left?: Partial<Record<CrewKind, number>>;
+  guns_left?: number;
+  guns?: number;
+  /** 받아들인 내리기 기록 */
+  drops?: { t: number; kind: string; x: number; y: number }[];
+  /** 화면 위: 별 3개일 때 가져올 수 있는 것(친구), 단계 보상(해적) */
+  loot?: { steel: number; rods: number };
+  reward?: { steel: number; rods: number; tech: number; fame: number };
 };
 export const getPirate = () => request<GamePirate>("/game/pirate", {}, GAME_TIMEOUT);
 /** 시간차 출동 전투: 출동 준비(배마다 태운 대원) → 시작 → 배 보내기 → 끝 */
@@ -2523,6 +2585,14 @@ export const gameLiveDeploy = (id: string, t: number, ship: number, y: number) =
   post<{ id: string; battle: GameBattle }>("/game/live/deploy", { id, t, ship, y }, GAME_TIMEOUT);
 export const gameLiveEnd = (id: string, t?: number) =>
   post<{ battle: GameBattle; state: GameState }>("/game/live/end", { id, t }, GAME_TIMEOUT);
+/** 땅 전체 공격 (박사 승인 2026-12-20): 시작(배 + 데려갈 대원) → 내리기(0.4초 동안 모아 한 번에) → 끝은 gameLiveEnd */
+export type LandDrop = { t: number; kind: CrewKind | "gun"; x: number; y: number };
+export const gameLandPirateStart = (stage: number, ships: string[], crews: Partial<Record<CrewKind, number>>, testArmy?: TestArmy) =>
+  post<{ id: string; battle: GameBattle }>("/game/land/pirate/start", { stage, ships, crews, ...(testArmy ? { test_army: testArmy } : {}) }, GAME_TIMEOUT);
+export const gameLandRaidStart = (body: { target: string; ships: string[]; crews: Partial<Record<CrewKind, number>>; morale_id: string; answers: Record<string, string | number>; revenge: string | null }) =>
+  post<{ id: string; battle: GameBattle; results?: unknown }>("/game/land/raid/start", body, GAME_TIMEOUT);
+export const gameLandDrop = (id: string, drops: LandDrop[]) =>
+  post<{ id: string; battle: GameBattle }>("/game/land/drop", { id, drops }, GAME_TIMEOUT);
 /** G2c-1 바다 지도: 과정별 만·교육생 섬·해적 섬 (tier = 내 힘과 비교한 색깔) */
 export type SeaTier = "easy" | "even" | "hard";
 export type GameSea = {
@@ -3208,7 +3278,7 @@ export const getFinalLink = (cid: string, uid?: string) =>
 
 // ---- 설치용 앱 2단계: 휴대폰 알림 ----
 
-export type PushSettings = { live_ox: boolean; daily: boolean; launch: boolean; lesson_summary: boolean; photo_done?: boolean; daily_time: string; devices?: number };
+export type PushSettings = { live_ox: boolean; daily: boolean; launch: boolean; lesson_summary: boolean; photo_done?: boolean; signup?: boolean; daily_time: string; devices?: number };
 export const savePushToken = (token: string, platform: string, lang: string) =>
   request<{ ok: boolean }>("/push/token", jsonInit("POST", { token, platform, lang }), 15000);
 export const removePushToken = (token: string) =>
@@ -3270,7 +3340,7 @@ export type LessonConfig = {
   active: Lesson | null;
 };
 /** caption = 교실 화면 자막, caption_rt = 실시간으로 번역할 언어 수 (0~5, 넘는 언어는 문장마다 번역) */
-export type LessonSettings = { on: boolean; summary: boolean; keep_days: number; month_hours: number; terms: string; caption: boolean; caption_rt: number; caption_phone: boolean; quiz: boolean; quiz_ox: number; quiz_mc: number; quiz_word: number; quiz_short: number; report: boolean };
+export type LessonSettings = { on: boolean; summary: boolean; keep_days: number; month_hours: number; terms: string; caption: boolean; caption_rt: number; caption_phone: boolean; quiz: boolean; quiz_ox: number; quiz_mc: number; quiz_word: number; quiz_short: number; report: boolean; full: boolean };
 export type LessonSettingsInfo = LessonSettings & {
   quiz_max: KindCounts;
   quiz_total_max: number;
@@ -3509,6 +3579,35 @@ export const getLessonSummaries = () => request<{ summaries: LessonSummaryRow[] 
 /** 내 언어로 (처음 여는 언어는 번역하느라 10초쯤 걸릴 수 있다) */
 export const getLessonSummary = (id: string, lang: string) =>
   request<LessonSummary>(`/lesson-summaries/${id}?lang=${lang}`, {}, 120000);
+/** 교사용 수업 정리본 (박사 2026-12-22): 받아쓴 글 전체를 주제별로. 교사·관리자만, 교육생에게는 안 보냄 */
+export type LessonFull = {
+  id: string;
+  lesson_id: string | null;
+  course_id: string;
+  course_name: string;
+  teacher_name: string;
+  lesson_at: string;
+  ended_at: string | null;
+  seconds: number;
+  title: string;
+  topics: { title: string; points: string[] }[];
+  demo: string[];
+  qa: { q: string; a: string }[];
+  terms: { term: string; meaning: string }[];
+  homework: string;
+  made_at: string | null;
+  updated_at: string | null;
+};
+export type LessonFullEdit = Pick<LessonFull, "title" | "topics" | "demo" | "qa" | "terms" | "homework">;
+export type LessonFullRow = Pick<LessonFull, "id" | "lesson_id" | "course_name" | "lesson_at" | "title">;
+export const getLessonFullOf = (lessonId: string) => request<{ full: LessonFull | null; on: boolean; lines: number }>(`/lessons/${lessonId}/full`);
+/** 정리본 만들기: 긴 수업은 10분씩 나눠 정리하느라 1~3분 걸린다 */
+export const makeLessonFull = (lessonId: string) => request<{ full: LessonFull }>(`/lessons/${lessonId}/full`, { method: "POST" }, 300000);
+export const getLessonFulls = () => request<{ fulls: LessonFullRow[] }>("/lesson-fulls");
+export const getLessonFull = (id: string) => request<{ full: LessonFull }>(`/lesson-fulls/${id}`);
+export const saveLessonFull = (id: string, v: LessonFullEdit) => request<{ full: LessonFull }>(`/lesson-fulls/${id}`, jsonInit("PUT", v));
+export const deleteLessonFull = (id: string) => request<{ ok: boolean }>(`/lesson-fulls/${id}`, { method: "DELETE" });
+export const getLessonFullPdfLink = (id: string) => request<{ path: string; expires_at: number }>(`/lesson-fulls/${id}/links`, { method: "POST" });
 /** 수업 중 음성 명령: 최근 수업 내용으로 돌발 OX 를 만들어 반에 보낸다 (10~20초) */
 export const sendLessonOx = (id: string, count = 1) =>
   request<{ question: string; answer: number; count: number }>(`/lessons/${id}/ox`, jsonInit("POST", { count }), 90000);
@@ -4282,3 +4381,7 @@ export function feedbackErrorKey(e: unknown): string {
   if (known.includes(code)) return `fb_err_${code}`;
   return "error_network";
 }
+
+// ---- 메뉴 정리 2단계 (1222-menu4): 관리자가 꺼 둔 기능 (메뉴에서 숨기기) ----
+export type MenuFlagKey = "lesson" | "meeting" | "attendance" | "safety" | "notice" | "cert" | "portfolio";
+export const getMenuFlags = () => request<{ on: Record<MenuFlagKey, boolean> }>("/menu/flags", {}, 10000);

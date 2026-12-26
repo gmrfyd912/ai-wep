@@ -1,16 +1,18 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import Svg, { Line, Path, Polyline, Text as SvgText } from "react-native-svg";
+import Svg, { Line, Path, Polygon, Polyline, Text as SvgText } from "react-native-svg";
 import { useTranslation } from "react-i18next";
 
+import { hasBulge, ThroatNote } from "@/components/FilletCard";
 import { LineChart, PLOT_BG } from "@/components/charts";
 import { Card, Chips } from "@/components/ui";
 import type { FilletResult, FilletShapePart, FilletSizePart } from "@/lib/api";
+import { keepWords } from "@/lib/words";
 import { colors, radius, space } from "@/theme";
 
 // 필렛 그래프 색
-export const FC = { flange: "#3CDC3C", web: "#4FC3F7", throat: "#FF8A1F", limit: "#F5A524", plate: "#8A94B0", ideal: "#FFE600" };
+export const FC = { flange: "#3CDC3C", web: "#4FC3F7", throat: "#FF8A1F", limit: "#F5A524", plate: "#8A94B0", ideal: "#FFE600", measure: "#FF5CA8" };
 const f1 = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? "—" : v.toFixed(1));
 
 /** 필렛 치수 탭: 두 각장과 목두께를 비드 길이 방향으로 (레이저 줄마다), 목두께 허용 띠 */
@@ -38,6 +40,19 @@ export function FilletSizePanel({ f, part }: { f: FilletResult; part?: FilletSiz
         <Text style={[styles.note, part.state !== "ok" && { color: colors.warning, fontWeight: "700" }]}>
           {t(`flt_state_${part.state}`, { lo: part.short_mm, hi: part.over_mm })}
         </Text>
+      ) : null}
+      {/* 새 방식으로 잰 부등각장 결과만: 어떤 코드에 근거해 어디를 쟀는지 글과 이 비드의 단면으로 (예전 결과에는 안 붙는다) */}
+      {f.throat_method === "effective" && (f.unequal || hasBulge(f)) ? (
+        <View style={styles.how}>
+          <ThroatNote f={f} />
+          {f.unequal && f.section?.throat_pt ? (
+            <>
+              <Text style={styles.axis}>{t("flt_throatWhere")}</Text>
+              <Section f={f} max={220} />
+              <Legend items={sectionLegend(f, t)} />
+            </>
+          ) : null}
+        </View>
       ) : null}
       {rows.length > 1 ? (
         <>
@@ -103,13 +118,7 @@ export function FilletShapePanel({ f, part }: { f: FilletResult; part?: FilletSh
         </Text>
       ) : null}
       {f.section?.pts?.length ? <Section f={f} /> : <Text style={styles.empty}>{t("chart_noData")}</Text>}
-      <Legend
-        items={[
-          [FC.plate, t("flt_plates")],
-          [FC.throat, t("flt_measured")],
-          [FC.ideal, t("flt_ideal")],
-        ]}
-      />
+      <Legend items={sectionLegend(f, t)} />
       {rows.map((r) => (
         <View key={r.k} style={styles.row}>
           <Ionicons name={r.bad ? "alert-circle" : "checkmark-circle"} size={18} color={r.bad ? colors.warning : colors.success} />
@@ -126,8 +135,46 @@ export function FilletShapePanel({ f, part }: { f: FilletResult; part?: FilletSh
   );
 }
 
-/** 단면 그림: 가로판(아래) · 세로판(왼쪽), 잰 비드 모양, 양쪽 끝을 이은 이상적인 삼각형 */
-function Section({ f }: { f: FilletResult }) {
+function sectionLegend(f: FilletResult, t: (k: string) => string): [string, string][] {
+  const sec = f.section;
+  return [
+    [FC.plate, t("flt_plates")],
+    [FC.throat, t("flt_measured")],
+    [FC.ideal, t("flt_ideal")],
+    ...(sec?.throat_pt ? ([[FC.measure, t("fl_throat")]] as [string, string][]) : []),
+    ...(sec?.throat_pt && bulgeOf(sec).length ? ([[BULGE, t("flt_bulge")]] as [string, string][]) : []),
+  ];
+}
+
+const BULGE = "rgba(255,138,31,0.45)";
+
+/** 두 비드 끝을 이은 선 바깥으로 0.1mm 넘게 나온 부분 (볼록한 부분). 겉면 점과 그 점을 선 위로 내린 점으로 닫은 도형들 */
+function bulgeOf(sec: NonNullable<FilletResult["section"]>): [number, number][][] {
+  const { toe_flange: a, toe_web: b } = sec;
+  const n = Math.hypot(a, b);
+  const out: [number, number][][] = [];
+  let run: [number, number][] = [];
+  const close = () => {
+    const top = Math.max(0, ...run.map((p) => (b * p[0] + a * p[1] - a * b) / n));
+    if (run.length > 1 && top > 0.1) {
+      const base = run.map((p) => {
+        const d = (b * p[0] + a * p[1] - a * b) / n;
+        return [p[0] - (d * b) / n, p[1] - (d * a) / n] as [number, number];
+      });
+      out.push([...run, ...base.reverse()]);
+    }
+    run = [];
+  };
+  for (const p of sec.pts) {
+    if (b * p[0] + a * p[1] > a * b) run.push(p);
+    else close();
+  }
+  close();
+  return out;
+}
+
+/** 단면 그림: 가로판(아래) · 세로판(왼쪽), 잰 비드 모양, 양쪽 끝을 이은 이상적인 삼각형, 새 방식이면 목두께를 잰 선 */
+function Section({ f, max = 320 }: { f: FilletResult; max?: number }) {
   const [w, setW] = useState(0);
   const sec = f.section!;
   const tf = sec.toe_flange;
@@ -140,16 +187,29 @@ function Section({ f }: { f: FilletResult }) {
   const Y = (y: number) => h - m - y * k;
   const plate = 3; // 판 두께 그림 (모양만)
   return (
-    <View onLayout={(e) => setW(Math.min(e.nativeEvent.layout.width, 320))} style={{ alignItems: "center" }}>
+    <View onLayout={(e) => setW(Math.min(e.nativeEvent.layout.width, max))} style={{ alignItems: "center" }}>
       {w > 0 ? (
         <Svg width={w} height={h} style={{ backgroundColor: PLOT_BG, borderRadius: 8 }}>
           {/* 가로판 · 세로판 */}
           <Path d={`M ${X(-plate)} ${Y(0)} L ${X(span)} ${Y(0)} L ${X(span)} ${Y(-plate)} L ${X(-plate)} ${Y(-plate)} Z`} fill={FC.plate} opacity={0.5} />
           <Path d={`M ${X(-plate)} ${Y(0)} L ${X(0)} ${Y(0)} L ${X(0)} ${Y(span)} L ${X(-plate)} ${Y(span)} Z`} fill={FC.plate} opacity={0.5} />
+          {/* 목두께에서 뺀 볼록한 부분 */}
+          {sec.throat_pt
+            ? bulgeOf(sec).map((g, i) => <Polygon key={i} points={g.map((p) => `${X(p[0])},${Y(p[1])}`).join(" ")} fill={BULGE} />)
+            : null}
           {/* 이상적인 삼각형 (두 끝을 잇는 선) */}
           <Line x1={X(tf)} y1={Y(0)} x2={X(0)} y2={Y(tw)} stroke={FC.ideal} strokeWidth={1.5} strokeDasharray="4,3" />
           {/* 잰 비드 */}
           <Polyline points={sec.pts.map((p) => `${X(p[0])},${Y(p[1])}`).join(" ")} fill="none" stroke={FC.throat} strokeWidth={2.5} />
+          {/* 목두께: 모서리에서 가장 가까운 곳까지 */}
+          {sec.throat_pt ? (
+            <>
+              <Line x1={X(0)} y1={Y(0)} x2={X(sec.throat_pt[0])} y2={Y(sec.throat_pt[1])} stroke={FC.measure} strokeWidth={2.5} />
+              <SvgText x={X(sec.throat_pt[0]) + 8} y={Y(sec.throat_pt[1]) - 6} fill={FC.measure} fontSize={13} fontWeight="bold">
+                {f1(f.throat)}
+              </SvgText>
+            </>
+          ) : null}
           <SvgText x={X(tf)} y={Y(0) + 14} fill={FC.flange} fontSize={11} textAnchor="middle">
             {f1(f.summary?.leg_flange ?? f.leg_flange)}
           </SvgText>
@@ -185,7 +245,7 @@ function Legend({ items }: { items: [string, string][] }) {
       {items.map(([c, label]) => (
         <View key={label} style={styles.legendItem}>
           <View style={[styles.swatch, { backgroundColor: c }]} />
-          <Text style={styles.legendText}>{label}</Text>
+          <Text style={styles.legendText}>{keepWords(label)}</Text>
         </View>
       ))}
     </View>
@@ -200,10 +260,11 @@ const styles = StyleSheet.create({
   note: { color: colors.faint, fontSize: 13, lineHeight: 18 },
   red: { color: colors.danger, fontSize: 13, lineHeight: 18, fontWeight: "700" },
   warn: { color: colors.warning, fontSize: 13, lineHeight: 19 },
+  how: { backgroundColor: colors.cardAlt, borderRadius: radius.md, padding: space.sm, gap: 6 },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 4 },
-  legendItem: { flexDirection: "row", alignItems: "center", gap: 4 },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0, maxWidth: "100%" },
   swatch: { width: 10, height: 10, borderRadius: 5, borderWidth: 1, borderColor: "#555" },
-  legendText: { color: colors.muted, fontSize: 13 },
+  legendText: { color: colors.muted, fontSize: 13, flexShrink: 1 },
   pts: { color: colors.muted, fontSize: 13, textAlign: "right" },
   ptsVal: { color: colors.text, fontSize: 17, fontWeight: "800" },
   ptsMax: { color: colors.muted, fontSize: 13 },

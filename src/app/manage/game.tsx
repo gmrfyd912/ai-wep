@@ -50,9 +50,9 @@ const SUPPLY_KEYS = ["supply_ox", "supply_mc", "supply_word", "supply_steel", "s
 const RAID_KEYS = ["raid_loot_pct", "scout_day_max", "raid_day_max", "raid_shield_hours", "raid_newbie_days", "raid_level_gap",
   "raid_rest_days", "raid_defend_rods", "gift_amount", "gift_tech", "gift_recv_max",
   "contest_study_pct", "contest_day_cap", "contest_win_steel", "contest_win_rods", "contest_win_fame", "contest_join_steel", "season_keep_pct", "gift_fame", "staff_warn_attacks", "staff_warn_days",
-  "raid_class_from", "raid_class_to", "raid_night_from", "raid_night_to", "crew_hurt_minutes"] as const;
+  "raid_class_from", "raid_class_to", "raid_night_from", "raid_night_to", "crew_hurt_minutes", "land_shield_days"] as const;
 /** 바다 지도·공격 켜기/끄기 스위치 */
-const RAID_SWITCHES = ["raid_pvp", "raid_same_course", "raid_need_daily", "raid_time_lock", "gift_on", "contest_on", "season_on"] as const;
+const RAID_SWITCHES = ["raid_pvp", "raid_same_course", "raid_need_daily", "raid_time_lock", "gift_on", "contest_on", "season_on", "land_battle", "land_test"] as const;
 const HOUR_KEYS = ["raid_class_from", "raid_class_to", "raid_night_from", "raid_night_to"];
 const ALL_KEYS = [...NUMBER_KEYS, ...EXAM_KEYS, ...SUPPLY_KEYS, ...RAID_KEYS];
 /** 방어 시설과 연결할 교재 장 (0 = 자동) */

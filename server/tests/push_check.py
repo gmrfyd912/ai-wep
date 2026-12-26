@@ -99,6 +99,32 @@ def main():
     assert len(db.TABLES["push_tokens"]) == 1
     assert c.post("/push/token/remove", json={"token": T1}, headers=S1).status_code == 200
     assert not db.TABLES["push_tokens"]
+
+    # 가입 알림 (모든 가입 → 시스템 관리자 휴대폰): 바로 가입 / 승인 대기 / 끄면 안 보냄
+    T3 = "ExponentPushToken[adm]"
+    assert c.post("/push/token", json={"token": T3, "lang": "ko"}, headers=A).status_code == 200
+    cid = db.insert_rows("courses", {"name": "뉴딜3기", "active": True})[0]["id"]
+    push.threading.Thread = Now
+    sent.clear()
+    base = {"password": "pass1234", "role": "student", "course_ids": [cid]}
+    assert c.post("/auth/signup", json=base | {"login_id": "n1", "name": "김신입"}).status_code == 200
+    assert len(sent) == 1 and sent[0]["to"] == T3, sent
+    assert sent[0]["title"] == "새 가입자가 있어요" and sent[0]["body"] == "김신입 · 교육생 · 뉴딜3기", sent[0]
+    assert sent[0]["data"]["kind"] == "signup" and not sent[0]["data"]["pending"]
+    sent.clear()
+    r = c.post("/auth/signup", json=base | {"login_id": "t1", "name": "박교사", "role": "teacher"})
+    assert r.json().get("pending"), r.json()
+    assert sent[0]["title"] == "가입 승인 요청이 왔어요" and sent[0]["body"] == "박교사 · 교사 · 뉴딜3기" and sent[0]["data"]["pending"], sent
+    sent.clear()
+    j = c.get("/manage/push", headers=A).json()
+    assert j["signup"] is True
+    assert c.put("/manage/push", json={**{k: j[k] for k in ("live_ox", "daily", "launch", "lesson_summary", "daily_time")},
+                                     "signup": False, "photo_done": False}, headers=A).status_code == 200
+    j = c.get("/manage/push", headers=A).json()
+    assert j["signup"] is False and j["photo_done"] is False, j   # 사진 분석 끝 스위치도 이제 저장됨
+    assert c.post("/auth/signup", json=base | {"login_id": "n2", "name": "이신입"}).status_code == 200
+    assert not sent, sent   # 끄면 안 보냄 (승인 대기는 앱 안 '확인할 일'에는 그대로)
+    push.threading.Thread = real_thread
     print("push_check OK")
 
 

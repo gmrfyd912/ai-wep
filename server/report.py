@@ -104,6 +104,15 @@ def _measures(res):
     }
 
 
+def _plate_zone(bead):
+    """평판 검사 구간 설명. 비드가 보조판까지 이어진 사진은 판 끝에서 10mm를 센다 (engine/plate_ends.py)."""
+    w = bead.get("width") or {}
+    if isinstance(w.get("plate_end_mm"), dict):
+        return (f"the bead runs onto the run-off tabs, so only the part on the test plate is inspected, excluding 10 mm at each "
+                f"plate end: {_num(w.get('zone_start_mm'), 0)} to {_num(w.get('zone_end_mm'), 0)} mm from the start of the bead")
+    return "bead excluding first and last 10 mm"
+
+
 def _class_block(cj):
     out = {
         "rule_set": " ".join(x for x in (cj.get("society"), cj.get("name")) if x),
@@ -165,7 +174,7 @@ def build_input(row, score, history, class_judgment=None, back=None):
         "inspected_zone": (f"pipe: only the middle of the photo, 45 degrees to each side of the pipe top "
                            f"(about {_num(pz.get('zone_arc_mm'), 0)} mm of circumference); straightness is measured "
                            f"against a curved baseline; positions are measured along the bead as seen in the photo")
-        if pipe else "bead excluding first and last 10 mm",
+        if pipe else _plate_zone(bead),
         **_measures(res),
         **_height_block(res),
         "score_and_verdict_fixed_by_rules": score,

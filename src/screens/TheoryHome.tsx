@@ -11,7 +11,7 @@ import { useGuide } from "@/lib/guide";
 import { MiniCard, Tile, TINT } from "@/components/tiles";
 import { AppButton, Body, Card, Chips, ListRow, Screen, SectionTitle } from "@/components/ui";
 import { getLastWeek, getMyDaily, getMyTextbookAfterSave, type LastWeek, type MyDaily, type MyTextbook, type TocPart } from "@/lib/api";
-import { LessonCard } from "@/screens/TeacherBoard";
+import { HubCard } from "@/screens/HubCard";
 import { ProgressBar, textbookError } from "@/screens/TextbookParts";
 import { useSession } from "@/state/session";
 import { colors, font, radius, space } from "@/theme";
@@ -76,12 +76,10 @@ export function TheoryHome() {
 
   return (
     <Screen>
-      {/* 교사 '수업' 탭 (1212-menu1): 수업 듣기 웰디를 맨 위에 (반 보드에서 옮김) */}
-      {user?.role === "teacher" ? (
-        <Spot id="cl.lesson">
-          <LessonCard />
-        </Spot>
-      ) : null}
+      {/* 수업 모음 (1222-menu4): 수업 듣기·지난 수업·요약·자막·정리본을 큰 카드 하나로 */}
+      <Spot id="theory.hub">
+        <HubCard />
+      </Spot>
       {/* 웰디: 작은 얼굴 + 말풍선 (말은 끝까지), 누르면 대화 */}
       {line ? (
         <Spot id="theory.buddy">
@@ -191,17 +189,6 @@ export function TheoryHome() {
         </Spot>
       ) : null}
 
-      <Spot id="theory.summary">
-        <ListRow icon="reader-outline" title={t("lsum_title")} desc={t("lsum_listDesc")} onPress={() => router.push("/lesson-summaries")} />
-      </Spot>
-      <Spot id="theory.popular">
-        <ListRow icon="trophy-outline" title={t("pq_title")} desc={t("pq_desc")} onPress={() => router.push("/popular-questions")} />
-      </Spot>
-      {user?.role === "student" || user?.role === "teacher" ? (
-        <Spot id="theory.captions">
-          <ListRow icon="chatbox-ellipses-outline" title={t("cc_pastTitle")} desc={t("cc_pastDesc")} onPress={() => router.push("/class-captions")} />
-        </Spot>
-      ) : null}
 
       {/* ④ 단원 목록 */}
       {book && book.can_view ? (

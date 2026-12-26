@@ -11,8 +11,9 @@ import { DiagCard } from "@/components/DiagCard";
 import { VOICE } from "@/components/StudyBuddy";
 import { AppButton, Body, Card, ErrorRetry, Field, ListRow, LoadingView, Screen, SectionTitle } from "@/components/ui";
 import { endLesson, getMeetingConfig, getMeetings, saveMeetingInfo, type Meeting, type MeetingConfig, type MeetingInfo } from "@/lib/api";
-import { cancelLessonCmd, fixLiveLine, LESSON_SUPPORTED, pauseLesson, replaceLive, resumeLesson, setMeetingInfo, startMeetingListen, stopLesson, useLesson } from "@/lib/lesson";
-import { FixableLine, useMeetingWords, WordFixSheet, type FixTarget } from "@/components/WordFix";
+import { cancelLessonCmd, fixLiveLine, LESSON_SUPPORTED, pauseLesson, replaceLive, resumeLesson, sendKept, setMeetingInfo, startMeetingListen, stopLesson, useLesson } from "@/lib/lesson";
+import type { LessonLine } from "@/lib/api";
+import { LIVE_MORE, LIVE_SHOW, LiveLine, PickBar, pickedText, useMeetingWords, useWordPick, WordFixSheet } from "@/components/WordFix";
 import { Spot } from "@/components/Guide";
 import { useGuide } from "@/lib/guide";
 import { colors, font, radius, space } from "@/theme";
@@ -27,6 +28,7 @@ const ERR: Record<string, string> = {
   mic: "ls_err_mic",
   meeting_off: "mt_err_meeting_off",
   lesson_month_limit: "mt_err_limit",
+  lesson_unsaved_kept: "ls_err_lesson_unsaved_kept",
 };
 
 const splitNames = (s: string) => s.split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
@@ -63,7 +65,8 @@ export default function MeetingScreen() {
   const lang = (VOICE[i18n.language] ?? i18n.language).slice(0, 2);
   // 회의 중 틀린 말 꾹 눌러 고치기
   const book = useMeetingWords();
-  const [fixing, setFixing] = useState<FixTarget | null>(null);
+  const wp = useWordPick();
+  const [more, setMore] = useState(0);
   const meetingLive = st.status !== "idle" && st.mode === "meeting";
   const lessonLive = st.status !== "idle" && st.mode === "lesson";
   // 회의 듣기 화면에 처음 들어오면 웰디가 "꾹 눌러 고칠 수 있어요"를 한 번 짚어 준다
@@ -85,6 +88,7 @@ export default function MeetingScreen() {
   const toLatest = () => {
     backRef.current = false;
     setBack(false);
+    setMore(0);
     box.current?.scrollToEnd({ animated: true });
   };
 
@@ -144,6 +148,9 @@ export default function MeetingScreen() {
     load();
   };
   const endOld = async (m: Meeting) => {
+    setErr("");
+    // 휴대폰에 보관한 못 올린 문장부터 올린다 (못 올리면 끝내지 않는다: 끝내면 더 올릴 수 없다)
+    if (!(await sendKept(m.id))) return setErr(t("ls_err_lesson_unsaved_kept"));
     try {
       await endLesson(m.id, m.seconds);
     } catch {
@@ -157,10 +164,41 @@ export default function MeetingScreen() {
   if (!cfg.can) return <Screen><Body muted>{t("mt_err_meeting_off")}</Body></Screen>;
 
   const old = st.status === "idle" && cfg.active ? cfg.active : null;
-  const shown = st.lines.slice(-400);
+  const shown = st.lines.slice(-(LIVE_SHOW + more));
+  const hidden = st.lines.length - shown.length;
+
+  // 회의 중: 잠깐 멈춤·회의 끝은 화면 맨 아래에 붙여 늘 보이게 (박사 2026-12-21: 아래 버튼 줄에 가려 안 눌림)
+  const footer = meetingLive ? (
+    confirmEnd ? (
+      <>
+        <Text style={styles.status}>{t("mt_endAsk")}</Text>
+        <View style={styles.row}>
+          <View style={{ flex: 1 }}>
+            <AppButton label={t("ls_endNo")} variant="secondary" onPress={() => setConfirmEnd(false)} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <AppButton label={t("ls_endYes")} icon="stop-circle-outline" variant="danger" onPress={finish} />
+          </View>
+        </View>
+      </>
+    ) : (
+      <View style={styles.row}>
+        <View style={{ flex: 1 }}>
+          {st.status === "paused" ? (
+            <AppButton label={t("ls_resume")} icon="play-outline" onPress={async () => setErr(say(await resumeLesson()))} />
+          ) : (
+            <AppButton label={t("ls_pause")} icon="pause-outline" variant="secondary" onPress={pauseLesson} disabled={st.status !== "live" && st.status !== "reconnecting"} />
+          )}
+        </View>
+        <View style={{ flex: 1 }}>
+          <AppButton label={t("mt_end")} icon="stop-circle-outline" variant="secondary" onPress={() => setConfirmEnd(true)} disabled={st.status === "ending" || st.status === "starting"} loading={st.status === "ending"} />
+        </View>
+      </View>
+    )
+  ) : undefined;
 
   return (
-    <Screen>
+    <Screen footer={footer}>
       {lessonLive ? (
         <Card style={styles.card}>
           <Text style={styles.body}>{t("mt_lessonBusy")}</Text>
@@ -205,22 +243,38 @@ export default function MeetingScreen() {
               nestedScrollEnabled
               onScroll={onBoxScroll}
               scrollEventThrottle={100}
-              onContentSizeChange={() => !backRef.current && box.current?.scrollToEnd({ animated: false })}
+              onContentSizeChange={() => !backRef.current && !wp.busy.current && box.current?.scrollToEnd({ animated: false })}
             >
               {shown.length === 0 && !st.partial ? <Text style={styles.meta}>{t("ls_waiting")}</Text> : null}
+              {hidden > 0 ? (
+                <AppButton label={t("mt_showEarlier", { n: hidden })} icon="arrow-up-outline" variant="secondary" onPress={() => setMore((m) => m + LIVE_MORE)} />
+              ) : null}
               {shown.map((l) => (
-                <FixableLine key={l.seq} line={l} book={book.words} style={styles.line} onFix={(from, to) => setFixing({ line: l, from, to })} />
+                <LiveLine
+                  key={l.seq}
+                  style={styles.line}
+                  line={l}
+                  book={book.words}
+                  onFix={wp.onFix}
+                  onPick={wp.onPick}
+                  pickFrom={wp.shade?.line.seq === l.seq ? wp.shade.from : -1}
+                  pickTo={wp.shade?.line.seq === l.seq ? wp.shade.to : -1}
+                />
               ))}
               {st.partial ? <Text style={[styles.line, { color: colors.faint }]}>{st.partial}</Text> : null}
             </ScrollView>
             </Spot>
             {back ? <AppButton label={t("ls_toLatest")} icon="arrow-down-outline" variant="secondary" onPress={toLatest} /> : null}
-            <Text style={styles.meta}>{t("wf_hint")}</Text>
+            {wp.pick && !wp.fixing ? (
+              <PickBar word={pickedText(st.lines.find((x) => x.seq === wp.pick!.line.seq) ?? wp.pick.line, wp.pick.from, wp.pick.to)} onFix={wp.open} onCancel={wp.clear} />
+            ) : (
+              <Text style={styles.meta}>{t("wf_hint")}</Text>
+            )}
           </Card>
           {st.lesson ? (
             <WordFixSheet
               meetingId={st.lesson.id}
-              target={fixing}
+              target={wp.fixing}
               context={(seq) => {
                 const i = st.lines.findIndex((x) => x.seq === seq);
                 return { before: st.lines.slice(Math.max(0, i - 2), i).map((x) => x.text), after: st.lines.slice(i + 1, i + 3).map((x) => x.text) };
@@ -232,7 +286,7 @@ export default function MeetingScreen() {
               onRestore={(l) => fixLiveLine(l.seq, "", "", "", true)}
               countOthers={(heard, seq) => st.lines.reduce((n, x) => n + (x.seq === seq ? 0 : x.text.split(heard).length - 1), 0)}
               onReplaceAll={async (heard, fixed) => ((await replaceLive(heard, fixed)) ? 1 : null)}
-              onClose={() => setFixing(null)}
+              onClose={wp.close}
             />
           ) : null}
 
@@ -257,22 +311,6 @@ export default function MeetingScreen() {
           ) : null}
           {st.status === "live" && !st.cmd ? <Text style={styles.meta}>{t("mt_cmdHint")}</Text> : null}
 
-          {confirmEnd ? (
-            <Card style={styles.card}>
-              <Text style={styles.status}>{t("mt_endAsk")}</Text>
-              <AppButton label={t("ls_endYes")} icon="stop-circle-outline" variant="danger" onPress={finish} />
-              <AppButton label={t("ls_endNo")} variant="secondary" onPress={() => setConfirmEnd(false)} />
-            </Card>
-          ) : (
-            <>
-              {st.status === "paused" ? (
-                <AppButton label={t("ls_resume")} icon="play-outline" onPress={async () => setErr(say(await resumeLesson()))} />
-              ) : (
-                <AppButton label={t("ls_pause")} icon="pause-outline" variant="secondary" onPress={pauseLesson} disabled={st.status !== "live" && st.status !== "reconnecting"} />
-              )}
-              <AppButton label={t("mt_end")} icon="stop-circle-outline" variant="secondary" onPress={() => setConfirmEnd(true)} disabled={st.status === "ending" || st.status === "starting"} loading={st.status === "ending"} />
-            </>
-          )}
         </>
       ) : !cfg.on ? (
         <Body muted>{t("mt_err_meeting_off")}</Body>

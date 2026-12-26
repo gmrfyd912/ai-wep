@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 
 import { BasePreview } from "@/components/BasePreview";
 import { CrewFigure } from "@/components/CrewFigure";
+import { getLite, LITE_KEYS, loadLite, setLite } from "@/game/landLite";
 import { AppButton } from "@/components/ui";
 import { GBtn, useWhy } from "@/components/Why";
 import {
@@ -26,6 +27,7 @@ import {
   type GameWarKind,
   type LiveLoads,
   type RaidBlock,
+  type TestArmy,
 } from "@/lib/api";
 import { BUILDING_COLOR, WAR_COLOR } from "@/screens/GameMap";
 import { gameColors as colors, radius, space } from "@/theme";
@@ -33,19 +35,23 @@ import { gameColors as colors, radius, space } from "@/theme";
 const BUDDY = require("../../assets/buddy/m0.png");
 const GUIDE_KEY = "aiwep_live_guide_v1";
 const GUIDE_STEPS = ["gm_lg_1", "gm_lg_2", "gm_lg_3"] as const;
+// 땅 전체 공격(박사 승인 2026-12-20): 안내 3장도 새 방식으로. 새 방식을 처음 쓸 때 한 번 더 보여 줌
+const LAND_GUIDE_KEY = "aiwep_land_guide_v1";
+const LAND_GUIDE_STEPS = ["gm_lg_land_1", "gm_lg_land_2", "gm_lg_land_3"] as const;
 
 /** 처음 출동할 때 웰디가 3장으로 알려 주는 출동 방법 (다 보면 기억, 출동 준비 화면에서 다시 볼 수 있음) */
-function LiveGuide({ onDone }: { onDone: () => void }) {
+function LiveGuide({ onDone, land }: { onDone: () => void; land: boolean }) {
   const { t } = useTranslation();
   const [i, setI] = useState(0);
-  const last = i === GUIDE_STEPS.length - 1;
+  const steps = land ? LAND_GUIDE_STEPS : GUIDE_STEPS;
+  const last = i === steps.length - 1;
   return (
     <View style={[StyleSheet.absoluteFill, styles.guideBg]}>
       <View style={styles.guideBox}>
         <Image source={BUDDY} style={styles.guideBuddy} resizeMode="contain" />
         <View style={{ flex: 1, gap: space.sm }}>
-          <Text style={styles.guideStep}>{t("gm_lg_title")} {i + 1}/{GUIDE_STEPS.length}</Text>
-          <Text style={styles.guideText}>{t(GUIDE_STEPS[i])}</Text>
+          <Text style={styles.guideStep}>{t("gm_lg_title")} {i + 1}/{steps.length}</Text>
+          <Text style={styles.guideText}>{t(steps[i])}</Text>
           <View style={{ flexDirection: "row", gap: space.sm, justifyContent: "flex-end" }}>
             {i > 0 ? <AppButton label={t("gm_lg_prev")} variant="secondary" onPress={() => setI(i - 1)} /> : null}
             <AppButton label={last ? t("gm_lg_ok") : t("gm_lg_next")} onPress={() => (last ? onDone() : setI(i + 1))} />
@@ -86,6 +92,8 @@ export type PlanLaunch = {
   morale_id?: string; answers?: Record<string, string | number>;
   /** 시간차 출동 전투: 배마다 태운 대원 */
   loads: LiveLoads;
+  /** 관리자 시험 출동: 내 배·대원 대신 시험 군대로 (별·보상 안 남음) */
+  test?: TestArmy;
 };
 
 /** 대원을 배에 자동으로 나눠 태움: 자리 많은 배(상륙함)부터, 장비(2자리)를 먼저 */
@@ -149,6 +157,7 @@ export function PlanScreen({
   const st = target;
   const map = target.map;
   const user = target.kind === "user";
+  const land = !!data.land_battle;
   const short = user ? SHORT_USER : SHORT;
   const crews = pirate.crews;
   const ships = data.fleet?.ships ?? [];
@@ -198,14 +207,14 @@ export function PlanScreen({
   const [guide, setGuide] = useState<null | (() => void)>(null);
   const [seen, setSeen] = useState(true);
   useEffect(() => {
-    AsyncStorage.getItem(GUIDE_KEY).then((v) => setSeen(v === "1")).catch(() => undefined);
-  }, []);
+    AsyncStorage.getItem(land ? LAND_GUIDE_KEY : GUIDE_KEY).then((v) => setSeen(v === "1")).catch(() => undefined);
+  }, [land]);
   const withGuide = (go: () => void) => () => (seen ? go() : setGuide(() => go));
   const guideDone = () => {
     const go = guide;
     setGuide(null);
     setSeen(true);
-    AsyncStorage.setItem(GUIDE_KEY, "1").catch(() => undefined);
+    AsyncStorage.setItem(land ? LAND_GUIDE_KEY : GUIDE_KEY, "1").catch(() => undefined);
     go?.();
   };
 
@@ -217,7 +226,7 @@ export function PlanScreen({
         </Pressable>
         <Text style={styles.title} numberOfLines={1}>{target.title}</Text>
         <Text style={styles.hint} numberOfLines={2}>
-          {t(user ? "gm_lv_prepHintUser" : "gm_lv_prepHint")}
+          {t(land ? (user ? "gm_ld_prepHintUser" : "gm_ld_prepHint") : user ? "gm_lv_prepHintUser" : "gm_lv_prepHint")}
         </Text>
       </View>
       <View style={[styles.body, { paddingLeft: 8 + insets.left }]}>
@@ -356,11 +365,25 @@ export function PlanScreen({
               ) : (
                 <GBtn label={t("gm_lv_start")} icon="flag-outline" disabled={busy} why={chosen.length === 0 ? kit.say(t("gm_whyPickShip")) : null} onPress={withGuide(() => launch())} />
               )}
+              {!user && land && pirate.test_armies?.length ? (
+                // 관리자 시험 출동 (박사 2026-12-20): 단계 잠금·내 배와 상관없이 시험 군대로. 별·보상·기록은 안 남음
+                <View style={styles.testBox}>
+                  <Text style={styles.testHead}>{t("gm_ts_title")}</Text>
+                  <Text style={styles.small}>{t("gm_ts_info")}</Text>
+                  <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+                    {pirate.test_armies.map((a) => (
+                      <AppButton key={a} label={t(`gm_ts_${a}`)} icon="flask-outline" variant="secondary" disabled={busy}
+                        onPress={withGuide(() => onLaunch({ ships: [], loads: {}, test: a }))} />
+                    ))}
+                  </View>
+                  <LiteSwitches />
+                </View>
+              ) : null}
             </>
           )}
         </ScrollView>
       </View>
-      {guide ? <LiveGuide onDone={guideDone} /> : null}
+      {guide ? <LiveGuide onDone={guideDone} land={land} /> : null}
     </View>
   );
 }
@@ -565,6 +588,8 @@ export function CrewTrain({
 
 const HUD = "#0B2033D9";
 const styles = StyleSheet.create({
+  testBox: { gap: 6, borderWidth: 1, borderColor: "#FFD166", borderRadius: 10, padding: 8, borderStyle: "dashed" },
+  testHead: { color: "#FFD166", fontSize: 13, fontWeight: "800" },
   ptsBox: { backgroundColor: "#FFD16622", borderColor: "#FFD166", borderWidth: 1.5, borderRadius: radius.md, padding: space.sm, gap: 2, alignItems: "center" },
   ptsBig: { color: "#FFD166", fontSize: 26, fontWeight: "900" },
   ptsSub: { color: "#fff", fontSize: 14, fontWeight: "700" },
@@ -602,3 +627,22 @@ const styles = StyleSheet.create({
   hire: { backgroundColor: colors.primary, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 },
 });
 
+/** 관리자용 가볍게 보기 스위치 (박사 2026-12-20, 앱이 꺼지는 원인 찾기용): 켠 것만 그리지 않음. 폰에 저장 */
+function LiteSwitches() {
+  const { t } = useTranslation();
+  const [lite, setL] = useState(getLite());
+  useEffect(() => { void loadLite().then((v) => setL({ ...v })); }, []);
+  return (
+    <View style={{ gap: 4, marginTop: 4 }}>
+      <Text style={styles.testHead}>{t("gm_lt_title")}</Text>
+      <Text style={styles.small}>{t("gm_lt_info")}</Text>
+      <View style={styles.chips}>
+        {LITE_KEYS.map((k) => (
+          <Pressable key={k} onPress={() => setL({ ...setLite(k, !lite[k]) })} style={[styles.chip, lite[k] && styles.chipOn]}>
+            <Text style={styles.chipText}>{lite[k] ? "✓ " : ""}{t(`gm_lt_${k}`)}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}

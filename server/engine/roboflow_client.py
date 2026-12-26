@@ -28,14 +28,20 @@ def predict(img_bgr, cfg, timeout=60):
         raise RuntimeError("이미지 인코딩 실패")
     r = requests.post(
         f"{cfg.roboflow_url}/{cfg.roboflow_model}",
-        params={"api_key": roboflow_key(), "confidence": cfg.roboflow_confidence, "overlap": cfg.roboflow_overlap},
+        params={"api_key": roboflow_key(), "confidence": min([cfg.roboflow_confidence, *cfg.class_confidence.values()]), "overlap": cfg.roboflow_overlap},
         data=base64.b64encode(buf.tobytes()).decode("ascii"),
         headers={"Content-Type": "application/x-www-form-urlencoded"},
         timeout=timeout,
     )
     r.raise_for_status()
     _count()
-    return parse_predictions(r.json(), 1.0 / scale)
+    # 가장 낮은 기준으로 물은 뒤 이름별 기준으로 거른다
+    return [p for p in parse_predictions(r.json(), 1.0 / scale) if p["confidence"] >= cfg.min_confidence(p["class"])]
+
+
+# 이름은 예전 모델이 쓰던 대로 맞춘다 (새 모델은 weld_bead 처럼 소문자로 답한다):
+# 저장된 기록·통계에서 'Undercut' 과 'undercut' 이 다른 결함으로 갈라지지 않게.
+NAMES = {n.lower(): n for n in ("Weld_Bead", "Porosity", "Undercut", "Overlap", "Reference_Marker")}
 
 
 def parse_predictions(js, inv_scale=1.0):
@@ -46,7 +52,7 @@ def parse_predictions(js, inv_scale=1.0):
         if p.get("points"):
             poly = np.array([[pt["x"], pt["y"]] for pt in p["points"]], np.float64) * inv_scale
         out.append({
-            "class": str(p.get("class", "")),
+            "class": NAMES.get(str(p.get("class", "")).lower(), str(p.get("class", ""))),
             "confidence": float(p.get("confidence", 0.0)),
             "polygon": poly,
             "box": (cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2),

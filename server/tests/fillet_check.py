@@ -61,6 +61,149 @@ def quality_checks():
     assert app.FILLET_MIN_SIDE == 3500 and app.FILLET_MIN_QUALITY == 85
 
 
+def root_checks():
+    """마커가 판에 조금 떠서 기울어도, 레이저가 보여 주는 '두 판이 만나는 선'으로 판을 다시 맞추는지 (그린 값)."""
+    Km = np.array([[2658.0, 0, 2000], [0, 2658.0, 1500], [0, 0, 1]])
+    c, s = np.cos(np.radians(45)), np.sin(np.radians(45))
+    n1, n2 = np.array([0, -c, -s]), np.array([0, s, -c])       # 아래판·세운판 (서로 90°)
+    t1, t2 = np.array([-90.0, 30, 190]), np.array([90.0, -30, 185])
+    T = fillet.MARKER_T_MM
+
+    def line(a, ta, b, tb):   # 두 판이 만나는 선이 사진에 찍힌 자리 (기울기, 절편, 왼쪽, 오른쪽)
+        X0 = np.linalg.lstsq(np.array([a, b]), np.array([a @ ta - T, b @ tb - T]), rcond=None)[0]
+        D = np.cross(a, b)
+        P = [Km @ (X0 + k * D / np.linalg.norm(D)) for k in (-60, 60)]
+        P = sorted([p[:2] / p[2] for p in P], key=lambda p: p[0])
+        k = (P[1][1] - P[0][1]) / (P[1][0] - P[0][0])
+        return k, P[0][1] - k * P[0][0], P[0][0], P[1][0]
+
+    root = line(n1, t1, n2, t2)
+    same = fillet._refine_planes(n1, t1, n2, t2, Km, root)
+    assert np.abs(same[0] - n1).max() < 1e-4 and np.abs(same[2] - n2).max() < 1e-4   # 이미 맞으면 그대로
+    a = np.radians(2.0)
+    tilted = n1 + a * np.array([1.0, 0, 0])
+    tilted /= np.linalg.norm(tilted)
+    y = lambda r: np.array([r[0] * x + r[1] for x in (root[2], root[3])])
+    before = np.abs(y(line(tilted, t1, n2, t2)) - y(root)).max()
+    fix = fillet._refine_planes(tilted, t1, n2, t2, Km, root)
+    after = np.abs(y(line(*fix)) - y(root)).max()
+    assert before > 10 and after < 2, (before, after)
+    # 마커가 많이 비뚤어 붙은 사진(5° 넘게)은 억지로 맞추지 않는다 → 다시 찍기
+    b = np.radians(9.0)
+    crooked = n1 + b * np.array([1.0, 0, 0])
+    assert fillet._refine_planes(crooked / np.linalg.norm(crooked), t1, n2, t2, Km, root) is None
+    # 선이 모자라거나 터무니없이 어긋나면 고치지 않는다
+    assert fillet._root_line([((0.0, 100.0), (2.0, 0.0))] * 2) is None
+    far = (root[0] + 0.3, root[1] + 400, root[2], root[3])
+    assert fillet._refine_planes(n1, t1, n2, t2, Km, far) is None
+    # 옆 선과 잘못 이어진 점 하나는 무시한다
+    L = [((0.0, x), (2.0, x - 2 * (0.02 * x + 900))) for x in range(500, 1500, 150)] + [((0.0, 1600.0), (2.0, 1600.0 - 2 * 1100))]
+    k = fillet._root_line(L)
+    assert abs(k[0] - 0.02) < 1e-3 and abs(k[1] - 900) < 1, k
+
+
+def throat_checks():
+    """목두께: 실제 = 구석에서 비드 겉면까지 가장 짧은 거리, 유효 = 볼록한 부분을 뺀 값 (AWS A3.0 의 뜻)."""
+    rng = np.random.default_rng(3)
+    k = np.linspace(0, 1, 300)
+    for z1, z2 in ((8.0, 8.0), (8.0, 14.0), (13.0, 7.0)):
+        flat = np.c_[z1 * (1 - k), z2 * k]
+        nrm = np.array([z2, z1]) / np.hypot(z1, z2)
+        want = z1 * z2 / np.hypot(z1, z2)
+        a, e, foot = fillet._throats(flat, z1, z2)
+        assert abs(a - want) < 0.03 and abs(e - want) < 0.03 and abs(np.hypot(*foot) - e) < 0.01, (z1, z2)
+        t45 = 2 ** 0.5 * z1 * z2 / (z1 + z2)
+        assert abs(t45 - want) < 1e-6 if z1 == z2 else t45 - want > 0.2
+        noisy = flat + rng.normal(0, 0.05, flat.shape)
+        noisy[150] *= 0.7                       # 튄 점 하나에 끌려가지 않는다
+        assert abs(fillet._throats(noisy, z1, z2)[0] - want) < 0.12, (z1, z2)
+        bump = np.sin(np.pi * k)[:, None] * nrm
+        a, e, foot = fillet._throats(flat + 1.5 * bump, z1, z2)      # 볼록: 실제는 커지고 유효는 그대로
+        assert a > want + 0.5 and abs(e - want) < 0.03 and abs(foot @ nrm - want) < 0.03, (a, e)
+        a, e, _ = fillet._throats(flat - 1.5 * bump, z1, z2)         # 오목: 둘이 같고 얇아진다
+        assert a == e and want - 1.55 < e < want - 1.0, (a, e)
+    # 점수: 부족은 유효, 과다는 실제. 예전 기록(값 하나)은 그대로
+    crit = scoring._merge(scoring.DEFAULT_CRITERIA, None)
+    base = {"leg_flange": 6.0, "leg_web": 6.2, "throat": 4.3, "throats": [4.3, 4.3], "convex": 0.6, "width": 8.6}
+    st = lambda s, c=crit: scoring.score(9.0, 10.0, 0.3, [], c, fillet=s, rl={})["parts"]["size"]["state"]
+    assert st(dict(base, throat_actual=4.9)) == "short"
+    big = dict(base, throat=6.8, throats=[6.8, 6.8])
+    assert st(dict(big, throat_actual=7.3)) == "over" and st(big) == "ok"
+    eff = scoring._merge(crit, {"fillet": {"over_by": "effective"}})
+    assert st(dict(big, throat_actual=7.3), eff) == "ok"
+    # 부등각장 한도 식의 목두께는 실제 목두께. 규정 세트가 있으면 화면 표시도 그 식을 쓴다 (점수와 늘 같게)
+    rl = fillet_score.rule_limits(FAKE_RS)
+    old = scoring._rule_limits
+    for rs, d, want in ((rl, 3.7, False), (rl, 3.8, True), ({}, 2.0, False), ({}, 2.1, True)):
+        scoring._rule_limits = lambda: rs
+        s = dict(big, leg_flange=10.0, leg_web=10.0 + d, throat=6.8, throat_actual=7.2, width=14.0)
+        f = {"status": "ok", "unequal": not want, "summary": s, "criteria": {"unequal_mm": 2.0}}
+        res = {"fillet": f}
+        got = scoring.fillet_view(res, crit)["fillet"]
+        sc = scoring.score(9.0, 10.0, 0.3, [], crit, fillet=s)
+        assert got["unequal"] is want and ("unequal" in sc["parts"]["shape"]["issues"]) is want, (d, got)
+        assert got["criteria"]["unequal_mm"] == (3.7 if rs else 2.0) and f["unequal"] is (not want)
+    scoring._rule_limits = old
+    assert scoring.fillet_view({"bead": 1}, crit) == {"bead": 1} and scoring.fillet_view(None, crit) is None
+
+
+def edge_checks():
+    """세운판 비드 끝: 뚜렷한 밝기 경계가 가까이 있을 때만 그 자리로 옮긴다."""
+    n = 600
+    h = np.linspace(0, 30, n)            # 0.05mm 마다 한 점, 1mm = 20px 위로
+    m = {"i0": 0, "F": h, "W": np.maximum(0, 5 - h * 0.5), "z1": 8.0, "z2": 9.5}
+    Q = np.c_[np.full(n, 300.0), 900 - h * 20]
+    red = np.full((1000, 600), 40, np.uint8)
+    red[900 - 11 * 20:] = 110            # 높이 11mm 아래가 밝은 비드
+    z = fillet._web_edge(red, Q, m, 0.0)
+    assert z is not None and abs(z - 11.0) < 0.15, z
+    assert fillet._web_edge(np.full((1000, 600), 90, np.uint8), Q, m, 0.0) is None   # 경계 없음 (갈아 낸 판)
+    red[:] = 40
+    red[900 - 15 * 20:] = 110
+    assert fillet._web_edge(red, Q, m, 0.0) is None                                  # 너무 먼 경계
+
+
+def line_checks():
+    """따라간 레이저 선 자체로 세운판 쪽 직선을 맞추는지 (아래판 → 비드 → 세운판으로 두 번 꺾인 선을 그려서)."""
+    def draw(top, x0=1000.0):   # 아래에서 위로 한 줄에 한 점: 아래판 100, 비드 150, 세운판 나머지
+        y = np.arange(1200.0, top, -1.0)
+        x = np.where(y > 1100, x0, np.where(y > 950, x0 + 0.7 * (y - 1100), x0 - 105 + 1.6 * (y - 950)))
+        return np.c_[x + 0.3 * np.sin(y), y]
+    P = draw(500)
+    k = fillet._own_web(P, 100, 1.55)
+    assert k is not None and abs(k[0] - 1.6) < 0.01 and abs(np.polyval(k, 950) - 895) < 1, k
+    assert fillet._own_web(P, 100, 0.7) is None or abs(fillet._own_web(P, 100, 0.7)[0] - 0.7) < 0.05
+    assert fillet._own_web(draw(900), 100, 1.6) is None      # 세운판을 조금만 지난 선은 예전 방식으로
+    bead = draw(960)                                          # 비드에서 끊긴 선: 비드 면을 세운판으로 보지 않는다
+    assert fillet._own_web(bead, 100, 1.6) is None
+    assert fillet._same_line(P, P[60:]) and not fillet._same_line(P, draw(500, 1030.0))
+
+
+def ultrawide_checks():
+    """초광각: 렌즈 한가운데의 어긋남이 사진 방향을 따라 돌고, 카메라 값이 안 맞는 사진은 값을 내지 않는다."""
+    import cv2
+    import media
+    x, y = fillet.ULTRAWIDE_CENTER
+    w, h = 4000, 3000
+    # 센서에 찍힌 점 하나를 사진 정보대로 돌렸을 때의 자리와 같은지
+    px, py = w / 2 + x, h / 2 + y
+    for o, (a, b), (W, H) in ((1, (px, py), (w, h)), (3, (w - px, h - py), (w, h)), (6, (h - py, px), (h, w)), (8, (py, w - px), (h, w))):
+        cx, cy = fillet._uw_center(o, W, H)
+        assert abs(W / 2 + cx - a) < 1e-6 and abs(H / 2 + cy - b) < 1e-6, o
+    assert fillet._uw_center(None, w, h) == (x, y) and fillet._uw_center(6, w, h) == (x, y)   # 이미 돌려 저장한 사진
+    assert fillet._uw_center(None, h, w) == fillet._uw_center(6, h, w)
+    # 사진 방향 값 읽기
+    jpg = cv2.imencode(".jpg", np.zeros((8, 16, 3), np.uint8))[1].tobytes()
+    assert media.jpeg_orientation(jpg) is None and media.jpeg_orientation(b"") is None
+    for bo, tag in (("little", b"II*\0"), ("big", b"MM\0*")):
+        i = lambda v, k: v.to_bytes(k, bo)
+        t = tag + i(8, 4) + i(1, 2) + i(0x0112, 2) + i(3, 2) + i(1, 4) + i(6, 2) + b"\0\0" + i(0, 4)
+        ex = b"Exif\0\0" + t
+        d = jpg[:2] + b"\xff\xe1" + (len(ex) + 2).to_bytes(2, "big") + ex + jpg[2:]
+        assert media.jpeg_orientation(d) == 6 and media.decode(d).shape[:2] == (16, 8)
+    assert fillet.MIN_LINES_UW == 3
+
+
 def main():
     blank = np.full((3000, 4000, 3), 120, np.uint8)
     r = fillet.analyze(blank, "26")
@@ -70,6 +213,11 @@ def main():
     r = fillet.analyze(blank, "")
     assert r["status"] == "retake", r
     assert fillet.UNEQUAL_MM == 2.0 and fillet.CONCAVE_MM == 1.5 and fillet.CONVEX_MAX_MM == 4.0
+    root_checks()
+    line_checks()
+    edge_checks()
+    throat_checks()
+    ultrawide_checks()
     score_checks()
     quality_checks()
     print("평판 필렛 시험 통과")

@@ -84,7 +84,7 @@ def versions(cfg=None):
 
 
 def make_key(phash, od, fillet, laser, cfg=None):
-    """열쇠 (지문 + 모델 + 분석 버전 + 분석 조건). 정면·이면 구분 없이 같은 조건이면 같은 열쇠."""
+    """열쇠 (지문 + 모델 + 분석 버전 + 분석 조건). 정면·이면은 AI 모델이 다르면(engine.config.for_side) 열쇠도 다르다."""
     v = versions(cfg)
     mode = admin_settings.outline_mode()
     opts = {

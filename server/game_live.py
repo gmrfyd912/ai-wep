@@ -24,6 +24,7 @@ from pydantic import BaseModel
 
 import game
 import game_battle as gb
+import game_land as gland
 import game_raid as gr
 import store
 from game import _err, _lock, need_player
@@ -482,7 +483,7 @@ def _db_try(what, fn):
 
 
 def _save_new(s, kind, extra):
-    data = {k: s[k] for k in ("base", "ships", "loads", "map", "info", "defenders") if k in s}
+    data = {k: s[k] for k in ("base", "ships", "loads", "map", "info", "defenders", "mode", "crews") if k in s}
     data.update({"mult": s.get("mult", 1.0), "at": s["at"], **extra})
     s["kind"], s["extra"] = kind, extra
     _db_try("저장", lambda: store.insert_rows("game_live", [{
@@ -491,6 +492,8 @@ def _save_new(s, kind, extra):
 
 
 def _make_finish(kind, extra):
+    if extra.get("test"):
+        return lambda res: test_finish(extra["user"], res)
     if kind == "raid":
         import game_pvp as pv
         return lambda res: pv.apply_raid(extra["user"], extra["target"], res, extra["morale"], extra.get("revenge"))
@@ -499,10 +502,11 @@ def _make_finish(kind, extra):
 
 def _from_row(r):
     d = r.get("data") or {}
-    extra = {k: d[k] for k in ("user", "target", "morale", "revenge", "stage", "month") if k in d}
+    extra = {k: d[k] for k in ("user", "target", "morale", "revenge", "stage", "month", "test") if k in d}
     s = {"id": r["id"], "uid": r["user_id"], "at": float(d.get("at") or time.time()), "base": d["base"], "ships": d["ships"],
          "loads": d["loads"], "deploys": list(r.get("deploys") or []), "map": tuple(d["map"]), "info": d.get("info"),
          "defenders": d.get("defenders"), "mult": d.get("mult", 1.0), "kind": r.get("kind") or "pirate", "extra": extra,
+         "mode": d.get("mode"), "crews": d.get("crews"),
          "finish": _make_finish(r.get("kind") or "pirate", extra)}
     if r.get("target_id"):
         s["target"] = r["target_id"]
@@ -534,7 +538,15 @@ def _tick_now(s):
     return int((time.time() - s["at"]) / gb.TICK)
 
 
+def _max_sec(s):
+    """이 전투가 가장 길게 갈 수 있는 초 (땅 전체 공격은 준비 시간까지 더 김)."""
+    return (gland.LAND_TICKS if s.get("mode") == "land" else LIVE_TICKS) * gb.TICK
+
+
 def _run(s, end_tick=None):
+    if s.get("mode") == "land":   # 땅 전체 공격 (박사 승인 2026-12-20): deploys = 대원·함포 내리기 기록
+        return gland.simulate_land([dict(o) for o in s["base"]], s["ships"], s["crews"], s["deploys"], s["map"][0], s["map"][1],
+                                   s["info"], s.get("mult", 1.0), s.get("defenders"), end_tick)
     return simulate_live([dict(o) for o in s["base"]], s["ships"], s["loads"], s["deploys"], s["map"][0], s["map"][1], s["map"][2],
                          s["info"], s.get("mult", 1.0), s.get("defenders"), end_tick)
 
@@ -553,7 +565,12 @@ def _sweep():
         return
     _db["swept"] = now
     for r in _rows({"started_at": f"lt.{_iso(now - LIVE_TICKS * gb.TICK - 30)}"}):
-        _finish_quiet(_from_row(r), "오래된 전투 끝내기")
+        s = _from_row(r)
+        began = game._dt(r.get("started_at"))
+        age = now - (began.timestamp() if began else s["at"])
+        if age < _max_sec(s) + 30:   # 땅 전체 공격은 더 길게 기다림
+            continue
+        _finish_quiet(s, "오래된 전투 끝내기")
     gb.prune_old()
     with _live_lock:
         for k in [k for k, x in _live.items() if x.get("done") and now - x["at"] > SESSION_MAX]:
@@ -583,7 +600,7 @@ def _finish(s, end_tick):
         if rows:
             return None
     res = _run(s, end_tick)
-    res["note"] = note_of(res)
+    res["note"] = gland.note_of(res) if s.get("mode") == "land" else note_of(res)
     out = s["finish"](res)
     s["result"] = out
     return out
@@ -592,6 +609,8 @@ def _finish(s, end_tick):
 @router.post("/game/live/pirate/start")
 def pirate_start(body: LoadBody, user=Depends(need_player)):
     uid = user["id"]
+    if game.land_mode(user):
+        _err(400, "app_old")   # 땅 전체 공격이 켜졌는데 옛 앱(바다 방식)으로 출동: 앱을 새로 받아야 함
     if not 1 <= body.stage <= gb.FLEET_STAGE:
         _err(400, "bad_stage")
     _finish_old(uid)
@@ -638,6 +657,14 @@ def _who(user):
 
 def gb_max_ships():
     return 6
+
+
+def test_finish(user, res):
+    """관리자 시험 출동 (박사 2026-12-20): 결과만 보여 주고 별·보상·대원·배·다시 보기 기록은 남기지 않음."""
+    res["got"] = {"steel": 0, "rods": 0, "tech": 0, "fame": 0}
+    res["first_stars"] = 0
+    res["test"] = True
+    return {"battle": res, "state": game._fresh(user)}
 
 
 def apply_pirate(user, stage, res, month=None):
@@ -747,7 +774,7 @@ def _busy(target, uid):
     with _live_lock:
         others = [s for s in _live.values() if s.get("target") == target and s["uid"] != uid and not s.get("done")]
     for s in others:
-        if time.time() - s["at"] > LIVE_TICKS * gb.TICK + 30:
+        if time.time() - s["at"] > _max_sec(s) + 30:
             _finish_quiet(s, "오래된 공격 끝내기")
         else:
             return True
@@ -758,6 +785,8 @@ def _busy(target, uid):
 def raid_start(body: RaidLoadBody, user=Depends(need_player)):
     import game_pvp as pv
     uid = user["id"]
+    if game.land_mode(user):
+        _err(400, "app_old")   # 땅 전체 공격이 켜졌는데 옛 앱(바다 방식)으로 출동: 앱을 새로 받아야 함
     try:
         uuid.UUID(body.target)
     except ValueError:
