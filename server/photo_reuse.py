@@ -180,6 +180,8 @@ def remember(key, phash, v, sid, side, res):
     """새로 분석한 결과를 지문 표에 남긴다 (같은 열쇠가 이미 있으면 그대로 둔다)."""
     if res.get("status") not in KEEP_STATUS:   # 스위치가 꺼져 있어도 남긴다 (같은 사진 표시용)
         return
+    if (res.get("detections") or {}).get("second_model") == "failed":   # 2차 모델이 잠깐 답을 못 한 '비드 못 찾음'은 다음에 다시
+        return
     rv = res.get("outline_review")
     if isinstance(rv, dict) and rv.get("status") == "failed" and rv.get("error") not in ("ai_not_configured", "no_image"):
         return   # 윤곽 검토가 잠깐(인터넷 등) 실패한 결과는 다음에 다시 해 보게 남기지 않는다

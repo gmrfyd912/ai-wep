@@ -10,6 +10,49 @@ from engine import roboflow_client as rc
 from tests.bead_count_check import bar
 
 
+def second_model_check():
+    """이면에서 비드를 하나도 못 찾았을 때만 2차 모델에 한 번 더 묻는다."""
+    back, front = ec.for_side("back"), ec.for_side("front")
+    assert (back.roboflow_model, back.second_model) == (ec.BACK_MODEL, ec.SECOND_MODEL) and front.second_model == ""
+    seen, real = [], an._analyze
+
+    def fake(answers):
+        def run(img, cfg, predictions, progress, od, extras, tilted, laser):
+            seen.append((cfg.roboflow_model, cfg.second_model, cfg.edge_expect_in_mm, cfg.class_confidence.get("porosity"), laser))
+            an._calls.n = 2
+            st = answers[cfg.roboflow_model]
+            if st == "터짐":
+                raise RuntimeError("x")
+            if extras is not None:
+                extras["review_img"] = cfg.roboflow_model
+            return {"status": st, "who": cfg.roboflow_model, "timing_s": 1.0, "detections": {"vision_calls": 2}}, None, None
+        return run
+    try:
+        for first, second, cfg, who, state, asked in (
+                ("ok", "ok", back, ec.BACK_MODEL, None, 1),                       # 찾은 이면은 그대로, 묻지도 않음
+                ("no_bead", "ok", back, ec.SECOND_MODEL, "found", 2),
+                ("no_bead", "no_bead", back, ec.BACK_MODEL, "not_found", 2),
+                ("no_bead", "roboflow_failed", back, ec.BACK_MODEL, "failed", 2),
+                ("no_bead", "터짐", back, ec.BACK_MODEL, "failed", 2),
+                ("marker_not_found", "ok", back, ec.BACK_MODEL, None, 1),
+                ("no_bead", "ok", front, front.roboflow_model, None, 1)):         # 정면은 묻지 않음
+            seen.clear()
+            an._analyze = fake({ec.BACK_MODEL: first, front.roboflow_model: first, ec.SECOND_MODEL: second})
+            ex = {}
+            r = an.analyze_image(np.zeros((9, 9, 3), np.uint8), cfg, extras=ex, laser={"block_mm": 5.8})[0]
+            assert (r["who"], r["detections"].get("second_model"), len(seen)) == (who, state, asked), (first, second, r, seen)
+            assert r["detections"]["vision_calls"] == 2 * asked and ex["review_img"] == who
+        seen.clear()
+        an._analyze = fake({ec.BACK_MODEL: "no_bead", ec.SECOND_MODEL: "ok"})
+        an.analyze_image(np.zeros((9, 9, 3), np.uint8), back)
+        assert seen[1][:4] == (ec.SECOND_MODEL, "", 0.15, 30), seen
+        an.analyze_image(np.zeros((9, 9, 3), np.uint8), back, predictions=[])   # 저장된 답으로 다시 잴 때는 묻지 않는다
+        assert len(seen) == 3
+    finally:
+        an._analyze = real
+    print("  ok 이면에서 못 찾을 때만 2차 모델")
+
+
 def main():
     # 모델 이름 하나로 맞춘 값이 함께 바뀐다
     for m in ec.MODEL_VALUES:
@@ -76,6 +119,7 @@ def main():
     half = np.array([[0, 0], [480, 0], [480, 48], [520, 48], [520, 0], [1000, 0], [1000, 100], [520, 100], [520, 52], [480, 52], [480, 100], [0, 100]], float)
     assert an._cut_neck(half) is half, "비슷한 크기로 갈라지면 그대로"
     print("  ok 윤곽의 가는 목")
+    second_model_check()
     print("vision_model_check 통과")
 
 
