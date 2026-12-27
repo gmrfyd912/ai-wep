@@ -295,9 +295,10 @@ def has_laser(img):
     return bool(longest >= 0.15 * max(small.shape[:2]))
 
 
-def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None, laser=None):
+def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None, laser=None, seen_lines=None):
     """레이저 높이 측정. 반환 dict (status: ok / no_laser / no_block / unclear).
-    laser: 레이저가 있는지 이미 봤으면 그 답 (같은 사진을 두 번 보지 않게)."""
+    laser: 레이저가 있는지 이미 봤으면 그 답 (같은 사진을 두 번 보지 않게).
+    seen_lines: 빈 목록을 주면 찾은 줄(높이를 못 낸 줄도)을 비드 좌표 그대로 담아 준다 (engine/laser_edge.py)."""
     p = {"trim_mm": 10.0, "min_cover": 0.6, "block_len": (17.0, 36.0)}
     p.update(params or {})
     out = {"block_mm": round(float(block_mm), 2)}
@@ -307,7 +308,7 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None, laser=No
     faint = cv2.transpose(_faint(fr))
     G = _greenness(fr)
     del fr
-    args = (faint, to_f, geom, bead_mm, marker_mm, block_mm, p, dict(out))
+    args = (faint, to_f, geom, bead_mm, marker_mm, block_mm, p, dict(out), seen_lines)
     res, got, seen = _measure(_Cols(G), *args)
     ok = res["status"] == "ok"
     if ok and got >= seen:
@@ -337,7 +338,7 @@ def _count(F, x):
     return int((v[1:] & ~v[:-1]).sum())
 
 
-def _measure(G, faint, to_f, geom, bead_mm, marker_mm, block_mm, p, out, dim=False, k=None):
+def _measure(G, faint, to_f, geom, bead_mm, marker_mm, block_mm, p, out, seen_lines=None, dim=False, k=None):
     """선 그림 G 로 재기. 반환 (결과, 비드를 가로질러 잡힌 줄 수, 비드 양옆에 보이는 줄 수).
     dim: 흐린 선 그림 (판이 번쩍인 자리를 건너 잇는다). k: 이미 찾은 쇳조각 값 (있으면 쇳조각을 다시 찾지 않는다)."""
     out = dict(out)
@@ -538,6 +539,8 @@ def _measure(G, faint, to_f, geom, bead_mm, marker_mm, block_mm, p, out, dim=Fal
         else:
             uniq.append(L)
     lines = sorted(uniq, key=lambda L: L["y"])
+    if seen_lines is not None:
+        seen_lines += [L for L in lines if all(abs(L["y"] - q["y"]) > ADD_MM for q in seen_lines)]
     got = sum(L["cover"] >= p["min_cover"] for L in lines)
     # 판 위 선과 같은 높이의 조각은 쇳조각이 아니라 끊긴 판 위 선이거나 선 옆에 번진 빛.
     # 용접으로 휜 판은 토우 옆 짧은 직선(pl·pr)을 멀리 이으면 어긋난다 → 그 자리를 실제로 지나는 선,
