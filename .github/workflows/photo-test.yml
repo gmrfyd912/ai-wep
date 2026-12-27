@@ -12,7 +12,7 @@ on:
       what:
         description: "시험(run) / 화질·크기 시험(quality) / 단차·각변형·토우 시험(shape) / 처음 한 번: 사진 받을 준비(prepare)·사진 넣기(load)"
         type: choice
-        options: [run, quality, shape, probe, upright, outline, model, ask, dataset, app, prepare, load]
+        options: [run, quality, shape, probe, upright, outline, model, ask, dataset, app, relay, thumbs, prepare, load]
         default: run
       kit:
         description: "사진 묶음"
@@ -218,6 +218,14 @@ jobs:
           find "$RUNNER_TEMP/kit" -mindepth 1 -type d -empty -delete
           cd server
           python ../tools/photo-test/app_outline.py "$RUNNER_TEMP/kit"
+
+      - name: 잠근 그림을 AI에 묻기 / 학습 사진 작은 그림 (숫자만 찍음)
+        if: steps.m.outputs.what == 'relay' || steps.m.outputs.what == 'thumbs'
+        env:
+          RCLONE_CONFIG_PATH: ${{ runner.temp }}/rclone.conf
+          ROBOFLOW_API_KEY: ${{ secrets.ROBOFLOW_API_KEY }}
+          WHAT: ${{ steps.m.outputs.what }}
+        run: python tools/photo-test/relay.py "$([ "$WHAT" = relay ] && echo ask || echo thumbs)"
 
       - name: 연결 설정·사진 지우기
         if: always()
