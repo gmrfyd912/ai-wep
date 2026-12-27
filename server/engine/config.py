@@ -19,9 +19,14 @@ DEFAULT_MODEL = NEW_MODEL
 # 이면 사진은 예전 모델로: 새 모델은 이면 비드 둘레의 검게 탄 띠까지 비드로 본다 (이면 시편 폭 11mm 를 34mm 로, 2026-12-26 시험).
 # 이면 사진을 더 학습시킨 뒤 다시 시험해서 정한다.
 BACK_MODEL = OLD_MODEL
+# 이면에서 BACK_MODEL 이 비드를 하나도 못 찾았을 때만 한 번 더 묻는 모델 (2026-12-27 2차 학습, 사진 620장. 박사 "고쳐서 적용해").
+# 2차 모델은 결함 찾기가 1차보다 나빠 정면에는 쓰지 않고, 탄 이면은 넓게 봐서 먼저 묻지도 않는다. 빈 글자로 두면 다시 묻지 않는다.
+SECOND_MODEL = "s-workspace-24vsi/ai-wep-new-2-rfdetr-seg-2xlarge-t1"
+BACK_SECOND_MODEL = SECOND_MODEL
 MODEL_VALUES = {
     OLD_MODEL: {"edge_expect_in_mm": 0.7, "class_confidence": {}},
     NEW_MODEL: {"edge_expect_in_mm": 0.15, "class_confidence": {"porosity": 30, "overlap": 30}},
+    SECOND_MODEL: {"edge_expect_in_mm": 0.15, "class_confidence": {"porosity": 30, "overlap": 30}},
 }
 
 
@@ -38,6 +43,7 @@ class Config:
     roboflow_model: str = field(default_factory=lambda: _env("AIWEP_ROBOFLOW_MODEL", DEFAULT_MODEL))
     roboflow_url: str = "https://detect.roboflow.com"
     roboflow_confidence: int = 40  # %
+    second_model: str = ""   # 비드를 못 찾았을 때만 한 번 더 묻는 모델 (빈 글자 = 안 물음)
     class_confidence: dict = None  # 결함 이름별 확신 기준(%). None 이면 MODEL_VALUES 에서
     roboflow_overlap: int = 30  # %
     roboflow_max_side: int = 2048  # 업로드 시 긴 변 최대 px
@@ -100,7 +106,7 @@ class Config:
 
 def for_side(side):
     """한 면(front / back)을 분석할 때 쓰는 설정."""
-    return Config(roboflow_model=BACK_MODEL) if side == "back" else Config()
+    return Config(roboflow_model=BACK_MODEL, second_model=BACK_SECOND_MODEL) if side == "back" else Config()
 
 
 def roboflow_key():

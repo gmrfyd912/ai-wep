@@ -10,7 +10,7 @@ from . import laser_edge, laser_height, marker as mk
 from . import bead_view, edges, measure, photo_check, plate_ends, rectify, review_image, roboflow_client, visualize
 from .config import Config
 
-ENGINE_VERSION = "0.8.16"
+ENGINE_VERSION = "0.8.17"
 
 
 _calls = threading.local()   # 이번 분석에서 비드 인식(Roboflow)을 부른 횟수 (분석은 한 스레드에서 돈다)
@@ -244,6 +244,38 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
     laser: {"block_mm": 기준 쇳조각 두께} 를 주면 레이저 선으로 비드 높이도 잰다 (평판 맞대기만, result.height).
     반환: (result dict, 확인용 그림, 보정 이미지)"""
     cfg = cfg or Config()
+    out = _analyze(img, cfg, predictions, progress, pipe_od_mm, extras, tilted_ok, laser)
+    if cfg.second_model and predictions is None and out[0].get("status") == "no_bead":
+        out = _ask_second(out, img, cfg, pipe_od_mm, extras, tilted_ok, laser)
+    return out
+
+
+def _ask_second(out, img, cfg, pipe_od_mm, extras, tilted_ok, laser):
+    """비드를 하나도 못 찾은 사진을 cfg.second_model 로 처음부터 한 번 더 분석한다 (지금은 이면만, config.for_side).
+    그 모델도 못 찾거나 실패하면 처음 결과(비드 못 찾음)를 그대로 준다. 비드를 찾은 사진은 여기까지 오지 않아 값이 바뀌지 않는다."""
+    first, calls = out[0], getattr(_calls, "n", 0)
+    more = {} if extras is not None else None
+    try:
+        again = _analyze(img, replace(cfg, roboflow_model=cfg.second_model, second_model="", edge_expect_in_mm=None, class_confidence=None),
+                         None, None, pipe_od_mm, more, tilted_ok, laser)
+        found = again[0].get("status") == "ok"
+        state = "found" if found else "not_found" if again[0].get("status") == "no_bead" else "failed"
+    except Exception as e:  # noqa: BLE001 (한 번 더 묻기가 실패해도 처음 결과는 그대로)
+        print("[second_model] 실패", type(e).__name__, flush=True)
+        again, found, state = None, False, "failed"
+    if found:
+        out = again
+        if extras is not None:
+            extras.update(more)
+    det = out[0].setdefault("detections", {})
+    det["second_model"], det["vision_calls"] = state, calls + getattr(_calls, "n", 0)
+    if found:
+        out[0]["timing_s"] = round((first.get("timing_s") or 0) + (out[0].get("timing_s") or 0), 2)
+    return out
+
+
+def _analyze(img, cfg, predictions, progress, pipe_od_mm, extras, tilted_ok, laser):
+    """AI 모델 하나로 분석 (analyze_image 의 본체)."""
     t0 = time.time()
     _calls.n = 0
     if isinstance(img, str):

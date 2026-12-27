@@ -12,7 +12,7 @@ on:
       what:
         description: "시험(run) / 화질·크기 시험(quality) / 단차·각변형·토우 시험(shape) / 처음 한 번: 사진 받을 준비(prepare)·사진 넣기(load)"
         type: choice
-        options: [run, quality, shape, probe, upright, outline, model, ask, dataset, app, prepare, load]
+        options: [run, quality, shape, probe, upright, outline, model, ask, dataset, app, back2, prepare, load]
         default: run
       kit:
         description: "사진 묶음"
@@ -220,6 +220,19 @@ jobs:
           cd server
           if [[ "$PLAN" == *,*,*,*,*,*,*,*,*,* ]]; then python ../tools/photo-test/app_many.py "$RUNNER_TEMP/kit"
           else python ../tools/photo-test/app_outline.py "$RUNNER_TEMP/kit"; fi
+
+      - name: 이면에서 못 찾을 때만 2차 모델에 묻기 시험 (숫자만 찍음)
+        if: steps.m.outputs.what == 'back2'
+        env:
+          RCLONE_CONFIG_PATH: ${{ runner.temp }}/rclone.conf
+          ROBOFLOW_API_KEY: ${{ secrets.ROBOFLOW_API_KEY }}
+        run: |
+          rclone --config $RCLONE_CONFIG_PATH copy "gdrive:AI-WEP-시험사진/맞대기게이지1224" "$RUNNER_TEMP/kit" --include "*back*"
+          rclone --config $RCLONE_CONFIG_PATH copy "gdrive:AI-WEP-원본사진" "$RUNNER_TEMP/kit" --include "*_back.jpg"
+          find "$RUNNER_TEMP/kit" -mindepth 2 -name "*.jpg" -exec mv {} "$RUNNER_TEMP/kit" \;
+          find "$RUNNER_TEMP/kit" -mindepth 1 -type d -empty -delete
+          cd server
+          python ../tools/photo-test/back_second.py "$RUNNER_TEMP/kit"
 
       - name: 연결 설정·사진 지우기
         if: always()
