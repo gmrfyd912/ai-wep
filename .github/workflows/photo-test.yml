@@ -207,10 +207,15 @@ jobs:
           ROBOFLOW_API_KEY: ${{ secrets.ROBOFLOW_API_KEY }}
           PLAN: ${{ inputs.plan }}
         run: |
+          mkdir -p "$RUNNER_TEMP/kit"
           for r in $(echo "$PLAN" | tr ',' ' '); do
-            [[ "$r" =~ ^[0-9]{4}-[0-9]{2}/[0-9a-f-]{36}$ ]] || { echo "사진 이름이 아님"; exit 1; }
-            rclone --config $RCLONE_CONFIG_PATH copy "gdrive:AI-WEP-원본사진/$r.jpg" "$RUNNER_TEMP/kit"
+            [[ "$r" =~ ^[0-9a-f]{8}$ ]] || { echo "기록 번호 앞 8자리가 아님"; exit 1; }
+            echo "+ /*/$r-*.jpg" >> "$RUNNER_TEMP/pick"
           done
+          echo "- *" >> "$RUNNER_TEMP/pick"
+          rclone --config $RCLONE_CONFIG_PATH copy "gdrive:AI-WEP-원본사진" "$RUNNER_TEMP/kit" --filter-from "$RUNNER_TEMP/pick"
+          find "$RUNNER_TEMP/kit" -mindepth 2 -name "*.jpg" -exec mv {} "$RUNNER_TEMP/kit" \;
+          find "$RUNNER_TEMP/kit" -mindepth 1 -type d -empty -delete
           cd server
           python ../tools/photo-test/app_outline.py "$RUNNER_TEMP/kit"
 
