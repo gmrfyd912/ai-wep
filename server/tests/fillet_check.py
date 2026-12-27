@@ -204,6 +204,47 @@ def ultrawide_checks():
     assert fillet.MIN_LINES_UW == 3
 
 
+def join_checks():
+    """비드 위에서 끊긴 레이저 선 잇기 (박사 2026-12-27): 옆 선과 잇지 않기, 판 앞쪽 옆면에서 시작한 선"""
+    G = np.zeros((900, 1500), np.float32)
+    root = (0.0, 500.0)                      # 두 판이 만나는 선 y = 500
+    xs = [700, 800, 900, 1000, 1100]         # 레이저 선이 만나는 선을 지나는 자리
+    lows, ups = [], []
+    for x0 in xs:
+        kf, kw = (0.1, x0 - 0.1 * 500), (1.3, x0 - 1.3 * 500)
+        lows.append(kf)
+        ups.append(kw)
+        toe_f, toe_w = 580, 420              # 비드 끝 (아래판·세운판)
+        for y in range(60, 860):
+            if 440 <= y <= 470 or 520 <= y <= 540:
+                continue                     # 비드 위에서 빛이 끊긴 곳
+            if y >= toe_f:
+                x = np.polyval(kf, y)
+            elif y <= toe_w:
+                x = np.polyval(kw, y)
+            else:
+                x = np.interp(y, [toe_w, toe_f], [np.polyval(kw, toe_w), np.polyval(kf, toe_f)])
+            i = int(round(x))
+            G[y, max(0, i - 1):i + 2] = 60
+    # 마커로 본 만나는 선이 25px 어긋나 있어도 제 짝을 찾는다
+    tries = fillet._match(lows, ups, [], (0.0, 525.0), 100.0, 1400.0, 10.0)
+    assert {i: i for i in range(5)} in tries, tries
+    good, s1 = fillet._bridge(G, lows[2], ups[2], 600, 380, 12, 40)
+    _, s2 = fillet._bridge(G, lows[2], ups[1], 600, 380, 12, 40)
+    assert good is not None and s1 > s2 + 0.05, (s1, s2)
+    chord = np.interp(good[:, 1], [420, 580], [np.polyval(ups[2], 420), np.polyval(lows[2], 580)])
+    on = (good[:, 1] > 425) & (good[:, 1] < 575)
+    assert on.sum() > 60 and np.abs(good[on, 0] - chord[on]).max() < 3
+    # 판 앞쪽 옆면(세운판 선과 나란함) → 윗면 → 비드: 윗면부터 남긴다
+    y = np.arange(800, 500, -1.0)
+    x = np.where(y > 700, 500 + 1.3 * (y - 700), np.where(y > 600, 500 + 0.1 * (y - 700), 490 + 0.8 * (y - 600)))
+    P = fillet._skip_edge(np.c_[x, y], 1.3)
+    assert 685 < P[0, 1] < 705, P[0]
+    # 옆면이 없는 보통 선은 그대로
+    Q = np.c_[np.where(y > 600, 500 + 0.1 * (y - 700), 490 + 0.8 * (y - 600)), y][100:]
+    assert len(fillet._skip_edge(Q, 1.3)) == len(Q)
+
+
 def main():
     blank = np.full((3000, 4000, 3), 120, np.uint8)
     r = fillet.analyze(blank, "26")
@@ -215,6 +256,7 @@ def main():
     assert fillet.UNEQUAL_MM == 2.0 and fillet.CONCAVE_MM == 1.5 and fillet.CONVEX_MAX_MM == 4.0
     root_checks()
     line_checks()
+    join_checks()
     edge_checks()
     throat_checks()
     ultrawide_checks()

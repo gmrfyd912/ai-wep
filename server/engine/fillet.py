@@ -7,6 +7,7 @@
 앱 밖 시험(작업용 컴퓨터, 시편 1~9번)에서 옮긴 계산이다.
 - 메모리: 사진 1장 약 160~200MB(파이썬 기본 약 40MB 포함), 2~7초
 - 각장 오차(게이지 대비 평균): 1배 카메라 아래판 0.4mm·세운판 0.2mm, 초광각(갤럭시 근접 촬영) 아래판 0.4mm·세운판 0.4mm (엔진 0.8.10, 2026-12-25)
+- 비드 위에서 끊긴 레이저 선은 세운판에서 따로 찾은 선과 짝지어 이어 잰다 (엔진 0.8.13, 2026-12-27)
 - 목두께는 게이지보다 크게 나온다. 게이지는 판이 오므라들거나 스패터에 뜨면 작게 읽히므로 맞추지 않는다 (박사 2026-12-25)
 판정 기준값은 모두 예시. 오목·볼록 과다 시편(1배 카메라 + 게이지 값)으로 다시 확정한다.
 """
@@ -35,6 +36,8 @@ ULTRAWIDE_F_PX = 2730.0
 ULTRAWIDE_CENTER = (-220.0, 60.0)   # 렌즈 한가운데가 사진 가운데에서 벗어난 양 (가로로 찍은 사진의 오른쪽·아래쪽이 +)
 DEFAULT_F35 = 23.0        # 렌즈 정보가 없으면 1배 카메라로 본다
 MIN_LINES = 2             # 서로 맞는 레이저 선이 이만큼은 있어야 값을 낸다 (1줄이면 틀린 값이 나왔다: 시범_45도·7-마커비뚤게)
+FEW_LINES = 3             # 서로 맞는 선이 이만큼 이하이면서
+FEW_SHARE = 0.4           # 잰 단면의 이 비율에 못 미치면 값을 내지 않는다 예시
 AGREE_MM = 2.0            # 각장이 무리 가운데값에서 이만큼 안이면 '서로 맞는 선' 예시
 SEED_DY = (0, -50, 50, -100)   # 레이저 선을 찾기 시작하는 줄 (마커 위 기준 px)
 PRE_SIG = 1.5   # 사진 잡티(JPEG 다시 저장 흔적)를 먼저 살짝 지우는 세기 (px). 화질 80~98 다시 저장 시험으로 고름
@@ -43,6 +46,14 @@ OWN_MIN_PX = 100          # 따라간 선이 세운판을 이만큼(점 수)은 
 OWN_NEAR_PX = 250         # 그 가운데 비드에 가까운 점 이만큼만 쓴다 (길게 쓰면 렌즈 휨이 섞인다)
 OWN_TILT = 5.0            # 다른 세운판 선들과 기울기가 이만큼(°) 안이어야 한다 (비드 면을 세운판으로 잘못 보지 않게)
 SAME_PX = 6.0             # 따라간 두 선의 가로 차이가 이만큼 안이면 같은 레이저 선
+EDGE_FACE_UP = 18.0       # 판 앞쪽 옆면의 선은 세운판 선과 기울기가 비슷하다. 이만큼(°) 넘게 일어서면 판 윗면으로 본다 예시
+EDGE_FACE_N = 25          # 그렇게 일어선 채 이만큼(점 수)은 이어져야 한다
+JOIN_ROOT_MM = 8.0        # 끊긴 선의 짝을 찾을 때, 마커로 본 '두 판이 만나는 선'을 위아래로 이만큼까지 옮겨 본다
+JOIN_PX = 2.0             # 두 선이 만나는 선 위에서 이만큼(mm) 안에서 만나야 짝으로 본다 예시
+JOIN_FAR_MM = 12.0        # 만나는 선에서 이만큼(사진 mm) 위까지 비드가 있을 수 있다고 보고 빛을 이어 본다 예시
+JOIN_OUT_MM = 4.0         # 비드 겉면이 두 끝을 이은 선에서 바깥으로 나올 수 있다고 보는 양 예시
+SHORT_SHARE = 0.15        # 마커 한 변의 이만큼(사진 px, 최대 80)보다 짧게 따라간 선은 버린다
+JOIN_TRY = 3              # 서로 다른 짝짓기를 이만큼까지 견줘 본다
 ROOT_MIN_LINES = 3        # 두 판이 만나는 선을 레이저로 다시 맞출 때 필요한 레이저 선 수
 ROOT_PX = 8.0             # 만나는 선에서 이만큼(px) 안에 드는 선만 쓴다
 ROOT_TILT_MAX = 4.2       # 마커로 본 판을 이보다 많이(°) 기울여야 레이저와 맞으면 값을 내지 않는다 예시
@@ -341,6 +352,167 @@ def _plane_res(xs, offs):
     return offs - (sl * xs + ic)
 
 
+# ---------- 끊긴 선 잇기 ----------
+def _skip_edge(P, tilt):
+    """아래판이 좁게 보이면 레이저 선을 찾기 시작한 자리가 판 앞쪽 옆면일 때가 있다. 옆면은 세운판과 나란해서 선도 세운판 선과
+    비슷하게 누워 있다. 처음이 그렇게 누웠다가 뚜렷이 일어서는 선은, 일어선 곳(판 윗면)부터만 남긴다."""
+    if tilt is None or len(P) < EDGE_FACE_N + 30:
+        return P
+    P = _skip_start(P)
+    n = min(len(P), 260)
+    w = 12
+    ty = np.degrees(np.arctan(tilt))
+    a = np.full(n, np.nan)
+    for i in range(w, n - w):
+        a[i] = np.degrees(np.arctan((P[i + w, 0] - P[i - w, 0]) / (P[i + w, 1] - P[i - w, 1])))
+    d = np.sign(ty) * (ty - a)          # 세운판 선보다 얼마나 일어서 있나 (°)
+    up = d > EDGE_FACE_UP
+    if not np.nanmedian(d[w:w + 15]) < EDGE_FACE_UP - 5:
+        return P
+    run = 0
+    for i in range(w, n - w):
+        run = run + 1 if up[i] else 0
+        if run >= EDGE_FACE_N:
+            i0 = i - run + 1
+            j = i
+            while j + 1 < n - w and up[j + 1]:
+                j += 1
+            # 꺾인 곳 = 옆면 직선과 윗면 직선이 만나는 높이
+            k1, k2 = _linefit(P[:max(10, i0 - w)]), _linefit(P[i0 + w // 2:j + 1])
+            y = (k2[1] - k1[1]) / (k1[0] - k2[0]) if abs(k1[0] - k2[0]) > 0.05 else P[i0, 1]
+            m = int(np.searchsorted(-P[:, 1], -y)) if P[j, 1] < y < P[0, 1] else i0
+            return _skip_start(P[m + 3:])
+    return P
+
+
+def _skip_start(P, n=12):
+    """맨 앞 몇 점이 옆면·판 모서리에 걸쳐 있으면(뒤따르는 직선에서 벗어나면) 그 점들을 뺀다."""
+    if len(P) < n + 40:
+        return P
+    r = np.abs(_dist(_linefit(P[n:n + 28]), P[:n]))
+    bad = np.where(r > 2.0)[0]
+    return P[bad[-1] + 1:] if r[0] > 4.0 else P
+
+
+def _marker_root(n1, t1, n2, t2, Km):
+    """마커로 본 두 판이 만나는 선의 사진 속 직선 (기울기, 절편)."""
+    X0 = np.linalg.lstsq(np.array([n1, n2]), np.array([n1 @ t1 - MARKER_T_MM, n2 @ t2 - MARKER_T_MM]), rcond=None)[0]
+    D = np.cross(n1, n2)
+    ln = np.cross(Km @ X0, Km @ (X0 + 30 * D / np.linalg.norm(D)))
+    return (-ln[0] / ln[1], -ln[2] / ln[1]) if abs(ln[1]) > 1e-9 else None
+
+
+def _cross_x(k, root):
+    """사진 속 직선 x = a*y + b 가 만나는 선 y = r0*x + r1 을 지나는 x 자리."""
+    a, b = k
+    r0, r1 = root
+    return (a * r1 + b) / (1 - a * r0)
+
+
+def _match(lows, ups, own, root, xa, xb, pxmm):
+    """아래판 선과 세운판 선의 짝. 같은 레이저 선이면 두 직선이 '두 판이 만나는 선' 위의 한 점에서 만난다.
+    마커로 본 만나는 선은 몇 mm 어긋나 있으므로 양 끝 높이를 조금씩 옮겨 보며 가장 많이 맞는 자리를 고른다.
+    own: 이미 끝까지 따라간 선들의 (아래판 직선, 세운판 직선).
+    레이저 선은 간격이 고르므로 한 칸씩 밀린 짝도 그럴듯해 보인다. 그래서 서로 다른 짝짓기를 좋은 순서로 JOIN_TRY 개까지 돌려준다.
+    돌려주는 값: [{아래판 번호: 세운판 번호}, ...]."""
+    e = np.arange(-JOIN_ROOT_MM, JOIN_ROOT_MM + 1e-6, 0.25) * pxmm
+    E1, E2 = (v.ravel() for v in np.meshgrid(e, e))
+    r0 = root[0] + (E2 - E1) / (xb - xa)
+    r1 = root[1] + E1 - (E2 - E1) / (xb - xa) * xa
+    f = lambda ks: np.array([(a * r1 + b) / (1 - a * r0) for a, b in ks])     # 선 × 자리
+    L, U = f(lows), f(ups)
+    cap = JOIN_PX * pxmm
+    D = np.abs(L[:, None] - U[None])
+    sc = np.minimum(D.min(1), cap).sum(0)
+    if own:
+        A, B = f([o[0] for o in own]), f([o[1] for o in own])
+        sc = sc + np.minimum(np.abs(A - B), cap).sum(0)
+    sc = sc / cap + 0.15 * (np.hypot(E1, E2) / (JOIN_ROOT_MM * pxmm)) ** 2
+    J = D.argmin(1)                                     # 선 × 자리
+    J = np.where(np.take_along_axis(D, J[:, None], 1)[:, 0] < cap, J, -1)
+    out, left = [], np.ones(len(sc), bool)
+    while left.any() and len(out) < JOIN_TRY:
+        g = int(np.argmin(np.where(left, sc, np.inf)))
+        near = {}
+        for i, j in enumerate(J[:, g]):
+            if j >= 0 and int(np.argmin(D[:, j, g])) == i:
+                near[i] = int(j)
+        if not near:
+            break
+        out.append(near)
+        i = np.array(sorted(near))
+        left &= (J[i] == J[i, g][:, None]).sum(0) < len(i) / 2     # 짝이 절반 넘게 다른 자리만 남긴다
+    return out
+
+
+def _bridge(G, kf, kw, y0, y1, thr, out):
+    """아래판 선 끝(y0)에서 세운판 선(y1)까지, 비드 위에 남은 빛을 가장 많이 지나는 길. 빛이 없는 줄은 건너뛴다.
+    비드는 구석을 메운 것이라 두 직선의 바깥(구석의 반대쪽)에만 있다. 아래 끝과 위 끝을 이은 선보다 out(px) 넘게 나온 곳도 보지 않는다.
+    돌려주는 값: 빛이 있는 점들 (아래 → 위), 한 줄 평균 점수(1 이면 끝까지 밝은 빛을 매끈하게 따라감, 끊기거나 옆 선으로 건너뛰면 낮다)."""
+    ys = np.arange(y0, y1 - 1, -1)
+    if len(ys) < 20:
+        return None, 0.0
+    xf, xw = np.polyval(kf, ys), np.polyval(kw, ys)
+    ch = np.interp(ys, [ys[-1], ys[0]], [xw[-1], xf[0]])
+    if kw[0] > kf[0]:      # 구석이 오른쪽
+        lo, hi = np.minimum(ch - out, np.minimum(xf, xw) - 12), np.minimum(xf, xw) + 12
+    else:
+        lo, hi = np.maximum(xf, xw) - 12, np.maximum(ch + out, np.maximum(xf, xw) + 12)
+    x0, x1 = max(0, int(lo.min())), min(G.shape[1], int(hi.max()) + 1)
+    if x1 - x0 < 10:
+        return None, 0.0
+    X = np.arange(x0, x1)
+    s1, s2 = sorted((-kf[0], -kw[0]))      # 한 줄 올라갈 때 가로로 움직이는 양
+    dx = np.arange(int(np.floor(s1)) - 2, int(np.ceil(s2)) + 3)
+    pen = 0.25 * np.maximum(0, np.maximum(s1 - dx, dx - s2)) + 0.02 * np.abs(dx - (s1 + s2) / 2)
+    n = len(X)
+    big = 1e6
+    C = np.where(np.abs(X - xf[0]) <= 3, 0.0, big)
+    back = np.zeros((len(ys), n), np.int8)
+    pad = int(max(abs(dx[0]), abs(dx[-1])))
+    for i in range(1, len(ys)):
+        Q = np.pad(C, pad, constant_values=big)
+        T = np.stack([Q[pad - d:pad - d + n] + p for d, p in zip(dx, pen)])
+        b = T.argmin(0)
+        back[i] = b
+        r = np.minimum(G[ys[i], x0:x1] / thr, 2.0) / 2.0
+        C = T[b, np.arange(n)] + 1.0 - r + np.where((X < lo[i]) | (X > hi[i]), 3.0, 0.0)
+    end = np.abs(X - xw[-1]) <= 3
+    if not end.any() or C[end].min() >= big:
+        return None, 0.0
+    k = int(np.where(end)[0][np.argmin(C[end])])
+    path = np.empty(len(ys), int)
+    for i in range(len(ys) - 1, -1, -1):
+        path[i] = k
+        if i:
+            k -= int(dx[back[i, k]])
+    pts = []
+    for y, xx in zip(ys, path + x0):
+        x, m = _subpix(G[y], xx, 3)
+        if x is not None and m >= thr:
+            pts.append((x, y))
+    return np.array(pts, float).reshape(-1, 2), 1.0 - float(C[end].min()) / len(ys)
+
+
+def _refine_up(G, kw, ya, yb, thr):
+    """세운판 직선을 ya(아래)~yb(위) 사이의 빛 점으로 다시 맞춘다. (직선, 점들) 또는 (None, None)."""
+    P = []
+    for y in range(int(ya), int(yb), -1):
+        x, m = _subpix(G[y], np.polyval(kw, y), 8)
+        if x is not None and m >= thr:
+            P.append((x, y))
+    if len(P) < 40:
+        return None, None
+    P = np.array(P, float)
+    k = np.asarray(kw, float)
+    for lim in (8.0, 3.0, 2.0):
+        r = np.abs(_dist(k, P))
+        if (r < lim).sum() < 40:
+            return None, None
+        k = _linefit(P[r < lim])
+    return k, P[np.abs(_dist(k, P)) < 2.0]
+
+
 # ---------- 두 판이 만나는 선 ----------
 def _root_line(lines):
     """레이저 선마다 (아래판 위 직선)과 (세운판 위 직선)이 만나는 점은 모두 두 판이 만나는 선 위에 있다.
@@ -424,6 +596,52 @@ def _refine_planes(n1, t1, n2, t2, Km, root):
     return planes(q)
 
 
+def _join(G, W, rest, own, root, m1, m2, ytop, thr):
+    """비드 위에서 끊긴 레이저 선(rest)을 세운판에서 따로 찾은 선(W)과 이어 준다 (박사 2026-12-27 "응, 시작해").
+    번쩍이거나 울퉁불퉁한 비드에서는 선이 비드 위에서 끊겨 세운판까지 따라가지 못한다."""
+    if not W or not rest:
+        return []
+    pxmm = float(np.mean([np.linalg.norm(m - np.roll(m, 1, 0), axis=1).mean() for m in (m1, m2)])) / MARKER_MM
+    done = {}
+
+    def link(i, j):
+        """아래판 선 i 와 세운판 선 j 를 비드 위의 빛으로 잇는다 → (점수, 이은 선)."""
+        if (i, j) not in done:
+            xr, P, kf, nf = rest[i]
+            done[i, j] = (0.0, None)
+            yr = root[0] * _cross_x(W[j], root) + root[1]
+            yb = int(yr - JOIN_FAR_MM * pxmm)          # 비드가 끝나고 판만 남는 높이
+            kw, wp = _refine_up(G, W[j], yb, max(ytop, yb - 25 * pxmm), thr)
+            if kw is None or abs(kw[0] - kf[0]) < 0.3:
+                return done[i, j]
+            n0 = max(10, min(nf, len(P)) - 5)
+            y0 = int(P[n0 - 1, 1]) - 1
+            B, sc = _bridge(G, kf, kw, y0, yb, thr, JOIN_OUT_MM * pxmm)
+            if B is not None and len(B) >= 20:
+                done[i, j] = (max(sc, 0.0), (xr, j, np.vstack([P[:n0], B, wp[wp[:, 1] < yb]]), kf, min(nf, n0), kw))
+        return done[i, j]
+
+    pair = {}
+    if root is not None:   # 한 칸 밀린 짝은 비드 위에 이어 줄 빛이 없다 → 빛이 가장 많이 이어지는 짝짓기
+        tries = _match([r[2] for r in rest], W, [(o[3], o[5]) for o in own], root,
+                       float(m1[:, 0].min()), float(m2[:, 0].max()), pxmm)
+        if tries:
+            pair = max(tries, key=lambda t: sum(link(i, j)[0] for i, j in t.items()))
+    out = []
+    for i, (xr, P, kf, nf) in enumerate(rest):
+        de = [abs(_dist(kw, P[-1:])[0]) for kw in W]
+        j0 = int(np.argmin(de))
+        j = pair.get(i)
+        if de[j0] <= 10 and j in (None, j0):   # 따라간 선이 세운판 선에 닿아서 끝났다 (점점이 끊긴 세운판 선)
+            kw, wp = _refine_web(G, W[j0], int(P[-1, 1]), ytop, thr, P[nf:])
+            if kw is not None:
+                out.append((xr, j0, np.vstack([P, wp]), kf, nf, kw))
+                continue
+        if j is not None and link(i, j)[1] is not None:
+            out.append(link(i, j)[1])
+    return out
+
+
 def _sections(img, Km, m1, m2, must_fit=False):
     """레이저 선마다 단면 (hF: 아래판 위 높이, hW: 세운판에서 거리) 목록.
     must_fit: 두 판을 레이저로 본 구석에 맞출 수 없으면 빈 목록 (초광각: 카메라 값이 그 사진에 맞지 않는다는 뜻).
@@ -449,11 +667,12 @@ def _sections(img, Km, m1, m2, must_fit=False):
     W = _web_lines(G, thr * 0.5, int(max(0, m1[:, 0].min())), int(m2[:, 0].min()), ytop, ybot)
     # 레이저 선마다 자취 하나 (먼저 찾은 것)
     best = []
+    short = min(80, SHORT_SHARE * np.linalg.norm(m1 - np.roll(m1, 1, 0), axis=1).mean())
     for x, yy in seeds:
         if any(abs(x - b[3]) < 6 and abs(yy - b[4]) < 6 for b in best):
             continue
         P = _trace(G, x, yy, thr * 0.5, max(50, yy - 1500))
-        if len(P) < 80:
+        if len(P) < short:
             continue
         kf, nf = _flange_line(P)
         xr = float(np.polyval(kf, ys))
@@ -464,26 +683,28 @@ def _sections(img, Km, m1, m2, must_fit=False):
             best.append([xr, P, (kf, nf), x, yy])
         elif len(P) > len(best[k][1]):   # 같은 선이면 길게 따라간 쪽
             best[k] = [xr, P, (kf, nf), x, yy]
-    lines = []
     tilt = float(np.median([kw[0] for kw in W])) if W else None
+    n1, t1 = _pose(m1, Km)
+    n2, t2 = _pose(m2, Km)
+    lines, rest = [], []
     for xr, P, (kf, nf), _x, _y in best:
+        P2 = _skip_edge(P, tilt)
+        if len(P2) != len(P):
+            if len(P2) < 40:
+                continue
+            P = P2
+            kf, nf = _flange_line(P)
+            xr = float(np.polyval(kf, ys))
         kw = _own_web(P, nf, tilt)
         if kw is not None and abs(kw[0] - kf[0]) >= 0.3:   # 두 판의 선은 뚜렷이 꺾인다
             lines.append((xr, -1, P, kf, nf, kw))
-            continue
-        if not W:   # 세운판 선이 점점이 끊긴 사진은 따로 찾은 직선과 짝짓는다
-            continue
-        de = [abs(_dist(kw, P[-1:])[0]) for kw in W]
-        j = int(np.argmin(de))
-        if de[j] > 10:
-            continue
-        kw, wp = _refine_web(G, W[j], int(P[-1, 1]), ytop, thr * 0.5, P[nf:])
-        if kw is None:
-            continue
-        lines.append((xr, j, np.vstack([P, wp]), kf, nf, kw))
+        else:
+            rest.append((xr, P, kf, nf))
+    joined = _join(G, W, rest, lines, _marker_root(n1, t1, n2, t2, Km), m1, m2, ytop, thr * 0.5)
+    # 비드 위에서부터 따라가기 시작한 선은 아래판이 없다. 같은 세운판 선을 아래판부터 이은 것이 있으면 그쪽만 쓴다
+    lines = [a for a in lines if not any(b[2][0, 1] > a[2][0, 1] + 30 and abs(np.polyval(a[5], ybot) - np.polyval(b[5], ybot)) < SAME_PX
+                                         for b in joined)] + joined
     root = _root_line([(ln[3], ln[5]) for ln in lines])
-    n1, t1 = _pose(m1, Km)
-    n2, t2 = _pose(m2, Km)
     fit = _refine_planes(n1, t1, n2, t2, Km, root) if root else None
     if fit is None and root:   # 마커가 판에서 떠 있거나 비뚤게 붙었거나, 카메라 값이 사진과 맞지 않는다
         return None
@@ -529,6 +750,8 @@ def _sections(img, Km, m1, m2, must_fit=False):
 TOE_T_MIN = 0.3
 TOE_K = 6
 TOE_SIG = 4.0
+TOE_SURE_MM = 1.0   # 판에서 이만큼 솟으면 틀림없이 비드
+TOE_FAR_MM = 2.5    # 두 방법의 비드 끝이 이만큼 넘게 다르면 틀림없는 비드에 이어진 쪽을 쓴다 예시
 RES_MAX = 1.5      # 아래판 평면에서 이만큼(mm) 넘게 벗어난 단면은 버림
 THROAT_WIN_MM = 1.0  # 목두께를 볼 때 비드 겉면을 고르는 길이 (예시: 0.5~2mm 로 바꿔도 결과 차이가 거의 없다)
 TN_WIN = 1.5       # 두 각장 삼각형 목두께가 잰 목두께와 이만큼 넘게 다르면 토우를 잘못 찾은 단면
@@ -539,19 +762,34 @@ def _median7(r):
     return np.median(np.lib.stride_tricks.sliding_window_view(p, 7), axis=1)
 
 
-def _side(r, nb):
+def _run_start(above):
+    """TOE_K 칸 이어지는 첫 곳."""
+    run = 0
+    for i, a in enumerate(above):
+        run = run + 1 if a else 0
+        if run >= TOE_K:
+            return i - TOE_K + 1
+    return None
+
+
+def _side(r, nb, pos=None):
     s = _median7(r)
     b = s[:nb]
     off = float(np.median(b))
     sig = 1.4826 * float(np.median(np.abs(b - off)))
     t = max(TOE_T_MIN, TOE_SIG * sig)
     above = (s - off) > t
-    run = 0
-    for i in range(len(s)):
-        run = run + 1 if above[i] else 0
-        if run >= TOE_K:
-            return i - TOE_K + 1, off
-    return None, off
+    i0 = _run_start(above)
+    if i0 is None:
+        return None, off
+    # 판이 조금 휘어 0.3mm 남짓 뜬 자리를 비드 끝으로 보지 않게, 비드가 뚜렷이 솟은 곳에서 거꾸로 내려와 다시 확인한다
+    k = _run_start((s - off) > TOE_SURE_MM)
+    if k is not None and pos is not None:
+        while k > 0 and above[k - 1]:
+            k -= 1
+        if abs(pos[k] - pos[i0]) > TOE_FAR_MM:
+            i0 = k
+    return i0, off
 
 
 def measure_section(hF, hW):
@@ -564,8 +802,8 @@ def measure_section(hF, hW):
     # 판 부분 = 판 쪽 바깥 끝에서 그 판 길이(mm)의 BASE_SHARE 안쪽까지 (점 개수 비율로 하면 세운판 선이 길 때 비드가 섞임: 시험 5-2)
     nbF = max(15, int(np.sum(hW >= hW[0] - BASE_SHARE * max(hW[0], 1.0))))
     nbW = max(15, int(np.sum(hF >= hF[-1] - BASE_SHARE * max(hF[-1], 1.0))))
-    i0, offF = _side(hF, min(nbF, n // 2))
-    j, offW = _side(hW[::-1], min(nbW, n // 2))
+    i0, offF = _side(hF, min(nbF, n // 2), hW)
+    j, offW = _side(hW[::-1], min(nbW, n // 2), hF[::-1])
     if i0 is None or j is None:
         return None
     i1 = n - 1 - j
@@ -668,7 +906,22 @@ def _rob(v):
 
 def _pick(ls):
     """믿을 만한 단면만 남김: 판 평면에 맞고, 목두께가 무리와 같고, 두 각장이 목두께와 맞는 것."""
-    ls = [m for m in ls if m and abs(m.get("res", 0.0)) < RES_MAX and m["throat"] == m["throat"]]
+    flat = [m for m in ls if m and abs(m.get("res", 0.0)) < RES_MAX]
+    ls, t = _pick45([m for m in flat if m["throat"] == m["throat"]])
+    if len(ls) >= max(3, len(flat) / 2):
+        return ls, t
+    # 울퉁불퉁하게 솟은 비드는 45° 자리의 겉면 높이가 줄마다 크게 달라 멀쩡한 단면이 거의 다 빠진다.
+    # 그럴 때는 볼록한 부분을 뺀 목두께(두 비드 끝으로 정해진다)로 견준다
+    te = [_throats(m["pts"], m["z1"], m["z2"])[1] for m in flat]
+    if len(te) >= 3:
+        t2 = _rob(te)[0]
+        ok = [m for m, v in zip(flat, te) if abs(v - t2) <= 1.0 and max(m["z1"], m["z2"]) <= 3.0 * v]
+        if len(ok) >= 3 and len(ok) > len(ls):
+            return ok, t2
+    return ls, t
+
+
+def _pick45(ls):
     ls = [m for m in ls if 0.9 * m["throat"] <= min(m["z1"], m["z2"]) and max(m["z1"], m["z2"]) <= 3.0 * m["throat"] + 2]
     if not ls:
         return [], None
@@ -769,6 +1022,7 @@ def analyze(img, focal35=None, orient=None):
     if len(ms) >= 2:
         for m, r in zip(ms, _plane_res([m["x"] for m in ms], [m["off"] for m in ms])):
             m["res"] = float(r)
+    n_all = sum(abs(m["res"]) < RES_MAX for m in ms)
     ls, _t = _pick(ms)
     for m in ls:   # 세운판 쪽 비드 끝을 밝기 경계로 다시 맞춘다
         z = _web_edge(red, m["Q"], m, m["slope"])
@@ -782,7 +1036,8 @@ def analyze(img, focal35=None, orient=None):
     if len(ls) >= 2:   # 각장도 서로 맞는 선만
         c1, c2 = _rob([m["z1"] for m in ls])[0], _rob([m["z2"] for m in ls])[0]
         ls = [m for m in ls if abs(m["z1"] - c1) <= AGREE_MM and abs(m["z2"] - c2) <= AGREE_MM]
-    if len(ls) < (MIN_LINES_UW if uw else MIN_LINES):
+    # 잰 단면은 많은데 몇 줄만 서로 맞으면 우연히 맞은 것일 수 있다 (1-4 밝게: 11줄 중 3줄, 세운판 3mm 틀림)
+    if len(ls) < (MIN_LINES_UW if uw else MIN_LINES) or (len(ls) <= FEW_LINES and len(ls) < FEW_SHARE * n_all):
         out["reason"] = "lines"
         return out
     for m in ls:   # 선 고르기는 45° 값으로 하고(무리와 견주는 용도), 내는 값은 유효 목두께
