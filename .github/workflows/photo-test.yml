@@ -12,7 +12,7 @@ on:
       what:
         description: "시험(run) / 화질·크기 시험(quality) / 단차·각변형·토우 시험(shape) / 처음 한 번: 사진 받을 준비(prepare)·사진 넣기(load)"
         type: choice
-        options: [run, quality, shape, probe, upright, outline, model, ask, dataset, prepare, load]
+        options: [run, quality, shape, probe, upright, outline, model, ask, dataset, app, prepare, load]
         default: run
       kit:
         description: "사진 묶음"
@@ -199,6 +199,25 @@ jobs:
             rclone --config $RCLONE_CONFIG_PATH copy "gdrive:AI-WEP-시험사진/$KIT" "$RUNNER_TEMP/$KIT"
             python ../tools/photo-test/ask_dump.py --kit "$RUNNER_TEMP/$KIT" --new "$MODEL"
           fi
+
+      - name: 앱에 올라온 사진을 두 모델에 묻기 (숫자만 찍음)
+        if: steps.m.outputs.what == 'app'
+        env:
+          RCLONE_CONFIG_PATH: ${{ runner.temp }}/rclone.conf
+          ROBOFLOW_API_KEY: ${{ secrets.ROBOFLOW_API_KEY }}
+          PLAN: ${{ inputs.plan }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/kit"
+          for r in $(echo "$PLAN" | tr ',' ' '); do
+            [[ "$r" =~ ^[0-9a-f]{8}$ ]] || { echo "기록 번호 앞 8자리가 아님"; exit 1; }
+            echo "+ /*/$r-*.jpg" >> "$RUNNER_TEMP/pick"
+          done
+          echo "- *" >> "$RUNNER_TEMP/pick"
+          rclone --config $RCLONE_CONFIG_PATH copy "gdrive:AI-WEP-원본사진" "$RUNNER_TEMP/kit" --filter-from "$RUNNER_TEMP/pick"
+          find "$RUNNER_TEMP/kit" -mindepth 2 -name "*.jpg" -exec mv {} "$RUNNER_TEMP/kit" \;
+          find "$RUNNER_TEMP/kit" -mindepth 1 -type d -empty -delete
+          cd server
+          python ../tools/photo-test/app_outline.py "$RUNNER_TEMP/kit"
 
       - name: 연결 설정·사진 지우기
         if: always()

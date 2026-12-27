@@ -86,6 +86,33 @@ def faint_check():
     assert h["status"] == "ok" and abs(h["mean_mm"] - full["mean_mm"]) <= 0.2, h
 
 
+def shiny_plate_check():
+    """판이 번쩍여 한쪽 판 위 선이 묻힌 사진 (박사 2026-12-27: 쇳조각을 못 찾음 · 높이가 일부만 나옴)."""
+    cfg = Config()
+
+    def go(washed, left, near=0.35, lines=(70.0, 100.0, 130.0, 160.0)):
+        """washed 줄의 쇳조각 반대쪽 판(토우 바깥 4~14mm)을 빛이 left 만큼만 남게 씻어 낸다. 토우 바로 옆은 near 만큼 남는다."""
+        rng = np.random.default_rng(5)
+        plane, poly, (_t, _w, yc) = make_plane(cfg, rng, lambda t: 8.0 + 0 * t, lambda t: 0 * t)
+        clean, c = plane.copy(), float(yc[0])
+        draw_laser(plane, list(lines), c, 8.0, (88.5, 111.5, 45.0, 68.0))
+        for x in washed:
+            for y0, y1, k in ((8, 18, left), (4, 8, near), (18, 40, near)):
+                a, b, i, j = int((c + y0) * S), int((c + y1) * S), int((x - 9) * S), int((x + 9) * S)
+                plane[a:b, i:j] = cv2.addWeighted(plane[a:b, i:j], k, clean[a:b, i:j], 1 - k, 0)
+        img, pts = camera(plane, poly, rng, 0.0, 0.0, 1.0, 0.5)
+        preds = [{"class": "Weld_Bead", "confidence": 0.9, "polygon": pts, "box": (*pts.min(0), *pts.max(0))}]
+        res, _, _ = analyze_image(img, cfg, predictions=preds, laser={"block_mm": BLOCK})
+        return res["height"]
+
+    full = go((), 1.0)
+    for name, h in (("쇳조각 줄이 건너편에서 묻힘", go((100.0,), 0.0, near=0.0)), ("빠진 줄 보태기", go((130.0, 160.0), 0.35))):
+        near = [min(abs(a["h_mm"] - b["h_mm"]) for b in full["lines"] if abs(a["pos_mm"] - b["pos_mm"]) < 3) for a in h.get("lines") or []]
+        print(name, h["status"], h.get("k"), full["k"], len(near), "/", len(full["lines"]), near)
+        assert h["status"] == "ok" and abs(h["k"] / full["k"] - 1) <= 0.03 and max(near) <= 0.2, h
+        assert len(near) == len(full["lines"]) - (name[0] == "쇳"), h
+
+
 def scoring_check():
     hc = dict(scoring.DEFAULT_CRITERIA["height"], enabled=True)
     crit = scoring._merge(scoring.DEFAULT_CRITERIA, {
@@ -276,6 +303,7 @@ def run():
     laser_retry_check()
     marker_laser_check()
     faint_check()
+    shiny_plate_check()
     broken_line_check()
     ok = True
     r = case("1줄", [130.0])
