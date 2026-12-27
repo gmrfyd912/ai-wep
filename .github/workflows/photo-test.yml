@@ -33,7 +33,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: photo-test-${{ inputs.what }}-${{ inputs.kit }}-${{ inputs.plan }}-${{ inputs.model }}
+  group: photo-test-${{ inputs.what }}-${{ inputs.kit }}-${{ inputs.what == 'app' && github.run_id || inputs.plan }}-${{ inputs.model }}
   cancel-in-progress: false
 
 jobs:
