@@ -210,15 +210,16 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/kit"
           for r in $(echo "$PLAN" | tr ',' ' '); do
-            [[ "$r" =~ ^[0-9a-f]{8}$ ]] || { echo "기록 번호 앞 8자리가 아님"; exit 1; }
-            echo "+ /*/$r-*.jpg" >> "$RUNNER_TEMP/pick"
+            [[ "$r" =~ ^[0-9a-f]{8}(f|p[0-9.]+)?$ ]] || { echo "기록 번호 앞 8자리가 아님"; exit 1; }
+            echo "+ /*/${r:0:8}-*.jpg" >> "$RUNNER_TEMP/pick"
           done
           echo "- *" >> "$RUNNER_TEMP/pick"
           rclone --config $RCLONE_CONFIG_PATH copy "gdrive:AI-WEP-원본사진" "$RUNNER_TEMP/kit" --filter-from "$RUNNER_TEMP/pick"
           find "$RUNNER_TEMP/kit" -mindepth 2 -name "*.jpg" -exec mv {} "$RUNNER_TEMP/kit" \;
           find "$RUNNER_TEMP/kit" -mindepth 1 -type d -empty -delete
           cd server
-          python ../tools/photo-test/app_outline.py "$RUNNER_TEMP/kit"
+          if [[ "$PLAN" == *,*,*,*,*,*,*,*,*,* ]]; then python ../tools/photo-test/app_many.py "$RUNNER_TEMP/kit"
+          else python ../tools/photo-test/app_outline.py "$RUNNER_TEMP/kit"; fi
 
       - name: 연결 설정·사진 지우기
         if: always()
