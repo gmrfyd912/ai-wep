@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import Svg, { Line, Path, Polygon, Polyline, Text as SvgText } from "react-native-svg";
+import Svg, { G, Line, Path, Polygon, Polyline, Text as SvgText } from "react-native-svg";
 import { useTranslation } from "react-i18next";
 
 import { hasBulge, ThroatNote } from "@/components/FilletCard";
@@ -119,6 +119,7 @@ export function FilletShapePanel({ f, part }: { f: FilletResult; part?: FilletSh
       ) : null}
       {f.section?.pts?.length ? <Section f={f} /> : <Text style={styles.empty}>{t("chart_noData")}</Text>}
       <Legend items={sectionLegend(f, t)} />
+      {runsOf(f.section?.pts ?? []).length > 1 ? <Text style={styles.note}>{t("flt_gap")}</Text> : null}
       {rows.map((r) => (
         <View key={r.k} style={styles.row}>
           <Ionicons name={r.bad ? "alert-circle" : "checkmark-circle"} size={18} color={r.bad ? colors.warning : colors.success} />
@@ -173,6 +174,18 @@ function bulgeOf(sec: NonNullable<FilletResult["section"]>): [number, number][][
   return out;
 }
 
+const GAP_MM = 1.0; // 두 점이 이보다 멀면 그 사이에는 레이저 빛이 없었다 (server/engine/fillet.py 의 GAP_MM 과 같은 값)
+
+/** 겉면 점들을 빛이 끊긴 자리에서 나눈다 */
+function runsOf(pts: [number, number][]): [number, number][][] {
+  const out: [number, number][][] = [];
+  pts.forEach((p, i) => {
+    if (i === 0 || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > GAP_MM) out.push([p]);
+    else out[out.length - 1].push(p);
+  });
+  return out;
+}
+
 /** 단면 그림: 가로판(아래) · 세로판(왼쪽), 잰 비드 모양, 양쪽 끝을 이은 이상적인 삼각형, 새 방식이면 목두께를 잰 선 */
 function Section({ f, max = 320 }: { f: FilletResult; max?: number }) {
   const [w, setW] = useState(0);
@@ -199,8 +212,23 @@ function Section({ f, max = 320 }: { f: FilletResult; max?: number }) {
             : null}
           {/* 이상적인 삼각형 (두 끝을 잇는 선) */}
           <Line x1={X(tf)} y1={Y(0)} x2={X(0)} y2={Y(tw)} stroke={FC.ideal} strokeWidth={1.5} strokeDasharray="4,3" />
-          {/* 잰 비드 */}
-          <Polyline points={sec.pts.map((p) => `${X(p[0])},${Y(p[1])}`).join(" ")} fill="none" stroke={FC.throat} strokeWidth={2.5} />
+          {/* 잰 비드: 레이저 빛이 있던 곳은 실선, 빛이 끊긴 곳은 점선 */}
+          {runsOf(sec.pts).map((r, i, all) => (
+            <G key={i}>
+              {i > 0 ? (
+                <Line
+                  x1={X(all[i - 1][all[i - 1].length - 1][0])}
+                  y1={Y(all[i - 1][all[i - 1].length - 1][1])}
+                  x2={X(r[0][0])}
+                  y2={Y(r[0][1])}
+                  stroke={FC.throat}
+                  strokeWidth={2}
+                  strokeDasharray="2,4"
+                />
+              ) : null}
+              <Polyline points={r.map((p) => `${X(p[0])},${Y(p[1])}`).join(" ")} fill="none" stroke={FC.throat} strokeWidth={2.5} strokeLinejoin="round" />
+            </G>
+          ))}
           {/* 목두께: 모서리에서 가장 가까운 곳까지 */}
           {sec.throat_pt ? (
             <>

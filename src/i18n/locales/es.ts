@@ -5006,6 +5006,7 @@ const es: Translation = {
   flt_target: "Garganta objetivo {{mm}} mm (ajuste del administrador)",
   flt_plates: "Metal base",
   flt_measured: "Cordón medido",
+  flt_gap: "Punteado: ahí se cortó la línea láser y no se midió.",
   flt_ideal: "Línea que une los dos bordes",
   flt_throatWhere: "Dónde se midió la garganta",
   flt_bulge: "Parte convexa no contada",

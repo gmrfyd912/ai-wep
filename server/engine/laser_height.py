@@ -19,6 +19,23 @@ S = 10.0          # 비드 좌표 그림 해상도 (px/mm)
 OW = 110.0        # 비드 중심에서 양쪽으로 볼 폭 (mm)
 PAD = 15.0        # 비드 앞뒤 여유 (mm)
 
+# 끊긴 선 잇기 (예시: 손으로 끊은 사진 시험으로 고름)
+BR_REACH = 8.0    # 두 토우를 이은 선에서 위아래로 이만큼(사진 mm)까지 본다
+BR_CAP = 40.0     # 이보다 밝은 빛은 똑같이 친다 (번쩍이는 자리에 끌려가지 않게)
+BR_STEP = 6.0     # 길이 한 칸(0.1mm) 오르내릴 때마다 드는 값
+BR_MIN = 8.0      # 이보다 흐리면 빛이 없는 것으로 본다
+DIM_SHARE = 0.35  # 비드 양옆에 보이는 줄의 이 비율보다 적게 잡으면 흐린 선 그림으로 다시 잰다 예시
+DIM_GAIN = 4.0    # 흐린 선 그림을 보통 선 그림의 세기에 맞추는 배수
+BR_REL = 0.3      # 판 위 선 세기의 이 비율보다 흐려도 빛이 없는 것으로 본다
+BR_JUMP, BR_SLOPE = 0.3, 1.0   # 이은 토막은 옆 점에서 이만큼(mm) + 떨어진 거리 × 이만큼 안에 있어야 한다
+HIDE_GAP = 1.5    # 비드 위 선이 이만큼(mm) 넘게 비면 그 안에 꼭대기가 숨었는지 본다
+HIDE_MM = 0.25    # 숨은 꼭대기가 보이는 꼭대기보다 이만큼 넘게 높을 수 있으면 그 줄은 재지 않는다 예시
+HIDE_SLOPE = 1.0  # 비드 겉면 기울기의 한도 (높이 ÷ 폭) 예시
+DIM_K = (0.55, 1.4)   # 흐린 그림에서만 찾은 쇳조각의 밀린 비율이 이 안이어야 한다 (지금까지 사진은 0.70~1.14) 예시
+TR_SLOPE = 1.5    # 비드 위에서 끊긴 뒤 다시 잡을 때, 비어 있던 폭의 이 배수까지만 오르내릴 수 있다고 본다
+BR_TOE = 1.0      # 토우 바로 안쪽에서 비드가 이만큼(사진 mm)까지는 바로 솟을 수 있다고 본다
+BR_RUN = 1.0      # 빛이 이만큼(mm) 이어져야 선으로 본다
+
 
 def _greenness(img):
     """레이저 선 가운데(밝게 포화된 초록·청록)만 강하게. 선 아래 번진 초록은 약하게."""
@@ -28,6 +45,85 @@ def _greenness(img):
     s[cv2.subtract(g, r) <= 50] = 0
     del g, r
     return cv2.GaussianBlur(s.astype(np.float32), (5, 5), 0)
+
+
+def _faint(fr):
+    """흐린 레이저 선까지 보이는 그림: 위아래 둘레보다 더 초록인 만큼만 남긴다. 사진 밝기와 상관없이 선만 남아서,
+    번쩍이는 비드 위에서 흐려진 선과 밝은 조명 아래 찍은 선을 찾을 때 쓴다 (0~255, 잡티는 대개 5 아래)."""
+    b, g, r = cv2.split(fr)
+    e = cv2.subtract(g, cv2.max(r, cv2.addWeighted(r, 0.5, b, 0.5, 0)))
+    del b, g, r
+    e = cv2.GaussianBlur(e, (7, 3), 0)
+    n = int(round(0.9 * S))              # 선에서 0.9~1.8mm 떨어진 띠 (위쪽·아래쪽 가운데 더 초록인 쪽)
+    kern = np.zeros((4 * n + 1, 1), np.float32)
+    kern[:n] = 1.0 / n
+    side = cv2.max(cv2.filter2D(e, -1, kern), cv2.filter2D(e, -1, kern[::-1].copy()))
+    return cv2.subtract(e, side)
+
+
+def _bridge(F, x0, y0, x1, y1, pts, ref):
+    """비드 위에서 끊긴 자리를 흐린 빛으로 이어 찾는다 (박사 2026-12-27 "맞대기 등 모든 분석에서도").
+    왼쪽 토우(x0, y0)에서 오른쪽 토우(x1, y1)까지 빛이 가장 많이 이어지는 길을 찾고, 그 길에서 빛이 실제로 있는 칸만
+    보태 {열: 위치(mm)} 로 돌려준다 (이미 찾은 칸 가운데 뚝 떨어진 토막은 뺀다). 빛이 없는 칸은 메우지 않는다 → 높이를 지어내지 않는다.
+    F: 흐린 선 그림(열이 앞), pts: 이미 찾은 칸 {열: 위치(mm)} (길이 그 점들을 지나게 돕는다),
+    ref: 비드 바로 바깥 판 위에서 이 선의 세기."""
+    w = int(round(BR_REACH * S))
+    base = np.interp(np.arange(x0, x1 + 1), [x0, x1], [y0 * S, y1 * S])
+    top = int(base.min()) - w
+    n, m = x1 - x0 + 1, int(base.max()) + w - top + 1
+    if n < 8 or top < 0 or top + m > F.shape[1]:
+        return dict(pts)
+    V = F[x0:x1 + 1, top:top + m].astype(np.float32)
+    U = np.minimum(V, BR_CAP)
+    for x, y in pts.items():
+        if x0 <= x <= x1:
+            i = int(round(y * S)) - top
+            U[x - x0, max(0, i - 2):max(0, i + 3)] += BR_CAP
+    ys = np.arange(m)
+    cost = np.abs(ys - (y0 * S - top)) * BR_STEP * 2 - U[0]
+    back = np.zeros((n, m), np.int8)
+    big = np.full(3, 1e9, np.float32)
+    for i in range(1, n):
+        c = np.r_[big, cost, big]
+        opt = np.stack([c[3 + d:3 + d + m] + abs(d) * BR_STEP for d in range(-3, 4)])
+        k = opt.argmin(0)
+        back[i] = k - 3
+        cost = opt[k, ys] - U[i]
+    j = int(np.argmin(cost + np.abs(ys - (y1 * S - top)) * BR_STEP * 2))
+    path = np.zeros(n, int)
+    for i in range(n - 1, -1, -1):
+        path[i] = j
+        j = min(m - 1, max(0, j + int(back[i, j])))
+    v = V[np.arange(n), path]
+    # 판 위 선보다 훨씬 흐린 빛은 번쩍임일 수 있다. 빛이 BR_RUN 길이로 이어진 곳만 (반짝이는 점 하나를 선으로 보지 않게)
+    thr = max(BR_MIN, BR_REL * ref)
+    k = max(3, int(BR_RUN * S))
+    near = np.convolve(np.pad((v >= thr).astype(np.float32), k // 2, mode="edge"), np.ones(k) / k, "valid")[:n]
+    got = {}
+    for i in np.flatnonzero((v >= thr) & (near >= 0.7)):
+        a, b = max(0, path[i] - 3), min(m, path[i] + 4)
+        q = V[i, a:b]
+        got[int(i)] = float((top + (np.arange(a, b) * q).sum() / q.sum()) / S)
+    # 토막끼리 자연스럽게 이어져야 한다: 이미 찾은 토막을 긴 것부터, 그다음 이은 토막을 센 것부터 받고,
+    # 받아 둔 점에서 뚝 떨어진 토막은 버린다 (번쩍임이나 옆줄을 선으로 본 것)
+    def split(d):
+        c = np.array(sorted(d), int)
+        return np.split(c, np.where((np.diff(c) > 2) | (np.abs(np.diff([d[int(i)] for i in c])) > 0.5))[0] + 1) if len(c) else []
+    had = {x - x0: y for x, y in pts.items() if x0 <= x <= x1}
+    new = {i: y for i, y in got.items() if i not in had}
+    keep = {}
+    todo = [(r, had, BR_TOE, TR_SLOPE) for r in sorted(split(had), key=lambda r: -len(r))] + \
+           [(r, new, BR_JUMP, BR_SLOPE) for r in sorted(split(new), key=lambda r: -float(np.median(v[r])))]
+    for r, d, jump, slope in todo:
+        ks = np.array(sorted(keep), int)
+        lo, hi = int(r[0]), int(r[-1])
+        ok = abs(d[lo] - y0) <= BR_TOE + TR_SLOPE * lo / S and abs(d[hi] - y1) <= BR_TOE + TR_SLOPE * (n - 1 - hi) / S
+        for e, side in ((lo, ks[ks < lo][-1:]), (hi, ks[ks > hi][:1])):
+            for q in side:
+                ok &= abs(d[e] - keep[int(q)]) <= jump + slope * abs(e - int(q)) / S
+        if ok:
+            keep.update({int(i): d[int(i)] for i in r})
+    return {x0 + i: y for i, y in keep.items()}
 
 
 class _Cols:
@@ -184,9 +280,33 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None, laser=No
     if not (has_laser(img) if laser is None else laser):
         return {**out, "status": "no_laser"}
     fr, to_f = _frame(img, H, geom, k)
+    faint = cv2.transpose(_faint(fr))
     G = _greenness(fr)
     del fr
-    G = _Cols(G)
+    res, got, seen = _measure(_Cols(G), faint, to_f, geom, bead_mm, marker_mm, block_mm, p, dict(out))
+    if got >= DIM_SHARE * seen and res["status"] != "no_block":
+        return res
+    # 조명이 밝거나 레이저가 약해 선·쇳조각이 잘 안 잡힌 사진: 흐린 선까지 넣은 그림으로 처음부터 다시 잰다
+    G = np.maximum(G, faint.T.astype(np.float32) * DIM_GAIN)
+    res2, got2, _ = _measure(_Cols(G), faint, to_f, geom, bead_mm, marker_mm, block_mm, p, dict(out))
+    if got2 < max(got, 1) or res2["status"] != "ok":
+        return res
+    # 흐린 그림에서 찾은 쇳조각은 보통 그림에서도 찾은 것과 맞거나, 있을 수 있는 밀림일 때만 믿는다 (틀린 높이보다 다시 찍기가 낫다)
+    k1, k2 = res.get("k"), res2["k"]
+    if not (max(k1, k2) / min(k1, k2) <= K_AGREE if k1 else DIM_K[0] <= k2 <= DIM_K[1]):
+        return res
+    return res2
+
+
+def _count(F, x):
+    """열 x 둘레에서 위아래로 나란한 레이저 선이 몇 줄 보이는지 (흐린 선 그림에서)."""
+    v = np.median(F[max(0, x - 15):x + 16], axis=0)
+    v = v >= max(BR_MIN, BR_REL * float(v.max()))
+    return int((v[1:] & ~v[:-1]).sum())
+
+
+def _measure(G, faint, to_f, geom, bead_mm, marker_mm, block_mm, p, out):
+    """선 그림 G 로 재기. 반환 (결과, 비드를 가로질러 잡힌 줄 수, 비드 양옆에 보이는 줄 수)."""
     h, w = G.shape
     length = float(geom["length"])
 
@@ -202,7 +322,7 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None, laser=No
     es = [edges_at(y) for y in ys_b]
     es = [e for e in es if e]
     if not es:
-        return {**out, "status": "unclear"}
+        return {**out, "status": "unclear"}, 0, 0
     xLm = float(np.median([e[0] for e in es]))
     xRm = float(np.median([e[1] for e in es]))
     # 마커 자리는 빼고 본다 (흰 종이·금속판 가장자리가 선처럼 보일 수 있음)
@@ -230,8 +350,9 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None, laser=No
     xsL = int((xLm - 10) * S)
     R_tr = side_tracks(xsR, range(xsR, min(w, int((xRm + 100) * S))), range(xsR, int((xRm + 0.5) * S), -1))
     L_tr = side_tracks(xsL, range(xsL, max(0, int((xLm - 100) * S)), -1), range(xsL, int((xLm - 0.5) * S)))
+    seen = min(_count(faint, xsR), _count(faint, xsL))
     if not R_tr and not L_tr:
-        return {**out, "status": "unclear"}
+        return {**out, "status": "unclear"}, 0, seen
 
     # 기준 쇳조각: 어느 줄에도 속하지 않는, 길이 15~36mm 의 평평한 선 조각 (양쪽 판 모두 찾음)
     tracks = L_tr + R_tr
@@ -310,7 +431,8 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None, laser=No
             if pk:
                 dd = [abs(q[0] - cur) for q in pk]
                 i = dd.index(min(dd))
-                if dd[i] < 0.5 * (1 + gap / 3):
+                # 끊긴 만큼 더 멀리까지 보되, 비드 면이 오를 수 있는 만큼까지만 (옆 레이저 선으로 건너뛰지 않게)
+                if dd[i] < min(0.5 * (1 + gap / 3), 0.8 + TR_SLOPE * gap / S):
                     ys[xx] = pk[i][0]
                     cur = pk[i][0]
                     gap = 0
@@ -318,6 +440,14 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None, laser=No
             gap += 1
         x = np.arange(w) / S
         inb = (x >= xL) & (x <= xR)
+        if not np.isfinite(ys[inb]).all():   # 끊긴 자리만 흐린 빛으로 이어 본다 (다 찾은 줄은 그대로)
+            ia, ib = int(xL * S), int(xR * S)
+            have = {i: ys[i] for i in range(ia, ib + 1) if np.isfinite(ys[i])}
+            ref = [float(np.max(faint[i, max(0, j - 3):j + 4])) for i in [*range(ia - 60, ia - 15, 3), *range(ib + 15, ib + 60, 3)]
+                   if 0 <= i < w and np.isfinite(ys[i]) for j in [int(round(ys[i] * S))] if 0 <= j < h]
+            ys[ia:ib + 1] = np.nan
+            for i, v in _bridge(faint, ia, yL, ib, yR, have, float(np.median(ref)) if ref else 0.0).items():
+                ys[i] = v
         cover = float(np.isfinite(ys[inb]).mean()) if inb.any() else 0.0
         base = yL + (yR - yL) * (x - xL) / max(xR - xL, 1e-6)
         line = {"y": float((yL + yR) / 2), "xL": xL, "xR": xR, "cover": cover, "pl": pl, "pr": pr, "ys": ys,
@@ -356,7 +486,7 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None, laser=No
         lines.append(line)
 
     if not lines:
-        return {**out, "status": "unclear"}
+        return {**out, "status": "unclear"}, 0, seen
     # 같은 줄을 두 번 찾은 경우 하나만 (덮인 비율이 높은 쪽)
     lines.sort(key=lambda L: -L["cover"])
     uniq = []
@@ -367,6 +497,7 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None, laser=No
         else:
             uniq.append(L)
     lines = sorted(uniq, key=lambda L: L["y"])
+    got = sum(L["cover"] >= p["min_cover"] for L in lines)
     # 판 위 선과 같은 높이의 조각은 쇳조각이 아니라 끊긴 판 위 선이거나 선 옆에 번진 빛.
     # 용접으로 휜 판은 토우 옆 짧은 직선(pl·pr)을 멀리 이으면 어긋난다 → 그 자리를 실제로 지나는 선,
     # 멀리까지 맞춘 직선(plw·prw), 바로 위·아래 줄이 토우에서 그 자리까지 움직인 만큼(판이 휜 모양)으로도 본다
@@ -403,7 +534,7 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None, laser=No
         if np.isfinite(v).sum() >= 5:
             bulk.append(float(np.nanmedian(v)))
     if not bulk:
-        return {**out, "status": "unclear"}
+        return {**out, "status": "unclear"}, got, seen
     sign = 1.0 if np.median(bulk) >= 0 else -1.0
     # 쇳조각: 비드와 같은 방향으로 밀린 조각만. 한 줄에 여러 개면 가장 많이 밀린(두꺼운) 것
     for L in lines:
@@ -412,7 +543,7 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None, laser=No
             ks.append(max(abs(d) for d in good) / float(block_mm))
     kk = _agree_k(ks)
     if kk is None:
-        return {**out, "status": "no_block"}
+        return {**out, "status": "no_block"}, got, seen
     out["k"] = round(kk, 3)
 
     res_lines, warp_l, warp_r, wide_l, wide_r = [], [], [], [], []
@@ -432,6 +563,8 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None, laser=No
         if not np.isfinite(med).any():
             continue
         crest = float(np.nanmax(med))
+        if _hidden(x[ii], med, kk) > crest + HIDE_MM * kk:   # 끊긴 자리에 꼭대기가 숨어 있을 수 있으면 낮게 재지 않고 뺀다
+            continue
         sides = []
         for pf in (L["pl"], L["pr"]):
             d1 = np.where(inb, sign * ((pf[0] * x + pf[1]) - ys), np.nan)
@@ -453,7 +586,7 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None, laser=No
             wide_l.append(np.degrees(np.arctan(sign * L["plw"][0] / kk)))
             wide_r.append(np.degrees(np.arctan(-sign * L["prw"][0] / kk)))
     if not res_lines:
-        return {**out, "status": "unclear"}
+        return {**out, "status": "unclear"}, got, seen
     res_lines.sort(key=lambda r: r["pos_mm"])
     hs = np.array([r["h_mm"] for r in res_lines])
     out.update({
@@ -466,10 +599,29 @@ def measure(img, H, k, geom, bead_mm, marker_mm, block_mm, params=None, laser=No
         # 점수 계산용 요약 (목록 화면에서도 꺼내 쓰기 좋게 작게): [높이, 그 자리 폭] 목록
         "summary": {"hw": [[r["h_mm"], r["width_mm"]] for r in res_lines]},
     })
-    return out
+    return out, got, seen
 
 
 K_AGREE = 1.25   # 쇳조각 후보끼리 k 가 이 비율 안이면 같은 쇳조각으로 본다 (예시)
+
+
+def _hidden(x, dev, k):
+    """끊긴 자리(HIDE_GAP 넘게) 안에 있을 수 있는 가장 큰 높이. 양쪽 끝에서 1.5mm 의 기울기를 안쪽으로 이어 만나는 자리로 본다.
+    토우 쪽이 끊겼으면 토우를 0 으로 본다."""
+    X, D = np.r_[x[0], x, x[-1]], np.r_[0.0, dev, 0.0]
+    ok = np.flatnonzero(np.isfinite(D))
+    best = -1e9
+    for a, b in zip(ok[:-1], ok[1:]):
+        g = X[b] - X[a]
+        if g <= HIDE_GAP:
+            continue
+        def slope(q, d):   # 끊긴 자리 안쪽으로 갈 때 높아지는 기울기 (0 아래는 0)
+            m = np.isfinite(D) & (np.abs(X - X[q]) <= 1.5) & ((X - X[q]) * d <= 0)
+            return max(0.0, min(HIDE_SLOPE * k, float(np.polyfit((X[m] - X[q]) * d, D[m], 1)[0]))) if m.sum() >= 5 else HIDE_SLOPE * k * 0.5
+        s1, s2 = slope(a, 1), slope(b, -1)
+        t = np.clip((D[b] + s2 * g - D[a]) / max(s1 + s2, 1e-6), 0, g)
+        best = max(best, float(min(D[a] + s1 * t, D[b] + s2 * (g - t))))
+    return best
 
 
 def _agree_k(ks):

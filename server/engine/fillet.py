@@ -754,6 +754,9 @@ TOE_SURE_MM = 1.0   # 판에서 이만큼 솟으면 틀림없이 비드
 TOE_FAR_MM = 2.5    # 두 방법의 비드 끝이 이만큼 넘게 다르면 틀림없는 비드에 이어진 쪽을 쓴다 예시
 RES_MAX = 1.5      # 아래판 평면에서 이만큼(mm) 넘게 벗어난 단면은 버림
 THROAT_WIN_MM = 1.0  # 목두께를 볼 때 비드 겉면을 고르는 길이 (예시: 0.5~2mm 로 바꿔도 결과 차이가 거의 없다)
+GAP_MM = 1.0       # 단면 점 사이가 이만큼 넘게 벌어지면 레이저 빛이 없던 자리 (앱 형상 그림의 점선과 같은 값)
+DRAW_WIN_MM = 0.8  # 형상 그림에서 잔 떨림을 고르는 길이 (값을 재는 데는 쓰지 않는다)
+REP_GAP = 0.3      # 형상 그림에 쓸 단면을 고를 때 끊긴 길이를 얼마나 싫어하는지 예시
 TN_WIN = 1.5       # 두 각장 삼각형 목두께가 잰 목두께와 이만큼 넘게 다르면 토우를 잘못 찾은 단면
 
 
@@ -936,6 +939,35 @@ def _r(v, d=1):
     return None if v is None or v != v else round(float(v), d)
 
 
+def _gap_mm(S):
+    """단면 점들 사이가 GAP_MM 넘게 끊긴 길이의 합 (mm)."""
+    d = np.hypot(*np.diff(np.asarray(S, float), axis=0).T)
+    return float(d[d > GAP_MM].sum())
+
+
+def _draw_pts(S, n=60):
+    """형상 그림에 쓸 단면 점: 끊긴 자리 사이마다 잔 떨림을 고르고(DRAW_WIN_MM), 겉면을 따라 같은 간격으로 뽑는다.
+    끊긴 자리는 메우지 않는다. 앱은 GAP_MM 넘게 떨어진 두 점 사이를 점선으로 그린다."""
+    S = np.asarray(S, float)
+    d = np.hypot(*np.diff(S, axis=0).T)
+    runs = np.split(S, np.where(d > GAP_MM)[0] + 1)
+    step = max(0.15, float(d[d <= GAP_MM].sum()) / max(1, n - 2 * len(runs)))
+    out = []
+    for R in runs:
+        if len(R) < 3:
+            out.append(R)
+            continue
+        c = np.r_[0.0, np.cumsum(np.hypot(*np.diff(R, axis=0).T))]
+        t = np.linspace(0, c[-1], max(2, int(round(c[-1] / step)) + 1))
+        Q = []
+        for v in t:   # 양 끝에서는 창을 좁혀 끝점을 그대로 둔다
+            h = min(DRAW_WIN_MM / 2, v, c[-1] - v)
+            k = np.abs(c - v) <= h + 1e-9
+            Q.append(R[k].mean(0) if k.sum() >= 3 else [np.interp(v, c, R[:, 0]), np.interp(v, c, R[:, 1])])
+        out.append(np.array(Q))
+    return np.vstack(out)
+
+
 # ---------- 사진 1장 ----------
 def _uw_center(orient, w, h):
     """초광각 렌즈 한가운데의 어긋남을 사진이 돌아간 방향에 맞춘다. orient: 사진 정보의 방향 값 (1·3 가로, 6·8 세로).
@@ -1028,8 +1060,9 @@ def analyze(img, focal35=None, orient=None):
         z = _web_edge(red, m["Q"], m, m["slope"])
         if z is not None:
             m["z2"] = z
-            k = np.where((np.arange(len(m["F"])) >= m["i0"]) & (m["F"] >= z))[0]
-            i1 = int(k[0]) if len(k) else len(m["F"]) - 1
+            # 비드 윗면이 세운판 쪽 끝보다 높이 솟은 비드도 있다 → 마지막으로 그 높이를 넘는 자리까지가 비드 (3F 볼록 비드: 윗면이 잘렸다)
+            k = np.where((np.arange(len(m["F"])) >= m["i0"]) & (m["F"] < z))[0]
+            i1 = min(int(k[-1]) + 1, len(m["F"]) - 1) if len(k) else len(m["F"]) - 1
             m["pts"] = np.c_[m["W"][m["i0"]:i1 + 1], m["F"][m["i0"]:i1 + 1]]
             m["conv"] = _convex(m["pts"], m["z1"], z)
     del red
@@ -1051,10 +1084,9 @@ def analyze(img, focal35=None, orient=None):
     conv = float(np.median([m["conv"] for m in ls]))
     climit = min(CONVEX_MAX_MM, CONVEX_BASE_MM + CONVEX_K * width)
     short = tn - throat
-    # 대표 단면 (목두께가 가운데값에 가장 가까운 것) → 형상 탭 그림
-    rep = min(ls, key=lambda m: abs(m["throat"] - throat))
-    P = rep["pts"]
-    P = P[np.linspace(0, len(P) - 1, min(len(P), 60)).astype(int)]
+    # 대표 단면 → 형상 탭 그림
+    rep = min(ls, key=lambda m: abs(m["throat"] - throat) + abs(m["z1"] - z1) + abs(m["z2"] - z2) + REP_GAP * _gap_mm(m["pts"]))
+    P = _draw_pts(rep["pts"])
     # 레이저 선 자리: 가장 왼쪽 선을 0 으로 본 거리 (예전에는 마커에서의 거리만 적어 왼쪽·오른쪽 선이 섞였다)
     lines = sorted(ls, key=lambda m: m["pos"])
     out.update({

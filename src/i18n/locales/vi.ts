@@ -5006,6 +5006,7 @@ const vi: Translation = {
   flt_target: "Cổ mục tiêu {{mm}} mm (cài đặt quản trị)",
   flt_plates: "Kim loại cơ bản",
   flt_measured: "Đường hàn đo được",
+  flt_gap: "Nét chấm: chỗ tia laser bị đứt nên không đo được.",
   flt_ideal: "Đường nối hai mép",
   flt_throatWhere: "Vị trí đo chiều dày",
   flt_bulge: "Phần lồi không tính",

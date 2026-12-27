@@ -5006,6 +5006,7 @@ const id: Translation = {
   flt_target: "Target leher {{mm}} mm (pengaturan admin)",
   flt_plates: "Logam induk",
   flt_measured: "Manik terukur",
+  flt_gap: "Garis titik-titik: garis laser terputus di situ, jadi tidak terukur.",
   flt_ideal: "Garis yang menghubungkan dua ujung",
   flt_throatWhere: "Tempat leher diukur",
   flt_bulge: "Bagian cembung yang tidak dihitung",
