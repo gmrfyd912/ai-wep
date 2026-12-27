@@ -2,7 +2,7 @@
 
 - 묶음(--kit): 앱이 물을 수 있는 모든 모양(그대로·돌려서·레이저 지워서·잘라서)을 AI가 못 찾은 것처럼 끝까지 가며 모은다.
   답을 저장해 두면 확신 기준·재는 단계를 바꿔도 AI를 다시 부르지 않고 같은 답으로 비교할 수 있다.
-- 학습 자료(--dataset): 새 프로젝트 1번 판의 검증용·시험용 사진과 사람이 칠한 답.
+- 학습 자료(--dataset): 새 프로젝트 2번 판의 검증용·시험용 사진과 사람이 칠한 답.
 ⚠ 공개 저장소 실행 기록: 숫자만 찍는다 (Z 로 시작하는 줄 = 줄여 담은 숫자 묶음). 사진은 어디에도 남기지 않는다.
 """
 import argparse
@@ -30,7 +30,7 @@ from shape_test import like_app  # noqa: E402
 
 KEY = os.environ["ROBOFLOW_API_KEY"]
 OLD = "ai_welding_inspection/4"
-DATASET = "s-workspace-24vsi/ai-wep-new/1"
+DATASET = "s-workspace-24vsi/ai-wep-new/2"
 LOW = 10  # 이 확신(%)보다 낮은 답은 버린다
 
 

@@ -12,8 +12,8 @@ import requests
 
 KEY = os.environ["ROBOFLOW_API_KEY"]
 API = "https://api.roboflow.com"
-WS, PROJ, VER = "s-workspace-24vsi", "ai-wep-new", "1"
-NEW = "ai-wep-new-1-rfdetr-seg-2xlarge-t1"
+WS, PROJ, VER = "s-workspace-24vsi", "ai-wep-new", "2"
+NEW = "ai-wep-new-2-rfdetr-seg-2xlarge-t1"
 
 
 def clean(s):
