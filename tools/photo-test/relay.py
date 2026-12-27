@@ -54,6 +54,10 @@ def ask(raw, model, tries=4):
 
 def do_ask():
     from kit import KEYDIR, rc, sh
+    if not os.path.exists("relay/key.enc"):  # 물을 그림이 없으면 다 끝난 것: 준비 때 만든 받는 열쇠를 지운다 (kit.py load 와 같은 끝맺음)
+        rc("deletefile", f"{KEYDIR}/private.pem")
+        print("받는 열쇠 지움", flush=True)
+        return
     with tempfile.TemporaryDirectory() as d:
         priv, key = os.path.join(d, "p.pem"), os.path.join(d, "k")
         rc("copyto", f"{KEYDIR}/private.pem", priv)
