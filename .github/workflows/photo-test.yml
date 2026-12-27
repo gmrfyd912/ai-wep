@@ -155,6 +155,7 @@ jobs:
           ROBOFLOW_API_KEY: ${{ secrets.ROBOFLOW_API_KEY }}
           KIT: ${{ steps.m.outputs.kit }}
           PLAN: ${{ inputs.plan == 'a' && '' || inputs.plan }}
+          AIWEP_ROBOFLOW_MODEL: ${{ inputs.model }}
         run: |
           rclone --config $RCLONE_CONFIG_PATH copy "gdrive:AI-WEP-시험사진/$KIT" "$RUNNER_TEMP/kit"
           cd server
