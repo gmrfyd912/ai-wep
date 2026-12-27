@@ -5006,6 +5006,7 @@ const en: Translation = {
   flt_target: "Target throat {{mm}} mm (admin setting)",
   flt_plates: "Base metal",
   flt_measured: "Measured bead",
+  flt_gap: "Dotted: the laser line was broken there, so it was not measured.",
   flt_ideal: "Line joining the two toes",
   flt_throatWhere: "Where the throat was measured",
   flt_bulge: "Convex part left out",

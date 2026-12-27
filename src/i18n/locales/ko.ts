@@ -5019,6 +5019,7 @@ const ko = {
   flt_target: "목표 목두께 {{mm}} mm (관리자 설정)",
   flt_plates: "모재",
   flt_measured: "잰 비드 모양",
+  flt_gap: "점선은 레이저 빛이 끊겨 재지 못한 자리예요.",
   flt_ideal: "두 끝을 이은 선",
   flt_throatWhere: "목두께를 잰 자리",
   flt_bulge: "뺀 볼록한 부분",

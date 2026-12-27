@@ -5006,6 +5006,7 @@ const fil: Translation = {
   flt_target: "Target na throat {{mm}} mm (setting ng admin)",
   flt_plates: "Base metal",
   flt_measured: "Nasukat na bead",
+  flt_gap: "Tuldok-tuldok: naputol doon ang linya ng laser kaya hindi nasukat.",
   flt_ideal: "Linyang nagdudugtong sa dalawang dulo",
   flt_throatWhere: "Kung saan sinukat ang throat",
   flt_bulge: "Umbok na hindi isinama",

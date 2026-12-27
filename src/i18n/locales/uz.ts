@@ -5006,6 +5006,7 @@ const uz: Translation = {
   flt_target: "Maqsadli bo'yin {{mm}} mm (administrator sozlamasi)",
   flt_plates: "Asosiy metall",
   flt_measured: "O'lchangan chok",
+  flt_gap: "Nuqtali chiziq: u yerda lazer chizig'i uzilgan, shuning uchun o'lchanmagan.",
   flt_ideal: "Ikki chetni tutashtiruvchi chiziq",
   flt_throatWhere: "Bo'g'iz qalinligi o'lchangan joy",
   flt_bulge: "Hisobga olinmagan qavariq qism",

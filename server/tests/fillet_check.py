@@ -245,6 +245,21 @@ def join_checks():
     assert len(fillet._skip_edge(Q, 1.3)) == len(Q)
 
 
+def section_checks():
+    """형상 그림용 단면 점 (박사 2026-12-27 "그림이 부자연스러운데"): 끊긴 자리는 메우지 않고, 끝점은 그대로"""
+    t = np.linspace(0, np.pi / 2, 300)
+    S = np.c_[7 * np.cos(t), 7 * np.sin(t)] + np.random.default_rng(1).normal(0, 0.03, (300, 2))
+    P = fillet._draw_pts(S)
+    d = np.hypot(*np.diff(P, axis=0).T)
+    assert 40 <= len(P) <= 62 and d.max() < fillet.GAP_MM and d.max() < 2 * np.median(d), (len(P), d.max())
+    assert np.allclose(P[0], S[0]) and np.allclose(P[-1], S[-1])
+    cut = np.r_[S[:100], S[160:]]               # 가운데 빛이 끊긴 단면
+    Q = fillet._draw_pts(cut)
+    d = np.hypot(*np.diff(Q, axis=0).T)
+    assert (d > fillet.GAP_MM).sum() == 1 and abs(fillet._gap_mm(cut) - d.max()) < 0.1
+    assert fillet._gap_mm(S) == 0
+
+
 def main():
     blank = np.full((3000, 4000, 3), 120, np.uint8)
     r = fillet.analyze(blank, "26")
@@ -256,6 +271,7 @@ def main():
     assert fillet.UNEQUAL_MM == 2.0 and fillet.CONCAVE_MM == 1.5 and fillet.CONVEX_MAX_MM == 4.0
     root_checks()
     line_checks()
+    section_checks()
     join_checks()
     edge_checks()
     throat_checks()

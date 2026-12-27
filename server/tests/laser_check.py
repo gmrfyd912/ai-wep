@@ -56,6 +56,36 @@ def case(name, lines_x, block=True, warp=0.0, tilt=0.0, block_mm=BLOCK, mis=0.0)
     return res
 
 
+def faint_check():
+    """비드 위에서 흐려지거나 끊긴 선 (박사 2026-12-27 "맞대기 등 모든 분석에서도 이 기능이되야해")."""
+    cfg = Config()
+
+    def go(left, y0, y1, dim=1.0):
+        """비드 폭 방향 y0~y1(mm, 비드 가운데 기준)에서 선을 left 만큼만 남긴다."""
+        rng = np.random.default_rng(5)
+        plane, poly, (_t, _w, yc) = make_plane(cfg, rng, lambda t: 8.0 + 0 * t, lambda t: 0 * t)
+        clean, c = plane.copy(), float(yc[0])
+        draw_laser(plane, [100.0, 130.0, 160.0], c, 8.0, (88.5, 111.5, 45.0, 68.0))
+        a, b = int((c + y0) * S), int((c + y1) * S)
+        plane[a:b] = cv2.addWeighted(plane[a:b], left, clean[a:b], 1 - left, 0)
+        img, pts = camera(plane, poly, rng, 0.0, 0.0, 1.0, 0.5)
+        img = cv2.convertScaleAbs(img, alpha=dim)
+        preds = [{"class": "Weld_Bead", "confidence": 0.9, "polygon": pts, "box": (*pts.min(0), *pts.max(0))}]
+        res, _, _ = analyze_image(img, cfg, predictions=preds, laser={"block_mm": BLOCK})
+        return res["height"]
+
+    full = go(1.0, -4, 4)
+    h = go(0.3, -2, 3)          # 꼭대기 쪽이 흐려짐 → 흐린 빛으로 이어 제 높이
+    print("흐린 선", h["status"], h.get("mean_mm"), "멀쩡한 선", full["mean_mm"])
+    assert h["status"] == "ok" and len(h["lines"]) == len(full["lines"]) and abs(h["mean_mm"] - full["mean_mm"]) <= 0.2, h
+    h = go(0.0, -1.8, 1.2)      # 꼭대기 빛이 아예 없음 → 낮은 높이를 내지 않는다
+    print("꼭대기 없음", h["status"], h.get("mean_mm"))
+    assert h["status"] == "unclear", h
+    h = go(1.0, -4, 4, dim=0.78)   # 어둡게 찍힌 사진
+    print("어두운 사진", h["status"], h.get("mean_mm"), len(h.get("lines") or []))
+    assert h["status"] == "ok" and abs(h["mean_mm"] - full["mean_mm"]) <= 0.2, h
+
+
 def scoring_check():
     hc = dict(scoring.DEFAULT_CRITERIA["height"], enabled=True)
     crit = scoring._merge(scoring.DEFAULT_CRITERIA, {
@@ -245,6 +275,7 @@ def run():
     scoring_check()
     laser_retry_check()
     marker_laser_check()
+    faint_check()
     broken_line_check()
     ok = True
     r = case("1줄", [130.0])
