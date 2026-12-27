@@ -113,6 +113,38 @@ def shiny_plate_check():
         assert len(near) == len(full["lines"]) - (name[0] == "쇳"), h
 
 
+def wide_outline_check():
+    """AI가 비드 옆 그라인더 자국까지 비드로 본 사진 (박사 2026-12-27: 폭 13mm 가 18mm): 레이저 선이 솟은 폭으로 윤곽을 줄인다.
+    맞는 윤곽, 레이저 없는 사진, 줄이 적은 사진은 그대로 둔다."""
+    cfg = Config()
+
+    def go(up, down, lines=(70.0, 100.0, 130.0, 160.0, 190.0), laser=True):
+        rng = np.random.default_rng(5)
+        plane, poly, (_t, _w, yc) = make_plane(cfg, rng, lambda t: 12.0 + 0 * t, lambda t: 0 * t)
+        c = float(yc[0])
+        if lines:
+            draw_laser(plane, list(lines), c, 12.0, (86.5, 113.5, c + 35, c + 58))
+        poly = np.array(poly, float)
+        poly[:, 1] += np.where(poly[:, 1] > c, down, -up)
+        img, pts = camera(plane, poly, rng, 0.0, 0.0, 1.0, 0.5)
+        preds = [{"class": "Weld_Bead", "confidence": 0.9, "polygon": pts, "box": (*pts.min(0), *pts.max(0))}]
+        res, _, _ = analyze_image(img, cfg, predictions=preds, laser={"block_mm": BLOCK} if laser else None)
+        return res["bead"]["width"]["mean_mm"], res["bead"].get("laser_cut_mm"), (res.get("height") or {}).get("mean_mm")
+
+    good = go(0, 0)
+    print("맞는 윤곽", good)
+    assert good[1] is None and abs(good[0] - 12) <= 1.0, good
+    for name, a in (("한쪽만 넓음", (0, 10)), ("다른 쪽만 넓음", (10, 0)), ("양쪽 다 넓음", (9, 10))):
+        r = go(*a)
+        print(name, r)
+        assert r[1] and abs(r[0] - good[0]) <= 2.0, (name, r, good)
+    for name, a, kw in (("조금 넓음", (0, 3), {}), ("줄이 둘뿐", (0, 10), {"lines": (100.0, 130.0)}),
+                        ("레이저 없음", (0, 10), {"lines": ()}), ("높이를 안 재는 사진", (0, 10), {"laser": False})):
+        r = go(*a, **kw)
+        print(name, r)
+        assert r[1] is None, (name, r)
+
+
 def scoring_check():
     hc = dict(scoring.DEFAULT_CRITERIA["height"], enabled=True)
     crit = scoring._merge(scoring.DEFAULT_CRITERIA, {
@@ -304,6 +336,7 @@ def run():
     marker_laser_check()
     faint_check()
     shiny_plate_check()
+    wide_outline_check()
     broken_line_check()
     ok = True
     r = case("1줄", [130.0])

@@ -6,11 +6,11 @@ from dataclasses import replace
 import cv2
 import numpy as np
 
-from . import laser_height, marker as mk
+from . import laser_edge, laser_height, marker as mk
 from . import bead_view, edges, measure, photo_check, plate_ends, rectify, review_image, roboflow_client, visualize
 from .config import Config
 
-ENGINE_VERSION = "0.8.15"
+ENGINE_VERSION = "0.8.16"
 
 
 _calls = threading.local()   # 이번 분석에서 비드 인식(Roboflow)을 부른 횟수 (분석은 한 스레드에서 돈다)
@@ -223,6 +223,17 @@ def _box_of(p, max_points=120):
     return out
 
 
+def _height(img, H, k, geom, bead_mm, marker_mm, laser, has_laser):
+    """레이저 높이. 반환 (높이 결과, AI 윤곽이 레이저 선이 솟은 폭보다 훨씬 넓으면 (줄인 윤곽, 줄인 길이) 아니면 None)."""
+    try:
+        lines = []
+        h = laser_height.measure(img, H, k, geom, bead_mm, marker_mm, float(laser["block_mm"]), laser=has_laser, seen_lines=lines)
+        return h, laser_edge.trim(bead_mm, geom, lines)
+    except Exception as e:  # noqa: BLE001 (높이를 못 재도 폭·직진도·결함 결과는 그대로)
+        print("[laser_height] 실패", type(e).__name__, str(e)[:200], flush=True)
+        return {"status": "unclear", "block_mm": laser.get("block_mm")}, None
+
+
 def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=None, extras=None, tilted_ok=False,
                   laser=None):
     """img: BGR 배열 또는 파일 경로. predictions: 테스트용(주면 Roboflow 호출 생략).
@@ -370,10 +381,6 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
         if len(distinct) > 1:
             res["warnings"].append("multiple_beads")
         bead_mm = to_mm(_pred_points(best))
-        g = photo_check.glare_percent(gray, _pred_points(best))
-        res["photo_check"]["metrics"]["glare_percent"] = round(g, 2)
-        if g > cfg.check_max_glare_percent:
-            res["photo_check"]["issues"].append("glare")
         try:
             refine = None
             if cfg.edge_refine and not pipe_od_mm:  # 평판만 (배관은 아직 실측 검증 전)
@@ -391,17 +398,26 @@ def analyze_image(img, cfg=None, predictions=None, progress=None, pipe_od_mm=Non
                         print("[plate_ends] 실패", type(e).__name__, str(e)[:200], flush=True)
                         return None, None
             res["bead"], geom = measure.measure_bead(bead_mm, marker_mm.mean(0), cfg, pipe_od_mm, refine, ends)
+            if laser is not None and not pipe_od_mm:
+                res["height"], cut = _height(img, H, k, geom, bead_mm, marker_mm, laser, has_laser)
+                if cut is not None:   # AI 윤곽이 그라인더 자국·탄 자리까지 비드로 본 사진 → 줄인 윤곽으로 처음부터 다시
+                    try:
+                        again = measure.measure_bead(cut[0], marker_mm.mean(0), cfg, None, refine, ends)
+                    except ValueError:   # 줄인 윤곽으로 못 재면 AI 윤곽 그대로
+                        again = None
+                    if again is not None:
+                        (res["bead"], geom), bead_mm = again, cut[0]
+                        res["bead"]["laser_cut_mm"] = cut[1]
+                        best = {**best, "polygon": rectify.transform_points(np.linalg.inv(H), bead_mm * k)}
+                        res["height"], _ = _height(img, H, k, geom, bead_mm, marker_mm, laser, has_laser)
             res["bead"]["edge_refined"] = refine is not None
             res["bead"]["confidence"] = round(best["confidence"], 3)
         except ValueError as e:
             res["status"] = str(e)
-        if laser is not None and geom is not None and not pipe_od_mm:
-            try:
-                res["height"] = laser_height.measure(img, H, k, geom, bead_mm, marker_mm, float(laser["block_mm"]),
-                                                     laser=has_laser)
-            except Exception as e:  # noqa: BLE001 (높이를 못 재도 폭·직진도·결함 결과는 그대로)
-                print("[laser_height] 실패", type(e).__name__, str(e)[:200], flush=True)
-                res["height"] = {"status": "unclear", "block_mm": laser.get("block_mm")}
+        g = photo_check.glare_percent(gray, _pred_points(best))
+        res["photo_check"]["metrics"]["glare_percent"] = round(g, 2)
+        if g > cfg.check_max_glare_percent:
+            res["photo_check"]["issues"].append("glare")
 
     defects = []
     for p in others:
